@@ -746,7 +746,8 @@ export default function AddressSplitClient({
   };
 
   // Tách tuần tự từng đơn đã chọn mà đã đủ tỉnh và phường; dừng ở lỗi
-  // đầu tiên. Đơn chưa đủ thì bỏ qua kèm ghi chú.
+  // đầu tiên. Đơn chưa đủ thì lưu lỗi phân tách để đơn sang tab Lỗi
+  // phân tách cho người dùng sửa tay, thay vì chỉ bỏ qua kèm ghi chú.
   const splitSelected = async () => {
     if (pendingBusy) return;
     const targets = pendingOrders.filter((order) => pendingSelected.has(order.id));
@@ -755,12 +756,23 @@ export default function AddressSplitClient({
     setPendingNote(null);
     setPendingError(null);
     let done = 0;
-    const skipped: string[] = [];
+    const movedToError: string[] = [];
     let stoppedAt: string | null = null;
     for (const order of targets) {
       const split = splitFor(order);
       if (!splitComplete(split)) {
-        skipped.push(order.id);
+        const missing: string[] = [];
+        if (split.province === "") missing.push("tỉnh/thành phố");
+        if (split.ward === "") missing.push("xã/phường");
+        const saved = await patchSplitError(order.id, {
+          code: "incomplete-address",
+          message: `Thiếu ${missing.join(", ")}, không xác định được vị trí giao hàng. Sửa tay ở tab Lỗi phân tách.`,
+        });
+        if (!saved.ok) {
+          stoppedAt = `Đơn ${order.id}: ${saved.message}`;
+          break;
+        }
+        movedToError.push(order.id);
         continue;
       }
       const result = await patchAddress(order.id, split, order.address?.raw);
@@ -776,7 +788,7 @@ export default function AddressSplitClient({
     }
     const parts: string[] = [];
     if (done > 0) parts.push(`Đã tách ${done} đơn.`);
-    if (skipped.length > 0) parts.push(`Bỏ qua ${skipped.length} đơn chưa đủ tỉnh/thành phố và xã/phường: ${skipped.join(", ")}.`);
+    if (movedToError.length > 0) parts.push(`Đã chuyển ${movedToError.length} đơn thiếu thông tin sang tab Lỗi phân tách để sửa tay: ${movedToError.join(", ")}.`);
     if (parts.length > 0) setPendingNote(parts.join(" "));
     setPendingSelected(new Set());
     router.refresh();

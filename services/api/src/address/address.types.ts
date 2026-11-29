@@ -79,7 +79,8 @@ export type SplitErrorCode =
   | 'ward-not-in-province'
   | 'province-not-found'
   | 'ward-not-found'
-  | 'ambiguous-ward';
+  | 'ambiguous-ward'
+  | 'incomplete-address';
 
 export interface SplitError {
   code: SplitErrorCode;
