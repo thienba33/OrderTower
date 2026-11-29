@@ -242,7 +242,7 @@ cp .env.example .env
 Mở `.env` và điền các biến bắt buộc trước khi khởi động:
 - `POSTGRES_ADMIN_PASSWORD`, `ORDERTOWER_DB_PASSWORD`, `KEYCLOAK_DB_PASSWORD`
 - `KEYCLOAK_ADMIN_USERNAME`, `KEYCLOAK_ADMIN_PASSWORD`
-- `ORDERTOWER_DEMO_PASSWORD` (mật khẩu cho 7 tài khoản demo `demo.*`)
+- `ORDERTOWER_DEMO_PASSWORD` (mật khẩu cho 14 tài khoản demo `demo.*`)
 - Cập nhật mật khẩu tương ứng trong `DATABASE_URL`
 
 Khởi động toàn bộ 12 dịch vụ (`postgres`, `keycloak`, `apisix`, `seaweedfs`, `clamav`, `openbao`, `openbao-init`, `api`, `waf`, `prometheus`, `grafana`, `web`):

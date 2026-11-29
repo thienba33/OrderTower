@@ -252,11 +252,193 @@
       }
     },
     {
+      "username": "demo.warehouse-staff-2",
+      "enabled": true,
+      "email": "demo.warehouse-staff-2@example.test",
+      "firstName": "Demo",
+      "lastName": "warehouse-staff-2",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${ORDERTOWER_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "ordertower-web": [
+          "warehouse-staff"
+        ],
+        "account": [
+          "view-profile",
+          "manage-account"
+        ],
+        "ordertower-portal": [
+          "warehouse-staff"
+        ]
+      }
+    },
+    {
+      "username": "demo.warehouse-staff-3",
+      "enabled": true,
+      "email": "demo.warehouse-staff-3@example.test",
+      "firstName": "Demo",
+      "lastName": "warehouse-staff-3",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${ORDERTOWER_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "ordertower-web": [
+          "warehouse-staff"
+        ],
+        "account": [
+          "view-profile",
+          "manage-account"
+        ],
+        "ordertower-portal": [
+          "warehouse-staff"
+        ]
+      }
+    },
+    {
+      "username": "demo.warehouse-staff-4",
+      "enabled": true,
+      "email": "demo.warehouse-staff-4@example.test",
+      "firstName": "Demo",
+      "lastName": "warehouse-staff-4",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${ORDERTOWER_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "ordertower-web": [
+          "warehouse-staff"
+        ],
+        "account": [
+          "view-profile",
+          "manage-account"
+        ],
+        "ordertower-portal": [
+          "warehouse-staff"
+        ]
+      }
+    },
+    {
+      "username": "demo.warehouse-staff-5",
+      "enabled": true,
+      "email": "demo.warehouse-staff-5@example.test",
+      "firstName": "Demo",
+      "lastName": "warehouse-staff-5",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${ORDERTOWER_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "ordertower-web": [
+          "warehouse-staff"
+        ],
+        "account": [
+          "view-profile",
+          "manage-account"
+        ],
+        "ordertower-portal": [
+          "warehouse-staff"
+        ]
+      }
+    },
+    {
       "username": "demo.customer-service",
       "enabled": true,
       "email": "demo.customer-service@example.test",
       "firstName": "Demo",
       "lastName": "customer-service",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${ORDERTOWER_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "ordertower-web": [
+          "customer-service"
+        ],
+        "account": [
+          "view-profile",
+          "manage-account"
+        ],
+        "ordertower-portal": [
+          "customer-service"
+        ]
+      }
+    },
+    {
+      "username": "demo.cskh-2",
+      "enabled": true,
+      "email": "demo.cskh-2@example.test",
+      "firstName": "Demo",
+      "lastName": "cskh-2",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${ORDERTOWER_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "ordertower-web": [
+          "customer-service"
+        ],
+        "account": [
+          "view-profile",
+          "manage-account"
+        ],
+        "ordertower-portal": [
+          "customer-service"
+        ]
+      }
+    },
+    {
+      "username": "demo.cskh-3",
+      "enabled": true,
+      "email": "demo.cskh-3@example.test",
+      "firstName": "Demo",
+      "lastName": "cskh-3",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${ORDERTOWER_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "ordertower-web": [
+          "customer-service"
+        ],
+        "account": [
+          "view-profile",
+          "manage-account"
+        ],
+        "ordertower-portal": [
+          "customer-service"
+        ]
+      }
+    },
+    {
+      "username": "demo.cskh-4",
+      "enabled": true,
+      "email": "demo.cskh-4@example.test",
+      "firstName": "Demo",
+      "lastName": "cskh-4",
       "credentials": [
         {
           "type": "password",
