@@ -908,6 +908,13 @@ export default function AddressSplitClient({
       router.refresh();
       return;
     }
+    // Không áp dụng, không đề xuất, không lỗi, tin cậy không thấp: chỉ
+    // còn trường hợp API trả ghi chú (ví dụ địa chỉ đã tách sẵn đạt mức
+    // cao). Hiện ghi chú lên đầu trang để lần bấm không bao giờ im lặng.
+    if (data.note) {
+      setPendingNote(`Đơn ${order.id}: ${data.note}`);
+      router.refresh();
+    }
   };
 
   // AI phân tách tuần tự cho tối đa 20 đơn đang lọc: mức cao tự áp dụng,

@@ -79,6 +79,19 @@ function buildOrders(): {
         },
       },
     ],
+    [
+      'DH-1005',
+      {
+        id: 'DH-1005',
+        state: 'Mới tạo',
+        // Đơn chưa tách, chuỗi thô tốt: phường hiện hành trong danh mục,
+        // tách thử đã đạt 100 nên trước đây bị nhánh "đã đạt mức cao"
+        // chặn lại mà không áp dụng gì, đơn kẹt ở tab Chờ tách.
+        address: {
+          raw: 'Số 12 phố Hàng Bè, Phường Hai Bà Trưng, Hà Nội',
+        },
+      },
+    ],
   ]);
   const findOne = jest.fn(async (id: string) => {
     const order = orders.get(id);
@@ -209,6 +222,19 @@ describe('AddressProposalService.suggest', () => {
     });
     expect(response.after.trust).toBe(100);
     expect(orders.get('DH-1004')!.address.ward).toBe('Phường Cửa Nam');
+  });
+
+  it('chuỗi thô tốt của đơn chưa tách thì tự áp dụng, không báo "không cần đề xuất"', async () => {
+    const { service, orders } = await buildService();
+    const response = await service.suggest(CALLER, { orderId: 'DH-1005' });
+    expect(response.applied).toBe(true);
+    expect(response.after.address).toEqual({
+      province: 'Hà Nội',
+      ward: 'Phường Hai Bà Trưng',
+      street: 'Số 12 phố Hàng Bè',
+    });
+    expect(response.after.trust).toBe(100);
+    expect(orders.get('DH-1005')!.address.ward).toBe('Phường Hai Bà Trưng');
   });
 
   it('chuỗi thô mẫu của seed: chuỗi tốt tách được 100, chuỗi xấu lỗi phân tách', async () => {
