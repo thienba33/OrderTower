@@ -94,6 +94,68 @@ export default function OverviewClient({ view }: { view: OverviewView }) {
         </p>
       )}
 
+      {(() => {
+        // Hướng C (Shopify): mở trang là thấy việc cần làm trước, bấm vào
+        // tới đúng màn xử lý. Chỉ hiện việc còn tồn, đúng vai đang đăng nhập.
+        const tasks: { count: number; title: string; detail: string; href: string; tone: "red" | "amber" | "dark" }[] = [];
+        if (slaList.length > 0) {
+          tasks.push({ count: slaList.length, title: "Đơn quá SLA / có nguy cơ trễ", detail: "Giao muộn hoặc sắp trễ mốc hẹn", href: "/orders", tone: "red" });
+        }
+        if (lowTrustList.length > 0) {
+          tasks.push({ count: lowTrustList.length, title: "Địa chỉ tin cậy thấp", detail: "Chờ xác nhận hoặc sửa tay", href: "/address-split", tone: "red" });
+        }
+        if (view.approvalRows !== null && view.pendingTotal > 0) {
+          tasks.push({ count: view.pendingTotal, title: "Đề xuất chờ duyệt", detail: "Con người quyết, hệ thống không tự quyết", href: "/approval-queue", tone: "amber" });
+        }
+        if (view.lowStock !== null && view.lowStock.total > 0) {
+          tasks.push({ count: view.lowStock.total, title: "SKU sắp hết hàng", detail: "Tồn kho dưới 7 ngày bán", href: "/warehouse", tone: "amber" });
+        }
+        if (view.myWork !== null && view.myWork.waiting > 0) {
+          tasks.push({ count: view.myWork.waiting, title: "Việc của tôi đang chờ", detail: "Đơn được giao cho bạn, chưa đóng gói", href: "/warehouse", tone: "dark" });
+        }
+        if (view.myCalls !== null && view.myCalls.waiting > 0) {
+          tasks.push({ count: view.myCalls.waiting, title: "Cuộc gọi chờ xử lý", detail: "Cuộc gọi telesale được giao cho bạn", href: "/customer-care", tone: "dark" });
+        }
+        if (view.myTickets !== null && view.myTickets.fresh + view.myTickets.inProgress + view.myTickets.waitingCustomer > 0) {
+          tasks.push({ count: view.myTickets.fresh + view.myTickets.inProgress + view.myTickets.waitingCustomer, title: "Ticket đang mở", detail: "Mới, đang xử lý hoặc chờ khách", href: "/customer-care", tone: "dark" });
+        }
+        if (view.pendingReturns !== null && view.pendingReturns > 0) {
+          tasks.push({ count: view.pendingReturns, title: "Đơn hoàn hàng chờ xử lý", detail: "Khách trả hàng, chưa xử lý xong", href: "/customer-care", tone: "dark" });
+        }
+        if (tasks.length === 0) {
+          return null;
+        }
+        return (
+          <section aria-label="Cần xử lý ngay" className="flex flex-col gap-3">
+            <h2 className="text-sm font-semibold text-gray-900">Cần xử lý ngay</h2>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {tasks.map((task) => (
+                <Link
+                  key={task.title}
+                  href={task.href}
+                  className="flex items-start gap-3 rounded-lg border border-gray-200 bg-white p-4 hover:border-gray-300"
+                >
+                  <span
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[13px] font-bold text-white ${
+                      task.tone === "red" ? "bg-destructive" : task.tone === "amber" ? "bg-amber-600" : "bg-primary"
+                    }`}
+                  >
+                    {task.count}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold text-gray-900">{task.title}</span>
+                    <span className="block text-[13px] text-gray-500">{task.detail}</span>
+                  </span>
+                  <span aria-hidden="true" className="shrink-0 text-lg leading-none text-gray-400">
+                    ›
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        );
+      })()}
+
       {view.kpis !== null && view.kpis.length > 0 && (
         <section aria-label="Chỉ số hôm nay" className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
           {view.kpis.map((kpi) => (
@@ -133,7 +195,7 @@ export default function OverviewClient({ view }: { view: OverviewView }) {
                 <div key={item.label} className="flex items-center gap-2">
                   <p className="min-w-0 flex-1 text-[13px] text-gray-700">{item.label}</p>
                   <p className="text-sm font-semibold text-gray-900">{item.count}</p>
-                  <Link href="/approval-queue" className="whitespace-nowrap text-xs font-medium text-red-700 underline">
+                  <Link href="/approval-queue" className="whitespace-nowrap text-xs font-medium text-slate-900 underline">
                     Xem hàng đợi
                   </Link>
                 </div>
@@ -159,7 +221,7 @@ export default function OverviewClient({ view }: { view: OverviewView }) {
         <section aria-label="DX-Score" className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-gray-900">DX-Score (đo từ log) - {view.dxSummary.total}/100</h2>
-            <Link href="/bi-dx-score" className="whitespace-nowrap text-xs font-medium text-red-700 underline">
+            <Link href="/bi-dx-score" className="whitespace-nowrap text-xs font-medium text-slate-900 underline">
               Xem BI và DX-Score
             </Link>
           </div>
@@ -183,7 +245,7 @@ export default function OverviewClient({ view }: { view: OverviewView }) {
         <section aria-label="Cảnh báo BI chưa xử lý" className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-gray-900">Cảnh báo BI chưa xử lý ({view.biWarnings.length})</h2>
-            <Link href="/bi-dx-score" className="whitespace-nowrap text-xs font-medium text-red-700 underline">
+            <Link href="/bi-dx-score" className="whitespace-nowrap text-xs font-medium text-slate-900 underline">
               Xem màn BI
             </Link>
           </div>
@@ -227,7 +289,7 @@ export default function OverviewClient({ view }: { view: OverviewView }) {
             <h2 className="text-sm font-semibold text-gray-900">
               Địa chỉ tin cậy thấp chờ xác nhận ({lowTrustList.length})
             </h2>
-            <Link href="/address-split" className="whitespace-nowrap text-xs font-medium text-red-700 underline">
+            <Link href="/address-split" className="whitespace-nowrap text-xs font-medium text-slate-900 underline">
               Xem phân tách địa chỉ
             </Link>
           </div>
@@ -283,7 +345,7 @@ export default function OverviewClient({ view }: { view: OverviewView }) {
         <section aria-label="Việc của tôi" className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-gray-900">Việc của tôi - đang chờ ({view.myWork.waiting}), đang đóng gói ({view.myWork.packing})</h2>
-            <Link href="/warehouse" className="whitespace-nowrap text-xs font-medium text-red-700 underline">
+            <Link href="/warehouse" className="whitespace-nowrap text-xs font-medium text-slate-900 underline">
               Xem hàng đợi kho
             </Link>
           </div>
@@ -295,7 +357,7 @@ export default function OverviewClient({ view }: { view: OverviewView }) {
         <section aria-label="SKU sắp hết hàng" className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-gray-900">SKU sắp hết hàng ({view.lowStock.total})</h2>
-            <Link href="/warehouse" className="whitespace-nowrap text-xs font-medium text-red-700 underline">
+            <Link href="/warehouse" className="whitespace-nowrap text-xs font-medium text-slate-900 underline">
               Xem tồn kho
             </Link>
           </div>
@@ -312,7 +374,7 @@ export default function OverviewClient({ view }: { view: OverviewView }) {
         <section aria-label="Cuộc gọi của tôi" className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-gray-900">Cuộc gọi của tôi - chờ xử lý ({view.myCalls.waiting}), đang xử lý ({view.myCalls.inProgress})</h2>
-            <Link href="/customer-care" className="whitespace-nowrap text-xs font-medium text-red-700 underline">
+            <Link href="/customer-care" className="whitespace-nowrap text-xs font-medium text-slate-900 underline">
               Xem chăm sóc khách hàng
             </Link>
           </div>
@@ -326,7 +388,7 @@ export default function OverviewClient({ view }: { view: OverviewView }) {
             <h2 className="text-sm font-semibold text-gray-900">
               Ticket đang mở - mới ({view.myTickets.fresh}), đang xử lý ({view.myTickets.inProgress}), chờ khách ({view.myTickets.waitingCustomer})
             </h2>
-            <Link href="/customer-care" className="whitespace-nowrap text-xs font-medium text-red-700 underline">
+            <Link href="/customer-care" className="whitespace-nowrap text-xs font-medium text-slate-900 underline">
               Xem chăm sóc khách hàng
             </Link>
           </div>
@@ -338,7 +400,7 @@ export default function OverviewClient({ view }: { view: OverviewView }) {
         <section aria-label="Hoàn hàng chờ xử lý" className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-gray-900">Đơn hoàn hàng chờ xử lý ({view.pendingReturns})</h2>
-            <Link href="/customer-care" className="whitespace-nowrap text-xs font-medium text-red-700 underline">
+            <Link href="/customer-care" className="whitespace-nowrap text-xs font-medium text-slate-900 underline">
               Xem chăm sóc khách hàng
             </Link>
           </div>

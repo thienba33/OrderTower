@@ -180,7 +180,6 @@ export default function OrdersClient({
       { label: "Mới tạo", value: count("Mới tạo") },
       { label: "Chờ kho", value: count("Chờ kho") },
       { label: "Đang giao", value: count("Đang giao") },
-      { label: "Hoàn / Hủy", value: count("Hoàn") + count("Hủy") },
     ];
   }, [orders]);
 
@@ -335,8 +334,8 @@ export default function OrdersClient({
       key: "total",
       header: "Tổng tiền",
       render: (row) => formatMoney(row.total),
-      cellClassName: "text-xs text-gray-700",
-      headerClassName: "w-[99px]",
+      cellClassName: "text-right text-xs tabular-nums text-gray-700",
+      headerClassName: "w-[99px] text-right",
     },
     {
       key: "status",
@@ -376,7 +375,7 @@ export default function OrdersClient({
       key: "action",
       header: "Hành động",
       render: (row) => (
-        <Link href={`/orders/${row.id}`} className="text-xs font-medium text-red-700 underline">
+        <Link href={`/orders/${row.id}`} className="text-xs font-medium text-slate-900 underline">
           Chi tiết
         </Link>
       ),
@@ -400,7 +399,7 @@ export default function OrdersClient({
         ) : null}
       </div>
 
-      <section aria-label="Chỉ số đơn hàng" className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+      <section aria-label="Chỉ số đơn hàng" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {kpis.map((kpi) => (
           <div key={kpi.label} className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-5">
             <p className="text-sm font-medium text-gray-600">{kpi.label}</p>
