@@ -156,18 +156,19 @@ describe('AddressProposalService.suggest', () => {
     );
   });
 
-  it('mức giữa (thiếu đường, 80): lưu đề xuất Chờ duyệt, chưa áp dụng', async () => {
+  it('thiếu đường thì lỗi phân tách, không tạo đề xuất Chờ duyệt', async () => {
     const { service, orders, auditAppend } = await buildService();
     const response = await service.suggest(CALLER, {
       orderId: 'DH-1001',
       raw: 'Phường Cửa Nam, Hà Nội',
     });
     expect(response.applied).toBe(false);
-    expect(response.proposal).not.toBeNull();
-    expect(response.proposal!.status).toBe('Chờ duyệt');
-    expect(response.after.trust).toBe(80);
+    expect(response.proposal).toBeNull();
+    expect(response.after.trust).toBe(60);
+    expect(response.splitError?.code).toBe('incomplete-address');
+    expect(response.splitError?.message).toContain('địa chỉ chi tiết');
     expect(orders.get('DH-1001')!.address.ward).toBe('Phường Trần Hưng Đạo');
-    expect(auditAppend).toHaveBeenCalledWith(
+    expect(auditAppend).not.toHaveBeenCalledWith(
       expect.objectContaining({
         action: 'address-proposal.created',
         orderId: 'DH-1001',
@@ -183,7 +184,8 @@ describe('AddressProposalService.suggest', () => {
     });
     expect(response.proposal).toBeNull();
     expect(response.applied).toBe(false);
-    expect(response.after.trust).toBe(60);
+    expect(response.after.trust).toBe(70);
+    expect(response.splitError?.code).toBe('incomplete-address');
     expect(response.choices!.wards).toHaveLength(126);
     expect(response.choices!.wards).toContain('Phường Cửa Nam');
   });
@@ -281,20 +283,18 @@ describe('AddressProposalService.suggest', () => {
 
   it('id đề xuất nối tiếp AC-1001, AC-1002...', async () => {
     const { service } = await buildService();
-    const first = await service.suggest(CALLER, {
-      orderId: 'DH-1001',
-      raw: 'Phường Cửa Nam, Hà Nội',
-    });
-    const second = await service.suggest(CALLER, {
-      orderId: 'DH-1001',
-      raw: 'Phường Hoàn Kiếm, Hà Nội',
-    });
+    // Cả hai đơn đều tách đủ 3 phần nên tự áp dụng, mỗi lần tạo 1 đề xuất.
+    const first = await service.suggest(CALLER, { orderId: 'DH-1001' });
+    const second = await service.suggest(CALLER, { orderId: 'DH-1004' });
     expect(first.proposal!.id).toBe('AC-1001');
     expect(second.proposal!.id).toBe('AC-1002');
   });
 });
 
 describe('AddressProposalService.decide / getProposal', () => {
+  // Đề xuất Chờ duyệt không còn tạo được qua suggest() (địa chỉ thiếu
+  // phần thì sang tab Lỗi, đủ phần thì tự áp dụng), nên tạo thẳng vào
+  // store để kiểm chứng luồng duyệt/từ chối.
   async function buildWithPending(): Promise<{
     service: AddressProposalService;
     proposal: AddressProposal;
@@ -302,11 +302,40 @@ describe('AddressProposalService.decide / getProposal', () => {
     auditAppend: jest.Mock;
   }> {
     const built = await buildService();
-    const response = await built.service.suggest(CALLER, {
+    const now = new Date().toISOString();
+    const proposal: AddressProposal = {
+      id: 'AC-1001',
       orderId: 'DH-1001',
-      raw: 'Phường Cửa Nam, Hà Nội',
-    });
-    return { ...built, proposal: response.proposal! };
+      status: 'Chờ duyệt',
+      source: 'rules',
+      before: {
+        address: {
+          province: 'Hà Nội',
+          ward: 'Phường Trần Hưng Đạo',
+          district: 'Hoàn Kiếm',
+          street: 'Số 12 ngõ 34 phố Hàng Bè',
+        },
+        trust: 70,
+        level: 'Cần lưu ý',
+        reasons: [],
+      },
+      after: {
+        address: { province: 'Hà Nội', ward: 'Phường Cửa Nam' },
+        trust: 60,
+        level: 'Rủi ro cao',
+        reasons: [],
+      },
+      requestedBy: CALLER.username,
+      requestedAt: now,
+      decidedBy: null,
+      decidedAt: null,
+      decisionReason: null,
+      appliedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await built.store.save(proposal);
+    return { ...built, proposal };
   }
 
   it('duyệt: áp dụng địa chỉ đề xuất vào đơn, ghi audit applied', async () => {
@@ -463,7 +492,7 @@ describe('AddressProposalService.suggest (LLM lai)', () => {
     expect(response.after.trust).toBe(100);
   });
 
-  it('LLM mức giữa thì lưu đề xuất Chờ duyệt, ghi audit llm-suggested', async () => {
+  it('LLM thiếu đường thì lỗi phân tách, không tạo đề xuất Chờ duyệt', async () => {
     const llm = buildLlmStub(() => ({
       province: 'Hà Nội',
       ward: 'Phường Hoàn Kiếm',
@@ -476,23 +505,22 @@ describe('AddressProposalService.suggest (LLM lai)', () => {
     });
     expect(response.source).toBe('llm');
     expect(response.applied).toBe(false);
-    expect(response.proposal).not.toBeNull();
-    expect(response.proposal!.status).toBe('Chờ duyệt');
-    expect(response.proposal!.source).toBe('llm');
-    expect(response.after.trust).toBe(80);
-    expect((await store.findById(response.proposal!.id))!.source).toBe('llm');
-    expect(auditAppend).toHaveBeenCalledWith(
+    expect(response.proposal).toBeNull();
+    expect(response.after.trust).toBe(60);
+    expect(response.splitError?.code).toBe('incomplete-address');
+    expect(auditAppend).not.toHaveBeenCalledWith(
       expect.objectContaining({
         action: 'address-proposal.created',
         orderId: 'DH-1001',
       }),
     );
-    expect(auditAppend).toHaveBeenCalledWith(
+    expect(auditAppend).not.toHaveBeenCalledWith(
       expect.objectContaining({
         action: 'address-proposal.llm-suggested',
         orderId: 'DH-1001',
       }),
     );
+    expect(await store.listByOrderId('DH-1001')).toEqual([]);
   });
 
   it('LLM bịa phường không có trong danh mục thì bỏ, dùng luật', async () => {
@@ -510,7 +538,8 @@ describe('AddressProposalService.suggest (LLM lai)', () => {
     expect(response.source).toBe('rules');
     expect(response.proposal).toBeNull();
     expect(response.applied).toBe(false);
-    expect(response.after.trust).toBe(60);
+    expect(response.after.trust).toBe(70);
+    expect(response.splitError?.code).toBe('incomplete-address');
     expect(auditAppend).not.toHaveBeenCalledWith(
       expect.objectContaining({ action: 'address-proposal.llm-suggested' }),
     );
@@ -524,7 +553,8 @@ describe('AddressProposalService.suggest (LLM lai)', () => {
       raw: 'Số 12 ngõ 34 phố Hàng Bè, Hà Nội',
     });
     expect(response.source).toBe('rules');
-    expect(response.after.trust).toBe(60);
+    expect(response.after.trust).toBe(70);
+    expect(response.splitError?.code).toBe('incomplete-address');
   });
 
   it('LLM ném lỗi thì dùng luật, không làm hỏng suggest', async () => {
@@ -629,7 +659,7 @@ describe('AddressProposalService.suggest (LLM lai)', () => {
     expect(response.source).toBe('rules');
     expect(response.proposal).toBeNull();
     expect(response.applied).toBe(false);
-    expect(response.after.trust).toBe(60);
+    expect(response.after.trust).toBe(70);
     expect(response.splitError?.code).toBe('ward-not-in-province');
     expect(response.choices!.wards).toHaveLength(126);
   });
@@ -642,7 +672,7 @@ describe('AddressProposalService.suggest (LLM lai)', () => {
     });
     expect(response.proposal).toBeNull();
     expect(response.applied).toBe(false);
-    expect(response.after.trust).toBe(20);
+    expect(response.after.trust).toBe(40);
     expect(response.splitError?.code).toBe('province-not-found');
   });
 
@@ -694,7 +724,7 @@ describe('AddressProposalService.suggest (LLM lai)', () => {
     expect(response.source).toBe('rules');
     expect(response.proposal).toBeNull();
     expect(response.applied).toBe(false);
-    expect(response.after.trust).toBe(20);
+    expect(response.after.trust).toBe(40);
     expect(response.splitError?.code).toBe('ambiguous-ward');
   });
 

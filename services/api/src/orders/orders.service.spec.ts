@@ -605,7 +605,7 @@ describe('OrdersService', () => {
       ...createInput('key-1'),
       address: { province: 'Hà Nội' },
     }, COORDINATOR);
-    expect(order.addressTrust).toBe(40);
+    expect(order.addressTrust).toBe(30);
     await expect(
       orders.transition(order.id, { to: 'Đã kiểm tra' }, COORDINATOR),
     ).rejects.toThrow('chưa đạt tối thiểu');
@@ -684,8 +684,8 @@ describe('OrdersService', () => {
     expect(fixed).toBe(1);
     const rescored = await orders.findOne(good.id);
     expect(rescored.address!.ward).toBe('Phường Phạm Đình Hổ');
-    expect(rescored.addressTrust).toBe(60);
-    expect(rescored.addressLevel).toBe('Rủi ro cao');
+    expect(rescored.addressTrust).toBe(70);
+    expect(rescored.addressLevel).toBe('Cần lưu ý');
     expect(await orders.rescoreAddressTrust()).toBe(0);
   });
 
@@ -1045,7 +1045,7 @@ describe('OrdersService', () => {
     const updated = await orders.update(order.id, {
       address: { province: 'Hà Nội' },
     }, COORDINATOR);
-    expect(updated.addressTrust).toBe(40);
+    expect(updated.addressTrust).toBe(30);
     expect(updated.addressLevel).toBe('Rủi ro cao');
   });
 

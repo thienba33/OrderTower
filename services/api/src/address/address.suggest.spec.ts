@@ -350,16 +350,16 @@ describe('bộ 20 trường hợp (bản dự thảo mục 7)', () => {
     expect(outcome).toMatchObject({
       province: '',
       ward: '',
-      trust: 20,
+      trust: 40,
       fuzzy: false,
     });
   });
 
-  it('thiếu phường: 60, mức thấp, trả danh sách 126 phường Hà Nội để nhập tay', () => {
+  it('thiếu phường: 70, mức cần lưu ý, trả danh sách 126 phường Hà Nội để nhập tay', () => {
     const outcome = runRaw('Số 12 ngõ 34 phố Hàng Bè, Hà Nội');
     expect(outcome.province).toBe('Hà Nội');
     expect(outcome.ward).toBe('');
-    expect(outcome.trust).toBe(60);
+    expect(outcome.trust).toBe(70);
     expect(outcome.choicesLength).toBe(126);
   });
 
@@ -370,24 +370,24 @@ describe('bộ 20 trường hợp (bản dự thảo mục 7)', () => {
     expect(outcome.trust).toBe(100);
   });
 
-  it('phường của tỉnh khác: không tính điểm phường, 60, trả 114 phường Hải Phòng', () => {
+  it('phường của tỉnh khác: không tính điểm phường, 70, trả 114 phường Hải Phòng', () => {
     const outcome = runRaw(
       'Số 12 ngõ 34 phố Hàng Bè, Phường Cửa Nam, Hải Phòng',
     );
     expect(outcome.province).toBe('Hải Phòng');
     expect(outcome.ward).toBe('');
-    expect(outcome.trust).toBe(60);
+    expect(outcome.trust).toBe(70);
     expect(outcome.choicesLength).toBe(114);
   });
 
-  it('tỉnh không còn tồn tại (Bình Dương): chỉ tính điểm đường, 20', () => {
+  it('tỉnh không còn tồn tại (Bình Dương): chỉ tính điểm đường, 40', () => {
     const outcome = runRaw(
       'Số 1 đường Bạch Đằng, Phường Bến Nghé, Tỉnh Bình Dương',
     );
     expect(outcome).toMatchObject({
       province: '',
       ward: '',
-      trust: 20,
+      trust: 40,
       fuzzy: false,
     });
   });
@@ -432,7 +432,7 @@ describe('bộ 20 trường hợp (bản dự thảo mục 7)', () => {
   it('đường nhắc tới tên phường cũ không được nhận thành phường (Trần Hưng Đạo không còn ở Hà Nội)', () => {
     const outcome = runRaw('Số 5 phố Trần Hưng Đạo, Hà Nội');
     expect(outcome.ward).toBe('');
-    expect(outcome.trust).toBe(60);
+    expect(outcome.trust).toBe(70);
     expect(outcome.choicesLength).toBe(126);
   });
 
@@ -492,7 +492,7 @@ describe('bộ 20 trường hợp (bản dự thảo mục 7)', () => {
     const outcome = runRaw('Số 7 đường Láng, Phường Láng Tròn, Hà Nội');
     expect(outcome.province).toBe('Hà Nội');
     expect(outcome.ward).toBe('');
-    expect(outcome.trust).toBe(60);
+    expect(outcome.trust).toBe(70);
     expect(outcome.splitError).toBe('ward-not-in-province');
     expect(outcome.choicesLength).toBe(126);
   });
@@ -502,7 +502,7 @@ describe('bộ 20 trường hợp (bản dự thảo mục 7)', () => {
       'Số 12 ngõ 34 phố Hàng Bè, Phường Không Có Thật, Hà Nội',
     );
     expect(outcome.ward).toBe('');
-    expect(outcome.trust).toBe(60);
+    expect(outcome.trust).toBe(70);
     expect(outcome.splitError).toBe('ward-not-in-province');
   });
 
@@ -511,7 +511,7 @@ describe('bộ 20 trường hợp (bản dự thảo mục 7)', () => {
       'Số 12 ngõ 34 phố Hàng Bè, Phường Bến Nghé, Tỉnh Bình Dương',
     );
     expect(outcome.province).toBe('');
-    expect(outcome.trust).toBe(20);
+    expect(outcome.trust).toBe(40);
     expect(outcome.splitError).toBe('province-not-found');
   });
 
@@ -521,7 +521,7 @@ describe('bộ 20 trường hợp (bản dự thảo mục 7)', () => {
       street: 'Số 5 đường Giải Phóng',
     });
     expect(outcome.ward).toBe('');
-    expect(outcome.trust).toBe(20);
+    expect(outcome.trust).toBe(40);
     expect(outcome.splitError).toBe('ambiguous-ward');
   });
 
@@ -531,14 +531,14 @@ describe('bộ 20 trường hợp (bản dự thảo mục 7)', () => {
       street: 'Số 1 phố Hàng Bè',
     });
     expect(outcome.ward).toBe('');
-    expect(outcome.trust).toBe(20);
+    expect(outcome.trust).toBe(40);
     expect(outcome.splitError).toBe('ambiguous-ward');
   });
 
   it('thiếu phường hẳn thì không phải lỗi phân tách, chỉ mức thấp để nhập tay', () => {
     const outcome = runRaw('Số 12 ngõ 34 phố Hàng Bè, Hà Nội');
     expect(outcome.ward).toBe('');
-    expect(outcome.trust).toBe(60);
+    expect(outcome.trust).toBe(70);
     expect(outcome.splitError).toBeUndefined();
     expect(outcome.choicesLength).toBe(126);
   });

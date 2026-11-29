@@ -24,11 +24,12 @@ import {
 // dùng); logic mức nằm trong address.suggest.ts.
 export { addressLevelFor };
 
-// Chấm điểm tin cậy địa chỉ theo thang 40/40/20 (tỉnh 40 + phường 40 +
-// đường 20), ngưỡng áp dụng MIN_ADDRESS_TRUST = 70, 3 mức:
-// >= 95 tin cậy cao, 70-94 cần lưu ý, < 70 rủi ro cao. Điểm đạt được chỉ
-// có thể là 0/20/40/60/80/100 nên thực tế mức cao chỉ khi đủ 100, mức
-// giữa chỉ khi 80.
+// Chấm điểm tin cậy địa chỉ theo thang 30/30/40 (tỉnh 30 + phường 30 +
+// đường 40), ngưỡng áp dụng MIN_ADDRESS_TRUST = 70, 3 mức:
+// >= 95 tin cậy cao, 70-94 cần lưu ý, < 70 rủi ro cao. Đường chiếm 40
+// vì không có đường thì không giao được: thiếu đường tối đa 60, dưới
+// ngưỡng nên không thể xác nhận. Điểm đạt được chỉ có thể là
+// 0/30/40/60/70/100 nên thực tế mức cao chỉ khi đủ 100.
 // Danh mục chuẩn là danh mục hành chính sau sáp nhập 2025 (34
 // tỉnh/thành, 3.321 xã/phường, không còn cấp quận/huyện) theo Quyết định
 // 19/2025/QĐ-TTg. Trường quận/huyện cũ trong địa chỉ chỉ giữ lại cho dữ
