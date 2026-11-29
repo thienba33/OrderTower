@@ -266,7 +266,7 @@ export default function WarehouseClient({
               type="button"
               disabled={queueBusyId !== null}
               onClick={() => void submitQueueAction(row.assignment.id, "start")}
-              className="flex h-8 items-center rounded-md bg-red-700 px-2.5 text-[13px] font-medium text-white hover:bg-red-800 disabled:opacity-50"
+              className="flex h-8 items-center rounded-md bg-primary px-2.5 text-[13px] font-medium text-white hover:bg-slate-800 disabled:opacity-50"
             >
               {queueBusyId === `start-${row.assignment.id}` ? "Đang bắt đầu..." : "Bắt đầu"}
             </button>
@@ -276,7 +276,7 @@ export default function WarehouseClient({
               type="button"
               disabled={queueBusyId !== null}
               onClick={() => void submitQueueAction(row.assignment.id, "complete")}
-              className="flex h-8 items-center rounded-md bg-red-700 px-2.5 text-[13px] font-medium text-white hover:bg-red-800 disabled:opacity-50"
+              className="flex h-8 items-center rounded-md bg-primary px-2.5 text-[13px] font-medium text-white hover:bg-slate-800 disabled:opacity-50"
             >
               {queueBusyId === `complete-${row.assignment.id}` ? "Đang hoàn thành..." : "Hoàn thành"}
             </button>
@@ -537,7 +537,7 @@ export default function WarehouseClient({
                   type="button"
                   onClick={() => void submitRestock()}
                   disabled={restockBusy}
-                  className="h-10 rounded-md bg-red-700 px-4 text-sm font-medium text-white disabled:opacity-50"
+                  className="h-10 rounded-md bg-primary px-4 text-sm font-medium text-white disabled:opacity-50"
                 >
                   {restockBusy ? "Đang nhập..." : "Nhập kho"}
                 </button>

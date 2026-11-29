@@ -223,7 +223,7 @@ export default function NotificationsClient({
             }}
             className={
               filter === "all"
-                ? "flex h-9 items-center gap-1.5 rounded-md bg-red-700 px-3 text-sm font-medium text-white"
+                ? "flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-white"
                 : "flex h-9 items-center gap-1.5 rounded-md border border-gray-300 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50"
             }
           >
@@ -247,7 +247,7 @@ export default function NotificationsClient({
             }}
             className={
               filter === "unread"
-                ? "flex h-9 items-center gap-1.5 rounded-md bg-red-700 px-3 text-sm font-medium text-white"
+                ? "flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-white"
                 : "flex h-9 items-center gap-1.5 rounded-md border border-gray-300 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50"
             }
           >
@@ -335,7 +335,7 @@ export default function NotificationsClient({
                   {item.actionHref ? (
                     <Link
                       href={item.actionHref}
-                      className="inline-flex h-9 items-center justify-center gap-1 rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800"
+                      className="inline-flex h-9 items-center justify-center gap-1 rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800"
                     >
                       Mở xử lý
                       <ChevronRight size={14} />

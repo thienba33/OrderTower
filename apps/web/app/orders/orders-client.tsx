@@ -393,7 +393,7 @@ export default function OrdersClient({
           <button
             type="button"
             onClick={() => setCreateOpen(true)}
-            className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800"
+            className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800"
           >
             Tạo đơn mới
           </button>
@@ -527,7 +527,7 @@ export default function OrdersClient({
               type="button"
               disabled={!canCreate || submitting}
               onClick={createOrder}
-              className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {submitting ? "Đang tạo..." : "Tạo đơn"}
             </button>

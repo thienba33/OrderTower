@@ -592,7 +592,7 @@ function JobCard({
           type="button"
           onClick={onRun}
           disabled={running}
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:opacity-50"
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
         >
           <Play size={14} />
           {running ? "Đang chạy..." : "Chạy ngay"}

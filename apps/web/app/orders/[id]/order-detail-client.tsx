@@ -585,7 +585,7 @@ export default function OrderDetailClient({
                   type="button"
                   disabled={!canConfirm}
                   onClick={confirmTransition}
-                  className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {submitting ? "Đang chuyển..." : "Xác nhận chuyển"}
                 </button>
@@ -721,7 +721,7 @@ export default function OrderDetailClient({
                   onClick={() =>
                     postShipment("/api/shipments", { orderId: order.id }, "create")
                   }
-                  className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {busyAction === "create" ? "Đang tạo..." : "Tạo shipment"}
                 </button>
@@ -789,7 +789,7 @@ export default function OrderDetailClient({
                         "dispatch",
                       )
                     }
-                    className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {busyAction === "dispatch" ? "Đang điều xe..." : "Điều xe"}
                   </button>
@@ -827,7 +827,7 @@ export default function OrderDetailClient({
                       "deliver",
                     )
                   }
-                  className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {busyAction === "deliver" ? "Đang giao..." : "Xác nhận đã giao"}
                 </button>
@@ -858,7 +858,7 @@ export default function OrderDetailClient({
                       "fail",
                     )
                   }
-                  className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {busyAction === "fail" ? "Đang báo..." : "Báo giao thất bại"}
                 </button>
@@ -889,7 +889,7 @@ export default function OrderDetailClient({
                       "cancel",
                     )
                   }
-                  className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {busyAction === "cancel" ? "Đang hủy..." : "Hủy shipment"}
                 </button>
@@ -938,7 +938,7 @@ export default function OrderDetailClient({
                         onClick={() =>
                           postReturn(`/api/returns/${ret.id}/approve`, {}, "approve-return")
                         }
-                        className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {busyAction === "approve-return" ? "Đang duyệt..." : "Duyệt"}
                       </button>
@@ -979,7 +979,7 @@ export default function OrderDetailClient({
                       onClick={() =>
                         postReturn(`/api/returns/${ret.id}/refund`, {}, "refund-return")
                       }
-                      className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+                      className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       {busyAction === "refund-return" ? "Đang hoàn tiền..." : "Hoàn tiền"}
                     </button>
@@ -1012,7 +1012,7 @@ export default function OrderDetailClient({
                       "create-return",
                     )
                   }
-                  className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {busyAction === "create-return" ? "Đang tạo..." : "Tạo trả hàng"}
                 </button>

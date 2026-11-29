@@ -772,7 +772,7 @@ export default function BiDxScorePage({
                     <p className="flex-1 text-[13px] text-gray-700">{todo.text}</p>
                     <Link
                       href={todo.href}
-                      className="flex h-8 shrink-0 items-center justify-center rounded-md bg-red-700 px-2.5 text-[13px] font-medium text-white"
+                      className="flex h-8 shrink-0 items-center justify-center rounded-md bg-primary px-2.5 text-[13px] font-medium text-white"
                     >
                       {todo.button}
                     </Link>

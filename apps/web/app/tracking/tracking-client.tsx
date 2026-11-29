@@ -203,7 +203,7 @@ export default function TrackingClient() {
           type="button"
           onClick={() => void lookup()}
           disabled={!canSearch || loading}
-          className="flex h-9 shrink-0 items-center justify-center rounded-md bg-red-700 px-3 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex h-9 shrink-0 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-40"
         >
           {loading ? "Đang tra..." : "Tra cứu"}
         </button>

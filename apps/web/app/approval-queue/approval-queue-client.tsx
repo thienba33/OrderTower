@@ -479,7 +479,7 @@ export default function ApprovalQueueClient({
                 "approve",
               )
             }
-            className="flex h-8 items-center rounded-md bg-red-700 px-2.5 text-[13px] font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex h-8 items-center rounded-md bg-primary px-2.5 text-[13px] font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
           >
             Duyệt đã chọn
           </button>
@@ -535,7 +535,7 @@ export default function ApprovalQueueClient({
               type="button"
               disabled={submitting}
               onClick={() => confirm("approve")}
-              className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {submitting ? "Đang xử lý..." : "Xác nhận duyệt"}
             </button>

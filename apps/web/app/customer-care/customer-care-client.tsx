@@ -638,7 +638,7 @@ export default function CskhPage({
                   `assign-${row.id}`,
                 )
               }
-              className="flex h-9 shrink-0 items-center justify-center rounded-md bg-red-700 px-3 text-sm font-medium text-white disabled:opacity-50"
+              className="flex h-9 shrink-0 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white disabled:opacity-50"
             >
               {busyCall === `assign-${row.id}` ? "Đang chia..." : "Chia đơn"}
             </button>
@@ -787,7 +787,7 @@ export default function CskhPage({
           <button
             type="button"
             onClick={openForm}
-            className="flex h-9 items-center justify-center rounded-md bg-red-700 px-3 text-sm font-medium text-white"
+            className="flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white"
           >
             Tạo yêu cầu hỗ trợ
           </button>
@@ -813,7 +813,7 @@ export default function CskhPage({
             onClick={() => setPageTab(item.key)}
             className={`flex h-9 items-center justify-center rounded-md px-3 text-sm ${
               pageTab === item.key
-                ? "bg-red-700 font-bold text-white"
+                ? "bg-primary font-bold text-white"
                 : "border border-gray-100 bg-white font-medium text-gray-700 hover:bg-gray-50"
             }`}
           >
@@ -850,7 +850,7 @@ export default function CskhPage({
           <button
             type="button"
             onClick={showCallList}
-            className="flex h-9 items-center justify-center rounded-md bg-red-700 px-3 text-sm font-medium text-white"
+            className="flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white"
           >
             Xem danh sách cần gọi
           </button>
@@ -1019,7 +1019,7 @@ export default function CskhPage({
                   onClick={() => setCallTab(item.key)}
                   className={`flex h-9 items-center justify-center rounded-md px-3 text-sm ${
                     callTab === item.key
-                      ? "bg-red-700 font-bold text-white"
+                      ? "bg-primary font-bold text-white"
                       : "border border-gray-100 bg-white font-medium text-gray-700 hover:bg-gray-50"
                   }`}
                 >
@@ -1066,7 +1066,7 @@ export default function CskhPage({
                             setNextCall(null);
                           }
                         }}
-                        className="flex h-9 items-center justify-center rounded-md bg-red-700 px-3 text-sm font-medium text-white disabled:opacity-50"
+                        className="flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white disabled:opacity-50"
                       >
                         {busyCall === `start-${nextCall.assignment.id}` ? "Đang bắt đầu..." : "Bắt đầu gọi"}
                       </button>
@@ -1120,7 +1120,7 @@ export default function CskhPage({
                                   `start-${item.id}`,
                                 )
                               }
-                              className="flex h-9 w-fit items-center justify-center rounded-md bg-red-700 px-3 text-sm font-medium text-white disabled:opacity-50"
+                              className="flex h-9 w-fit items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white disabled:opacity-50"
                             >
                               {busyCall === `start-${item.id}` ? "Đang bắt đầu..." : "Bắt đầu gọi"}
                             </button>
@@ -1179,7 +1179,7 @@ export default function CskhPage({
                                     await fetchNextCall();
                                   }
                                 }}
-                                className="flex h-9 items-center justify-center rounded-md bg-red-700 px-3 text-sm font-medium text-white disabled:opacity-50"
+                                className="flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white disabled:opacity-50"
                               >
                                 {busyCall === `log-${item.id}` ? "Đang ghi..." : "Ghi kết quả"}
                               </button>
@@ -1299,7 +1299,7 @@ export default function CskhPage({
               type="button"
               onClick={submitTicket}
               disabled={!formCustomer.trim() || !formOrderId.trim() || !formContent.trim() || busyTicket !== null}
-              className="flex h-9 items-center justify-center rounded-md bg-red-700 px-3 text-sm font-medium text-white disabled:opacity-50"
+              className="flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white disabled:opacity-50"
             >
               {busyTicket === "create" ? "Đang tạo..." : "Tạo yêu cầu"}
             </button>

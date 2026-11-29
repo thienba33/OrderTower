@@ -143,7 +143,7 @@ export default function FleetTwinClient({
             type="button"
             onClick={simulate}
             disabled={loading}
-            className="inline-flex h-10 items-center gap-2 rounded-md bg-red-700 px-4 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
             {loading ? "Đang tạo dữ liệu..." : "Tạo dữ liệu cảm biến mẫu"}

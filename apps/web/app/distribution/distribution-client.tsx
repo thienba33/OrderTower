@@ -761,7 +761,7 @@ export default function DistributionClient({
               onClick={() => setTab(item.key)}
               className={`flex h-9 items-center justify-center rounded-md px-3 text-sm ${
                 tab === item.key
-                  ? "bg-red-700 font-bold text-white"
+                  ? "bg-primary font-bold text-white"
                   : "border border-gray-100 bg-white font-medium text-gray-700 hover:bg-gray-50"
               }`}
             >
@@ -912,13 +912,10 @@ export default function DistributionClient({
                     type="button"
                     disabled={busyKey !== null}
                     onClick={openProposalModal}
-                    className="flex h-9 items-center justify-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:opacity-50"
+                    className="flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                   >
                     AI chia đơn
                   </button>
-                  <p className="text-xs text-gray-500">
-                    AI gợi ý chia toàn bộ đơn đang chờ theo hiệu suất, điều phối viên duyệt trong modal rồi mới áp dụng.
-                  </p>
                 </div>
               )}
               {isDispatcher && recentProposals.length > 0 && (
@@ -996,7 +993,7 @@ export default function DistributionClient({
                               type="button"
                               disabled={busyKey !== null}
                               onClick={() => void submitAssignCard(row)}
-                              className="flex h-9 w-full items-center justify-center rounded-md bg-red-700 text-[13px] font-medium text-white hover:bg-red-800 disabled:opacity-50"
+                              className="flex h-9 w-full items-center justify-center rounded-md bg-primary text-[13px] font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                             >
                               {busyKey === `assign-${row.order.id}`
                                 ? "Đang chia..."
@@ -1143,7 +1140,7 @@ export default function DistributionClient({
                   type="button"
                   disabled={busyKey !== null}
                   onClick={() => void submitDialogAssign()}
-                  className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:opacity-50"
+                  className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                 >
                   {busyKey === `dialog-assign-${dialogRow.order.id}`
                     ? "Đang gửi..."
@@ -1251,7 +1248,7 @@ export default function DistributionClient({
               type="button"
               disabled={proposalBusy !== null || workingStaff.length === 0}
               onClick={() => void submitPropose()}
-              className="flex h-9 items-center justify-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:opacity-50"
+              className="flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
             >
               {proposalBusy === "propose" ? "Đang đề xuất..." : "Đề xuất chia đơn"}
             </button>
@@ -1263,7 +1260,7 @@ export default function DistributionClient({
                     type="button"
                     disabled={proposalBusy !== null}
                     onClick={() => void submitDecide("approved")}
-                    className="flex h-9 items-center justify-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:opacity-50"
+                    className="flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                   >
                     {proposalBusy === "decide-approved" ? "Đang áp dụng..." : "Áp dụng"}
                   </button>
@@ -1282,7 +1279,7 @@ export default function DistributionClient({
                   type="button"
                   disabled={proposalBusy !== null}
                   onClick={() => void submitDecide("approved")}
-                  className="flex h-9 items-center justify-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:opacity-50"
+                  className="flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                 >
                   {proposalBusy === "decide-approved" ? "Đang áp dụng..." : "Áp dụng sau phê duyệt"}
                 </button>
@@ -1475,7 +1472,7 @@ export default function DistributionClient({
                   type="button"
                   disabled={proposalBusy !== null || rejectReason.trim() === ""}
                   onClick={() => void submitDecide("rejected")}
-                  className="flex h-9 w-fit items-center justify-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:opacity-50"
+                  className="flex h-9 w-fit items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                 >
                   {proposalBusy === "decide-rejected" ? "Đang từ chối..." : "Xác nhận từ chối"}
                 </button>
