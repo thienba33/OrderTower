@@ -68,17 +68,23 @@ const CHANNELS = [
   { id: 'K-1003', name: 'Điện thoại', weight: 25 },
 ];
 
+// Địa chỉ mẫu theo danh mục hành chính mới (Quyết định 19/2025/QĐ-TTg,
+// 34 tỉnh/thành, 3321 xã/phường, không còn cấp quận/huyện): phường cũ
+// trước sáp nhập đổi sang phường mới (Phạm Đình Hổ -> Hai Bà Trưng,
+// Trần Hưng Đạo -> Cửa Nam, Láng Hạ -> Láng, Hoàng Văn Thụ -> Hồng
+// Bàng); 2 nơi giữ nguyên vì phường vẫn còn trong danh mục mới (Xã
+// Đông Anh, Phường Bãi Cháy) nên giữ cả quận/huyện cũ trong dữ liệu để
+// khớp snapshot đã đóng băng. Tên đường giữ nguyên vì đường không đổi
+// theo sáp nhập.
 const ADDRESSES = [
   {
     province: 'Hà Nội',
-    district: 'Hai Bà Trưng',
-    ward: 'Phường Phạm Đình Hổ',
+    ward: 'Phường Hai Bà Trưng',
     streets: ['phố Hàng Bè', 'phố Huế', 'phố Bạch Mai'],
   },
   {
     province: 'Hà Nội',
-    district: 'Hoàn Kiếm',
-    ward: 'Phường Trần Hưng Đạo',
+    ward: 'Phường Cửa Nam',
     streets: ['phố Trần Hưng Đạo', 'phố Hàng Bài', 'phố Lý Thường Kiệt'],
   },
   {
@@ -89,14 +95,12 @@ const ADDRESSES = [
   },
   {
     province: 'Hà Nội',
-    district: 'Đống Đa',
-    ward: 'Phường Láng Hạ',
+    ward: 'Phường Láng',
     streets: ['phố Láng Hạ', 'phố Thái Hà'],
   },
   {
     province: 'Hải Phòng',
-    district: 'Hồng Bàng',
-    ward: 'Phường Hoàng Văn Thụ',
+    ward: 'Phường Hồng Bàng',
     streets: ['phố Hoàng Văn Thụ', 'phố Quang Trung'],
   },
   {
@@ -107,14 +111,32 @@ const ADDRESSES = [
   },
 ];
 
-// Địa chỉ tin cậy thấp (chỉ tỉnh đúng 40 + địa chỉ chi tiết 10 = 50),
-// chỉ dùng cho đơn còn ở Mới tạo hoặc Đã kiểm tra vì rào chắn địa chỉ
-// chặn đơn tin cậy dưới 70 đi tiếp tới Chờ kho.
+// Địa chỉ tin cậy thấp: chuỗi thô có phường giả "Phường Không Có" để
+// demo tab Lỗi phân tách. Chỉ dùng cho 1 đơn Mới tạo: đơn Đã kiểm tra
+// trở đi phải qua vòng phân tách nên không được ở mức rủi ro cao (tin
+// cậy dưới 70), rào chắn địa chỉ chặn đơn đó đi tiếp tới Chờ kho.
 const LOW_TRUST_ADDRESS = {
   province: 'Hà Nội',
   district: 'Quận Không Có',
   ward: 'Phường Không Có',
   street: 'Số 12 ngõ 34 phố Hàng Bè',
+};
+
+// Phường thật cho đơn Đã kiểm tra lọt vào nhóm tin cậy thấp (theo
+// snapshot đã đóng băng, sửa tay ở c4bcf55): hist-order-9 dùng Cửa Nam,
+// hist-order-112 dùng Hai Bà Trưng. Cùng mẫu FAKE_WARD_FIX trong
+// OrdersService: sửa dữ liệu cũ theo mã đơn, không đoán phường.
+const LOW_TRUST_CHECKED_FIX = {
+  'hist-order-9': {
+    province: 'Hà Nội',
+    ward: 'Phường Cửa Nam',
+    street: 'Số 12 ngõ 34 phố Hàng Bè',
+  },
+  'hist-order-112': {
+    province: 'Hà Nội',
+    ward: 'Phường Hai Bà Trưng',
+    street: 'Số 12 ngõ 34 phố Hàng Bè',
+  },
 };
 
 const CUSTOMERS = [
@@ -298,7 +320,11 @@ function generate() {
   }
   const shuffledStates = shuffle(random, states);
 
-  // 3 đơn tin cậy thấp, chỉ ở Mới tạo hoặc Đã kiểm tra.
+  // 3 đơn tin cậy thấp, chỉ ở Mới tạo hoặc Đã kiểm tra. Giữ nguyên cách
+  // chọn để không đổi dãy số ngẫu nhiên phía sau và khớp snapshot đã
+  // đóng băng. Nhưng đơn Đã kiểm tra không được ở mức rủi ro cao nên 2
+  // đơn Đã kiểm tra trong nhóm này dùng phường thật cố định (xem
+  // LOW_TRUST_CHECKED_FIX), chỉ đơn Mới tạo giữ chuỗi thô xấu.
   const lowTrustIndexes = new Set();
   const earlyIndexes = shuffledStates
     .map((state, index) => ({ state, index }))
@@ -335,8 +361,21 @@ function generate() {
       phoneNumber = 70;
     }
     const phone = `09012345${String(phoneNumber).padStart(2, '0')}`;
-    const address = lowTrustIndexes.has(index)
-      ? { ...LOW_TRUST_ADDRESS }
+    const idempotencyKey = `hist-order-${index + 1}`;
+    // Đơn tin cậy thấp ở Mới tạo giữ địa chỉ xấu (sau đó đổi thành chuỗi
+    // thô xấu ở dưới); đơn Đã kiểm tra trong nhóm này dùng phường thật
+    // cố định. Đơn tin cậy thấp bỏ qua bước chọn địa điểm nên không tốn
+    // lượt ngẫu nhiên, giữ nguyên dãy số phía sau.
+    const parts = lowTrustIndexes.has(index)
+      ? targetState === 'Mới tạo'
+        ? { ...LOW_TRUST_ADDRESS }
+        : {
+            ...(LOW_TRUST_CHECKED_FIX[idempotencyKey] ?? {
+              province: 'Hà Nội',
+              ward: 'Phường Hai Bà Trưng',
+              street: 'Số 12 ngõ 34 phố Hàng Bè',
+            }),
+          }
       : (() => {
           const place =
             ADDRESSES[Math.floor(random() * ADDRESSES.length)];
@@ -347,6 +386,16 @@ function generate() {
             street: `Số ${1 + Math.floor(random() * 120)} ${place.streets[Math.floor(random() * place.streets.length)]}`,
           };
         })();
+    // Đơn Mới tạo chỉ lưu chuỗi thô, chưa tách, chưa chấm điểm (luồng
+    // địa chỉ mới): nối các phần đã chọn thành chuỗi khách ghi.
+    const address =
+      targetState === 'Mới tạo'
+        ? {
+            raw: [parts.street, parts.ward, parts.district, parts.province]
+              .filter((part) => part !== undefined && part !== '')
+              .join(', '),
+          }
+        : parts;
     const lineCount = random() < 0.7 ? 1 : 2;
     const items = [];
     const usedSkus = new Set();
@@ -374,7 +423,7 @@ function generate() {
       dayStart(createdMs) + deadlineDays * 24 * 60 * 60 * 1000 + 10 * 60 * 60 * 1000,
     );
     const order = {
-      idempotencyKey: `hist-order-${index + 1}`,
+      idempotencyKey,
       customer,
       phone,
       items,
