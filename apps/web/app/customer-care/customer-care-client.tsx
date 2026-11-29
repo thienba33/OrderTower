@@ -794,7 +794,7 @@ export default function CskhPage({
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {kpis.map((kpi) => (
           <div key={kpi.label} className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-5">
             <p className="text-sm font-medium text-gray-600">{kpi.label}</p>
@@ -1207,7 +1207,7 @@ export default function CskhPage({
 
             {callTab === "staff" && (
               <>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
                     <p className="text-sm font-medium text-gray-600">Tổng quan đội</p>
                     <p className="text-xl font-bold text-slate-900">{teamStats.total} cuộc</p>
@@ -1223,10 +1223,6 @@ export default function CskhPage({
                   <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
                     <p className="text-sm font-medium text-gray-600">Tỷ lệ thành công</p>
                     <p className="text-xl font-bold text-slate-900">{teamStats.rate}%</p>
-                  </div>
-                  <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
-                    <p className="text-sm font-medium text-gray-600">Thời gian gọi TB</p>
-                    <p className="text-xl font-bold text-slate-900">{teamStats.avgSeconds} giây</p>
                   </div>
                 </div>
                 <div>

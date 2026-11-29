@@ -508,7 +508,8 @@ export default function RestrictedListPage({
       key: "quantity",
       header: "Số lượng",
       render: (flag) => firstItemQuantity(flag),
-      cellClassName: "text-xs text-gray-700",
+      align: "right",
+      cellClassName: "text-xs tabular-nums text-gray-700",
       headerClassName: "w-[79px]",
     },
     {

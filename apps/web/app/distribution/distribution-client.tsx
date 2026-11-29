@@ -710,14 +710,16 @@ export default function DistributionClient({
       key: "active",
       header: "Đơn đang làm",
       render: (name) => String(activeCounts.get(name) ?? 0),
-      cellClassName: "text-xs text-gray-700",
+      align: "right",
+      cellClassName: "text-xs tabular-nums text-gray-700",
       headerClassName: "w-[149px]",
     },
     {
       key: "done",
       header: "Đơn đã xong",
       render: (name) => String(completedCounts.get(name) ?? 0),
-      cellClassName: "text-xs text-gray-700",
+      align: "right",
+      cellClassName: "text-xs tabular-nums text-gray-700",
       headerClassName: "w-[149px]",
     },
     {
@@ -771,23 +773,22 @@ export default function DistributionClient({
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
-        <div className="flex items-center gap-3 px-4 py-3">
-          <p className="flex-1 text-sm">
-            <span className="font-bold text-red-800">
-              {distributionError !== null
-                ? "- ĐƠN CHỜ KHO / - ĐƠN ĐANG ĐÓNG GÓI / - NHÂN VIÊN ĐANG LÀM:"
-                : `${waitingCount} ĐƠN CHỜ KHO / ${packingCount} ĐƠN ĐANG ĐÓNG GÓI / ${workingStaffCount} NHÂN VIÊN ĐANG LÀM:`}
-            </span>
-            <span className="text-gray-500">
-              {" "}
-              Phân đơn đóng gói theo tài khoản nhân viên kho thật, điều phối
-              viên chia đơn ở tab Cần chú ý.
-            </span>
-          </p>
-        </div>
-        <div className="h-[3px] w-full bg-red-600" />
-      </div>
+      <section aria-label="Chỉ số phân phối" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[
+          { label: "Đơn chờ kho", value: distributionError !== null ? "-" : waitingCount },
+          { label: "Đơn đang đóng gói", value: distributionError !== null ? "-" : packingCount },
+          { label: "Nhân viên đang làm", value: distributionError !== null ? "-" : workingStaffCount },
+          {
+            label: "Đề xuất AI chờ duyệt",
+            value: recentProposals.filter((item) => item.status === "Chờ duyệt" || item.status === "Chờ duyệt vượt tải").length,
+          },
+        ].map((kpi) => (
+          <div key={kpi.label} className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-5">
+            <p className="text-sm font-medium text-gray-600">{kpi.label}</p>
+            <p className="text-xl font-bold text-slate-900">{kpi.value}</p>
+          </div>
+        ))}
+      </section>
 
       {distributionError !== null ? (
         <p className="rounded-lg border border-gray-200 bg-white px-4 py-6 text-sm text-gray-700">

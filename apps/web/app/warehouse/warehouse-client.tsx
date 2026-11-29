@@ -61,10 +61,10 @@ const warehouseColumns: TableColumn<WarehouseRow>[] = [
   { key: "sku", header: "SKU", render: (row) => <span className="font-medium text-gray-900">{row.sku}</span>, cellClassName: "w-[109px]" },
   { key: "name", header: "Sản phẩm", render: (row) => row.name, cellClassName: "w-[218px]" },
   { key: "unit", header: "Đơn vị", render: (row) => row.unit, cellClassName: "w-[89px]" },
-  { key: "unitPrice", header: "Đơn giá", render: (row) => (row.unitPrice === null ? "-" : formatMoney(row.unitPrice)), cellClassName: "w-[109px]" },
-  { key: "stock", header: "Tồn kho", render: (row) => String(row.stock), cellClassName: "w-[89px]" },
-  { key: "reserved", header: "Đã giữ", render: (row) => String(row.reserved), cellClassName: "w-[89px]" },
-  { key: "total", header: "Tổng", render: (row) => String(row.total), cellClassName: "w-[89px]" },
+  { key: "unitPrice", header: "Đơn giá", render: (row) => (row.unitPrice === null ? "-" : formatMoney(row.unitPrice)), align: "right", cellClassName: "w-[109px] tabular-nums" },
+  { key: "stock", header: "Tồn kho", render: (row) => String(row.stock), align: "right", cellClassName: "w-[89px] tabular-nums" },
+  { key: "reserved", header: "Đã giữ", render: (row) => String(row.reserved), align: "right", cellClassName: "w-[89px] tabular-nums" },
+  { key: "total", header: "Tổng", render: (row) => String(row.total), align: "right", cellClassName: "w-[89px] tabular-nums" },
   {
     key: "status",
     header: "Trạng thái",
@@ -339,7 +339,6 @@ export default function WarehouseClient({
     { label: "Sắp hết", value: counts.low },
     { label: "Hết hàng", value: counts.out },
     { label: "Tổng tồn khả dụng", value: counts.stock },
-    { label: "Tổng đã giữ", value: counts.reserved },
   ];
 
   return (
@@ -348,7 +347,7 @@ export default function WarehouseClient({
         <h1 className="flex-1 text-xl font-bold text-slate-900">Kho và tồn kho - Kho duy nhất</h1>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {kpis.map((kpi) => (
           <div key={kpi.label} className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-5">
             <p className="text-sm font-medium text-gray-600">{kpi.label}</p>

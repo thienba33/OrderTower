@@ -1220,11 +1220,12 @@ export default function AddressSplitClient({
         order.addressTrust === null ? (
           <span className="text-xs text-gray-400">-</span>
         ) : (
-          <span className="flex items-center gap-1">
+          <span className="flex items-center justify-end gap-1">
             <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${trustDotClass(order.addressTrust)}`} />
-            <span className={`text-xs font-bold ${trustTextClass(order.addressTrust)}`}>{trustLabel(order)}</span>
+            <span className={`text-xs font-bold tabular-nums ${trustTextClass(order.addressTrust)}`}>{trustLabel(order)}</span>
           </span>
         ),
+      align: "right",
       headerClassName: "w-[119px]",
     },
     {
@@ -1574,11 +1575,12 @@ export default function AddressSplitClient({
         order.addressTrust === null ? (
           <span className="text-xs text-gray-400">-</span>
         ) : (
-          <span className="flex items-center gap-1">
+          <span className="flex items-center justify-end gap-1">
             <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${trustDotClass(order.addressTrust)}`} />
-            <span className={`text-xs font-bold ${trustTextClass(order.addressTrust)}`}>{trustLabel(order)}</span>
+            <span className={`text-xs font-bold tabular-nums ${trustTextClass(order.addressTrust)}`}>{trustLabel(order)}</span>
           </span>
         ),
+      align: "right",
       headerClassName: "w-[119px]",
     },
     {
