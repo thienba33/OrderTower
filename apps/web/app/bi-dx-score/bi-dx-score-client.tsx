@@ -661,7 +661,7 @@ export default function BiDxScorePage({
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold text-gray-900">BI và DX-Score</h1>
+      <h1 className="text-xl font-bold text-slate-900">BI và DX-Score</h1>
       {referenceDate !== null && (
         <p className="-mt-2 text-sm text-gray-500">
           Ngày tham chiếu: {formatDate(referenceDate)}
@@ -695,7 +695,7 @@ export default function BiDxScorePage({
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
             <div className="rounded-lg border bg-white p-5">
               <p className="text-sm font-medium text-gray-500">SKU đủ lịch sử</p>
-              <p className="mt-3 text-2xl font-semibold text-gray-900">
+              <p className="mt-3 text-xl font-bold text-slate-900">
                 {forecastError !== null
                   ? "–"
                   : `${skuWithHistory} / ${aggregateRows.length}`}
@@ -703,25 +703,25 @@ export default function BiDxScorePage({
             </div>
             <div className="rounded-lg border bg-white p-5">
               <p className="text-sm font-medium text-gray-500">Bất thường đang mở</p>
-              <p className="mt-3 text-2xl font-semibold text-gray-900">
+              <p className="mt-3 text-xl font-bold text-slate-900">
                 {biError !== null ? "–" : anomalies.length}
               </p>
             </div>
             <div className="rounded-lg border bg-white p-5">
               <p className="text-sm font-medium text-gray-500">Đề xuất chờ duyệt</p>
-              <p className="mt-3 text-2xl font-semibold text-gray-900">
+              <p className="mt-3 text-xl font-bold text-slate-900">
                 {biError !== null ? "–" : pendingRecommendations}
               </p>
             </div>
             <div className="rounded-lg border bg-white p-5">
               <p className="text-sm font-medium text-gray-500">Phản hồi đã ghi</p>
-              <p className="mt-3 text-2xl font-semibold text-gray-900">
+              <p className="mt-3 text-xl font-bold text-slate-900">
                 {biError !== null ? "–" : feedback.length}
               </p>
             </div>
             <div className="rounded-lg border bg-white p-5">
               <p className="text-sm font-medium text-gray-500">DX-Score</p>
-              <p className="mt-3 text-2xl font-semibold text-gray-900">
+              <p className="mt-3 text-xl font-bold text-slate-900">
                 {dxScore === null ? "–" : `${dxScore.total} / 100`}
               </p>
             </div>

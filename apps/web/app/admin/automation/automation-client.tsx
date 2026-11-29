@@ -414,7 +414,7 @@ export default function AutomationClient({
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-gray-900">
+          <h1 className="text-xl font-bold text-slate-900">
             Tự động hóa hệ thống
           </h1>
           <p className="mt-1 text-sm text-gray-600">
@@ -463,7 +463,7 @@ export default function AutomationClient({
         </div>
         <div className="rounded-lg border border-gray-200 bg-white p-4">
           <p className="text-xs font-medium text-gray-500">Tổng run log</p>
-          <p className="mt-1 text-2xl font-semibold text-gray-900">
+          <p className="mt-1 text-xl font-bold text-slate-900">
             {runsData.total}
           </p>
         </div>
@@ -471,7 +471,7 @@ export default function AutomationClient({
           <p className="text-xs font-medium text-gray-500">
             Tổng notification
           </p>
-          <p className="mt-1 text-2xl font-semibold text-gray-900">
+          <p className="mt-1 text-xl font-bold text-slate-900">
             {notificationsData.total}
           </p>
         </div>

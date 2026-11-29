@@ -450,7 +450,7 @@ export default function OrderDetailClient({
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-2">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h1 className="text-xl font-semibold text-gray-900">Chi tiết đơn hàng {order.id}</h1>
+          <h1 className="text-xl font-bold text-slate-900">Chi tiết đơn hàng {order.id}</h1>
           <p className="text-xs text-gray-500">
             Kênh {channelName} - Đặt lúc {formatDateTime(order.createdAt)} - Người tạo: {creator}
           </p>

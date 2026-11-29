@@ -86,7 +86,7 @@ export default function OverviewClient({ view }: { view: OverviewView }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold text-gray-900">Tổng quan điều hành</h1>
+      <h1 className="text-xl font-bold text-slate-900">Tổng quan điều hành</h1>
 
       {view.loadWarnings.length > 0 && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
@@ -99,7 +99,7 @@ export default function OverviewClient({ view }: { view: OverviewView }) {
           {view.kpis.map((kpi) => (
             <div key={kpi.label} className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-5">
               <p className="text-sm font-medium text-gray-600">{kpi.label}</p>
-              <p className="text-2xl font-semibold text-gray-900">{kpi.value}</p>
+              <p className="text-xl font-bold text-slate-900">{kpi.value}</p>
             </div>
           ))}
         </section>
@@ -171,7 +171,7 @@ export default function OverviewClient({ view }: { view: OverviewView }) {
               ["H - Con người", view.dxSummary.h],
             ] as const).map(([label, score]) => (
               <div key={label} className="flex min-w-0 flex-1 flex-col items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 px-1 py-3 text-center">
-                <p className="text-xl font-semibold text-gray-900">{score}</p>
+                <p className="text-xl font-bold text-slate-900">{score}</p>
                 <p className="text-[11px] text-gray-700">{label}</p>
               </div>
             ))}

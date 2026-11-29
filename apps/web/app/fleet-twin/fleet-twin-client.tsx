@@ -130,7 +130,7 @@ export default function FleetTwinClient({
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-gray-900">
+          <h1 className="text-xl font-bold text-slate-900">
             Giám sát đội xe
           </h1>
           <p className="mt-1 max-w-3xl text-sm text-gray-600">
@@ -164,7 +164,7 @@ export default function FleetTwinClient({
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-lg border border-gray-200 bg-white p-4">
           <p className="text-xs font-medium text-gray-500">Tổng số xe</p>
-          <p className="mt-1 text-2xl font-semibold text-gray-900">
+          <p className="mt-1 text-xl font-bold text-slate-900">
             {twins.length}
           </p>
         </div>

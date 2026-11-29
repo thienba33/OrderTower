@@ -547,7 +547,7 @@ export default function RestrictedListPage({
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold text-gray-900">Danh sách hạn chế</h1>
+      <h1 className="text-xl font-bold text-slate-900">Danh sách hạn chế</h1>
 
       {isCskh && (
         <div className="flex flex-col gap-2 rounded-lg border border-gray-200 bg-white p-4">
@@ -592,7 +592,7 @@ export default function RestrictedListPage({
         {KPIS.map((kpi) => (
           <div key={kpi.label} className="rounded-lg border border-gray-200 bg-white p-5">
             <p className="text-sm font-medium text-gray-500">{kpi.label}</p>
-            <p className="mt-3 text-2xl font-semibold text-gray-900">
+            <p className="mt-3 text-xl font-bold text-slate-900">
               {flagsError !== null ? "–" : kpi.value(counts, flags.length)}
             </p>
           </div>

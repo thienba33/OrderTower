@@ -752,7 +752,7 @@ export default function DistributionClient({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-2">
-        <h1 className="flex-1 text-lg font-bold text-gray-900">Phân phối đơn hàng</h1>
+        <h1 className="flex-1 text-xl font-bold text-slate-900">Phân phối đơn hàng</h1>
         <div className="flex gap-2">
           {TABS.map((item) => (
             <button

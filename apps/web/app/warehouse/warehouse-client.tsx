@@ -345,14 +345,14 @@ export default function WarehouseClient({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-2">
-        <h1 className="flex-1 text-xl font-semibold text-gray-900">Kho và tồn kho - Kho duy nhất</h1>
+        <h1 className="flex-1 text-xl font-bold text-slate-900">Kho và tồn kho - Kho duy nhất</h1>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {kpis.map((kpi) => (
           <div key={kpi.label} className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-5">
             <p className="text-sm font-medium text-gray-600">{kpi.label}</p>
-            <p className="text-2xl font-semibold text-gray-900">{kpi.value}</p>
+            <p className="text-xl font-bold text-slate-900">{kpi.value}</p>
           </div>
         ))}
       </div>

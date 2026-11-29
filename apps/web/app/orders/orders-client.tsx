@@ -388,7 +388,7 @@ export default function OrdersClient({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-2">
-        <h1 className="flex-1 text-xl font-semibold text-gray-900">Đơn hàng</h1>
+        <h1 className="flex-1 text-xl font-bold text-slate-900">Đơn hàng</h1>
         {canOpenCreate ? (
           <button
             type="button"
@@ -404,7 +404,7 @@ export default function OrdersClient({
         {kpis.map((kpi) => (
           <div key={kpi.label} className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-5">
             <p className="text-sm font-medium text-gray-600">{kpi.label}</p>
-            <p className="text-2xl font-semibold text-gray-900">{kpi.value}</p>
+            <p className="text-xl font-bold text-slate-900">{kpi.value}</p>
           </div>
         ))}
       </section>

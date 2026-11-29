@@ -174,7 +174,7 @@ export default function TrackingClient() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold text-gray-900">Theo dõi đơn hàng</h1>
+      <h1 className="text-xl font-bold text-slate-900">Theo dõi đơn hàng</h1>
 
       <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-white p-4">
         <input

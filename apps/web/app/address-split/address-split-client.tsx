@@ -1628,7 +1628,7 @@ export default function AddressSplitClient({
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-lg font-bold text-gray-900">Phân tách địa chỉ</h1>
+      <h1 className="text-xl font-bold text-slate-900">Phân tách địa chỉ</h1>
 
       <div className="flex gap-1 rounded-lg bg-gray-100 p-1">
         {MODE_TABS.map((item) => (

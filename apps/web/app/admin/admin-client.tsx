@@ -94,16 +94,16 @@ export default function AdminClient({ view }: { view: AdminView }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold text-gray-900">Quản trị hệ thống</h1>
+      <h1 className="text-xl font-bold text-slate-900">Quản trị hệ thống</h1>
 
       <div className="grid grid-cols-2 gap-3">
         <div className="rounded-lg border bg-white p-5">
           <p className="text-sm font-medium text-gray-500">Phiên bản Workflow</p>
-          <p className="mt-3 text-2xl font-semibold text-gray-900">{view.definitions.length}</p>
+          <p className="mt-3 text-xl font-bold text-slate-900">{view.definitions.length}</p>
         </div>
         <div className="rounded-lg border bg-white p-5">
           <p className="text-sm font-medium text-gray-500">Audit hôm nay</p>
-          <p className="mt-3 text-2xl font-semibold text-gray-900">{view.auditToday}</p>
+          <p className="mt-3 text-xl font-bold text-slate-900">{view.auditToday}</p>
         </div>
       </div>
 

@@ -782,7 +782,7 @@ export default function CskhPage({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-2">
-        <h1 className="flex-1 text-xl font-semibold text-gray-900">Chăm sóc khách hàng</h1>
+        <h1 className="flex-1 text-xl font-bold text-slate-900">Chăm sóc khách hàng</h1>
         {canWriteTicket && (
           <button
             type="button"
@@ -798,7 +798,7 @@ export default function CskhPage({
         {kpis.map((kpi) => (
           <div key={kpi.label} className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-5">
             <p className="text-sm font-medium text-gray-600">{kpi.label}</p>
-            <p className="text-2xl font-semibold text-gray-900">{kpi.value}</p>
+            <p className="text-xl font-bold text-slate-900">{kpi.value}</p>
           </div>
         ))}
       </div>
@@ -1210,23 +1210,23 @@ export default function CskhPage({
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
                   <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
                     <p className="text-sm font-medium text-gray-600">Tổng quan đội</p>
-                    <p className="text-2xl font-semibold text-gray-900">{teamStats.total} cuộc</p>
+                    <p className="text-xl font-bold text-slate-900">{teamStats.total} cuộc</p>
                   </div>
                   <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
                     <p className="text-sm font-medium text-gray-600">Thành công</p>
-                    <p className="text-2xl font-semibold text-gray-900">{teamStats.success}</p>
+                    <p className="text-xl font-bold text-slate-900">{teamStats.success}</p>
                   </div>
                   <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
                     <p className="text-sm font-medium text-gray-600">Thất bại</p>
-                    <p className="text-2xl font-semibold text-gray-900">{teamStats.failed}</p>
+                    <p className="text-xl font-bold text-slate-900">{teamStats.failed}</p>
                   </div>
                   <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
                     <p className="text-sm font-medium text-gray-600">Tỷ lệ thành công</p>
-                    <p className="text-2xl font-semibold text-gray-900">{teamStats.rate}%</p>
+                    <p className="text-xl font-bold text-slate-900">{teamStats.rate}%</p>
                   </div>
                   <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
                     <p className="text-sm font-medium text-gray-600">Thời gian gọi TB</p>
-                    <p className="text-2xl font-semibold text-gray-900">{teamStats.avgSeconds} giây</p>
+                    <p className="text-xl font-bold text-slate-900">{teamStats.avgSeconds} giây</p>
                   </div>
                 </div>
                 <div>
