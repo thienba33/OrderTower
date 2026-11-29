@@ -508,7 +508,8 @@ export default function RestrictedListPage({
       key: "quantity",
       header: "Số lượng",
       render: (flag) => firstItemQuantity(flag),
-      cellClassName: "text-xs text-gray-700",
+      align: "right",
+      cellClassName: "text-xs tabular-nums text-gray-700",
       headerClassName: "w-[79px]",
     },
     {
@@ -547,7 +548,7 @@ export default function RestrictedListPage({
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold text-gray-900">Danh sách hạn chế</h1>
+      <h1 className="text-xl font-bold text-slate-900">Danh sách hạn chế</h1>
 
       {isCskh && (
         <div className="flex flex-col gap-2 rounded-lg border border-gray-200 bg-white p-4">
@@ -573,7 +574,7 @@ export default function RestrictedListPage({
               type="button"
               disabled={createOrderId.trim() === "" || createBusy}
               onClick={submitCreate}
-              className="flex h-10 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:opacity-50"
+              className="flex h-10 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
             >
               {createBusy ? "Đang báo..." : "Báo hoàn nhiều lần"}
             </button>
@@ -592,7 +593,7 @@ export default function RestrictedListPage({
         {KPIS.map((kpi) => (
           <div key={kpi.label} className="rounded-lg border border-gray-200 bg-white p-5">
             <p className="text-sm font-medium text-gray-500">{kpi.label}</p>
-            <p className="mt-3 text-2xl font-semibold text-gray-900">
+            <p className="mt-3 text-xl font-bold text-slate-900">
               {flagsError !== null ? "–" : kpi.value(counts, flags.length)}
             </p>
           </div>
@@ -603,7 +604,7 @@ export default function RestrictedListPage({
         <button
           type="button"
           onClick={reviewRepeatReturns}
-          className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800"
+          className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800"
         >
           Rà soát hoàn nhiều lần
         </button>
@@ -680,7 +681,7 @@ export default function RestrictedListPage({
                 type="button"
                 disabled={busyFlag !== null}
                 onClick={bulkRelease}
-                className="flex h-8 items-center rounded-md bg-red-700 px-2.5 text-[13px] font-medium text-white hover:bg-red-800 disabled:opacity-50"
+                className="flex h-8 items-center rounded-md bg-primary px-2.5 text-[13px] font-medium text-white hover:bg-slate-800 disabled:opacity-50"
               >
                 {busyFlag === "bulk-release" ? "Đang cho đi..." : "Cho đi đơn"}
               </button>
@@ -713,7 +714,7 @@ export default function RestrictedListPage({
                 type="button"
                 disabled={bulkCancelReason.trim() === "" || busyFlag !== null}
                 onClick={bulkCancel}
-                className="flex h-8 items-center rounded-md bg-red-700 px-2.5 text-[13px] font-medium text-white hover:bg-red-800 disabled:opacity-50"
+                className="flex h-8 items-center rounded-md bg-primary px-2.5 text-[13px] font-medium text-white hover:bg-slate-800 disabled:opacity-50"
               >
                 {busyFlag === "bulk-cancel" ? "Đang hủy..." : `Xác nhận hủy ${selected.size} đơn`}
               </button>
@@ -802,7 +803,7 @@ export default function RestrictedListPage({
                   type="button"
                   disabled={busyFlag !== null}
                   onClick={() => setDialogAction("propose-restrict")}
-                  className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:opacity-50"
+                  className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                 >
                   Đề xuất hạn chế
                 </button>
@@ -812,7 +813,7 @@ export default function RestrictedListPage({
                   type="button"
                   disabled={busyFlag !== null}
                   onClick={() => void submitDialogActionFor("approve-restrict")}
-                  className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:opacity-50"
+                  className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                 >
                   {busyFlag === "dialog-approve-restrict" ? "Đang duyệt..." : "Duyệt hạn chế"}
                 </button>
@@ -822,7 +823,7 @@ export default function RestrictedListPage({
                   type="button"
                   disabled={busyFlag !== null}
                   onClick={() => void submitDialogActionFor("release")}
-                  className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:opacity-50"
+                  className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                 >
                   {busyFlag === "dialog-release" ? "Đang cho đi..." : "Cho đi đơn"}
                 </button>
@@ -849,7 +850,7 @@ export default function RestrictedListPage({
                   busyFlag !== null
                 }
                 onClick={submitDialogAction}
-                className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:opacity-50"
+                className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
               >
                 {busyFlag === `dialog-${dialogAction}`
                   ? "Đang gửi..."

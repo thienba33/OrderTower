@@ -174,7 +174,7 @@ export default function TrackingClient() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold text-gray-900">Theo dõi đơn hàng</h1>
+      <h1 className="text-xl font-bold text-slate-900">Theo dõi đơn hàng</h1>
 
       <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-white p-4">
         <input
@@ -203,7 +203,7 @@ export default function TrackingClient() {
           type="button"
           onClick={() => void lookup()}
           disabled={!canSearch || loading}
-          className="flex h-9 shrink-0 items-center justify-center rounded-md bg-red-700 px-3 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex h-9 shrink-0 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-40"
         >
           {loading ? "Đang tra..." : "Tra cứu"}
         </button>

@@ -67,7 +67,7 @@ function ProgressCard({ cards }: { cards: DriverOrderCard[] }) {
 
 function OrderCard({ card, primary }: { card: DriverOrderCard; primary: boolean }) {
   const buttonClass = `flex h-9 w-full items-center justify-center rounded-md text-sm font-medium ${
-    primary ? "bg-red-700 text-white hover:bg-red-800" : "border border-gray-300 bg-white text-gray-700 hover:bg-gray-100"
+    primary ? "bg-primary text-white hover:bg-slate-800" : "border border-gray-300 bg-white text-gray-700 hover:bg-gray-100"
   }`;
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-gray-200 bg-white p-3">
@@ -94,7 +94,7 @@ function Notice({ title, children }: { title: string; children: React.ReactNode 
     <div className="flex flex-1 flex-col gap-3 p-4">
       <h1 className="text-base font-semibold text-gray-900">{title}</h1>
       <p className="text-sm text-gray-500">{children}</p>
-      <Link href="/api/auth/login" className="flex h-9 items-center justify-center rounded-md bg-red-700 text-sm font-medium text-white hover:bg-red-800">
+      <Link href="/api/auth/login" className="flex h-9 items-center justify-center rounded-md bg-primary text-sm font-medium text-white hover:bg-slate-800">
         Đăng nhập
       </Link>
     </div>

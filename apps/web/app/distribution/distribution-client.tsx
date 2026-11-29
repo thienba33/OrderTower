@@ -710,14 +710,16 @@ export default function DistributionClient({
       key: "active",
       header: "Đơn đang làm",
       render: (name) => String(activeCounts.get(name) ?? 0),
-      cellClassName: "text-xs text-gray-700",
+      align: "right",
+      cellClassName: "text-xs tabular-nums text-gray-700",
       headerClassName: "w-[149px]",
     },
     {
       key: "done",
       header: "Đơn đã xong",
       render: (name) => String(completedCounts.get(name) ?? 0),
-      cellClassName: "text-xs text-gray-700",
+      align: "right",
+      cellClassName: "text-xs tabular-nums text-gray-700",
       headerClassName: "w-[149px]",
     },
     {
@@ -752,7 +754,7 @@ export default function DistributionClient({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-2">
-        <h1 className="flex-1 text-lg font-bold text-gray-900">Phân phối đơn hàng</h1>
+        <h1 className="flex-1 text-xl font-bold text-slate-900">Phân phối đơn hàng</h1>
         <div className="flex gap-2">
           {TABS.map((item) => (
             <button
@@ -761,7 +763,7 @@ export default function DistributionClient({
               onClick={() => setTab(item.key)}
               className={`flex h-9 items-center justify-center rounded-md px-3 text-sm ${
                 tab === item.key
-                  ? "bg-red-700 font-bold text-white"
+                  ? "bg-primary font-bold text-white"
                   : "border border-gray-100 bg-white font-medium text-gray-700 hover:bg-gray-50"
               }`}
             >
@@ -771,23 +773,22 @@ export default function DistributionClient({
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
-        <div className="flex items-center gap-3 px-4 py-3">
-          <p className="flex-1 text-sm">
-            <span className="font-bold text-red-800">
-              {distributionError !== null
-                ? "- ĐƠN CHỜ KHO / - ĐƠN ĐANG ĐÓNG GÓI / - NHÂN VIÊN ĐANG LÀM:"
-                : `${waitingCount} ĐƠN CHỜ KHO / ${packingCount} ĐƠN ĐANG ĐÓNG GÓI / ${workingStaffCount} NHÂN VIÊN ĐANG LÀM:`}
-            </span>
-            <span className="text-gray-500">
-              {" "}
-              Phân đơn đóng gói theo tài khoản nhân viên kho thật, điều phối
-              viên chia đơn ở tab Cần chú ý.
-            </span>
-          </p>
-        </div>
-        <div className="h-[3px] w-full bg-red-600" />
-      </div>
+      <section aria-label="Chỉ số phân phối" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[
+          { label: "Đơn chờ kho", value: distributionError !== null ? "-" : waitingCount },
+          { label: "Đơn đang đóng gói", value: distributionError !== null ? "-" : packingCount },
+          { label: "Nhân viên đang làm", value: distributionError !== null ? "-" : workingStaffCount },
+          {
+            label: "Đề xuất AI chờ duyệt",
+            value: recentProposals.filter((item) => item.status === "Chờ duyệt" || item.status === "Chờ duyệt vượt tải").length,
+          },
+        ].map((kpi) => (
+          <div key={kpi.label} className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-5">
+            <p className="text-sm font-medium text-gray-600">{kpi.label}</p>
+            <p className="text-xl font-bold text-slate-900">{kpi.value}</p>
+          </div>
+        ))}
+      </section>
 
       {distributionError !== null ? (
         <p className="rounded-lg border border-gray-200 bg-white px-4 py-6 text-sm text-gray-700">
@@ -912,13 +913,10 @@ export default function DistributionClient({
                     type="button"
                     disabled={busyKey !== null}
                     onClick={openProposalModal}
-                    className="flex h-9 items-center justify-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:opacity-50"
+                    className="flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                   >
                     AI chia đơn
                   </button>
-                  <p className="text-xs text-gray-500">
-                    AI gợi ý chia toàn bộ đơn đang chờ theo hiệu suất, điều phối viên duyệt trong modal rồi mới áp dụng.
-                  </p>
                 </div>
               )}
               {isDispatcher && recentProposals.length > 0 && (
@@ -996,7 +994,7 @@ export default function DistributionClient({
                               type="button"
                               disabled={busyKey !== null}
                               onClick={() => void submitAssignCard(row)}
-                              className="flex h-9 w-full items-center justify-center rounded-md bg-red-700 text-[13px] font-medium text-white hover:bg-red-800 disabled:opacity-50"
+                              className="flex h-9 w-full items-center justify-center rounded-md bg-primary text-[13px] font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                             >
                               {busyKey === `assign-${row.order.id}`
                                 ? "Đang chia..."
@@ -1143,7 +1141,7 @@ export default function DistributionClient({
                   type="button"
                   disabled={busyKey !== null}
                   onClick={() => void submitDialogAssign()}
-                  className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:opacity-50"
+                  className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                 >
                   {busyKey === `dialog-assign-${dialogRow.order.id}`
                     ? "Đang gửi..."
@@ -1251,7 +1249,7 @@ export default function DistributionClient({
               type="button"
               disabled={proposalBusy !== null || workingStaff.length === 0}
               onClick={() => void submitPropose()}
-              className="flex h-9 items-center justify-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:opacity-50"
+              className="flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
             >
               {proposalBusy === "propose" ? "Đang đề xuất..." : "Đề xuất chia đơn"}
             </button>
@@ -1263,7 +1261,7 @@ export default function DistributionClient({
                     type="button"
                     disabled={proposalBusy !== null}
                     onClick={() => void submitDecide("approved")}
-                    className="flex h-9 items-center justify-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:opacity-50"
+                    className="flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                   >
                     {proposalBusy === "decide-approved" ? "Đang áp dụng..." : "Áp dụng"}
                   </button>
@@ -1282,7 +1280,7 @@ export default function DistributionClient({
                   type="button"
                   disabled={proposalBusy !== null}
                   onClick={() => void submitDecide("approved")}
-                  className="flex h-9 items-center justify-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:opacity-50"
+                  className="flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                 >
                   {proposalBusy === "decide-approved" ? "Đang áp dụng..." : "Áp dụng sau phê duyệt"}
                 </button>
@@ -1475,7 +1473,7 @@ export default function DistributionClient({
                   type="button"
                   disabled={proposalBusy !== null || rejectReason.trim() === ""}
                   onClick={() => void submitDecide("rejected")}
-                  className="flex h-9 w-fit items-center justify-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:opacity-50"
+                  className="flex h-9 w-fit items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                 >
                   {proposalBusy === "decide-rejected" ? "Đang từ chối..." : "Xác nhận từ chối"}
                 </button>

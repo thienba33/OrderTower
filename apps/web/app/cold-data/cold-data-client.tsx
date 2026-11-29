@@ -229,7 +229,7 @@ export default function ColdDataClient({
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-gray-900">
+          <h1 className="text-xl font-bold text-slate-900">
             Kho dữ liệu lạnh
           </h1>
           <p className="mt-1 max-w-3xl text-sm text-gray-600">
@@ -254,7 +254,7 @@ export default function ColdDataClient({
               type="button"
               onClick={runArchive}
               disabled={loading}
-              className="inline-flex h-10 items-center gap-2 rounded-md bg-red-700 px-4 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
               {loading ? "Đang archive..." : "Chạy archive"}
@@ -281,7 +281,7 @@ export default function ColdDataClient({
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-lg border border-gray-200 bg-white p-4">
           <p className="text-xs font-medium text-gray-500">Đơn trong OLTP</p>
-          <p className="mt-1 text-2xl font-semibold text-gray-900">
+          <p className="mt-1 text-xl font-bold text-slate-900">
             {summary.ordersInOltp}
           </p>
         </div>
@@ -293,13 +293,13 @@ export default function ColdDataClient({
         </div>
         <div className="rounded-lg border border-gray-200 bg-white p-4">
           <p className="text-xs font-medium text-gray-500">Số run</p>
-          <p className="mt-1 text-2xl font-semibold text-gray-900">
+          <p className="mt-1 text-xl font-bold text-slate-900">
             {summary.runCount}
           </p>
         </div>
         <div className="rounded-lg border border-gray-200 bg-white p-4">
           <p className="text-xs font-medium text-gray-500">Dung lượng cold</p>
-          <p className="mt-1 text-2xl font-semibold text-gray-900">
+          <p className="mt-1 text-xl font-bold text-slate-900">
             {formatBytes(summary.coldBytes)}
           </p>
         </div>
@@ -308,19 +308,19 @@ export default function ColdDataClient({
       <div className="grid gap-3 md:grid-cols-3">
         <div className="rounded-lg border border-gray-200 bg-white p-4">
           <p className="text-xs font-medium text-gray-500">Cold rows đọc được</p>
-          <p className="mt-1 text-2xl font-semibold text-gray-900">
+          <p className="mt-1 text-xl font-bold text-slate-900">
             {analytics.rows}
           </p>
         </div>
         <div className="rounded-lg border border-gray-200 bg-white p-4">
           <p className="text-xs font-medium text-gray-500">Doanh thu cold</p>
-          <p className="mt-1 text-2xl font-semibold text-gray-900">
+          <p className="mt-1 text-xl font-bold text-slate-900">
             {formatVnd(analytics.totalRevenue)}
           </p>
         </div>
         <div className="rounded-lg border border-gray-200 bg-white p-4">
           <p className="text-xs font-medium text-gray-500">Parquet runs đã đọc</p>
-          <p className="mt-1 text-2xl font-semibold text-gray-900">
+          <p className="mt-1 text-xl font-bold text-slate-900">
             {analytics.runs}
           </p>
         </div>

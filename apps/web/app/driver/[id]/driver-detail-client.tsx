@@ -89,7 +89,7 @@ function PhoneNotice({ title, message, login }: { title: string; message: string
       <p className="text-sm text-gray-500">{message}</p>
       <Link
         href={login ? "/api/auth/login" : "/driver"}
-        className="flex h-9 items-center justify-center rounded-md bg-red-700 text-sm font-medium text-white hover:bg-red-800"
+        className="flex h-9 items-center justify-center rounded-md bg-primary text-sm font-medium text-white hover:bg-slate-800"
       >
         {login ? "Đăng nhập" : "Quay lại danh sách đơn"}
       </Link>
@@ -418,7 +418,7 @@ function DriverDetailOk({ view }: { view: Extract<DriverDetailView, { kind: "ok"
             <button
               type="button"
               onClick={() => openDialog(nextStatus)}
-              className="flex h-11 w-full items-center justify-center rounded-md bg-red-700 text-[15px] font-medium text-white hover:bg-red-800"
+              className="flex h-11 w-full items-center justify-center rounded-md bg-primary text-[15px] font-medium text-white hover:bg-slate-800"
             >
               {nextStatus === "Đã giao" ? "Xác nhận đã giao" : "Giao không thành công"}
             </button>
@@ -461,7 +461,7 @@ function DriverDetailOk({ view }: { view: Extract<DriverDetailView, { kind: "ok"
               type="button"
               disabled={!canConfirm}
               onClick={confirmUpdate}
-              className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {submitting
                 ? "Đang cập nhật..."
@@ -512,7 +512,7 @@ function DriverDetailOk({ view }: { view: Extract<DriverDetailView, { kind: "ok"
                   setProofPhotoFile(event.target.files?.[0] ?? null)
                 }
                 aria-label="Ảnh bằng chứng giao hàng"
-                className="text-sm text-gray-700 file:mr-3 file:rounded-md file:border-0 file:bg-red-700 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-white hover:file:bg-red-800"
+                className="text-sm text-gray-700 file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-white hover:file:bg-slate-800"
               />
               <p className="text-xs text-gray-500">
                 Ảnh được upload lên kho đối tượng và kiểm dịch trước khi giao.

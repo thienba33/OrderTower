@@ -354,19 +354,20 @@ export default function BiDxScorePage({
     { key: "sku", header: "SKU", render: (row) => <span className="font-medium text-gray-900">{row.sku}</span>, cellClassName: "w-[129px]" },
     { key: "name", header: "Sản phẩm", render: (row) => row.name ?? row.sku, cellClassName: "w-[218px]" },
     { key: "channel", header: "Kênh", render: (row) => row.channelId === null ? "Tất cả" : (channelNameById[row.channelId] ?? row.channelId), cellClassName: "w-[119px]" },
-    { key: "lastWeek", header: "Tuần trước", render: (row) => String(row.salesLast7d), cellClassName: "w-[129px]" },
-    { key: "forecast", header: "Dự báo", render: (row) => String(row.forecast7d), cellClassName: "w-[129px]" },
+    { key: "lastWeek", header: "Tuần trước", render: (row) => String(row.salesLast7d), align: "right", cellClassName: "w-[129px] tabular-nums" },
+    { key: "forecast", header: "Dự báo", render: (row) => String(row.forecast7d), align: "right", cellClassName: "w-[129px] tabular-nums" },
     {
       key: "change",
       header: "Thay đổi",
       render: (row) => {
         const percent = changePercent(row);
         return (
-          <span className={percent >= 40 ? "font-medium text-red-700" : "text-gray-700"}>
+          <span className={percent >= 40 ? "font-medium tabular-nums text-red-700" : "tabular-nums text-gray-700"}>
             {formatChange(percent)}
           </span>
         );
       },
+      align: "right",
       cellClassName: "w-[129px]",
     },
     { key: "explanation", header: "Giải thích (đầu vào)", render: (row) => forecastExplanation(row), cellClassName: "w-[299px] !whitespace-normal" },
@@ -386,10 +387,10 @@ export default function BiDxScorePage({
   const lowStockColumns: TableColumn<ApiForecastRow>[] = [
     { key: "sku", header: "SKU", render: (row) => <span className="font-medium text-gray-900">{row.sku}</span>, cellClassName: "w-[129px]" },
     { key: "name", header: "Sản phẩm", render: (row) => row.name ?? row.sku, cellClassName: "w-[218px]" },
-    { key: "stock", header: "Tồn kho", render: (row) => String(row.stock), cellClassName: "w-[129px]" },
-    { key: "velocity", header: "Tốc độ bán/ngày", render: (row) => String(row.velocityPerDay), cellClassName: "w-[129px]" },
-    { key: "daysLeft", header: "Số ngày còn lại", render: (row) => (row.daysLeft === null ? "-" : String(row.daysLeft)), cellClassName: "w-[129px]" },
-    { key: "forecast", header: "Dự báo 7 ngày", render: (row) => String(row.forecast7d), cellClassName: "w-[129px]" },
+    { key: "stock", header: "Tồn kho", render: (row) => String(row.stock), align: "right", cellClassName: "w-[129px] tabular-nums" },
+    { key: "velocity", header: "Tốc độ bán/ngày", render: (row) => String(row.velocityPerDay), align: "right", cellClassName: "w-[129px] tabular-nums" },
+    { key: "daysLeft", header: "Số ngày còn lại", render: (row) => (row.daysLeft === null ? "-" : String(row.daysLeft)), align: "right", cellClassName: "w-[129px] tabular-nums" },
+    { key: "forecast", header: "Dự báo 7 ngày", render: (row) => String(row.forecast7d), align: "right", cellClassName: "w-[129px] tabular-nums" },
   ];
 
   const renderRecommendationActions = (row: ApiRecommendation) => {
@@ -580,11 +581,11 @@ export default function BiDxScorePage({
 
   const dxPeriodColumns: TableColumn<DxPeriodRow>[] = [
     { key: "label", header: "Giai đoạn", render: (row) => <span className="font-medium text-gray-900">{row.label}</span>, cellClassName: "w-[199px]" },
-    { key: "p", header: "P / 30", render: (row) => String(row.p), cellClassName: "w-[139px]" },
-    { key: "d", header: "D / 30", render: (row) => String(row.d), cellClassName: "w-[139px]" },
-    { key: "i", header: "I / 30", render: (row) => String(row.i), cellClassName: "w-[139px]" },
-    { key: "total", header: "Tổng / 100", render: (row) => String(row.total), cellClassName: "w-[139px]" },
-    { key: "h", header: "H / 100", render: (row) => String(row.h), cellClassName: "w-[139px]" },
+    { key: "p", header: "P / 30", render: (row) => String(row.p), align: "right", cellClassName: "w-[139px] tabular-nums" },
+    { key: "d", header: "D / 30", render: (row) => String(row.d), align: "right", cellClassName: "w-[139px] tabular-nums" },
+    { key: "i", header: "I / 30", render: (row) => String(row.i), align: "right", cellClassName: "w-[139px] tabular-nums" },
+    { key: "total", header: "Tổng / 100", render: (row) => String(row.total), align: "right", cellClassName: "w-[139px] tabular-nums" },
+    { key: "h", header: "H / 100", render: (row) => String(row.h), align: "right", cellClassName: "w-[139px] tabular-nums" },
     { key: "source", header: "Nguồn và thời điểm đóng băng", render: (row) => row.source, cellClassName: "w-[258px] !whitespace-normal" },
   ];
 
@@ -661,7 +662,7 @@ export default function BiDxScorePage({
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold text-gray-900">BI và DX-Score</h1>
+      <h1 className="text-xl font-bold text-slate-900">BI và DX-Score</h1>
       {referenceDate !== null && (
         <p className="-mt-2 text-sm text-gray-500">
           Ngày tham chiếu: {formatDate(referenceDate)}
@@ -695,7 +696,7 @@ export default function BiDxScorePage({
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
             <div className="rounded-lg border bg-white p-5">
               <p className="text-sm font-medium text-gray-500">SKU đủ lịch sử</p>
-              <p className="mt-3 text-2xl font-semibold text-gray-900">
+              <p className="mt-3 text-xl font-bold text-slate-900">
                 {forecastError !== null
                   ? "–"
                   : `${skuWithHistory} / ${aggregateRows.length}`}
@@ -703,25 +704,25 @@ export default function BiDxScorePage({
             </div>
             <div className="rounded-lg border bg-white p-5">
               <p className="text-sm font-medium text-gray-500">Bất thường đang mở</p>
-              <p className="mt-3 text-2xl font-semibold text-gray-900">
+              <p className="mt-3 text-xl font-bold text-slate-900">
                 {biError !== null ? "–" : anomalies.length}
               </p>
             </div>
             <div className="rounded-lg border bg-white p-5">
               <p className="text-sm font-medium text-gray-500">Đề xuất chờ duyệt</p>
-              <p className="mt-3 text-2xl font-semibold text-gray-900">
+              <p className="mt-3 text-xl font-bold text-slate-900">
                 {biError !== null ? "–" : pendingRecommendations}
               </p>
             </div>
             <div className="rounded-lg border bg-white p-5">
               <p className="text-sm font-medium text-gray-500">Phản hồi đã ghi</p>
-              <p className="mt-3 text-2xl font-semibold text-gray-900">
+              <p className="mt-3 text-xl font-bold text-slate-900">
                 {biError !== null ? "–" : feedback.length}
               </p>
             </div>
             <div className="rounded-lg border bg-white p-5">
               <p className="text-sm font-medium text-gray-500">DX-Score</p>
-              <p className="mt-3 text-2xl font-semibold text-gray-900">
+              <p className="mt-3 text-xl font-bold text-slate-900">
                 {dxScore === null ? "–" : `${dxScore.total} / 100`}
               </p>
             </div>
@@ -772,7 +773,7 @@ export default function BiDxScorePage({
                     <p className="flex-1 text-[13px] text-gray-700">{todo.text}</p>
                     <Link
                       href={todo.href}
-                      className="flex h-8 shrink-0 items-center justify-center rounded-md bg-red-700 px-2.5 text-[13px] font-medium text-white"
+                      className="flex h-8 shrink-0 items-center justify-center rounded-md bg-primary px-2.5 text-[13px] font-medium text-white"
                     >
                       {todo.button}
                     </Link>

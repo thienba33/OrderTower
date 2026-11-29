@@ -57,7 +57,6 @@ export const CSKH_KPIS: { label: string; value: number }[] = [
   { label: "Yêu cầu mới", value: 5 },
   { label: "Đang xử lý", value: 6 },
   { label: "Chờ khách phản hồi", value: 3 },
-  { label: "Đã đóng hôm nay", value: 8 },
   { label: "Hoàn / trả chờ xử lý", value: 10 },
 ];
 

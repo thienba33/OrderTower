@@ -309,7 +309,7 @@ function AiResult({
         <button
           type="button"
           onClick={onReview}
-          className="mt-1 flex h-7 w-fit items-center rounded-md bg-red-700 px-2 text-xs font-medium text-white hover:bg-red-800"
+          className="mt-1 flex h-7 w-fit items-center rounded-md bg-primary px-2 text-xs font-medium text-white hover:bg-slate-800"
         >
           Duyệt
         </button>
@@ -1220,11 +1220,12 @@ export default function AddressSplitClient({
         order.addressTrust === null ? (
           <span className="text-xs text-gray-400">-</span>
         ) : (
-          <span className="flex items-center gap-1">
+          <span className="flex items-center justify-end gap-1">
             <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${trustDotClass(order.addressTrust)}`} />
-            <span className={`text-xs font-bold ${trustTextClass(order.addressTrust)}`}>{trustLabel(order)}</span>
+            <span className={`text-xs font-bold tabular-nums ${trustTextClass(order.addressTrust)}`}>{trustLabel(order)}</span>
           </span>
         ),
+      align: "right",
       headerClassName: "w-[119px]",
     },
     {
@@ -1250,7 +1251,7 @@ export default function AddressSplitClient({
                 disabled={!complete || pendingBusy}
                 onClick={() => splitOne(order)}
                 title={complete ? "Tách địa chỉ đơn này" : "Chọn đủ tỉnh/thành phố và xã/phường trước"}
-                className="flex h-8 items-center rounded-md bg-red-700 px-2.5 text-[13px] font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex h-8 items-center rounded-md bg-primary px-2.5 text-[13px] font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Tách
               </button>
@@ -1259,7 +1260,7 @@ export default function AddressSplitClient({
                 disabled={busy || aiAllBusy || pendingBusy}
                 onClick={() => suggestOne(order)}
                 title="AI phân tách chuỗi địa chỉ khách ghi cho đơn này"
-                className="flex h-8 items-center rounded-md bg-red-700 px-2.5 text-[13px] font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex h-8 items-center rounded-md bg-primary px-2.5 text-[13px] font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Tách bằng AI
               </button>
@@ -1441,7 +1442,7 @@ export default function AddressSplitClient({
         <button
           type="button"
           onClick={() => openDialog(order)}
-          className="flex h-8 items-center rounded-md bg-red-700 px-2.5 text-[13px] font-medium text-white hover:bg-red-800"
+          className="flex h-8 items-center rounded-md bg-primary px-2.5 text-[13px] font-medium text-white hover:bg-slate-800"
         >
           Chi tiết
         </button>
@@ -1574,11 +1575,12 @@ export default function AddressSplitClient({
         order.addressTrust === null ? (
           <span className="text-xs text-gray-400">-</span>
         ) : (
-          <span className="flex items-center gap-1">
+          <span className="flex items-center justify-end gap-1">
             <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${trustDotClass(order.addressTrust)}`} />
-            <span className={`text-xs font-bold ${trustTextClass(order.addressTrust)}`}>{trustLabel(order)}</span>
+            <span className={`text-xs font-bold tabular-nums ${trustTextClass(order.addressTrust)}`}>{trustLabel(order)}</span>
           </span>
         ),
+      align: "right",
       headerClassName: "w-[119px]",
     },
     {
@@ -1594,7 +1596,7 @@ export default function AddressSplitClient({
               disabled={!complete || pendingBusy}
               onClick={() => splitOne(order)}
               title={complete ? "Tách địa chỉ đơn này" : "Chọn đủ tỉnh/thành phố và xã/phường trước"}
-              className="flex h-8 items-center self-start rounded-md bg-red-700 px-2.5 text-[13px] font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex h-8 items-center self-start rounded-md bg-primary px-2.5 text-[13px] font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Tách
             </button>
@@ -1628,7 +1630,7 @@ export default function AddressSplitClient({
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-lg font-bold text-gray-900">Phân tách địa chỉ</h1>
+      <h1 className="text-xl font-bold text-slate-900">Phân tách địa chỉ</h1>
 
       <div className="flex gap-1 rounded-lg bg-gray-100 p-1">
         {MODE_TABS.map((item) => (
@@ -1637,7 +1639,7 @@ export default function AddressSplitClient({
             type="button"
             onClick={() => setTab(item.key)}
             className={`flex h-9 items-center justify-center rounded-md px-5 text-sm ${
-              tab === item.key ? "bg-white font-bold text-red-800 shadow-sm" : "text-gray-600"
+              tab === item.key ? "bg-white font-bold text-slate-900 shadow-sm" : "text-gray-600"
             }`}
           >
             {item.label}
@@ -1672,7 +1674,7 @@ export default function AddressSplitClient({
               type="button"
               onClick={splitSelected}
               disabled={pendingSelected.size === 0 || pendingBusy}
-              className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Tách tất cả
             </button>
@@ -1681,13 +1683,11 @@ export default function AddressSplitClient({
               onClick={suggestAll}
               disabled={filteredPending.length === 0 || aiAllBusy || pendingBusy}
               title="AI phân tách cho tối đa 20 đơn đang lọc"
-              className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
             >
               AI phân tách
             </button>
-            <p className="text-[13px] text-gray-500">
-              Tách địa chỉ cho các đơn đã chọn, tin cậy mới do API tính lại. AI phân tách tối đa 20 đơn đang lọc mỗi lần; mức cao tự áp dụng, mức giữa chờ duyệt, lỗi và mức thấp sang tab Lỗi phân tách.
-            </p>
+            <span className="text-[13px] text-gray-500">Tối đa 20 đơn mỗi lần.</span>
           </div>
           {pendingNote !== null && (
             <p className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{pendingNote}</p>
@@ -1705,7 +1705,7 @@ export default function AddressSplitClient({
                   type="button"
                   onClick={splitSelected}
                   disabled={pendingBusy}
-                  className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   Tách địa chỉ
                 </button>
@@ -1812,13 +1812,11 @@ export default function AddressSplitClient({
               type="button"
               onClick={confirmSelectedOrders}
               disabled={confirmSelected.size === 0 || confirmBusy}
-              className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Xác nhận
             </button>
-            <p className="text-[13px] text-gray-500">
-              Xác nhận các đơn đã chọn để chuyển sang bước tiếp theo (Mới tạo -&gt; Đã kiểm tra, Đã kiểm tra -&gt; Chờ kho). Chỉ đơn ở 2 trạng thái này và đúng vai Điều phối viên mới chọn được.
-            </p>
+            <span className="text-[13px] text-gray-500">Chỉ đơn Mới tạo hoặc Đã kiểm tra, đúng vai Điều phối viên.</span>
           </div>
           {confirmSelected.size > 0 && (
             <div className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-3">
@@ -1827,7 +1825,7 @@ export default function AddressSplitClient({
                 type="button"
                 onClick={confirmSelectedOrders}
                 disabled={confirmBusy}
-                className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Xác nhận
               </button>
@@ -1860,16 +1858,14 @@ export default function AddressSplitClient({
         <section aria-label="Lỗi phân tách địa chỉ" className="overflow-hidden rounded-lg border border-red-200 bg-white">
           <div className="border-b border-red-200 bg-red-50 px-5 py-3">
             <h2 className="text-sm font-bold text-red-800">Lỗi phân tách ({splitErrorOrders.length})</h2>
-            <p className="text-xs text-red-700">
-              Địa chỉ không xác định được an toàn từ dữ liệu hành chính nên hệ thống không đoán. Sửa tay tỉnh/thành phố, xã/phường và địa chỉ chi tiết rồi bấm Tách.
-            </p>
+            <p className="text-xs text-red-700">Sửa tay rồi bấm Tách.</p>
           </div>
           <Table
             bare
             columns={errorColumns}
             rows={errorPaged}
             rowKey={(order) => order.id}
-            emptyText="Không có đơn lỗi phân tách. Đơn nào AI phân tách mà không xác định được địa chỉ sẽ hiện ở đây để sửa tay."
+            emptyText="Không có đơn lỗi phân tách."
           />
           <div className="border-t border-gray-200">
             <Pagination page={errorSafePage} totalPages={errorTotalPages} onPageChange={setErrorPage} range={errorRange} />
@@ -1894,7 +1890,7 @@ export default function AddressSplitClient({
               type="button"
               disabled={!dialogComplete || dialogBusy}
               onClick={confirmDialog}
-              className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Xác nhận
             </button>
@@ -1963,7 +1959,6 @@ export default function AddressSplitClient({
                 className="h-10 w-full rounded-md border border-gray-300 bg-white px-3 text-sm text-gray-800 outline-none placeholder:text-gray-400 focus:border-gray-500"
               />
             </div>
-            <p className="text-xs text-gray-500">Lưu địa chỉ đã hiệu chỉnh, API tính lại tin cậy ngay. Không có trạng thái xác nhận riêng ở API.</p>
             {dialogError !== null && (
               <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{dialogError}</p>
             )}
@@ -1997,7 +1992,7 @@ export default function AddressSplitClient({
               type="button"
               disabled={!aiEditComplete || aiModalBusy}
               onClick={() => decideAi(true)}
-              className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Áp dụng
             </button>

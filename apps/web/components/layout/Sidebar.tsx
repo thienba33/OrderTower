@@ -10,7 +10,15 @@ import { NAV_SECTIONS, NAV_TOP, type NavLeaf } from "./navigation";
 import { allowedScreens } from "@/lib/roles";
 import type { Session } from "@/lib/auth";
 
-function NavRow({ item, onNavigate }: { item: NavLeaf; onNavigate?: () => void }) {
+function NavRow({
+  item,
+  collapsed,
+  onNavigate,
+}: {
+  item: NavLeaf;
+  collapsed?: boolean;
+  onNavigate?: () => void;
+}) {
   const pathname = usePathname();
   const active = pathname === item.href;
   const Icon = item.icon;
@@ -20,34 +28,45 @@ function NavRow({ item, onNavigate }: { item: NavLeaf; onNavigate?: () => void }
       href={item.href}
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
+      title={collapsed ? item.label : undefined}
       className={
-        active
-          ? "flex h-10 items-center gap-3 rounded-md bg-red-700 px-3 text-sm font-medium text-white"
-          : "flex h-10 items-center gap-3 rounded-md px-3 text-sm font-medium text-gray-800 hover:bg-gray-100"
+        collapsed
+          ? active
+            ? "flex h-10 items-center justify-center rounded-md bg-primary text-sm font-medium text-white"
+            : "flex h-10 items-center justify-center rounded-md text-sm font-medium text-slate-700 hover:bg-slate-100"
+          : active
+            ? "flex h-10 items-center gap-3 rounded-md bg-primary px-3 text-sm font-medium text-white"
+            : "flex h-10 items-center gap-3 rounded-md px-3 text-sm font-medium text-slate-700 hover:bg-slate-100"
       }
     >
       <Icon size={18} className="shrink-0" />
-      <span className="min-w-0 flex-1 truncate">{item.label}</span>
-      {item.badge ? (
-        <span
-          className={
-            active
-              ? "flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-white px-1 text-[11px] font-medium text-red-700"
-              : "flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-700 px-1 text-[11px] font-medium text-white"
-          }
-        >
-          {item.badge}
-        </span>
-      ) : null}
+      {collapsed ? null : (
+        <>
+          <span className="min-w-0 flex-1 truncate">{item.label}</span>
+          {item.badge ? (
+            <span
+              className={
+                active
+                  ? "flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-white px-1 text-[11px] font-medium text-slate-900"
+                  : "flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-destructive px-1 text-[11px] font-medium text-white"
+              }
+            >
+              {item.badge}
+            </span>
+          ) : null}
+        </>
+      )}
     </Link>
   );
 }
 
 function SidebarBody({
+  collapsed,
   headerAction,
   onNavigate,
   session,
 }: {
+  collapsed?: boolean;
   headerAction?: ReactNode;
   onNavigate?: () => void;
   session?: Session | null;
@@ -68,7 +87,13 @@ function SidebarBody({
 
   return (
     <>
-      <div className="flex h-16 shrink-0 items-center gap-2.5 border-b px-3">
+      <div
+        className={
+          collapsed
+            ? "flex h-14 shrink-0 items-center justify-center border-b px-2"
+            : "flex h-14 shrink-0 items-center gap-2.5 border-b px-3"
+        }
+      >
         <Image
           src="/logo-mark.png"
           alt="OrderTower"
@@ -76,47 +101,51 @@ function SidebarBody({
           height={32}
           className="h-8 w-8 shrink-0 object-contain"
         />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[15px] font-medium leading-tight text-gray-900">
-            OrderTower
-          </p>
-          <p className="truncate text-[11px] leading-tight text-gray-500">
-            Điều hành đơn hàng
-          </p>
-        </div>
+        {collapsed ? null : (
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[15px] font-medium leading-tight text-slate-900">
+              OrderTower
+            </p>
+            <p className="truncate text-[11px] leading-tight text-slate-500">
+              Điều hành đơn hàng
+            </p>
+          </div>
+        )}
         {headerAction}
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 py-4">
+      <nav className={`flex-1 overflow-y-auto px-3 py-4 ${collapsed ? "px-2" : ""}`}>
         <ul className="space-y-1">
           {showTop ? (
             <li>
-              <NavRow item={NAV_TOP} onNavigate={onNavigate} />
+              <NavRow item={NAV_TOP} collapsed={collapsed} onNavigate={onNavigate} />
             </li>
           ) : null}
           {visibleSections.map((section) => {
             const open = openSections[section.label] ?? true;
             return (
               <li key={section.label} className="space-y-1">
-                <button
-                  type="button"
-                  aria-expanded={open}
-                  onClick={() =>
-                    setOpenSections((prev) => ({ ...prev, [section.label]: !open }))
-                  }
-                  className="flex h-9 w-full items-center justify-between px-3 text-left text-xs font-medium text-gray-500"
-                >
-                  {section.label}
-                  <ChevronDown
-                    size={14}
-                    className={`shrink-0 transition-transform ${open ? "" : "-rotate-90"}`}
-                  />
-                </button>
+                {collapsed ? null : (
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    onClick={() =>
+                      setOpenSections((prev) => ({ ...prev, [section.label]: !open }))
+                    }
+                    className="flex h-9 w-full items-center justify-between px-3 text-left text-xs font-medium text-slate-500"
+                  >
+                    {section.label}
+                    <ChevronDown
+                      size={14}
+                      className={`shrink-0 transition-transform ${open ? "" : "-rotate-90"}`}
+                    />
+                  </button>
+                )}
                 {open && (
-                  <ul className="space-y-1 pl-3">
+                  <ul className={`space-y-1 ${collapsed ? "" : "pl-3"}`}>
                     {section.items.map((item) => (
                       <li key={item.href}>
-                        <NavRow item={item} onNavigate={onNavigate} />
+                        <NavRow item={item} collapsed={collapsed} onNavigate={onNavigate} />
                       </li>
                     ))}
                   </ul>
@@ -127,26 +156,24 @@ function SidebarBody({
         </ul>
       </nav>
 
-      <div className="shrink-0 border-t px-3 py-3">
-        <p className="text-[11px] font-medium leading-relaxed text-gray-900">
-          OrderTower · Bản mô phỏng
-        </p>
-        <p className="text-[11px] leading-relaxed text-gray-500">
-          Dữ liệu mẫu đóng băng 02/11/2026
-        </p>
-        <p className="text-[11px] leading-relaxed text-gray-500">
-          Chưa nối hệ thống thật
-        </p>
-      </div>
+      {collapsed ? null : (
+        <div className="shrink-0 border-t px-3 py-3">
+          <p className="text-[11px] leading-relaxed text-slate-500">
+            OrderTower · v0.2.0
+          </p>
+        </div>
+      )}
     </>
   );
 }
 
 export function Sidebar({
+  collapsed = false,
   open,
   onClose,
   session,
 }: {
+  collapsed?: boolean;
   open: boolean;
   onClose: () => void;
   session?: Session | null;
@@ -170,8 +197,12 @@ export function Sidebar({
 
   return (
     <>
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r bg-white md:flex">
-        <SidebarBody session={session} />
+      <aside
+        className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r bg-white md:flex ${
+          collapsed ? "w-16" : "w-60"
+        }`}
+      >
+        <SidebarBody collapsed={collapsed} session={session} />
       </aside>
       {open && (
         <div className="fixed inset-0 z-50 md:hidden">
@@ -190,7 +221,7 @@ export function Sidebar({
                   type="button"
                   aria-label="Đóng menu"
                   onClick={onClose}
-                  className="rounded-md p-2 hover:bg-gray-100"
+                  className="rounded-md p-2 hover:bg-slate-100"
                 >
                   <X size={20} />
                 </button>

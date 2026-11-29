@@ -170,7 +170,7 @@ export default function NotificationsClient({
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-gray-900">Thông báo</h1>
+          <h1 className="text-xl font-bold text-slate-900">Thông báo</h1>
           <p className="mt-1 text-sm text-gray-600">
             Cảnh báo SLA và escalation do automation tạo. Chỉ hiển thị thông
             báo gửi cho vai hoặc tài khoản của bạn.
@@ -195,7 +195,7 @@ export default function NotificationsClient({
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-lg border border-gray-200 bg-white p-4">
           <p className="text-xs font-medium text-gray-500">Tổng thông báo</p>
-          <p className="mt-1 text-2xl font-semibold text-gray-900">
+          <p className="mt-1 text-xl font-bold text-slate-900">
             {items.length}
           </p>
         </div>
@@ -223,7 +223,7 @@ export default function NotificationsClient({
             }}
             className={
               filter === "all"
-                ? "flex h-9 items-center gap-1.5 rounded-md bg-red-700 px-3 text-sm font-medium text-white"
+                ? "flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-white"
                 : "flex h-9 items-center gap-1.5 rounded-md border border-gray-300 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50"
             }
           >
@@ -247,7 +247,7 @@ export default function NotificationsClient({
             }}
             className={
               filter === "unread"
-                ? "flex h-9 items-center gap-1.5 rounded-md bg-red-700 px-3 text-sm font-medium text-white"
+                ? "flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-white"
                 : "flex h-9 items-center gap-1.5 rounded-md border border-gray-300 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50"
             }
           >
@@ -335,7 +335,7 @@ export default function NotificationsClient({
                   {item.actionHref ? (
                     <Link
                       href={item.actionHref}
-                      className="inline-flex h-9 items-center justify-center gap-1 rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800"
+                      className="inline-flex h-9 items-center justify-center gap-1 rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800"
                     >
                       Mở xử lý
                       <ChevronRight size={14} />

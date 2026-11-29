@@ -368,7 +368,7 @@ export default function ApprovalQueueClient({
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold text-gray-900">Hàng đợi duyệt</h1>
+      <h1 className="text-xl font-bold text-slate-900">Hàng đợi duyệt</h1>
 
       {notice !== "" && (
         <p className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
@@ -380,7 +380,7 @@ export default function ApprovalQueueClient({
         {kpis.map((kpi) => (
           <div key={kpi.label} className="rounded-lg border border-gray-200 bg-white p-5">
             <p className="text-sm font-medium text-gray-500">{kpi.label}</p>
-            <p className="mt-3 text-2xl font-semibold text-gray-900">{kpi.value}</p>
+            <p className="mt-3 text-xl font-bold text-slate-900">{kpi.value}</p>
           </div>
         ))}
       </div>
@@ -479,7 +479,7 @@ export default function ApprovalQueueClient({
                 "approve",
               )
             }
-            className="flex h-8 items-center rounded-md bg-red-700 px-2.5 text-[13px] font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex h-8 items-center rounded-md bg-primary px-2.5 text-[13px] font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
           >
             Duyệt đã chọn
           </button>
@@ -535,7 +535,7 @@ export default function ApprovalQueueClient({
               type="button"
               disabled={submitting}
               onClick={() => confirm("approve")}
-              className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {submitting ? "Đang xử lý..." : "Xác nhận duyệt"}
             </button>

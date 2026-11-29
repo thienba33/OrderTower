@@ -61,10 +61,10 @@ const warehouseColumns: TableColumn<WarehouseRow>[] = [
   { key: "sku", header: "SKU", render: (row) => <span className="font-medium text-gray-900">{row.sku}</span>, cellClassName: "w-[109px]" },
   { key: "name", header: "Sản phẩm", render: (row) => row.name, cellClassName: "w-[218px]" },
   { key: "unit", header: "Đơn vị", render: (row) => row.unit, cellClassName: "w-[89px]" },
-  { key: "unitPrice", header: "Đơn giá", render: (row) => (row.unitPrice === null ? "-" : formatMoney(row.unitPrice)), cellClassName: "w-[109px]" },
-  { key: "stock", header: "Tồn kho", render: (row) => String(row.stock), cellClassName: "w-[89px]" },
-  { key: "reserved", header: "Đã giữ", render: (row) => String(row.reserved), cellClassName: "w-[89px]" },
-  { key: "total", header: "Tổng", render: (row) => String(row.total), cellClassName: "w-[89px]" },
+  { key: "unitPrice", header: "Đơn giá", render: (row) => (row.unitPrice === null ? "-" : formatMoney(row.unitPrice)), align: "right", cellClassName: "w-[109px] tabular-nums" },
+  { key: "stock", header: "Tồn kho", render: (row) => String(row.stock), align: "right", cellClassName: "w-[89px] tabular-nums" },
+  { key: "reserved", header: "Đã giữ", render: (row) => String(row.reserved), align: "right", cellClassName: "w-[89px] tabular-nums" },
+  { key: "total", header: "Tổng", render: (row) => String(row.total), align: "right", cellClassName: "w-[89px] tabular-nums" },
   {
     key: "status",
     header: "Trạng thái",
@@ -266,7 +266,7 @@ export default function WarehouseClient({
               type="button"
               disabled={queueBusyId !== null}
               onClick={() => void submitQueueAction(row.assignment.id, "start")}
-              className="flex h-8 items-center rounded-md bg-red-700 px-2.5 text-[13px] font-medium text-white hover:bg-red-800 disabled:opacity-50"
+              className="flex h-8 items-center rounded-md bg-primary px-2.5 text-[13px] font-medium text-white hover:bg-slate-800 disabled:opacity-50"
             >
               {queueBusyId === `start-${row.assignment.id}` ? "Đang bắt đầu..." : "Bắt đầu"}
             </button>
@@ -276,7 +276,7 @@ export default function WarehouseClient({
               type="button"
               disabled={queueBusyId !== null}
               onClick={() => void submitQueueAction(row.assignment.id, "complete")}
-              className="flex h-8 items-center rounded-md bg-red-700 px-2.5 text-[13px] font-medium text-white hover:bg-red-800 disabled:opacity-50"
+              className="flex h-8 items-center rounded-md bg-primary px-2.5 text-[13px] font-medium text-white hover:bg-slate-800 disabled:opacity-50"
             >
               {queueBusyId === `complete-${row.assignment.id}` ? "Đang hoàn thành..." : "Hoàn thành"}
             </button>
@@ -339,20 +339,19 @@ export default function WarehouseClient({
     { label: "Sắp hết", value: counts.low },
     { label: "Hết hàng", value: counts.out },
     { label: "Tổng tồn khả dụng", value: counts.stock },
-    { label: "Tổng đã giữ", value: counts.reserved },
   ];
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-2">
-        <h1 className="flex-1 text-xl font-semibold text-gray-900">Kho và tồn kho - Kho duy nhất</h1>
+        <h1 className="flex-1 text-xl font-bold text-slate-900">Kho và tồn kho - Kho duy nhất</h1>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {kpis.map((kpi) => (
           <div key={kpi.label} className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-5">
             <p className="text-sm font-medium text-gray-600">{kpi.label}</p>
-            <p className="text-2xl font-semibold text-gray-900">{kpi.value}</p>
+            <p className="text-xl font-bold text-slate-900">{kpi.value}</p>
           </div>
         ))}
       </div>
@@ -537,7 +536,7 @@ export default function WarehouseClient({
                   type="button"
                   onClick={() => void submitRestock()}
                   disabled={restockBusy}
-                  className="h-10 rounded-md bg-red-700 px-4 text-sm font-medium text-white disabled:opacity-50"
+                  className="h-10 rounded-md bg-primary px-4 text-sm font-medium text-white disabled:opacity-50"
                 >
                   {restockBusy ? "Đang nhập..." : "Nhập kho"}
                 </button>

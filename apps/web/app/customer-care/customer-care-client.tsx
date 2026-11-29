@@ -638,7 +638,7 @@ export default function CskhPage({
                   `assign-${row.id}`,
                 )
               }
-              className="flex h-9 shrink-0 items-center justify-center rounded-md bg-red-700 px-3 text-sm font-medium text-white disabled:opacity-50"
+              className="flex h-9 shrink-0 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white disabled:opacity-50"
             >
               {busyCall === `assign-${row.id}` ? "Đang chia..." : "Chia đơn"}
             </button>
@@ -782,23 +782,23 @@ export default function CskhPage({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-2">
-        <h1 className="flex-1 text-xl font-semibold text-gray-900">Chăm sóc khách hàng</h1>
+        <h1 className="flex-1 text-xl font-bold text-slate-900">Chăm sóc khách hàng</h1>
         {canWriteTicket && (
           <button
             type="button"
             onClick={openForm}
-            className="flex h-9 items-center justify-center rounded-md bg-red-700 px-3 text-sm font-medium text-white"
+            className="flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white"
           >
             Tạo yêu cầu hỗ trợ
           </button>
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {kpis.map((kpi) => (
           <div key={kpi.label} className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-5">
             <p className="text-sm font-medium text-gray-600">{kpi.label}</p>
-            <p className="text-2xl font-semibold text-gray-900">{kpi.value}</p>
+            <p className="text-xl font-bold text-slate-900">{kpi.value}</p>
           </div>
         ))}
       </div>
@@ -813,7 +813,7 @@ export default function CskhPage({
             onClick={() => setPageTab(item.key)}
             className={`flex h-9 items-center justify-center rounded-md px-3 text-sm ${
               pageTab === item.key
-                ? "bg-red-700 font-bold text-white"
+                ? "bg-primary font-bold text-white"
                 : "border border-gray-100 bg-white font-medium text-gray-700 hover:bg-gray-50"
             }`}
           >
@@ -850,7 +850,7 @@ export default function CskhPage({
           <button
             type="button"
             onClick={showCallList}
-            className="flex h-9 items-center justify-center rounded-md bg-red-700 px-3 text-sm font-medium text-white"
+            className="flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white"
           >
             Xem danh sách cần gọi
           </button>
@@ -1019,7 +1019,7 @@ export default function CskhPage({
                   onClick={() => setCallTab(item.key)}
                   className={`flex h-9 items-center justify-center rounded-md px-3 text-sm ${
                     callTab === item.key
-                      ? "bg-red-700 font-bold text-white"
+                      ? "bg-primary font-bold text-white"
                       : "border border-gray-100 bg-white font-medium text-gray-700 hover:bg-gray-50"
                   }`}
                 >
@@ -1066,7 +1066,7 @@ export default function CskhPage({
                             setNextCall(null);
                           }
                         }}
-                        className="flex h-9 items-center justify-center rounded-md bg-red-700 px-3 text-sm font-medium text-white disabled:opacity-50"
+                        className="flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white disabled:opacity-50"
                       >
                         {busyCall === `start-${nextCall.assignment.id}` ? "Đang bắt đầu..." : "Bắt đầu gọi"}
                       </button>
@@ -1120,7 +1120,7 @@ export default function CskhPage({
                                   `start-${item.id}`,
                                 )
                               }
-                              className="flex h-9 w-fit items-center justify-center rounded-md bg-red-700 px-3 text-sm font-medium text-white disabled:opacity-50"
+                              className="flex h-9 w-fit items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white disabled:opacity-50"
                             >
                               {busyCall === `start-${item.id}` ? "Đang bắt đầu..." : "Bắt đầu gọi"}
                             </button>
@@ -1179,7 +1179,7 @@ export default function CskhPage({
                                     await fetchNextCall();
                                   }
                                 }}
-                                className="flex h-9 items-center justify-center rounded-md bg-red-700 px-3 text-sm font-medium text-white disabled:opacity-50"
+                                className="flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white disabled:opacity-50"
                               >
                                 {busyCall === `log-${item.id}` ? "Đang ghi..." : "Ghi kết quả"}
                               </button>
@@ -1207,26 +1207,22 @@ export default function CskhPage({
 
             {callTab === "staff" && (
               <>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
                     <p className="text-sm font-medium text-gray-600">Tổng quan đội</p>
-                    <p className="text-2xl font-semibold text-gray-900">{teamStats.total} cuộc</p>
+                    <p className="text-xl font-bold text-slate-900">{teamStats.total} cuộc</p>
                   </div>
                   <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
                     <p className="text-sm font-medium text-gray-600">Thành công</p>
-                    <p className="text-2xl font-semibold text-gray-900">{teamStats.success}</p>
+                    <p className="text-xl font-bold text-slate-900">{teamStats.success}</p>
                   </div>
                   <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
                     <p className="text-sm font-medium text-gray-600">Thất bại</p>
-                    <p className="text-2xl font-semibold text-gray-900">{teamStats.failed}</p>
+                    <p className="text-xl font-bold text-slate-900">{teamStats.failed}</p>
                   </div>
                   <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
                     <p className="text-sm font-medium text-gray-600">Tỷ lệ thành công</p>
-                    <p className="text-2xl font-semibold text-gray-900">{teamStats.rate}%</p>
-                  </div>
-                  <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
-                    <p className="text-sm font-medium text-gray-600">Thời gian gọi TB</p>
-                    <p className="text-2xl font-semibold text-gray-900">{teamStats.avgSeconds} giây</p>
+                    <p className="text-xl font-bold text-slate-900">{teamStats.rate}%</p>
                   </div>
                 </div>
                 <div>
@@ -1299,7 +1295,7 @@ export default function CskhPage({
               type="button"
               onClick={submitTicket}
               disabled={!formCustomer.trim() || !formOrderId.trim() || !formContent.trim() || busyTicket !== null}
-              className="flex h-9 items-center justify-center rounded-md bg-red-700 px-3 text-sm font-medium text-white disabled:opacity-50"
+              className="flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white disabled:opacity-50"
             >
               {busyTicket === "create" ? "Đang tạo..." : "Tạo yêu cầu"}
             </button>
