@@ -36,6 +36,11 @@ const CSKH: Caller = {
   username: 'lan',
   roles: ['Nhân viên chăm sóc khách hàng'],
 };
+const WAREHOUSE: Caller = {
+  userId: 'user-staff',
+  username: 'demo.warehouse-staff',
+  roles: ['Nhân viên kho'],
+};
 
 const ORDER_ADDRESS = {
   province: 'Hà Nội',
@@ -109,6 +114,16 @@ async function createOrder(
   return orders.transition(order.id, { to: 'Chờ kho' }, DISPATCHER);
 }
 
+// Đơn đang đóng gói nhưng chưa có phân đơn (như đơn seed LS): kho chuyển
+// trạng thái tay mà không qua phân đơn.
+async function createPackingOrder(
+  orders: OrdersService,
+  key: string,
+): Promise<Order> {
+  const order = await createOrder(orders, key);
+  return orders.transition(order.id, { to: 'Đang đóng gói' }, WAREHOUSE);
+}
+
 // Tạo phân đơn kho đang hoạt động cho 1 nhân viên (để tạo tải ban đầu).
 async function assignActive(
   services: Awaited<ReturnType<typeof buildServices>>,
@@ -166,6 +181,18 @@ describe('WarehouseAssignmentService.propose', () => {
     expect(proposal.items[0].orderId).not.toBe(taken.id);
     expect(proposal.skipped).toHaveLength(1);
     expect(proposal.skipped[0].orderId).toBe(taken.id);
+  });
+
+  it('đơn đang đóng gói chưa có phân đơn thì được xét chia; có phân đơn rồi thì vào skipped', async () => {
+    const services = await buildServices();
+    const packing = await createPackingOrder(services.orders, 'key-packing');
+    const taken = await createPackingOrder(services.orders, 'key-taken');
+    await assignActive(services, taken.id, 'demo.warehouse-staff');
+    const waiting = await createOrder(services.orders, 'key-waiting');
+    const proposal = await services.warehouse.propose({}, DISPATCHER);
+    expect(proposal.items.map((item) => item.orderId)).toContain(packing.id);
+    expect(proposal.items.map((item) => item.orderId)).toContain(waiting.id);
+    expect(proposal.skipped.map((item) => item.orderId)).toContain(taken.id);
   });
 
   it('tài khoản trong exclude không nhận đơn nào', async () => {

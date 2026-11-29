@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Pagination } from "@/components/ui/Pagination";
 import { Table, type TableColumn } from "@/components/ui/Table";
+import { Modal } from "@/components/ui/Modal";
 import { formatMoney } from "@/data/orders";
 import {
   WAREHOUSE_STATUSES,
@@ -90,13 +91,28 @@ export default function WarehouseClient({
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [page, setPage] = useState(1);
-  const [selectedSku, setSelectedSku] = useState<string | null>(items[0]?.sku ?? null);
+  const [selectedSku, setSelectedSku] = useState<string | null>(null);
   const canRestock = roles.some((role) => RESTOCK_ROLES.includes(role));
   const [restockQuantity, setRestockQuantity] = useState("");
   const [restockReason, setRestockReason] = useState("");
   const [restockBusy, setRestockBusy] = useState(false);
   const [restockError, setRestockError] = useState("");
   const [restockDone, setRestockDone] = useState("");
+
+  // Mở modal chi tiết 1 SKU: form nhập kho về trạng thái trống để không
+  // hiện lại thông báo của SKU trước.
+  const openDetail = (sku: string) => {
+    setSelectedSku(sku);
+    setRestockQuantity("");
+    setRestockReason("");
+    setRestockError("");
+    setRestockDone("");
+  };
+  const closeDetail = () => {
+    setSelectedSku(null);
+    setRestockError("");
+    setRestockDone("");
+  };
 
   // Hàng đợi phân đơn của nhân viên kho đang đăng nhập: phân đơn kho
   // đang hoạt động, mới nhất lên trước. Đơn không tìm thấy (không bao
@@ -332,7 +348,10 @@ export default function WarehouseClient({
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const pageRows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  const selected = rows.find((row) => row.sku === selectedSku) ?? rows[0] ?? null;
+  const selected =
+    selectedSku === null
+      ? null
+      : (rows.find((row) => row.sku === selectedSku) ?? null);
 
   const kpis = [
     { label: "Tổng SKU", value: counts.total },
@@ -466,8 +485,8 @@ export default function WarehouseClient({
               render: (row) => (
                 <button
                   type="button"
-                  onClick={() => setSelectedSku(row.sku)}
-                  className="text-xs font-medium text-red-700 underline"
+                  onClick={() => openDetail(row.sku)}
+                  className="text-xs font-medium text-slate-900 underline"
                 >
                   Chi tiết
                 </button>
@@ -488,69 +507,83 @@ export default function WarehouseClient({
         />
       </div>
 
-      {selected !== null && (
-        <div className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-4">
-          <p className="text-sm font-semibold text-gray-900">Chi tiết tồn kho: {selected.sku} - {selected.name}</p>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-gray-50 p-3">
-              <p className="text-xs text-gray-500">Tồn kho hiện tại</p>
-              <p className="text-sm font-semibold text-gray-900">{selected.stock} {selected.unit}</p>
-            </div>
-            <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-gray-50 p-3">
-              <p className="text-xs text-gray-500">Đã giữ cho đơn</p>
-              <p className="text-sm font-semibold text-gray-900">{selected.reserved} {selected.unit}</p>
-            </div>
-            <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-gray-50 p-3">
-              <p className="text-xs text-gray-500">Tổng tồn</p>
-              <p className="text-sm font-semibold text-gray-900">{selected.total} {selected.unit}</p>
-            </div>
-            <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-gray-50 p-3">
-              <p className="text-xs text-gray-500">Đơn giá</p>
-              <p className="text-sm font-semibold text-gray-900">{selected.unitPrice === null ? "-" : formatMoney(selected.unitPrice)}</p>
-            </div>
-          </div>
-          {canRestock && (
-            <div className="flex flex-col gap-3 border-t border-gray-200 pt-3">
-              <p className="text-sm font-semibold text-gray-900">Nhập thêm hàng</p>
-              <div className="flex flex-wrap items-center gap-3">
-                <input
-                  type="number"
-                  min={1}
-                  step={1}
-                  inputMode="numeric"
-                  value={restockQuantity}
-                  onChange={(e) => setRestockQuantity(e.target.value)}
-                  placeholder="Số lượng nhập"
-                  aria-label="Số lượng nhập"
-                  className="h-10 w-[160px] rounded-md border border-gray-300 px-3 text-sm text-gray-900 placeholder:text-gray-500"
-                />
-                <input
-                  type="text"
-                  value={restockReason}
-                  onChange={(e) => setRestockReason(e.target.value)}
-                  placeholder="Lý do nhập (không bắt buộc)"
-                  aria-label="Lý do nhập"
-                  className="h-10 min-w-[220px] flex-1 rounded-md border border-gray-300 px-3 text-sm text-gray-900 placeholder:text-gray-500"
-                />
-                <button
-                  type="button"
-                  onClick={() => void submitRestock()}
-                  disabled={restockBusy}
-                  className="h-10 rounded-md bg-primary px-4 text-sm font-medium text-white disabled:opacity-50"
-                >
-                  {restockBusy ? "Đang nhập..." : "Nhập kho"}
-                </button>
+      <Modal
+        open={selected !== null}
+        onClose={closeDetail}
+        title={selected !== null ? `Chi tiết tồn kho: ${selected.sku} - ${selected.name}` : "Chi tiết tồn kho"}
+        footer={
+          <button
+            type="button"
+            onClick={closeDetail}
+            className="flex h-9 items-center justify-center rounded-md border border-gray-300 px-3 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          >
+            Đóng
+          </button>
+        }
+      >
+        {selected !== null && (
+          <div className="flex flex-col gap-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-gray-50 p-3">
+                <p className="text-xs text-gray-500">Tồn kho hiện tại</p>
+                <p className="text-sm font-semibold text-gray-900">{selected.stock} {selected.unit}</p>
               </div>
-              {restockError !== "" && (
-                <p className="text-sm text-red-700">{restockError}</p>
-              )}
-              {restockDone !== "" && (
-                <p className="text-sm text-green-700">{restockDone}</p>
-              )}
+              <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-gray-50 p-3">
+                <p className="text-xs text-gray-500">Đã giữ cho đơn</p>
+                <p className="text-sm font-semibold text-gray-900">{selected.reserved} {selected.unit}</p>
+              </div>
+              <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-gray-50 p-3">
+                <p className="text-xs text-gray-500">Tổng tồn</p>
+                <p className="text-sm font-semibold text-gray-900">{selected.total} {selected.unit}</p>
+              </div>
+              <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-gray-50 p-3">
+                <p className="text-xs text-gray-500">Đơn giá</p>
+                <p className="text-sm font-semibold text-gray-900">{selected.unitPrice === null ? "-" : formatMoney(selected.unitPrice)}</p>
+              </div>
             </div>
-          )}
-        </div>
-      )}
+            {canRestock && (
+              <div className="flex flex-col gap-3 border-t border-gray-200 pt-3">
+                <p className="text-sm font-semibold text-gray-900">Nhập thêm hàng</p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <input
+                    type="number"
+                    min={1}
+                    step={1}
+                    inputMode="numeric"
+                    value={restockQuantity}
+                    onChange={(e) => setRestockQuantity(e.target.value)}
+                    placeholder="Số lượng nhập"
+                    aria-label="Số lượng nhập"
+                    className="h-10 w-[160px] rounded-md border border-gray-300 px-3 text-sm text-gray-900 placeholder:text-gray-500"
+                  />
+                  <input
+                    type="text"
+                    value={restockReason}
+                    onChange={(e) => setRestockReason(e.target.value)}
+                    placeholder="Lý do nhập (không bắt buộc)"
+                    aria-label="Lý do nhập"
+                    className="h-10 min-w-[220px] flex-1 rounded-md border border-gray-300 px-3 text-sm text-gray-900 placeholder:text-gray-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void submitRestock()}
+                    disabled={restockBusy}
+                    className="h-10 rounded-md bg-primary px-4 text-sm font-medium text-white disabled:opacity-50"
+                  >
+                    {restockBusy ? "Đang nhập..." : "Nhập kho"}
+                  </button>
+                </div>
+                {restockError !== "" && (
+                  <p className="text-sm text-red-700">{restockError}</p>
+                )}
+                {restockDone !== "" && (
+                  <p className="text-sm text-green-700">{restockDone}</p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }
