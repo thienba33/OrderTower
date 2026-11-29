@@ -307,8 +307,13 @@ export class AddressProposalService implements OnModuleInit {
       reasons: suggestion.reasons,
     };
 
-    // Địa chỉ đã đạt mức cao thì không cần đề xuất.
-    if (beforeEval.trust >= 95) {
+    // Địa chỉ đã đạt mức cao thì không cần đề xuất, nhưng chỉ khi đơn
+    // ĐÃ tách (không còn chuỗi thô chờ tách). Đơn chưa tách chỉ lưu
+    // chuỗi thô: "trước" ở đây là chuỗi thô tách thử, chuỗi tốt tách ra
+    // đã đạt mức cao nhưng đơn vẫn chưa được áp dụng gì. Nếu chặn ở đây
+    // thì đơn kẹt mãi ở tab Chờ tách. Đơn chưa tách phải đi tiếp tới
+    // nhánh tự áp dụng bên dưới để rời tab Chờ tách.
+    if (!useRaw && beforeEval.trust >= 95) {
       return {
         proposal: null,
         before,
