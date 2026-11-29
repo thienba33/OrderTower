@@ -539,15 +539,15 @@ export function splitRawAddress(
 }
 
 // ---------------------------------------------------------------------------
-// Chấm điểm tin cậy (thang 40/40/20): tỉnh đúng 40, phường đúng 40,
-// có đường 20; ngưỡng áp dụng MIN_ADDRESS_TRUST = 70. Chỉ chấm khớp
+// Chấm điểm tin cậy (thang 30/30/40): tỉnh đúng 30, phường đúng 30,
+// có đường 40; ngưỡng áp dụng MIN_ADDRESS_TRUST = 70. Chỉ chấm khớp
 // chính xác sau chuẩn hóa; việc sửa lỗi gõ thuộc về thuật toán đề xuất
 // (suggest), không thuộc về hàm chấm này.
 // ---------------------------------------------------------------------------
 
 // Mức tin cậy từ điểm số: >= 95 tin cậy cao, 70-94 cần lưu ý, < 70 rủi
-// ro cao. Điểm đạt được chỉ có thể là 0/20/40/60/80/100 nên thực tế mức
-// cao chỉ khi đủ 100, mức giữa chỉ khi 80.
+// ro cao. Điểm đạt được chỉ có thể là 0/30/40/60/70/100 nên thực tế mức
+// cao chỉ khi đủ 100, mức giữa chỉ khi 70.
 export function addressLevelFor(trust: number): AddressEvaluation['level'] {
   return trust >= 95 ? 'Tin cậy cao' : trust >= 70 ? 'Cần lưu ý' : 'Rủi ro cao';
 }
@@ -571,8 +571,10 @@ export function scoreAddress(
       (w) => normalizeForMatch(w.name) === normalizeForMatch(ward),
     );
   const hasStreet = !!street && street.trim().length > 0;
+  // Đường là phần bắt buộc để giao hàng: thiếu đường thì tối đa 60,
+  // dưới ngưỡng 70 nên không thể xác nhận, dù tỉnh và phường đều đúng.
   const trust =
-    (provinceKnown ? 40 : 0) + (wardKnown ? 40 : 0) + (hasStreet ? 20 : 0);
+    (provinceKnown ? 30 : 0) + (wardKnown ? 30 : 0) + (hasStreet ? 40 : 0);
   return { trust, level: addressLevelFor(trust), provinceKnown, wardKnown: !!wardKnown, hasStreet };
 }
 

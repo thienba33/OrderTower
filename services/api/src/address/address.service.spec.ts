@@ -72,26 +72,37 @@ describe('AddressService', () => {
       ward: 'Phường Phạm Đình Hổ',
       street: 'Số 8 phố Hàng Bè',
     });
-    expect(result.trust).toBe(60);
+    expect(result.trust).toBe(70);
     expect(result.wardKnown).toBe(false);
-    expect(result.level).toBe('Rủi ro cao');
+    expect(result.level).toBe('Cần lưu ý');
   });
 
-  it('thiếu phường/xã thì 60, mức rủi ro cao (không còn 80 như thang cũ)', async () => {
+  it('thiếu đường thì 60, mức rủi ro cao: không có đường thì không giao được (không còn 80 như thang cũ)', async () => {
+    const service = await loadService();
+    const result = service.evaluate({
+      province: 'Hà Nội',
+      ward: 'Phường Cửa Nam',
+    });
+    expect(result.trust).toBe(60);
+    expect(result.level).toBe('Rủi ro cao');
+    expect(result.hasStreet).toBe(false);
+  });
+
+  it('thiếu phường/xã thì 70, mức cần lưu ý (không còn 80 như thang cũ)', async () => {
     const service = await loadService();
     const result = service.evaluate({
       province: 'Hà Nội',
       street: 'Số 12 ngõ 34 phố Hàng Bè',
     });
-    expect(result.trust).toBe(60);
-    expect(result.level).toBe('Rủi ro cao');
+    expect(result.trust).toBe(70);
+    expect(result.level).toBe('Cần lưu ý');
     expect(result.wardKnown).toBe(false);
   });
 
-  it('chỉ có tỉnh thì 40, mức rủi ro cao', async () => {
+  it('chỉ có tỉnh thì 30, mức rủi ro cao', async () => {
     const service = await loadService();
     const result = service.evaluate({ province: 'Hà Nội' });
-    expect(result.trust).toBe(40);
+    expect(result.trust).toBe(30);
     expect(result.level).toBe('Rủi ro cao');
   });
 
@@ -106,7 +117,7 @@ describe('AddressService', () => {
       province: 'Hà Nội',
       street: 'Số 12 Lê Lợi',
     });
-    expect(withDistrict.trust).toBe(60);
+    expect(withDistrict.trust).toBe(70);
     expect(withDistrict.trust).toBe(withoutDistrict.trust);
   });
 
@@ -116,7 +127,7 @@ describe('AddressService', () => {
       province: 'Tỉnh Bình Dương',
       street: 'Số 1 Bạch Đằng',
     });
-    expect(result.trust).toBe(20);
+    expect(result.trust).toBe(40);
     expect(result.provinceKnown).toBe(false);
   });
 
@@ -138,16 +149,16 @@ describe('AddressService', () => {
     expect(suggestion.fuzzy).toBe(false);
   });
 
-  it('thiếu đường thì 80, mức cần lưu ý', async () => {
+  it('thiếu đường thì 60, mức rủi ro cao: không có đường thì không giao được', async () => {
     const service = await loadService();
     const { suggestion } = service.suggestFromRaw('Phường Cửa Nam, Hà Nội');
-    expect(
-      service.evaluate({
-        province: suggestion.province,
-        ward: suggestion.ward,
-        street: suggestion.street,
-      }).trust,
-    ).toBe(80);
+    const result = service.evaluate({
+      province: suggestion.province,
+      ward: suggestion.ward,
+      street: suggestion.street,
+    });
+    expect(result.trust).toBe(60);
+    expect(result.level).toBe('Rủi ro cao');
   });
 
   it('listWards trả danh sách phường đúng của tỉnh', async () => {

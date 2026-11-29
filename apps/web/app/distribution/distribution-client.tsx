@@ -581,6 +581,9 @@ export default function DistributionClient({
       const data = (await response.json()) as ApiDecideResult;
       setProposal(data.proposal);
       setDecideResult(data);
+      // Danh sách đề xuất gần đây là state client: tải lại để đề xuất vừa
+      // quyết định đổi trạng thái ngay, không còn hiện Mở lại.
+      await loadRecentProposals();
       router.refresh();
     } catch {
       setProposalError("Không gọi được máy chủ, thử lại sau.");
@@ -1045,12 +1048,23 @@ export default function DistributionClient({
                           ? "Chưa chia"
                           : `${row.assignment.assignedTo} (${row.assignment.status})`}
                       </p>
-                      <Link
-                        href={`/orders/${row.order.id}`}
-                        className="text-xs font-medium text-red-700 underline"
-                      >
-                        Xem đơn
-                      </Link>
+                      <div className="flex flex-wrap items-center gap-3">
+                        {row.assignment === null && isDispatcher && (
+                          <button
+                            type="button"
+                            onClick={() => openDialog(row)}
+                            className="text-xs font-medium text-slate-900 underline"
+                          >
+                            Chia đơn
+                          </button>
+                        )}
+                        <Link
+                          href={`/orders/${row.order.id}`}
+                          className="text-xs font-medium text-slate-900 underline"
+                        >
+                          Xem đơn
+                        </Link>
+                      </div>
                     </div>
                   ))
                 )}
@@ -1238,6 +1252,7 @@ export default function DistributionClient({
           setProposal(null);
           setDecideResult(null);
         }}
+        wide
         title={
           proposal === null
             ? "AI chia đơn kho"
@@ -1332,9 +1347,18 @@ export default function DistributionClient({
             <p className="text-sm text-gray-700">
               Đề xuất {proposal.items.length} đơn cho{" "}
               {new Set(proposal.items.map((item) => item.assignedTo)).size}{" "}
-              nhân viên kho. Người duyệt xem xét, sửa (đổi người nhận, bỏ đơn)
-              rồi mới áp dụng.
+              nhân viên kho.
+              {proposal.status === "Chờ duyệt" &&
+                " Người duyệt xem xét, sửa (đổi người nhận, bỏ đơn) rồi mới áp dụng."}
             </p>
+            {proposal.status === "Đã từ chối" && (
+              <p className="text-sm font-medium text-red-700">
+                Đã từ chối
+                {proposal.decisionReason !== null && proposal.decisionReason !== ""
+                  ? `: ${proposal.decisionReason}.`
+                  : "."}
+              </p>
+            )}
             {proposal.overloaded && proposal.status === "Chờ duyệt" && (
               <p className="text-sm font-medium text-red-700">
                 Đề xuất này vượt tải (đẩy ai đó lên từ 30 đơn đang làm trở
@@ -1384,75 +1408,104 @@ export default function DistributionClient({
               );
               if (groupItems.length === 0) return null;
               const active = activeCounts.get(assignee) ?? 0;
+              const first = groupItems[0];
               return (
                 <div
                   key={assignee}
                   className="flex flex-col gap-2 rounded-lg border border-gray-200 p-3"
                 >
-                  <p className="text-sm font-semibold text-gray-900">
-                    {assignee}: đang làm {active}, nhận thêm {groupItems.length}, tổng{" "}
-                    {active + groupItems.length}
-                  </p>
-                  {groupItems.map((item) => {
-                    const order = orders.find((o) => o.id === item.orderId);
-                    return (
-                      <div
-                        key={item.orderId}
-                        className="flex flex-col gap-1 rounded-md border border-gray-100 p-2"
-                      >
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="text-sm font-medium text-gray-900">
-                            {item.orderId}
-                            {order !== undefined ? ` - ${itemsSummary(order)}` : ""}
-                          </p>
-                          {item.originalAssignmentId !== null && (
-                            <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">
-                              Chia lại
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs text-gray-700">{item.reason}</p>
-                        <p className="text-xs text-gray-500">
-                          Đang làm {item.inputs.active} · Đã hoàn thành{" "}
-                          {item.inputs.completed} ·{" "}
-                          {item.inputs.avgMinutes === null
-                            ? "Chưa đo tốc độ"
-                            : `Trung bình ${item.inputs.avgMinutes} phút/đơn`}{" "}
-                          · Điểm {item.inputs.score}
-                        </p>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <p className="text-sm font-semibold text-gray-900">{assignee}</p>
+                    <p className="text-xs text-gray-500">
+                      Đang làm {active} · Nhận thêm {groupItems.length} · Tổng{" "}
+                      {active + groupItems.length} · Đã hoàn thành{" "}
+                      {first.inputs.completed} ·{" "}
+                      {first.inputs.avgMinutes === null
+                        ? "Chưa đo tốc độ"
+                        : `Trung bình ${first.inputs.avgMinutes} phút/đơn`}
+                    </p>
+                  </div>
+                  <table className="w-full text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-gray-200 text-xs text-gray-500">
+                        <th className="py-1 pr-2 font-medium">Đơn</th>
+                        <th className="py-1 pr-2 text-right font-medium">Điểm</th>
+                        <th className="py-1 pr-2 font-medium">Người nhận</th>
                         {proposal.status === "Chờ duyệt" && (
-                          <div className="flex flex-wrap items-center gap-2">
-                            <select
-                              value={editedAssignee[item.orderId] ?? item.assignedTo}
-                              onChange={(event) =>
-                                setEditedAssignee((prev) => ({
-                                  ...prev,
-                                  [item.orderId]: event.target.value,
-                                }))
-                              }
-                              aria-label={`Đổi người nhận đơn ${item.orderId}`}
-                              className="h-8 rounded-md border border-gray-300 px-2 text-xs text-gray-700"
-                            >
-                              {staffList.map((name) => (
-                                <option key={name} value={name}>
-                                  {name}
-                                </option>
-                              ))}
-                            </select>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setRemovedOrderIds((prev) => [...prev, item.orderId])
-                              }
-                              className="flex h-8 items-center justify-center rounded-md border border-gray-300 px-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
-                            >
-                              Bỏ đơn khỏi đợt
-                            </button>
-                          </div>
+                          <th className="w-10 py-1 font-medium" aria-label="Bỏ đơn" />
                         )}
-                      </div>
-                    );
-                  })}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {groupItems.map((item) => {
+                        const order = orders.find((o) => o.id === item.orderId);
+                        return (
+                          <tr
+                            key={item.orderId}
+                            className="border-b border-gray-100 last:border-0"
+                          >
+                            <td className="py-2 pr-2">
+                              <span className="font-medium text-gray-900">
+                                {item.orderId}
+                              </span>
+                              {order !== undefined && (
+                                <span className="text-gray-500">
+                                  {" "}- {itemsSummary(order)}
+                                </span>
+                              )}
+                              {item.originalAssignmentId !== null && (
+                                <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">
+                                  Chia lại
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-2 pr-2 text-right tabular-nums text-gray-700">
+                              {item.inputs.score}
+                            </td>
+                            <td className="py-2 pr-2">
+                              {proposal.status === "Chờ duyệt" ? (
+                                <select
+                                  value={editedAssignee[item.orderId] ?? item.assignedTo}
+                                  onChange={(event) =>
+                                    setEditedAssignee((prev) => ({
+                                      ...prev,
+                                      [item.orderId]: event.target.value,
+                                    }))
+                                  }
+                                  aria-label={`Đổi người nhận đơn ${item.orderId}`}
+                                  className="h-8 rounded-md border border-gray-300 px-2 text-xs text-gray-700"
+                                >
+                                  {staffList.map((name) => (
+                                    <option key={name} value={name}>
+                                      {name}
+                                    </option>
+                                  ))}
+                                </select>
+                              ) : (
+                                <span className="text-gray-700">
+                                  {editedAssignee[item.orderId] ?? item.assignedTo}
+                                </span>
+                              )}
+                            </td>
+                            {proposal.status === "Chờ duyệt" && (
+                              <td className="py-2 text-right">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setRemovedOrderIds((prev) => [...prev, item.orderId])
+                                  }
+                                  aria-label={`Bỏ đơn ${item.orderId} khỏi đợt`}
+                                  className="rounded-md px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-50"
+                                >
+                                  Bỏ
+                                </button>
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
               );
             })}

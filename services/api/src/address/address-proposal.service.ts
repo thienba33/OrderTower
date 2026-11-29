@@ -307,6 +307,30 @@ export class AddressProposalService implements OnModuleInit {
       reasons: suggestion.reasons,
     };
 
+    // Địa chỉ chưa đủ 3 phần (tỉnh, phường, đường) thì không tự áp dụng
+    // và không tạo đề xuất chờ duyệt: thiếu đường thì không giao được,
+    // thiếu tỉnh hoặc phường thì không xác định được vị trí. Trả lỗi để
+    // màn hình đưa đơn sang tab Lỗi phân tách cho người dùng sửa tay.
+    // Lỗi cụ thể từ đề xuất (ví dụ phường mơ hồ) được giữ nguyên.
+    if (!afterEval.provinceKnown || !afterEval.wardKnown || !afterEval.hasStreet) {
+      const missingParts: string[] = [];
+      if (!afterEval.provinceKnown) missingParts.push('tỉnh/thành phố');
+      if (!afterEval.wardKnown) missingParts.push('xã/phường');
+      if (!afterEval.hasStreet) missingParts.push('địa chỉ chi tiết (số nhà, tên đường)');
+      return {
+        proposal: null,
+        before,
+        after,
+        choices: suggestion.choices,
+        source,
+        applied: false,
+        splitError: splitError ?? {
+          code: 'incomplete-address',
+          message: `Thiếu ${missingParts.join(', ')}, không xác định được vị trí giao hàng. Sửa tay ở tab Lỗi phân tách.`,
+        },
+      };
+    }
+
     // Địa chỉ đã đạt mức cao thì không cần đề xuất, nhưng chỉ khi đơn
     // ĐÃ tách (không còn chuỗi thô chờ tách). Đơn chưa tách chỉ lưu
     // chuỗi thô: "trước" ở đây là chuỗi thô tách thử, chuỗi tốt tách ra

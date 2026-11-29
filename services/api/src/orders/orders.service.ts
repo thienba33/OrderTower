@@ -286,9 +286,12 @@ export class OrdersService implements OnModuleInit {
         order.addressLevel = null;
         changed = true;
       } else {
-        // (2) Sửa phường cũ khi điểm thấp, rồi (3) chấm lại điểm.
+        // (2) Sửa phường cũ khi phường không còn trong danh mục (hoặc
+        // điểm thấp), rồi (3) chấm lại điểm. Phường cũ + đường đủ 70
+        // điểm với thang mới nên không thể chỉ dựa vào điểm thấp để
+        // kích hoạt sửa: phường không tra được là dấu hiệu sửa.
         let evaluation = this.address.evaluate(address);
-        if (evaluation.trust < MIN_ADDRESS_TRUST) {
+        if (evaluation.trust < MIN_ADDRESS_TRUST || !evaluation.wardKnown) {
           if (this.repairOldWard(order)) {
             changed = true;
             evaluation = this.address.evaluate(order.address!);
