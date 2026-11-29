@@ -10,9 +10,11 @@ export type ModalProps = {
   title: string;
   children: ReactNode;
   footer?: ReactNode;
+  // Rộng hơn (bảng): max-w-2xl thay vì max-w-lg mặc định.
+  wide?: boolean;
 };
 
-export function Modal({ open, onClose, title, children, footer }: ModalProps) {
+export function Modal({ open, onClose, title, children, footer, wide }: ModalProps) {
   useEffect(() => {
     if (!open) {
       return;
@@ -47,7 +49,7 @@ export function Modal({ open, onClose, title, children, footer }: ModalProps) {
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="relative max-h-[90vh] w-full max-w-lg overflow-auto rounded-lg bg-white shadow-xl"
+        className={`relative max-h-[90vh] w-full overflow-auto rounded-lg bg-white shadow-xl ${wide ? "max-w-2xl" : "max-w-lg"}`}
       >
         <div className="flex items-center justify-between border-b px-4 py-3">
           <h2 className="text-base font-semibold">{title}</h2>

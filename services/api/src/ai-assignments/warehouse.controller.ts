@@ -19,7 +19,8 @@ export class WarehouseAssignmentController {
   ) {}
 
   // Đề xuất chia đơn kho theo đợt: chỉ vai Điều phối viên. Bỏ trống
-  // orderIds = toàn bộ đơn ở Chờ kho chưa có phân đơn kho đang hoạt động.
+  // orderIds = toàn bộ đơn ở Chờ kho hoặc Đang đóng gói mà chưa có phân
+  // đơn kho đang hoạt động.
   @Post('propose')
   @Roles(BUSINESS_ROLE.DISPATCHER)
   propose(

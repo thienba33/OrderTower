@@ -44,6 +44,12 @@ const OVERLOAD_STANDARD = 30;
 
 const ACTIVE_ASSIGNMENT_STATUSES = ['Chờ xử lý', 'Đang xử lý'];
 
+// Trạng thái đơn được xét chia: đơn chờ kho, và đơn đang đóng gói nhưng
+// chưa có ai đảm nhận (đơn seed hoặc đơn kho chuyển trạng thái tay mà
+// không qua phân đơn). Đơn đã có phân đơn kho đang hoạt động thì bị loại
+// ở waitingOrders, không xét ở đây.
+const CANDIDATE_ORDER_STATES = ['Chờ kho', 'Đang đóng gói'];
+
 export interface ProposeWarehouseInput {
   orderIds?: string[];
   exclude?: string[];
@@ -138,10 +144,11 @@ function reasonFor(stats: StaffStats, username: string): string {
 }
 
 // AI chia đơn kho theo đợt (wave): 1 lần bấm nút = 1 đợt, gồm toàn bộ đơn
-// ở Chờ kho chưa có phân đơn kho đang hoạt động tại thời điểm đó. Đơn xếp
-// theo mốc giao hẹn sớm trước, đơn không có mốc giao xếp sau cùng; giao
-// lần lượt từng đơn cho người có điểm cao nhất lúc đó, rồi tính lại điểm
-// trước khi giao đơn tiếp theo để đợt chia tự cân bằng dần.
+// ở Chờ kho hoặc Đang đóng gói mà chưa có phân đơn kho đang hoạt động tại
+// thời điểm đó. Đơn xếp theo mốc giao hẹn sớm trước, đơn không có mốc giao
+// xếp sau cùng; giao lần lượt từng đơn cho người có điểm cao nhất lúc đó,
+// rồi tính lại điểm trước khi giao đơn tiếp theo để đợt chia tự cân bằng
+// dần.
 @Injectable()
 export class WarehouseAssignmentService implements OnModuleInit {
   private nextNumber = 1001;
@@ -221,8 +228,8 @@ export class WarehouseAssignmentService implements OnModuleInit {
     return stats;
   }
 
-  // Đơn chờ chia: ở Chờ kho và chưa có phân đơn kho đang hoạt động. Đơn
-  // không thỏa thì vào skipped kèm lý do.
+  // Đơn chờ chia: ở Chờ kho hoặc Đang đóng gói và chưa có phân đơn kho
+  // đang hoạt động. Đơn không thỏa thì vào skipped kèm lý do.
   private async waitingOrders(
     orderIds: string[] | undefined,
   ): Promise<{ orders: Order[]; skipped: ProposalSkipped[] }> {
@@ -230,7 +237,9 @@ export class WarehouseAssignmentService implements OnModuleInit {
     const byId = new Map(allOrders.map((order) => [order.id, order]));
     const candidates =
       orderIds === undefined || orderIds.length === 0
-        ? allOrders.filter((order) => order.state === 'Chờ kho')
+        ? allOrders.filter((order) =>
+            CANDIDATE_ORDER_STATES.includes(order.state),
+          )
         : orderIds
             .map((id) => byId.get(id))
             .filter((order): order is Order => order !== undefined);
@@ -245,10 +254,10 @@ export class WarehouseAssignmentService implements OnModuleInit {
     const orders: Order[] = [];
     const skipped: ProposalSkipped[] = [];
     for (const order of candidates) {
-      if (order.state !== 'Chờ kho') {
+      if (!CANDIDATE_ORDER_STATES.includes(order.state)) {
         skipped.push({
           orderId: order.id,
-          reason: `Đơn đang ở trạng thái "${order.state}", không phải "Chờ kho".`,
+          reason: `Đơn đang ở trạng thái "${order.state}", không phải "Chờ kho" hoặc "Đang đóng gói".`,
         });
         continue;
       }
