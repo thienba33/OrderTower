@@ -14,14 +14,15 @@ import type { ApiOrder } from "../orders/orders-types";
 export type { ApiAssignment, ApiOrder, AssignmentStatus };
 
 // Tài khoản nhân viên kho demo để điều phối viên chọn khi chia đơn.
-// demo.warehouse-staff-2 và demo.warehouse-staff-3 có thể chưa có trên
-// máy demo; chọn tài khoản chưa tạo thì API vẫn tạo phân đơn vì API
-// không kiểm tra tài khoản có thật không (giống DEMO_CSKH_ACCOUNTS ở
-// màn Chăm sóc khách hàng).
+// Năm tài khoản khớp với realm Keycloak (ordertower-realm.json); tài khoản
+// chưa tạo trên máy demo vẫn chia được vì API không kiểm tra tài khoản có
+// thật không (giống DEMO_CSKH_ACCOUNTS ở màn Chăm sóc khách hàng).
 export const DEMO_WAREHOUSE_ACCOUNTS: readonly string[] = [
   "demo.warehouse-staff",
   "demo.warehouse-staff-2",
   "demo.warehouse-staff-3",
+  "demo.warehouse-staff-4",
+  "demo.warehouse-staff-5",
 ];
 
 // Chuẩn vượt tải của thiết kế đóng băng (30 đơn/đợt): chỉ dùng làm

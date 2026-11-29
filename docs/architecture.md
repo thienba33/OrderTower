@@ -133,7 +133,8 @@ quy tắc, duyệt thay đổi định nghĩa luồng.
   có trong bảng ánh xạ bị bỏ. Người thực hiện và vai trò không bao giờ
   lấy từ body request.
 - Tài khoản demo trong realm `ordertower`: `demo.admin`,
-  `demo.dispatcher`, `demo.warehouse-staff`, `demo.customer-service`,
+  `demo.dispatcher`, `demo.warehouse-staff` (+`-2`..`-5`),
+  `demo.customer-service` (+`demo.cskh-2`..`demo.cskh-4`),
   `demo.driver`, `demo.manager`, `demo.customer`; mật khẩu demo đặt
   qua biến môi trường, không ghi trong repo.
 

@@ -200,12 +200,19 @@ describe('WarehouseAssignmentService.propose', () => {
     await createOrder(services.orders, 'key-1');
     await createOrder(services.orders, 'key-2');
     const proposal = await services.warehouse.propose(
-      { exclude: ['demo.warehouse-staff', 'demo.warehouse-staff-2'] },
+      {
+        exclude: [
+          'demo.warehouse-staff',
+          'demo.warehouse-staff-2',
+          'demo.warehouse-staff-3',
+          'demo.warehouse-staff-4',
+        ],
+      },
       DISPATCHER,
     );
     expect(proposal.items).toHaveLength(2);
     for (const item of proposal.items) {
-      expect(item.assignedTo).toBe('demo.warehouse-staff-3');
+      expect(item.assignedTo).toBe('demo.warehouse-staff-5');
     }
   });
 
@@ -303,11 +310,18 @@ describe('WarehouseAssignmentService.decide', () => {
       const order = await createOrder(services.orders, `key-load-${i}`);
       await assignActive(services, order.id, 'demo.warehouse-staff');
     }
-    // Chỉ còn 1 nhân viên khác làm việc (loại 2 người kia).
+    // Chỉ còn 1 nhân viên khác làm việc (loại 4 người kia).
     await createOrder(services.orders, 'key-new-1');
     await createOrder(services.orders, 'key-new-2');
     const proposal = await services.warehouse.propose(
-      { exclude: ['demo.warehouse-staff-2', 'demo.warehouse-staff-3'] },
+      {
+        exclude: [
+          'demo.warehouse-staff-2',
+          'demo.warehouse-staff-3',
+          'demo.warehouse-staff-4',
+          'demo.warehouse-staff-5',
+        ],
+      },
       DISPATCHER,
     );
     expect(proposal.overloaded).toBe(true);

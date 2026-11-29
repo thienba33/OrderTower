@@ -36,6 +36,8 @@ const DEMO_WAREHOUSE_ACCOUNTS = [
   'demo.warehouse-staff',
   'demo.warehouse-staff-2',
   'demo.warehouse-staff-3',
+  'demo.warehouse-staff-4',
+  'demo.warehouse-staff-5',
 ];
 
 // Ngưỡng vượt tải: 30 phân đơn kho đang hoạt động/người (OVERLOAD_STANDARD
@@ -185,7 +187,7 @@ export class WarehouseAssignmentService implements OnModuleInit {
     }
   }
 
-  // Danh sách nhân viên xét chia: 3 tài khoản demo kho + các tài khoản từng
+  // Danh sách nhân viên xét chia: 5 tài khoản demo kho + các tài khoản từng
   // nhận phân đơn kho, trừ những người trong exclude.
   private async staffList(exclude: string[]): Promise<string[]> {
     const all = await this.assignments.list({ kind: 'warehouse' });
