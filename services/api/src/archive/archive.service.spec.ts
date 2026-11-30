@@ -32,6 +32,7 @@ function order(
     customerId: null,
     addressTrust: null,
     addressLevel: null,
+    routedToCskhAt: null,
     workflowInstanceId: `WF-${id}`,
     state,
     history: [],

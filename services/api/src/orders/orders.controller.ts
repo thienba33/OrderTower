@@ -69,4 +69,32 @@ export class OrdersController {
   ): Promise<Order> {
     return this.orders.update(id, body, req.user);
   }
+
+  // Chuyển đơn lỗi tách sang hàng chờ CSKH: chỉ Điều phối viên trở lên,
+  // service kiểm tra lại vai và trạng thái/lỗi phân tách của đơn.
+  @Post(':id/route-to-cskh')
+  @Roles(
+    BUSINESS_ROLE.ADMIN,
+    BUSINESS_ROLE.MANAGER,
+    BUSINESS_ROLE.DISPATCHER,
+  )
+  routeToCskh(
+    @Param('id') id: string,
+    @Req() req: AuthenticatedRequest,
+  ): Promise<Order> {
+    return this.orders.routeToCskh(id, req.user);
+  }
+
+  // Hủy đơn theo yêu cầu đã duyệt: Điều phối viên thực thi sau khi yêu
+  // cầu 'order.cancel-request' được duyệt; service kiểm tra lại vai, loại
+  // yêu cầu, trạng thái duyệt và dùng 1 lần.
+  @Post(':id/cancel-with-approval')
+  @Roles(...ORDER_TRANSITION_ROLES)
+  cancelWithApproval(
+    @Param('id') id: string,
+    @Body() body: { approvalId: string },
+    @Req() req: AuthenticatedRequest,
+  ): Promise<Order> {
+    return this.orders.cancelWithApproval(id, body.approvalId, req.user);
+  }
 }

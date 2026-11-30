@@ -67,6 +67,7 @@ function order(id: string): Order {
     customerId: 'KH-1001',
     addressTrust: 90,
     addressLevel: null,
+    routedToCskhAt: null,
     workflowInstanceId: `WF-${id}`,
     state: 'Hoàn',
     history: [],

@@ -80,7 +80,9 @@ async function buildServices(): Promise<{
   const assignments = new AssignmentsService(orders, audit, assignmentStore);
   await assignments.onModuleInit();
   const callLogs = new CallLogsService(
+    orders,
     audit,
+    approvals,
     assignmentStore,
     new InMemoryCallLogStore(),
   );

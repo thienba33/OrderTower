@@ -5,6 +5,7 @@ import { getSession } from "@/lib/auth";
 import { canAccessScreen } from "@/lib/roles";
 import { AccessDenied } from "@/components/layout/AccessDenied";
 import CskhClient from "./customer-care-client";
+import { callOrderActionText } from "./customer-care-types";
 import type {
   ApiAssignment,
   ApiCallLog,
@@ -15,6 +16,7 @@ import type {
   PriorityRow,
   ReturnChannelStat,
   ReturnsError,
+  RoutedOrder,
   TicketsError,
 } from "./customer-care-types";
 import type {
@@ -235,12 +237,23 @@ function buildHistoryRows(
     ) {
       continue;
     }
+    const adjustmentText = callOrderActionText(
+      log.orderAction,
+      log.orderActionDetail,
+      log.cancelApprovalId,
+    );
+    const noteParts = [
+      ...(log.note !== null && log.note !== "" ? [log.note] : []),
+      ...(adjustmentText !== null ? [adjustmentText] : []),
+    ];
     rows.push({
       time: formatDeadlineTime(log.createdAt) || "-",
       customer: order.customer,
       channel: channelName as TicketChannel,
       result: log.result,
-      note: log.note ?? "—",
+      // Ghi chú kèm điều chỉnh đơn theo kết quả gọi (nếu có), để lịch
+      // sử thấy được đơn đã đổi gì sau cuộc gọi đó.
+      note: noteParts.join(" · ") || "—",
     });
   }
   return rows;
@@ -318,6 +331,7 @@ export default async function CskhPage() {
   let telesaleAssignments: ApiAssignment[] = [];
   let callLogs: ApiCallLog[] = [];
   let historyRows: ContactHistoryRow[] = [];
+  let routedOrders: RoutedOrder[] = [];
   let callsError: CallsError | null = null;
   try {
     const [orders, channels, products, assignments, logs] = await Promise.all([
@@ -331,6 +345,17 @@ export default async function CskhPage() {
     telesaleAssignments = assignments.filter((item) => item.kind === "telesale");
     callLogs = logs;
     historyRows = buildHistoryRows(logs, orders, channels);
+    // Đơn lỗi tách đã chuyển sang hàng chờ CSKH: Điều phối viên chia
+    // tay cho nhân viên CSKH cụ thể ở mục Chờ chia trong tab Phân chia
+    // đơn (mục này tự lọc bỏ đơn đã có phân đơn đang hoạt động).
+    routedOrders = orders
+      .filter((order) => order.routedToCskhAt !== null)
+      .map((order) => ({
+        id: order.id,
+        customer: order.customer,
+        phone: order.phone,
+        routedToCskhAt: order.routedToCskhAt as string,
+      }));
   } catch (error) {
     callsError =
       error instanceof ApiError && error.status === 401
@@ -350,6 +375,7 @@ export default async function CskhPage() {
       assignments={telesaleAssignments}
       callLogs={callLogs}
       historyRows={historyRows}
+      routedOrders={routedOrders}
       callsError={callsError}
       username={session.username}
       roles={session.roles}

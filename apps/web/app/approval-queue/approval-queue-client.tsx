@@ -64,6 +64,8 @@ export default function ApprovalQueueClient({
   const [dialogError, setDialogError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState("");
+  const [executingId, setExecutingId] = useState<string | null>(null);
+  const [executeError, setExecuteError] = useState("");
 
   // Chỉ Quản lý hoặc Quản trị viên mới được quyết định, và không được
   // duyệt mục do chính mình yêu cầu. Đây chỉ là tiện ích giao diện;
@@ -71,6 +73,46 @@ export default function ApprovalQueueClient({
   const canDecide = roles.includes("Quản lý") || roles.includes("Quản trị viên");
   const isDecidable = (item: ApiApproval) =>
     canDecide && item.status === "pending" && item.requestedBy !== username;
+
+  // Điều phối viên thực thi yêu cầu hủy đã duyệt: gọi API hủy theo phê
+  // duyệt. Người duyệt (Quản lý/Quản trị viên) không thực thi được vì
+  // chuyển Hủy cần vai Điều phối viên; đã duyệt mà chưa dùng thì nút vẫn
+  // hiện. Tải lại danh sách sau khi hủy để trạng thái hiện đúng.
+  const canExecuteCancel = roles.includes("Điều phối viên");
+  async function executeCancel(item: ApiApproval): Promise<void> {
+    if (executingId) return;
+    setExecutingId(item.id);
+    setExecuteError("");
+    try {
+      const res = await fetch(
+        `/api/orders/${encodeURIComponent(item.subjectId)}/cancel-with-approval`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ approvalId: item.id }),
+        },
+      );
+      if (!res.ok) {
+        let message = `API trả về ${res.status}.`;
+        try {
+          const data: unknown = await res.json();
+          const text = (data as Record<string, unknown> | null)?.message;
+          if (typeof text === "string" && text.length > 0) {
+            message = text;
+          }
+        } catch {
+          // Giữ message mặc định ở trên.
+        }
+        throw new Error(message);
+      }
+      setNotice(`Đã hủy đơn ${item.subjectId} theo yêu cầu ${item.id}.`);
+      router.refresh();
+    } catch (err) {
+      setExecuteError(err instanceof Error ? err.message : "Không hủy được đơn");
+    } finally {
+      setExecutingId(null);
+    }
+  }
 
   const senders = useMemo(
     () => Array.from(new Set(approvals.map((item) => item.requestedBy))),
@@ -322,27 +364,49 @@ export default function ApprovalQueueClient({
     {
       key: "actions",
       header: "Hành động",
-      render: (row) =>
-        isDecidable(row) ? (
-          <span className="flex items-center gap-2 text-xs font-medium">
+      render: (row) => {
+        if (isDecidable(row)) {
+          return (
+            <span className="flex items-center gap-2 text-xs font-medium">
+              <button
+                type="button"
+                onClick={() => openDialog([row], "approve")}
+                className="text-red-700 underline"
+              >
+                Duyệt
+              </button>
+              <button
+                type="button"
+                onClick={() => openDialog([row], "reject")}
+                className="text-gray-500 underline"
+              >
+                Từ chối
+              </button>
+            </span>
+          );
+        }
+        // Yêu cầu hủy đã duyệt mà chưa dùng: Điều phối viên bấm Hủy đơn
+        // để hủy đơn theo phê duyệt. Người không có vai Điều phối viên
+        // không thấy nút này; API kiểm tra lại vai ở server.
+        if (
+          row.type === "order.cancel-request" &&
+          row.status === "approved" &&
+          row.appliedAt === null &&
+          canExecuteCancel
+        ) {
+          return (
             <button
               type="button"
-              onClick={() => openDialog([row], "approve")}
-              className="text-red-700 underline"
+              disabled={executingId === row.id}
+              onClick={() => executeCancel(row)}
+              className="text-xs font-medium text-red-700 underline disabled:text-gray-400"
             >
-              Duyệt
+              {executingId === row.id ? "Đang hủy..." : "Hủy đơn"}
             </button>
-            <button
-              type="button"
-              onClick={() => openDialog([row], "reject")}
-              className="text-gray-500 underline"
-            >
-              Từ chối
-            </button>
-          </span>
-        ) : (
-          <span className="text-xs text-gray-400">-</span>
-        ),
+          );
+        }
+        return <span className="text-xs text-gray-400">-</span>;
+      },
       headerClassName: "w-[139px]",
     },
   ];
@@ -373,6 +437,12 @@ export default function ApprovalQueueClient({
       {notice !== "" && (
         <p className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
           {notice}
+        </p>
+      )}
+
+      {executeError !== "" && (
+        <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+          {executeError}
         </p>
       )}
 

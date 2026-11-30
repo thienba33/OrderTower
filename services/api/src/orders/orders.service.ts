@@ -25,7 +25,7 @@ import type {
 import { AuditService } from '../audit/audit.service';
 import type { Caller } from '../auth/auth.types';
 import { ChannelsService } from '../channels/channel.service';
-import { isDriverOnly } from '../auth/permissions';
+import { isDispatcherOrAbove, isDriverOnly } from '../auth/permissions';
 import { CustomersService } from '../customers/customer.service';
 import { DriversService } from '../drivers/driver.service';
 import { InventoryService } from '../inventory/inventory.service';
@@ -600,6 +600,8 @@ export class OrdersService implements OnModuleInit {
         address: storedAddress ? { ...storedAddress } : undefined,
         addressTrust: evaluation ? evaluation.trust : null,
         addressLevel: evaluation ? evaluation.level : null,
+        // Đơn mới chưa chuyển sang hàng chờ CSKH.
+        routedToCskhAt: null,
         workflowInstanceId: instance.id,
         state: 'Mới tạo',
         history: [
@@ -1326,6 +1328,105 @@ export class OrdersService implements OnModuleInit {
       await this.approvals.markApplied(approval.id, caller);
     }
     return copyOrder(order);
+  }
+
+  // Chuyển đơn lỗi tách sang hàng chờ CSKH: chỉ ghi nhận thời điểm chuyển,
+  // không đổi trạng thái/tin cậy/lỗi phân tách; việc chia cho nhân viên cụ
+  // thể do Điều phối viên làm sau ở màn Chăm sóc khách hàng. Chỉ Điều phối
+  // viên trở lên (Quản trị viên, Quản lý, Điều phối viên) được chuyển.
+  async routeToCskh(id: string, caller: Caller): Promise<Order> {
+    if (!isDispatcherOrAbove(caller.roles)) {
+      throw new ConflictException(
+        `Chuyển đơn sang hàng chờ CSKH cần vai Điều phối viên trở lên.`,
+      );
+    }
+    const order = await this.store.findById(id);
+    if (!order) {
+      throw new NotFoundException(`Không tìm thấy đơn ${id}.`);
+    }
+    if (CLOSED_STATES.includes(order.state)) {
+      throw new ConflictException(
+        `Đơn ${id} đã kết thúc ở trạng thái "${order.state}", không chuyển sang hàng chờ CSKH được.`,
+      );
+    }
+    if (
+      order.address?.splitError === undefined ||
+      order.address.splitError === null
+    ) {
+      throw new ConflictException(
+        `Đơn ${id} không có lỗi phân tách, chỉ đơn lỗi tách mới chuyển sang hàng chờ CSKH.`,
+      );
+    }
+    if (order.routedToCskhAt !== null) {
+      throw new ConflictException(
+        `Đơn ${id} đã chuyển sang hàng chờ CSKH lúc ${order.routedToCskhAt}, không chuyển lại.`,
+      );
+    }
+    const now = new Date().toISOString();
+    order.routedToCskhAt = now;
+    order.updatedAt = now;
+    await this.store.save(order);
+    await this.audit.append({
+      actor: caller.username,
+      role: caller.roles[0] ?? '',
+      action: 'order.routed-to-cskh',
+      orderId: id,
+      from: null,
+      to: now,
+      detail: `Đơn ${id} chuyển sang hàng chờ CSKH (lỗi phân tách: ${order.address.splitError.message}).`,
+    });
+    return copyOrder(order);
+  }
+
+  // Hủy đơn theo yêu cầu đã duyệt: Điều phối viên thực thi sau khi Quản
+  // lý hoặc Quản trị viên duyệt yêu cầu 'order.cancel-request' (CSKH ghi
+  // nhận yêu cầu khi khách xin hủy qua điện thoại). Phê duyệt là cổng ủy
+  // quyền theo kiểu mẫu sửa đơn đã đóng: phải đúng loại, đúng đơn, đã
+  // duyệt và chưa dùng; hủy xong thì đánh dấu đã dùng 1 lần. Người duyệt
+  // không thực thi được vì chuyển Hủy cần vai Điều phối viên.
+  async cancelWithApproval(
+    id: string,
+    approvalId: string,
+    caller: Caller,
+  ): Promise<Order> {
+    if (!caller.roles.includes('Điều phối viên')) {
+      throw new ConflictException(
+        'Hủy đơn theo yêu cầu đã duyệt cần vai Điều phối viên.',
+      );
+    }
+    if (typeof approvalId !== 'string' || approvalId.trim() === '') {
+      throw new BadRequestException(
+        'Hủy đơn theo yêu cầu đã duyệt cần có mã phê duyệt (approvalId).',
+      );
+    }
+    const approval = await this.approvals.get(approvalId.trim());
+    if (approval.type !== 'order.cancel-request') {
+      throw new BadRequestException(
+        `Phê duyệt ${approval.id} không phải yêu cầu hủy đơn.`,
+      );
+    }
+    if (approval.subjectId !== id) {
+      throw new BadRequestException(
+        `Phê duyệt ${approval.id} không phải yêu cầu hủy đơn ${id}.`,
+      );
+    }
+    if (approval.status !== 'approved') {
+      throw new ConflictException(
+        `Yêu cầu hủy ${approval.id} đang ở trạng thái "${approval.status}", chưa duyệt nên chưa hủy được.`,
+      );
+    }
+    if (approval.appliedAt !== null) {
+      throw new ConflictException(
+        `Yêu cầu hủy ${approval.id} đã được dùng.`,
+      );
+    }
+    const cancelled = await this.transition(
+      id,
+      { to: 'Hủy', reason: approval.reason },
+      caller,
+    );
+    await this.approvals.markApplied(approval.id, caller);
+    return cancelled;
   }
 }
 

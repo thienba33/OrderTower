@@ -47,6 +47,9 @@ export interface Order {
   // Mức tin cậy địa chỉ tính lúc tạo đơn, null khi đơn không có địa chỉ.
   addressTrust: number | null;
   addressLevel: AddressLevel | null;
+  // Thời điểm đơn lỗi tách được chuyển sang hàng chờ CSKH (ISO), null khi
+  // chưa chuyển. Chỉ là cờ ghi nhận, không đổi trạng thái/tin cậy/lỗi.
+  routedToCskhAt: string | null;
   // Id của workflow instance quản lý trạng thái của đơn.
   workflowInstanceId: string;
   state: string;

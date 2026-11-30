@@ -271,6 +271,11 @@ const MANAGER: Caller = {
   username: 'quan-ly',
   roles: ['Quản lý'],
 };
+const CSKH: Caller = {
+  userId: 'user-lan',
+  username: 'lan',
+  roles: ['Nhân viên chăm sóc khách hàng'],
+};
 
 describe('OrdersService', () => {
   it('tạo đơn ở trạng thái Mới tạo, ghi lịch sử và audit', async () => {
@@ -1493,6 +1498,279 @@ describe('OrdersService', () => {
       ),
     ).toEqual(['DH-1002']);
     expect(await orders.list({ customerId: 'KH-9999' })).toHaveLength(0);
+  });
+});
+
+describe('OrdersService.routeToCskh', () => {
+  async function createSplitErrorOrder(
+    services: Awaited<ReturnType<typeof buildServices>>,
+    key: string,
+  ) {
+    const order = await services.orders.create(
+      {
+        idempotencyKey: key,
+        customer: 'Hộ nước mắm A',
+        items: [{ sku: 'NM-40', quantity: 1 }],
+        address: { raw: 'Số 12 ngõ không tên, chỗ nào không rõ' },
+      },
+      COORDINATOR,
+    );
+    // Ghi lỗi phân tách lên đơn qua đường sửa đơn có sẵn (chỉ ghi/xóa
+    // lỗi, giữ nguyên địa chỉ và tin cậy).
+    await services.orders.update(
+      order.id,
+      {
+        address: {
+          splitError: {
+            code: 'province-not-found',
+            message: 'Không xác định được tỉnh/thành phố.',
+          },
+        },
+      },
+      COORDINATOR,
+    );
+    return services.orders.findOne(order.id);
+  }
+
+  it('route thành công: cờ set, ghi audit, trạng thái/tin cậy/lỗi không đổi', async () => {
+    const services = await buildServices();
+    const order = await createSplitErrorOrder(services, 'key-route-1');
+    expect(order.addressTrust).toBeNull();
+    const routed = await services.orders.routeToCskh(order.id, COORDINATOR);
+    expect(typeof routed.routedToCskhAt).toBe('string');
+    expect(Number.isNaN(Date.parse(routed.routedToCskhAt as string))).toBe(
+      false,
+    );
+    expect(routed.state).toBe('Mới tạo');
+    expect(routed.addressTrust).toBeNull();
+    expect(routed.address?.splitError?.code).toBe('province-not-found');
+    const records = (await services.audit.getAll()).filter(
+      (record) => record.action === 'order.routed-to-cskh',
+    );
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      actor: 'son',
+      orderId: order.id,
+      from: null,
+      to: routed.routedToCskhAt,
+    });
+  });
+
+  it('route lần 2 thì báo 409, cờ giữ nguyên lần đầu', async () => {
+    const services = await buildServices();
+    const order = await createSplitErrorOrder(services, 'key-route-2');
+    const first = await services.orders.routeToCskh(order.id, COORDINATOR);
+    await expect(
+      services.orders.routeToCskh(order.id, COORDINATOR),
+    ).rejects.toThrow('đã chuyển sang hàng chờ CSKH');
+    expect((await services.orders.findOne(order.id)).routedToCskhAt).toBe(
+      first.routedToCskhAt,
+    );
+  });
+
+  it('route đơn không có lỗi phân tách thì báo 409', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(createInput('key-route-3'), COORDINATOR);
+    await expect(
+      services.orders.routeToCskh(order.id, COORDINATOR),
+    ).rejects.toThrow('không có lỗi phân tách');
+    expect(
+      (await services.orders.findOne(order.id)).routedToCskhAt,
+    ).toBeNull();
+  });
+
+  it('route đơn đã kết thúc thì báo 409', async () => {
+    const services = await buildServices();
+    const order = await createSplitErrorOrder(services, 'key-route-4');
+    await services.orders.transition(
+      order.id,
+      { to: 'Hủy', reason: 'Khách hủy' },
+      COORDINATOR,
+    );
+    await expect(
+      services.orders.routeToCskh(order.id, COORDINATOR),
+    ).rejects.toThrow('đã kết thúc ở trạng thái "Hủy"');
+  });
+
+  it('vai không phải Điều phối viên trở lên thì bị chặn', async () => {
+    const services = await buildServices();
+    const order = await createSplitErrorOrder(services, 'key-route-5');
+    await expect(
+      services.orders.routeToCskh(order.id, CSKH),
+    ).rejects.toThrow('cần vai Điều phối viên trở lên');
+    await expect(
+      services.orders.routeToCskh(order.id, WAREHOUSE),
+    ).rejects.toThrow('cần vai Điều phối viên trở lên');
+    expect(
+      (await services.orders.findOne(order.id)).routedToCskhAt,
+    ).toBeNull();
+    // Quản lý (Điều phối viên trở lên) chuyển được.
+    const routed = await services.orders.routeToCskh(order.id, MANAGER);
+    expect(routed.routedToCskhAt).not.toBeNull();
+  });
+
+  it('route đơn không có thì báo 404', async () => {
+    const services = await buildServices();
+    await expect(
+      services.orders.routeToCskh('DH-9999', COORDINATOR),
+    ).rejects.toThrow('Không tìm thấy đơn DH-9999');
+  });
+});
+
+describe('OrdersService.cancelWithApproval', () => {
+  async function approvedCancelRequest(
+    services: Awaited<ReturnType<typeof buildServices>>,
+    orderId: string,
+  ) {
+    const approval = await services.approvals.request(
+      {
+        type: 'order.cancel-request',
+        subjectId: orderId,
+        reason: 'Khách hủy (Cuộc gọi CG-1001)',
+      },
+      CSKH,
+    );
+    await services.approvals.approve(approval.id, MANAGER);
+    return approval;
+  }
+
+  it('thực thi yêu cầu đã duyệt: đơn sang Hủy kèm lý do yêu cầu, phê duyệt dùng 1 lần', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(
+      createInput('key-cancel-1'),
+      COORDINATOR,
+    );
+    const approval = await approvedCancelRequest(services, order.id);
+    const cancelled = await services.orders.cancelWithApproval(
+      order.id,
+      approval.id,
+      COORDINATOR,
+    );
+    expect(cancelled.state).toBe('Hủy');
+    expect(cancelled.history.at(-1)).toMatchObject({
+      from: 'Mới tạo',
+      to: 'Hủy',
+      reason: 'Khách hủy (Cuộc gọi CG-1001)',
+    });
+    expect(
+      (await services.approvals.get(approval.id)).appliedAt,
+    ).not.toBeNull();
+  });
+
+  it('thực thi lần 2 thì báo 409 vì phê duyệt đã dùng', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(
+      createInput('key-cancel-2'),
+      COORDINATOR,
+    );
+    const approval = await approvedCancelRequest(services, order.id);
+    await services.orders.cancelWithApproval(
+      order.id,
+      approval.id,
+      COORDINATOR,
+    );
+    await expect(
+      services.orders.cancelWithApproval(order.id, approval.id, COORDINATOR),
+    ).rejects.toThrow('đã được dùng');
+  });
+
+  it('thực thi khi yêu cầu chưa duyệt thì báo 409, đơn giữ nguyên', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(
+      createInput('key-cancel-3'),
+      COORDINATOR,
+    );
+    const approval = await services.approvals.request(
+      {
+        type: 'order.cancel-request',
+        subjectId: order.id,
+        reason: 'Khách hủy (Cuộc gọi CG-1001)',
+      },
+      CSKH,
+    );
+    await expect(
+      services.orders.cancelWithApproval(order.id, approval.id, COORDINATOR),
+    ).rejects.toThrow('chưa duyệt nên chưa hủy được');
+    expect((await services.orders.findOne(order.id)).state).toBe('Mới tạo');
+  });
+
+  it('thực thi với phê duyệt sai loại thì báo 400', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(
+      createInput('key-cancel-4'),
+      COORDINATOR,
+    );
+    const approval = await services.approvals.request(
+      {
+        type: 'order.edit.closed',
+        subjectId: order.id,
+        reason: 'Sửa đơn đã đóng',
+      },
+      COORDINATOR,
+    );
+    await services.approvals.approve(approval.id, MANAGER);
+    await expect(
+      services.orders.cancelWithApproval(order.id, approval.id, COORDINATOR),
+    ).rejects.toThrow('không phải yêu cầu hủy đơn');
+  });
+
+  it('thực thi với phê duyệt của đơn khác thì báo 400', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(
+      createInput('key-cancel-5'),
+      COORDINATOR,
+    );
+    const other = await services.orders.create(
+      createInput('key-cancel-6'),
+      COORDINATOR,
+    );
+    const approval = await approvedCancelRequest(services, other.id);
+    await expect(
+      services.orders.cancelWithApproval(order.id, approval.id, COORDINATOR),
+    ).rejects.toThrow(
+      `không phải yêu cầu hủy đơn ${order.id}`,
+    );
+  });
+
+  it('thực thi với mã phê duyệt không có thì báo 404', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(
+      createInput('key-cancel-7'),
+      COORDINATOR,
+    );
+    await expect(
+      services.orders.cancelWithApproval(order.id, 'AP-9999', COORDINATOR),
+    ).rejects.toThrow('Không tìm thấy phê duyệt AP-9999');
+  });
+
+  it('thực thi thiếu mã phê duyệt thì báo 400', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(
+      createInput('key-cancel-8'),
+      COORDINATOR,
+    );
+    await expect(
+      services.orders.cancelWithApproval(order.id, '', COORDINATOR),
+    ).rejects.toThrow('cần có mã phê duyệt');
+  });
+
+  it('người không có vai Điều phối viên thực thi thì bị chặn', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(
+      createInput('key-cancel-9'),
+      COORDINATOR,
+    );
+    const approval = await approvedCancelRequest(services, order.id);
+    await expect(
+      services.orders.cancelWithApproval(order.id, approval.id, CSKH),
+    ).rejects.toThrow('cần vai Điều phối viên');
+    await expect(
+      services.orders.cancelWithApproval(order.id, approval.id, MANAGER),
+    ).rejects.toThrow('cần vai Điều phối viên');
+    expect((await services.orders.findOne(order.id)).state).toBe('Mới tạo');
+    expect(
+      (await services.approvals.get(approval.id)).appliedAt,
+    ).toBeNull();
   });
 });
 
