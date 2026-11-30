@@ -375,7 +375,10 @@ export default function OrdersClient({
       key: "action",
       header: "Hành động",
       render: (row) => (
-        <Link href={`/orders/${row.id}`} className="text-xs font-medium text-slate-900 underline">
+        <Link
+          href={`/orders/${row.id}`}
+          className="inline-flex items-center rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-primary"
+        >
           Chi tiết
         </Link>
       ),
@@ -505,9 +508,14 @@ export default function OrdersClient({
         </div>
       </section>
 
-      <p className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-[13px] font-semibold text-gray-900">
-        Rào chắn backend (áp dụng cho mọi chuyển trạng thái)
-      </p>
+      <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
+        <p className="text-[13px] font-semibold text-slate-900">
+          Rào chắn backend (áp dụng cho mọi chuyển trạng thái)
+        </p>
+        <p className="mt-0.5 text-xs text-slate-600">
+          Mỗi thao tác chuyển trạng thái đều được kiểm tra hợp lệ luồng, đủ tồn kho, không trùng đơn và độ tin cậy địa chỉ tối thiểu tại máy chủ.
+        </p>
+      </div>
 
       <Modal
         open={createOpen}

@@ -29,12 +29,41 @@ function formatPercent(ratio: ApiLineageRatio): string {
   return `${Math.round(ratio.value * 100)}% (n=${ratio.n})`;
 }
 
+const INPUT_LABEL: Record<string, string> = {
+  ratio: "Tỷ lệ tăng",
+  salesLast7d: "7 ngày gần nhất",
+  salesPrev7d: "7 ngày trước",
+  spikeMultiplier: "Ngưỡng đột biến",
+  returnRate: "Tỷ lệ hoàn",
+  baselineRate: "Mức nền",
+  orderCount: "Số đơn",
+  stock: "Tồn kho",
+  daysLeft: "Còn (ngày)",
+  avgDailySales: "Bán/ngày",
+};
+
 function formatInputs(
   inputs: Record<string, number | string | null>,
 ): string {
   const entries = Object.entries(inputs).slice(0, 4);
   if (entries.length === 0) return "--";
-  return entries.map(([key, value]) => `${key}=${value ?? "--"}`).join(", ");
+  return entries
+    .map(([key, value]) => `${INPUT_LABEL[key] ?? key}: ${value ?? "--"}`)
+    .join(" · ");
+}
+
+function formatAnomalyKey(key: string): string {
+  const [prefix, target] = key.split(":");
+  if (prefix === "cau-tang-dot-bien" && target) {
+    return `Nhu cầu tăng đột biến (${target})`;
+  }
+  if (prefix === "ton-kho-sap-het" && target) {
+    return `Tồn kho sắp hết (${target})`;
+  }
+  if (prefix === "ty-le-hoan-cao" && target) {
+    return `Tỷ lệ hoàn cao (${target})`;
+  }
+  return key;
 }
 
 function AxisCard({
@@ -48,7 +77,7 @@ function AxisCard({
     <div className="rounded-md border border-gray-200 p-3">
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-semibold text-gray-900">{axis.axis}</p>
-        <p className="text-sm font-semibold text-red-700">
+        <p className="text-sm font-semibold text-slate-900 tabular-nums">
           {axis.score} / {axis.maxScore}
         </p>
       </div>
@@ -120,7 +149,7 @@ export default function LineageSection({
         </span>
         <Link
           href="/cold-data"
-          className="text-xs font-medium text-red-700 underline"
+          className="rounded-md px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-primary"
         >
           Kho dữ liệu lạnh
         </Link>
@@ -144,7 +173,7 @@ export default function LineageSection({
                 {lineage.snapshot.id}
               </p>
               <p className="text-xs text-gray-500">
-                Formula {lineage.snapshot.formulaVersion}
+                Công thức {lineage.snapshot.formulaVersion}
               </p>
             </div>
             <div className="rounded-md border border-gray-200 p-3">
@@ -157,7 +186,7 @@ export default function LineageSection({
             </div>
             <div className="rounded-md border border-gray-200 p-3">
               <p className="text-xs font-medium text-gray-500">Điểm</p>
-              <p className="mt-1 text-lg font-semibold text-red-700">
+              <p className="mt-1 text-lg font-semibold text-slate-900 tabular-nums">
                 {lineage.snapshot.total} / 100
               </p>
             </div>
@@ -183,32 +212,32 @@ export default function LineageSection({
 
           <div className="grid gap-3 xl:grid-cols-2">
             <SourceTable
-              title="Đề xuất / input"
+              title="Đề xuất & thông số đầu vào"
               count={lineage.sources.recommendations.length}
-              empty="Chưa có recommendation."
+              empty="Chưa có đề xuất nào."
             >
               <table className="w-full text-left text-xs">
                 <thead className="border-b bg-gray-50 text-gray-500">
                   <tr>
-                    <th className="px-3 py-2">ID</th>
-                    <th className="px-3 py-2">Anomaly</th>
+                    <th className="px-3 py-2">Mã</th>
+                    <th className="px-3 py-2">Bất thường</th>
                     <th className="px-3 py-2">Trạng thái</th>
-                    <th className="px-3 py-2">Input</th>
+                    <th className="px-3 py-2">Thông số đầu vào</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
                   {lineage.sources.recommendations.map((item) => (
                     <tr key={item.id}>
-                      <td className="px-3 py-2 font-medium text-gray-900">
+                      <td className="px-3 py-2 font-medium text-gray-900 tabular-nums">
                         {item.id}
                       </td>
-                      <td className="px-3 py-2 text-gray-700">
-                        {item.anomalyKey}
+                      <td className="px-3 py-2 text-gray-700" title={item.anomalyKey}>
+                        {formatAnomalyKey(item.anomalyKey)}
                       </td>
                       <td className="px-3 py-2 text-gray-700">
                         {item.status}
                       </td>
-                      <td className="px-3 py-2 text-gray-500">
+                      <td className="px-3 py-2 text-gray-500 tabular-nums">
                         {formatInputs(item.inputs)}
                       </td>
                     </tr>
@@ -218,15 +247,15 @@ export default function LineageSection({
             </SourceTable>
 
             <SourceTable
-              title="Đơn / audit"
+              title="Đơn hàng & kiểm toán"
               count={lineage.sources.orders.length + lineage.sources.audit.length}
-              empty="Chưa có order/audit ref."
+              empty="Chưa có dữ liệu đơn hoặc kiểm toán."
             >
               <table className="w-full text-left text-xs">
                 <thead className="border-b bg-gray-50 text-gray-500">
                   <tr>
                     <th className="px-3 py-2">Nguồn</th>
-                    <th className="px-3 py-2">ID</th>
+                    <th className="px-3 py-2">Mã</th>
                     <th className="px-3 py-2">Chi tiết</th>
                     <th className="px-3 py-2">Thời điểm</th>
                   </tr>
@@ -234,29 +263,29 @@ export default function LineageSection({
                 <tbody className="divide-y">
                   {lineage.sources.orders.slice(0, 8).map((item) => (
                     <tr key={`order-${item.id}`}>
-                      <td className="px-3 py-2 text-gray-500">OLTP</td>
+                      <td className="px-3 py-2 text-gray-500">Hệ thống chính</td>
                       <td className="px-3 py-2">
                         <Link
                           href={`/orders/${item.id}`}
-                          className="font-medium text-red-700 underline"
+                          className="font-medium text-primary hover:underline"
                         >
                           {item.id}
                         </Link>
                       </td>
                       <td className="px-3 py-2 text-gray-700">{item.state}</td>
-                      <td className="px-3 py-2 text-gray-500">
+                      <td className="px-3 py-2 text-gray-500 tabular-nums">
                         {formatDateTime(item.updatedAt)}
                       </td>
                     </tr>
                   ))}
                   {lineage.sources.audit.slice(0, 8).map((item) => (
                     <tr key={`audit-${item.seq}`}>
-                      <td className="px-3 py-2 text-gray-500">Audit</td>
+                      <td className="px-3 py-2 text-gray-500">Kiểm toán</td>
                       <td className="px-3 py-2 text-gray-700">
                         {item.orderId ?? "--"}
                       </td>
                       <td className="px-3 py-2 text-gray-700">{item.action}</td>
-                      <td className="px-3 py-2 text-gray-500">
+                      <td className="px-3 py-2 text-gray-500 tabular-nums">
                         {formatDateTime(item.at)}
                       </td>
                     </tr>
@@ -266,17 +295,17 @@ export default function LineageSection({
             </SourceTable>
 
             <SourceTable
-              title="Archive / cold data"
+              title="Lưu trữ & dữ liệu lạnh"
               count={lineage.sources.archive.length}
-              empty="Chưa có đơn archive."
+              empty="Chưa có đơn lưu trữ lạnh."
             >
               <table className="w-full text-left text-xs">
                 <thead className="border-b bg-gray-50 text-gray-500">
                   <tr>
                     <th className="px-3 py-2">Đơn</th>
-                    <th className="px-3 py-2">Run</th>
-                    <th className="px-3 py-2 text-right">Rows</th>
-                    <th className="px-3 py-2">Archive lúc</th>
+                    <th className="px-3 py-2">Mã lượt</th>
+                    <th className="px-3 py-2 text-right">Số dòng</th>
+                    <th className="px-3 py-2">Lưu trữ lúc</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -285,18 +314,18 @@ export default function LineageSection({
                       <td className="px-3 py-2">
                         <Link
                           href={`/orders/${item.orderId}`}
-                          className="font-medium text-red-700 underline"
+                          className="font-medium text-primary hover:underline"
                         >
                           {item.orderId}
                         </Link>
                       </td>
-                      <td className="px-3 py-2 text-gray-700">
+                      <td className="px-3 py-2 text-gray-700 tabular-nums">
                         {item.runId ?? "--"}
                       </td>
-                      <td className="px-3 py-2 text-right text-gray-700">
+                      <td className="px-3 py-2 text-right text-gray-700 tabular-nums">
                         {item.rowCount}
                       </td>
-                      <td className="px-3 py-2 text-gray-500">
+                      <td className="px-3 py-2 text-gray-500 tabular-nums">
                         {formatDateTime(item.archivedAt)}
                       </td>
                     </tr>
@@ -306,7 +335,7 @@ export default function LineageSection({
             </SourceTable>
 
             <SourceTable
-              title="Feedback trục I"
+              title="Phản hồi trục I"
               count={lineage.sources.feedback.length}
               empty="Chưa có feedback."
             >

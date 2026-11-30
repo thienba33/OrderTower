@@ -184,7 +184,7 @@ function SearchableSelect({
           }
         }}
         aria-label={ariaLabel}
-        placeholder={disabled ? "Chọn tỉnh/thành phố trước" : placeholder}
+        placeholder={disabled ? "Chọn Tỉnh/TP trước" : placeholder}
         className={`w-full rounded-md border border-gray-300 bg-white outline-none focus:border-gray-500 disabled:cursor-not-allowed disabled:bg-gray-100 ${
           small ? "h-8 pl-2 pr-6 text-xs" : "h-10 pl-3 pr-8 text-sm"
         } ${value === "" ? "placeholder:text-gray-400" : "text-gray-700"}`}
@@ -1106,7 +1106,7 @@ export default function AddressSplitClient({
             }
           }}
           onChange={togglePendingAllPage}
-          className="size-4 cursor-pointer accent-red-700"
+          className="size-4 cursor-pointer accent-primary"
         />
       ),
       render: (order) => (
@@ -1115,7 +1115,7 @@ export default function AddressSplitClient({
           aria-label={`Chọn đơn ${order.id}`}
           checked={pendingSelected.has(order.id)}
           onChange={() => togglePendingOne(order.id)}
-          className="size-4 cursor-pointer accent-red-700"
+          className="size-4 cursor-pointer accent-primary"
         />
       ),
       align: "center",
@@ -1312,7 +1312,7 @@ export default function AddressSplitClient({
           }}
           onChange={toggleConfirmAllPage}
           disabled={confirmEligiblePaged.length === 0}
-          className="size-4 cursor-pointer accent-red-700 disabled:cursor-not-allowed"
+          className="size-4 cursor-pointer accent-primary disabled:cursor-not-allowed"
         />
       ),
       render: (order) => {
@@ -1324,7 +1324,7 @@ export default function AddressSplitClient({
               aria-label={`Đơn ${order.id} chưa đủ điều kiện xác nhận`}
               checked={false}
               disabled
-              className="size-4 accent-red-700"
+              className="size-4 accent-primary"
             />
           );
         }
@@ -1334,7 +1334,7 @@ export default function AddressSplitClient({
             aria-label={`Chọn đơn ${order.id} để xác nhận`}
             checked={confirmSelected.has(order.id)}
             onChange={() => toggleConfirmOne(order.id)}
-            className="size-4 cursor-pointer accent-red-700"
+            className="size-4 cursor-pointer accent-primary"
           />
         );
       },
@@ -1370,7 +1370,7 @@ export default function AddressSplitClient({
       key: "province",
       header: (
         <span className="flex flex-col items-start gap-1">
-          <span>Tỉnh/TP</span>
+          <span>Lọc Tỉnh/TP</span>
           <MiniSelect
             value={confirmProvince}
             onChange={(value) => {
@@ -1379,7 +1379,7 @@ export default function AddressSplitClient({
               setConfirmPage(1);
             }}
             ariaLabel="Lọc theo tỉnh/thành phố"
-            placeholder="Chọn Tỉnh/TP"
+            placeholder="Tất cả Tỉnh/TP"
             options={[...ADDRESS_PROVINCES_2025]}
           />
         </span>
@@ -1835,7 +1835,7 @@ export default function AddressSplitClient({
             >
               Xác nhận
             </button>
-            <span className="text-[13px] text-gray-500">Chỉ đơn Mới tạo hoặc Đã kiểm tra, đúng vai Điều phối viên.</span>
+            <span className="text-[13px] text-gray-500">Chỉ đơn Mới tạo hoặc Đã kiểm tra, đúng vai trò Điều phối viên.</span>
           </div>
           {confirmSelected.size > 0 && (
             <div className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-3">
@@ -1874,10 +1874,33 @@ export default function AddressSplitClient({
       )}
 
       {tab === "error" && (
-        <section aria-label="Lỗi phân tách địa chỉ" className="overflow-hidden rounded-lg border border-red-200 bg-white">
-          <div className="border-b border-red-200 bg-red-50 px-5 py-3">
-            <h2 className="text-sm font-bold text-red-800">Lỗi phân tách ({splitErrorOrders.length})</h2>
-            <p className="text-xs text-red-700">Sửa tay rồi bấm Tách.</p>
+        <section
+          aria-label="Lỗi phân tách địa chỉ"
+          className={`overflow-hidden rounded-lg border bg-white ${
+            splitErrorOrders.length > 0 ? "border-red-200" : "border-slate-200"
+          }`}
+        >
+          <div
+            className={`border-b px-5 py-3 ${
+              splitErrorOrders.length > 0
+                ? "border-red-200 bg-red-50"
+                : "border-slate-200 bg-slate-50"
+            }`}
+          >
+            <h2
+              className={`text-sm font-bold ${
+                splitErrorOrders.length > 0 ? "text-red-800" : "text-slate-900"
+              }`}
+            >
+              Lỗi phân tách ({splitErrorOrders.length})
+            </h2>
+            <p
+              className={`text-xs ${
+                splitErrorOrders.length > 0 ? "text-red-700" : "text-slate-500"
+              }`}
+            >
+              Sửa tay rồi bấm Tách.
+            </p>
           </div>
           <Table
             bare
@@ -1886,9 +1909,11 @@ export default function AddressSplitClient({
             rowKey={(order) => order.id}
             emptyText="Không có đơn lỗi phân tách."
           />
-          <div className="border-t border-gray-200">
-            <Pagination page={errorSafePage} totalPages={errorTotalPages} onPageChange={setErrorPage} range={errorRange} />
-          </div>
+          {splitErrorOrders.length > 0 && (
+            <div className="border-t border-gray-200">
+              <Pagination page={errorSafePage} totalPages={errorTotalPages} onPageChange={setErrorPage} range={errorRange} />
+            </div>
+          )}
         </section>
       )}
 

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown } from "lucide-react";
+import { ShortHash } from "@/components/ui/ShortHash";
 import { Table, type TableColumn } from "@/components/ui/Table";
 import { trustLevel } from "@/data/address-split";
 import {
@@ -443,7 +444,7 @@ export default function OrderDetailClient({
     { key: "actor", header: "Người thực hiện", render: (row) => row.actor, cellClassName: "text-xs text-gray-700", headerClassName: "w-[179px]" },
     { key: "action", header: "Hành động", render: (row) => row.action, cellClassName: "text-xs text-gray-700", headerClassName: "w-[259px]" },
     { key: "note", header: "Lý do / ghi chú", render: (row) => row.detail, cellClassName: "text-xs text-gray-700", headerClassName: "w-[259px]" },
-    { key: "hash", header: "Hash", render: (row) => row.hash, cellClassName: "text-xs text-gray-700 break-all", headerClassName: "w-[318px]" },
+    { key: "hash", header: "Mã kiểm chứng", render: (row) => <ShortHash hash={row.hash} />, cellClassName: "text-xs text-gray-700", headerClassName: "w-[220px]" },
   ];
 
   return (

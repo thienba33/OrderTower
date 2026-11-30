@@ -135,6 +135,8 @@ export function canAccessScreen(pathname: string, roles: readonly string[]): boo
 }
 
 // Màn đầu tiên được phép của vai, dùng để chuyển trang chủ về đúng màn.
+// Ưu tiên màn nghiệp vụ chính thay vì /notifications.
 export function firstAllowedScreen(roles: readonly string[]): string {
-  return allowedScreens(roles)[0];
+  const screens = allowedScreens(roles);
+  return screens.find((screen) => screen !== "/notifications") ?? screens[0];
 }

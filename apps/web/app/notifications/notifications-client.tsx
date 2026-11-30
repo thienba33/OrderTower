@@ -15,6 +15,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { Pagination } from "@/components/ui/Pagination";
+import { canAccessScreen } from "@/lib/roles";
 import type {
   ApiNotification,
   ApiNotificationList,
@@ -24,8 +25,8 @@ import type {
 const PAGE_SIZE = 10;
 
 const TYPE_LABEL: Record<ApiNotificationType, string> = {
-  "sla.overdue": "SLA quá hạn",
-  "sla.escalation": "Escalation",
+  "sla.overdue": "Quá hạn giao (SLA)",
+  "sla.escalation": "Cảnh báo vượt cấp",
 };
 
 const TYPE_CLASS: Record<ApiNotificationType, string> = {
@@ -37,6 +38,25 @@ const TYPE_ICON: Record<ApiNotificationType, typeof AlertTriangle> = {
   "sla.overdue": AlertTriangle,
   "sla.escalation": ArrowUpCircle,
 };
+
+function resolveActionHref(
+  actionHref: string | null,
+  roles: readonly string[],
+): string | null {
+  if (!actionHref) {
+    return null;
+  }
+  if (canAccessScreen(actionHref, roles)) {
+    return actionHref;
+  }
+  if (
+    actionHref.startsWith("/orders/") &&
+    canAccessScreen("/driver", roles)
+  ) {
+    return `/driver/${actionHref.slice("/orders/".length)}`;
+  }
+  return null;
+}
 
 function formatDateTime(iso: string): string {
   const date = new Date(iso);
@@ -172,15 +192,11 @@ export default function NotificationsClient({
         <div>
           <h1 className="text-xl font-bold text-slate-900">Thông báo</h1>
           <p className="mt-1 text-sm text-gray-600">
-            Cảnh báo SLA và escalation do automation tạo. Chỉ hiển thị thông
-            báo gửi cho vai hoặc tài khoản của bạn.
+            Cảnh báo hạn giao và nhắc vượt cấp do hệ thống tự động tạo. Chỉ hiển
+            thị thông báo gửi cho vai trò hoặc tài khoản của bạn.
           </p>
         </div>
-        <div className="flex items-center justify-end gap-2 text-right text-xs text-gray-500">
-          <div>
-            <p className="font-medium text-gray-700">{username}</p>
-            <p>{roles.join(" · ")}</p>
-          </div>
+        <div className="flex items-center justify-end">
           <button
             type="button"
             onClick={refresh}
@@ -195,19 +211,19 @@ export default function NotificationsClient({
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-lg border border-gray-200 bg-white p-4">
           <p className="text-xs font-medium text-gray-500">Tổng thông báo</p>
-          <p className="mt-1 text-xl font-bold text-slate-900">
+          <p className="mt-1 text-xl font-bold text-slate-900 tabular-nums">
             {items.length}
           </p>
         </div>
         <div className="rounded-lg border border-gray-200 bg-white p-4">
           <p className="text-xs font-medium text-gray-500">Chưa đọc</p>
-          <p className="mt-1 text-2xl font-semibold text-red-700">
+          <p className="mt-1 text-2xl font-semibold text-red-700 tabular-nums">
             {unreadCount}
           </p>
         </div>
         <div className="rounded-lg border border-gray-200 bg-white p-4">
-          <p className="text-xs font-medium text-gray-500">Escalation</p>
-          <p className="mt-1 text-2xl font-semibold text-amber-700">
+          <p className="text-xs font-medium text-gray-500">Cảnh báo vượt cấp</p>
+          <p className="mt-1 text-2xl font-semibold text-amber-700 tabular-nums">
             {items.filter((item) => item.type === "sla.escalation").length}
           </p>
         </div>
@@ -290,7 +306,7 @@ export default function NotificationsClient({
               : "Chưa có thông báo nào."}
           </p>
           <p className="text-xs text-gray-500">
-            Automation sẽ tạo thông báo khi task quá hạn hoặc cần escalation.
+            Hệ thống tự động sẽ tạo thông báo khi có đơn quá hạn hoặc cần xử lý vượt cấp.
           </p>
         </div>
       ) : (
@@ -332,15 +348,18 @@ export default function NotificationsClient({
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-2 md:flex-col md:items-stretch">
-                  {item.actionHref ? (
-                    <Link
-                      href={item.actionHref}
-                      className="inline-flex h-9 items-center justify-center gap-1 rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800"
-                    >
-                      Mở xử lý
-                      <ChevronRight size={14} />
-                    </Link>
-                  ) : null}
+                  {(() => {
+                    const targetHref = resolveActionHref(item.actionHref, roles);
+                    return targetHref ? (
+                      <Link
+                        href={targetHref}
+                        className="inline-flex h-9 items-center justify-center gap-1 rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800"
+                      >
+                        Mở xử lý
+                        <ChevronRight size={14} />
+                      </Link>
+                    ) : null;
+                  })()}
                   {unread ? (
                     <button
                       type="button"

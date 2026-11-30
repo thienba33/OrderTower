@@ -103,7 +103,7 @@ function StepDot({ state }: { state: TrackingStep["state"] }) {
     return <span aria-hidden="true" className="size-3 shrink-0 rounded-full bg-green-600" />;
   }
   if (state === "current") {
-    return <span aria-hidden="true" className="size-3 shrink-0 rounded-full bg-red-700" />;
+    return <span aria-hidden="true" className="size-3 shrink-0 rounded-full bg-primary" />;
   }
   return <span aria-hidden="true" className="size-3 shrink-0 rounded-full border-2 border-gray-300 bg-white" />;
 }
@@ -234,7 +234,7 @@ export default function TrackingClient() {
                     <div className="flex items-center gap-2">
                       <p
                         className={`flex-1 text-sm font-medium ${
-                          step.state === "current" ? "text-red-700" : "text-gray-900"
+                          step.state === "current" ? "text-primary" : "text-gray-900"
                         }`}
                       >
                         {step.title}

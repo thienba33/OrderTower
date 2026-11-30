@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import Link from "next/link";
 import { Database } from "lucide-react";
+import { formatMoney } from "@/data/orders";
 import type {
   ApiArchiveSummary,
   ApiColdAnalytics,
@@ -10,7 +11,7 @@ import type {
 } from "../cold-data/cold-data-types";
 
 function formatVnd(value: number): string {
-  return `${new Intl.NumberFormat("vi-VN").format(value)} ₫`;
+  return formatMoney(value);
 }
 
 function formatBytes(bytes: number): string {
@@ -124,7 +125,7 @@ export default function ColdDataSourceSection({
         </span>
         <Link
           href="/cold-data"
-          className="text-xs font-medium text-red-700 underline"
+          className="rounded-md px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-primary"
         >
           Quản lý kho dữ liệu lạnh
         </Link>
@@ -133,14 +134,14 @@ export default function ColdDataSourceSection({
       {error !== null ? (
         <p className="px-4 py-4 text-sm text-gray-700">
           Không tải được cold data.{" "}
-          <Link href="/cold-data" className="font-medium text-red-700 underline">
+          <Link href="/cold-data" className="font-medium text-primary hover:underline">
             Mở kho dữ liệu lạnh
           </Link>
         </p>
       ) : summary === null || analytics === null || summary.runCount === 0 ? (
         <p className="px-4 py-4 text-sm text-gray-700">
           Chưa có cold data.{" "}
-          <Link href="/cold-data" className="font-medium text-red-700 underline">
+          <Link href="/cold-data" className="font-medium text-primary hover:underline">
             Chạy archive
           </Link>{" "}
           để tạo Parquet đầu tiên.
@@ -152,7 +153,7 @@ export default function ColdDataSourceSection({
               <p className="text-xs font-medium text-gray-500">
                 Đơn trong OLTP
               </p>
-              <p className="mt-1 text-xl font-semibold text-gray-900">
+              <p className="mt-1 text-xl font-semibold text-slate-900 tabular-nums">
                 {summary.ordersInOltp}
               </p>
             </div>
@@ -160,13 +161,13 @@ export default function ColdDataSourceSection({
               <p className="text-xs font-medium text-gray-500">
                 Đơn đã archive
               </p>
-              <p className="mt-1 text-xl font-semibold text-red-700">
+              <p className="mt-1 text-xl font-semibold text-slate-900 tabular-nums">
                 {summary.archivedOrders}
               </p>
             </div>
             <div className="rounded-md border border-gray-200 p-3">
-              <p className="text-xs font-medium text-gray-500">Cold rows</p>
-              <p className="mt-1 text-xl font-semibold text-gray-900">
+              <p className="text-xs font-medium text-gray-500">Số dòng dữ liệu lạnh</p>
+              <p className="mt-1 text-xl font-semibold text-gray-900 tabular-nums">
                 {analytics.rows}
               </p>
             </div>
