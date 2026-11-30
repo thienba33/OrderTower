@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "OrderTower Assistant Tools",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "description": "Read-only tool catalog exposed to the OrderTower assistant agent. The backend converts each operation into a JSON-Schema tool definition for the model, then executes the matching internal handler. OpenAPI describes the contract; it does not execute anything."
   },
   "x-read-only": true,
@@ -108,7 +108,7 @@
         "tags": ["assistant-tools"],
         "operationId": "search_orders",
         "summary": "Tìm đơn",
-        "description": "Tìm các đơn mới nhất theo trạng thái và/hoặc kênh; trả tối đa 10 đơn, kèm tổng số khớp.",
+        "description": "Tìm đơn theo trạng thái/kênh/ngày tạo (from,to) và/hoặc quá hạn; trả tối đa 10 đơn mới nhất, kèm tổng số khớp.",
         "requestBody": {
           "required": false,
           "content": {
@@ -124,10 +124,133 @@
                     "type": "string",
                     "maxLength": 50
                   },
+                  "from": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}"
+                  },
+                  "to": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}"
+                  },
+                  "overdueOnly": {
+                    "type": "boolean"
+                  },
                   "limit": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 10
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kết quả tool"
+          }
+        }
+      }
+    },
+    "/tools/get_order_stats": {
+      "post": {
+        "tags": ["assistant-tools"],
+        "operationId": "get_order_stats",
+        "summary": "Thống kê đơn",
+        "description": "Đếm đơn theo trạng thái hoặc kênh, lọc theo ngày tạo (from,to); kèm số đơn quá hạn.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}"
+                  },
+                  "to": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}"
+                  },
+                  "groupBy": {
+                    "type": "string",
+                    "enum": ["state", "channel"]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kết quả tool"
+          }
+        }
+      }
+    },
+    "/tools/list_drivers": {
+      "post": {
+        "tags": ["assistant-tools"],
+        "operationId": "list_drivers",
+        "summary": "Danh sách tài xế",
+        "description": "Liệt kê tài xế theo trạng thái; chỉ trả driverId/status/vehicleId, không tên/SĐT.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "maxLength": 30
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kết quả tool"
+          }
+        }
+      }
+    },
+    "/tools/list_vehicles": {
+      "post": {
+        "tags": ["assistant-tools"],
+        "operationId": "list_vehicles",
+        "summary": "Danh sách xe",
+        "description": "Liệt kê xe theo trạng thái; chỉ trả vehicleId/type/status, không biển số.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "maxLength": 30
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20
                   }
                 },
                 "additionalProperties": false

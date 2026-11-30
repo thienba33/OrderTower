@@ -14,6 +14,7 @@ export interface JsonSchema {
   maximum?: number;
   minLength?: number;
   maxLength?: number;
+  pattern?: string;
   additionalProperties?: boolean;
   items?: JsonSchema;
 }
@@ -23,6 +24,9 @@ export const ASSISTANT_TOOL_NAMES = [
   'get_order_timeline',
   'get_shipments',
   'search_orders',
+  'get_order_stats',
+  'list_drivers',
+  'list_vehicles',
   'search_inventory',
   'get_fleet_summary',
   'get_overdue_tasks',
@@ -198,6 +202,9 @@ function validateValue(
       }
       if (schema.maxLength !== undefined && value.length > schema.maxLength) {
         return `${path} quá dài.`;
+      }
+      if (schema.pattern && !new RegExp(schema.pattern).test(value)) {
+        return `${path} sai định dạng.`;
       }
       return null;
     case 'integer':

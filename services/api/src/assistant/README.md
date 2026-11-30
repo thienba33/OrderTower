@@ -40,8 +40,11 @@ mô tả contract, không tự chạy.
 | `get_order_detail` | trạng thái, hạn, tổng, SKU/số lượng; không PII |
 | `get_order_timeline` | lịch sử trạng thái, không lý do nhạy cảm |
 | `get_shipments` | chuyến giao của đơn |
-| `search_orders` | tìm đơn mới nhất theo trạng thái/kênh; tối đa 10 đơn |
-| `search_inventory` | tìm SKU theo mã/tên, tồn khả dụng/reserved; tối đa 10 SKU |
+| `search_orders` | tìm đơn theo trạng thái/kênh/ngày tạo/quá hạn; tối đa 10 đơn |
+| `get_order_stats` | đếm đơn theo state/channel, lọc ngày, kèm overdue |
+| `list_drivers` | tài xế theo trạng thái; chỉ driverId/status/vehicleId |
+| `list_vehicles` | xe theo trạng thái; chỉ vehicleId/type/status |
+| `search_inventory` | tìm SKU theo mã/tên, `available`/`reserved`/`onHand`; tối đa 10 SKU |
 | `get_fleet_summary` | tổng tài xế/xe và phân bố trạng thái; không PII |
 | `get_overdue_tasks` | tổng task quá hạn + tối đa 10 task theo vai |
 | `get_pending_approvals` | approval đang chờ |
@@ -112,7 +115,9 @@ trạng thái/hạn/tổng/SKU/số lượng, không trả PII.
 - Ngày giờ được format `dd/mm/yyyy HH:mm` theo giờ Việt Nam trước khi vào
   context/tool result.
 - Tool result bị giới hạn: tối đa 20 item/chuyến/timeline; `search_orders`
-  tối đa 10 đơn.
+  tối đa 10 đơn; `search_inventory` tối đa 10 SKU.
+- Ngưỡng tồn thấp lấy từ `ASSISTANT_LOW_STOCK_THRESHOLD` (mặc định 10) và chỉ
+  áp dụng cho context cảnh báo; `search_inventory` tra được mọi SKU.
 - Circuit breaker: 429 quota mở 5 phút; 3 lỗi liên tiếp mở 60 giây, request
   đi thẳng vào fallback luật.
 - 5xx/network reset được retry một lần; lần 2 dùng
@@ -147,6 +152,7 @@ CLOUDFLARE_API_TOKEN=
 CLOUDFLARE_CHAT_MODEL=@cf/qwen/qwen3.8-27b
 CLOUDFLARE_CHAT_FALLBACK_MODEL=
 ASSISTANT_CONVERSATION_TTL_MINUTES=1440
+ASSISTANT_LOW_STOCK_THRESHOLD=10
 ```
 
 `CLOUDFLARE_CHAT_FALLBACK_MODEL` chỉ dùng khi model chính lỗi 5xx/network,

@@ -48,7 +48,19 @@ import { AssistantConversationService } from './assistant-conversation.service';
 import { AssistantRateLimitService } from './assistant-rate-limit.service';
 import { formatVnDateTime } from './assistant-format';
 import { detectPromptInjection } from './assistant-guard';
+import {
+  inventoryView,
+  lowStockThreshold,
+} from './assistant-inventory';
+import type { InventoryView } from './assistant-inventory';
+import {
+  filterOrders,
+  groupOrders,
+  isOverdueOrder,
+} from './assistant-order-query';
+import type { OrderGroupBy } from './assistant-order-query';
 import { redactPii } from './assistant-redaction';
+import { normalizeText, stableStringify } from './assistant-text';
 import {
   ASSISTANT_TOOL_VERSION,
   buildToolCatalog,
@@ -68,7 +80,7 @@ const MAX_QUESTION_LENGTH = 500;
 const MAX_HISTORY_MESSAGES = 8;
 const MAX_TOOL_ROUNDS = 3;
 const CONTEXT_LIMIT = 10;
-const ASSISTANT_PROMPT_VERSION = '2026-11-30.2';
+const ASSISTANT_PROMPT_VERSION = '2026-11-30.4';
 
 interface ToolExecutionResult {
   summary: Record<string, unknown>;
@@ -92,11 +104,12 @@ const TOOL_PROMPT = [
   'Viết tiếng Việt có dấu, đúng chính tả; không thêm suy luận vào answer.',
   'Ngày giờ đã ở giờ Việt Nam (Asia/Ho_Chi_Minh); không đổi múi giờ.',
   'Câu chào hỏi/meta có thể final với citationIds rỗng.',
-  'Câu hỏi dữ liệu phải có citationIds lấy từ CONTEXT hoặc tool result.',
+  'Câu hỏi dữ liệu phải có citationIds lấy từ CONTEXT hoặc TOOL_CITATIONS; không bịa ID.',
   'Đếm quá hạn dùng taskStats.overdue; CONTEXT.tasks chỉ chứa tối đa 10 task.',
   'Nếu taskStats.overdue <= số task đã liệt kê thì trả lời không còn đơn quá hạn khác.',
   'Không dùng notification cũ làm danh sách quá hạn hiện tại.',
-  'Nếu tool trả total > returned, nói rõ chỉ liệt kê một phần.',
+  'Nếu tool trả total > returned, nói rõ chỉ liệt kê một phần; không liệt kê quá 10 đơn.',
+  'Hỏi "ai/những ai" dùng list_drivers/list_vehicles; hỏi "bao nhiêu" dùng get_fleet_summary.',
 ].join('\n');
 
 interface OrderCount {
@@ -134,13 +147,6 @@ interface NotificationContext {
   actionHref: string | null;
 }
 
-interface InventoryContext {
-  sku: string;
-  name: string;
-  stock: number;
-  reserved: number;
-}
-
 interface AssistantContext {
   counts: OrderCount[];
   tasks: TaskContext[];
@@ -148,7 +154,7 @@ interface AssistantContext {
   approvals: ApprovalContext[];
   recommendations: RecommendationContext[];
   notifications: NotificationContext[];
-  inventory: InventoryContext[];
+  inventory: InventoryView[];
   archive: {
     archivedOrders: number;
     ordersInOltp: number;
@@ -186,15 +192,6 @@ function isMetaQuestion(question: string): boolean {
   );
 }
 
-function normalizeText(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D')
-    .toLowerCase();
-}
-
 function countBy(values: string[]): Record<string, number> {
   const result: Record<string, number> = {};
   for (const value of values) {
@@ -203,18 +200,37 @@ function countBy(values: string[]): Record<string, number> {
   return result;
 }
 
-function stableStringify(value: unknown): string {
-  if (value === null || typeof value !== 'object') {
-    return JSON.stringify(value) ?? 'null';
+const DRIVER_STATUSES = ['Sẵn sàng', 'Đang giao', 'Tạm nghỉ'] as const;
+const VEHICLE_STATUSES = ['Sẵn sàng', 'Đang giao', 'Bảo trì'] as const;
+const STATUS_ALIASES: Record<string, string> = {
+  ready: 'Sẵn sàng',
+  available: 'Sẵn sàng',
+  idle: 'Sẵn sàng',
+  delivering: 'Đang giao',
+  busy: 'Đang giao',
+  rest: 'Tạm nghỉ',
+  off: 'Tạm nghỉ',
+  maintenance: 'Bảo trì',
+};
+
+function canonicalStatus<T extends string>(
+  value: unknown,
+  allowed: readonly T[],
+): T | undefined {
+  if (typeof value !== 'string' || value.trim() === '') {
+    return undefined;
   }
-  if (Array.isArray(value)) {
-    return `[${value.map((item) => stableStringify(item)).join(',')}]`;
+  const normalized = normalizeText(value.trim());
+  const direct = allowed.find(
+    (status) => normalizeText(status) === normalized,
+  );
+  if (direct) {
+    return direct;
   }
-  const record = value as Record<string, unknown>;
-  return `{${Object.keys(record)
-    .sort()
-    .map((key) => `${JSON.stringify(key)}:${stableStringify(record[key])}`)
-    .join(',')}}`;
+  const alias = STATUS_ALIASES[normalized];
+  return alias && (allowed as readonly string[]).includes(alias)
+    ? (alias as T)
+    : undefined;
 }
 
 function uniqueCitations(items: AssistantCitation[]): AssistantCitation[] {
@@ -575,22 +591,18 @@ export class AssistantService {
     }
   }
 
-  private async loadInventory(caller: Caller): Promise<InventoryContext[]> {
+  private async loadInventory(caller: Caller): Promise<InventoryView[]> {
     if (!hasAnyRole(caller.roles, INVENTORY_READ_ROLES)) {
       return [];
     }
     try {
+      const threshold = lowStockThreshold();
       const items = await this.inventory.list();
       return items
-        .filter((item: InventoryItem) => item.stock <= 10)
+        .filter((item: InventoryItem) => item.stock <= threshold)
         .sort((a, b) => a.stock - b.stock)
         .slice(0, CONTEXT_LIMIT)
-        .map((item) => ({
-          sku: item.sku,
-          name: item.name,
-          stock: item.stock,
-          reserved: item.reserved,
-        }));
+        .map((item) => inventoryView(item));
     } catch (error) {
       this.logger.warn(
         `Không đọc được tồn kho cho assistant: ${
@@ -672,7 +684,7 @@ export class AssistantService {
       citations.push({
         type: 'inventory',
         id: `inventory:${item.sku}`,
-        label: `Tồn kho ${item.sku} · còn ${item.stock}`,
+        label: `Tồn kho ${item.sku} · khả dụng ${item.available} / tổng ${item.onHand}`,
         href: '/warehouse',
       });
     }
@@ -718,9 +730,10 @@ export class AssistantService {
     const toolCitationIds = new Set<string>();
     const toolCache = new Map<string, ToolExecutionResult>();
     let aiRounds = 0;
+    let jsonRepairs = 0;
 
     for (let round = 0; round <= MAX_TOOL_ROUNDS; round += 1) {
-      const response = await this.ai.chatWithUsage(messages, 800);
+      const response = await this.ai.chatWithUsage(messages, 1200);
       aiRounds += 1;
       if (!response) {
         this.metrics.recordAssistantAiFailure('model_null');
@@ -729,7 +742,18 @@ export class AssistantService {
       }
       this.metrics.recordAssistantAiUsage(response.usage);
       const raw = response.text;
-      const parsed = parseJsonObject(raw);
+      let parsed = parseJsonObject(raw);
+      if (!parsed && jsonRepairs < 1) {
+        jsonRepairs += 1;
+        this.metrics.recordAssistantAiFailure('json_repair');
+        messages.push({ role: 'assistant', content: raw });
+        messages.push({
+          role: 'user',
+          content:
+            'JSON không hợp lệ hoặc bị cắt. Chỉ trả đúng một JSON: {"action":"tool","tool":"<tên>","args":{...}} hoặc {"action":"final","answer":"...","citationIds":["..."]}.',
+        });
+        continue;
+      }
       if (!parsed) {
         this.metrics.recordAssistantAiFailure('invalid_json');
         this.metrics.recordAssistantAiRound(aiRounds);
@@ -801,7 +825,11 @@ export class AssistantService {
         messages.push({ role: 'assistant', content: raw });
         messages.push({
           role: 'user',
-          content: `TOOL_RESULT ${toolName}:\n${JSON.stringify(result.summary)}`,
+          content: `TOOL_RESULT ${toolName}:\n${JSON.stringify(
+            result.summary,
+          )}\nTOOL_CITATIONS: ${JSON.stringify(
+            result.citations.map((citation) => citation.id),
+          )}`,
         });
         continue;
       }
@@ -937,13 +965,24 @@ export class AssistantService {
             args.channelId.trim() !== ''
               ? args.channelId.trim()
               : undefined;
+          const from =
+            typeof args.from === 'string' && args.from.trim() !== ''
+              ? args.from.trim()
+              : undefined;
+          const to =
+            typeof args.to === 'string' && args.to.trim() !== ''
+              ? args.to.trim()
+              : undefined;
+          const overdueOnly = args.overdueOnly === true;
           const limit = typeof args.limit === 'number' ? args.limit : 5;
           const all = await this.orders.list({ channelId });
-          const filtered = state
-            ? all.filter(
-                (order) => normalizeText(order.state) === normalizeText(state),
-              )
-            : all;
+          const filtered = filterOrders(all, {
+            state,
+            channelId,
+            from,
+            to,
+            overdueOnly,
+          });
           const sorted = filtered
             .slice()
             .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
@@ -952,6 +991,7 @@ export class AssistantService {
             summary: {
               total: filtered.length,
               returned: sorted.length,
+              filters: { state, channelId, from, to, overdueOnly },
               availableStates: context.counts.map((item) => item.state),
               orders: sorted.map((order) => ({
                 orderId: order.id,
@@ -959,12 +999,46 @@ export class AssistantService {
                 deadline: formatVnDateTime(order.deadline),
                 total: order.total,
                 channelId: order.channelId,
+                createdAt: formatVnDateTime(order.createdAt),
                 updatedAt: formatVnDateTime(order.updatedAt),
               })),
             },
             citations: sorted
               .map((order) => this.orderCitation(order.id, citationMap))
               .flat(),
+          };
+        }
+        case 'get_order_stats': {
+          if (!hasAnyRole(caller.roles, ORDER_VIEW_ROLES)) {
+            return { summary: { error: 'forbidden' }, citations: [] };
+          }
+          const from =
+            typeof args.from === 'string' && args.from.trim() !== ''
+              ? args.from.trim()
+              : undefined;
+          const to =
+            typeof args.to === 'string' && args.to.trim() !== ''
+              ? args.to.trim()
+              : undefined;
+          const groupBy: OrderGroupBy =
+            args.groupBy === 'channel' ? 'channel' : 'state';
+          const filtered = filterOrders(await this.orders.list(), {
+            from,
+            to,
+          });
+          const groups = groupOrders(filtered, groupBy);
+          return {
+            summary: {
+              total: filtered.length,
+              groupBy,
+              groups,
+              overdue: filtered.filter((order) => isOverdueOrder(order))
+                .length,
+              filters: { from, to },
+            },
+            citations: [
+              this.summaryCitation(filtered.length, citationMap),
+            ],
           };
         }
         case 'search_inventory': {
@@ -999,17 +1073,10 @@ export class AssistantService {
               query,
               total: matched.length,
               returned: sorted.length,
-              items: sorted.map((item) => ({
-                sku: item.sku,
-                name: item.name,
-                unit: item.unit,
-                stock: item.stock,
-                reserved: item.reserved,
-                available: item.stock,
-              })),
+              items: sorted.map((item) => inventoryView(item)),
             },
             citations: sorted.map((item) =>
-              this.inventoryCitation(item, citationMap),
+              this.inventoryCitation(inventoryView(item), citationMap),
             ),
           };
         }
@@ -1040,6 +1107,72 @@ export class AssistantService {
               availableVehicles: vehiclesByStatus['Sẵn sàng'] ?? 0,
             },
             citations: [this.fleetCitation(citationMap)],
+          };
+        }
+        case 'list_drivers': {
+          if (!hasAnyRole(caller.roles, DRIVER_READ_ROLES)) {
+            return { summary: { error: 'forbidden' }, citations: [] };
+          }
+          const status = canonicalStatus(args.status, DRIVER_STATUSES);
+          if (args.status !== undefined && status === undefined) {
+            return {
+              summary: {
+                error: 'invalid_status',
+                allowedStatuses: DRIVER_STATUSES,
+              },
+              citations: [],
+            };
+          }
+          const limit = typeof args.limit === 'number' ? args.limit : 10;
+          const all = await this.drivers.list(
+            status ? { status } : undefined,
+          );
+          const items = all.slice(0, limit).map((driver) => ({
+            driverId: driver.id,
+            status: driver.status,
+            vehicleId: driver.vehicleId,
+          }));
+          return {
+            summary: {
+              total: all.length,
+              returned: items.length,
+              status: status ?? 'all',
+              drivers: items,
+            },
+            citations: [this.fleetCitation(citationMap, 'drivers')],
+          };
+        }
+        case 'list_vehicles': {
+          if (!hasAnyRole(caller.roles, VEHICLE_READ_ROLES)) {
+            return { summary: { error: 'forbidden' }, citations: [] };
+          }
+          const status = canonicalStatus(args.status, VEHICLE_STATUSES);
+          if (args.status !== undefined && status === undefined) {
+            return {
+              summary: {
+                error: 'invalid_status',
+                allowedStatuses: VEHICLE_STATUSES,
+              },
+              citations: [],
+            };
+          }
+          const limit = typeof args.limit === 'number' ? args.limit : 10;
+          const all = await this.vehicles.list(
+            status ? { status } : undefined,
+          );
+          const items = all.slice(0, limit).map((vehicle) => ({
+            vehicleId: vehicle.id,
+            type: vehicle.type,
+            status: vehicle.status,
+          }));
+          return {
+            summary: {
+              total: all.length,
+              returned: items.length,
+              status: status ?? 'all',
+              vehicles: items,
+            },
+            citations: [this.fleetCitation(citationMap, 'vehicles')],
           };
         }
         case 'get_overdue_tasks': {
@@ -1155,7 +1288,7 @@ export class AssistantService {
   }
 
   private inventoryCitation(
-    item: InventoryItem,
+    item: InventoryView,
     citationMap: Map<string, AssistantCitation>,
   ): AssistantCitation {
     const id = `inventory:${item.sku}`;
@@ -1166,23 +1299,47 @@ export class AssistantService {
     return {
       type: 'inventory',
       id,
-      label: `Tồn kho ${item.sku} · còn ${item.stock}`,
+      label: `Tồn kho ${item.sku} · khả dụng ${item.available} / tổng ${item.onHand}`,
       href: '/warehouse',
     };
   }
 
   private fleetCitation(
     citationMap: Map<string, AssistantCitation>,
+    kind: 'summary' | 'drivers' | 'vehicles' = 'summary',
   ): AssistantCitation {
-    const existing = citationMap.get('fleet:summary');
+    const id = `fleet:${kind}`;
+    const existing = citationMap.get(id);
+    if (existing) {
+      return existing;
+    }
+    const label =
+      kind === 'drivers'
+        ? 'Danh sách tài xế'
+        : kind === 'vehicles'
+          ? 'Danh sách xe'
+          : 'Đội xe';
+    return {
+      type: 'fleet',
+      id,
+      label,
+      href: '/distribution',
+    };
+  }
+
+  private summaryCitation(
+    total: number,
+    citationMap: Map<string, AssistantCitation>,
+  ): AssistantCitation {
+    const existing = citationMap.get('summary:order-stats');
     if (existing) {
       return existing;
     }
     return {
-      type: 'fleet',
-      id: 'fleet:summary',
-      label: 'Đội xe',
-      href: '/distribution',
+      type: 'summary',
+      id: 'summary:order-stats',
+      label: `Thống kê · ${total} đơn`,
+      href: '/orders',
     };
   }
 
@@ -1246,7 +1403,9 @@ export class AssistantService {
     if (wantsStock) {
       lines.push(`Có ${context.inventory.length} SKU tồn kho thấp.`);
       for (const item of context.inventory.slice(0, 5)) {
-        lines.push(`- ${item.sku} (${item.name}): còn ${item.stock}.`);
+        lines.push(
+          `- ${item.sku} (${item.name}): khả dụng ${item.available}, giữ ${item.reserved}, tổng ${item.onHand}.`,
+        );
         add(`inventory:${item.sku}`);
       }
     }

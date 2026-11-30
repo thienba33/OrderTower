@@ -24,10 +24,15 @@ describe('assistant tool catalog', () => {
       expect(catalog).toContain(name);
     }
     expect(catalog).toContain('search_orders');
+    expect(catalog).toContain('get_order_stats');
+    expect(catalog).toContain('list_drivers');
+    expect(catalog).toContain('list_vehicles');
     expect(catalog).toContain('search_inventory');
     expect(catalog).toContain('get_fleet_summary');
     expect(catalog).toContain('{orderId}');
-    expect(catalog).toContain('{state?, channelId?, limit?}');
+    expect(catalog).toContain(
+      '{state?, channelId?, from?, to?, overdueOnly?, limit?}',
+    );
     expect(catalog).toContain('{query, limit?}');
   });
 
@@ -52,6 +57,24 @@ describe('assistant tool catalog', () => {
     ).toEqual({
       ok: true,
       args: { state: 'Đã giao', limit: 5 },
+    });
+    expect(
+      validateToolArgs('get_order_stats', { groupBy: 'channel' }),
+    ).toEqual({
+      ok: true,
+      args: { groupBy: 'channel' },
+    });
+    expect(
+      validateToolArgs('list_drivers', { status: 'Sẵn sàng', limit: 5 }),
+    ).toEqual({
+      ok: true,
+      args: { status: 'Sẵn sàng', limit: 5 },
+    });
+    expect(
+      validateToolArgs('list_vehicles', { status: 'Đang giao' }),
+    ).toEqual({
+      ok: true,
+      args: { status: 'Đang giao' },
     });
     expect(
       validateToolArgs('search_inventory', { query: 'CK-03' }),
@@ -81,6 +104,12 @@ describe('assistant tool catalog', () => {
       }).ok,
     ).toBe(false);
     expect(validateToolArgs('search_orders', { limit: 99 }).ok).toBe(false);
+    expect(
+      validateToolArgs('search_orders', { from: 'hom-qua' }).ok,
+    ).toBe(false);
+    expect(
+      validateToolArgs('get_order_stats', { groupBy: 'week' }).ok,
+    ).toBe(false);
     expect(validateToolArgs('search_inventory', {}).ok).toBe(false);
     expect(
       validateToolArgs('search_inventory', { query: 'x', limit: 99 }).ok,

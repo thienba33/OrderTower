@@ -147,18 +147,28 @@ function makeService(
       },
     ]),
   } as unknown as InventoryService;
+  const driverRows = [
+    { id: 'TX-1001', status: 'Sẵn sàng', vehicleId: 'XE-1001' },
+    { id: 'TX-1002', status: 'Đang giao', vehicleId: 'XE-1002' },
+    { id: 'TX-1003', status: 'Đang giao', vehicleId: null },
+  ];
+  const vehicleRows = [
+    { id: 'XE-1001', type: 'Xe máy', status: 'Sẵn sàng' },
+    { id: 'XE-1002', type: 'Xe tải nhỏ', status: 'Đang giao' },
+  ];
   const drivers = {
-    list: jest.fn(async () => [
-      { id: 'TX-1001', status: 'Sẵn sàng' },
-      { id: 'TX-1002', status: 'Đang giao' },
-      { id: 'TX-1003', status: 'Đang giao' },
-    ]),
+    list: jest.fn(async (filters: { status?: string } = {}) =>
+      driverRows.filter(
+        (driver) => !filters.status || driver.status === filters.status,
+      ),
+    ),
   } as unknown as DriversService;
   const vehicles = {
-    list: jest.fn(async () => [
-      { id: 'XE-1001', status: 'Sẵn sàng' },
-      { id: 'XE-1002', status: 'Đang giao' },
-    ]),
+    list: jest.fn(async (filters: { status?: string } = {}) =>
+      vehicleRows.filter(
+        (vehicle) => !filters.status || vehicle.status === filters.status,
+      ),
+    ),
   } as unknown as VehiclesService;
   const archive = {
     summary: jest.fn(async () => ({
@@ -443,6 +453,9 @@ describe('AssistantService', () => {
     ['get_shipments', { orderId: 'DH-1001' }, 'order:DH-1001'],
     ['search_inventory', { query: 'CK-03' }, 'inventory:CK-03'],
     ['get_fleet_summary', {}, 'fleet:summary'],
+    ['list_drivers', { status: 'san sang' }, 'fleet:drivers'],
+    ['list_vehicles', { status: 'dang giao' }, 'fleet:vehicles'],
+    ['get_order_stats', { groupBy: 'state' }, 'summary:order-stats'],
     ['get_pending_approvals', {}, 'approval:AP-1001'],
     ['get_low_stock', {}, 'inventory:NM-25'],
     ['get_archive_summary', {}, 'archive:summary'],
@@ -545,6 +558,25 @@ describe('AssistantService', () => {
     expect(result.answer).not.toContain('a@b.com');
     expect(result.answer).toContain('[SĐT]');
     expect(result.answer).toContain('[EMAIL]');
+  });
+
+  it('retry một lần khi JSON bị cắt', async () => {
+    let calls = 0;
+    const service = makeService(async () => {
+      calls += 1;
+      return calls === 1
+        ? '{"action":"final","answer":"Dở'
+        : JSON.stringify({
+            action: 'final',
+            answer: 'Xin chào, tôi có thể hỗ trợ tra cứu.',
+            citationIds: [],
+          });
+    });
+
+    const result = await service.query(caller, { question: 'Xin chào' });
+
+    expect(result.mode).toBe('ai');
+    expect(calls).toBe(2);
   });
 
   it('chặn prompt injection rõ ràng', async () => {
