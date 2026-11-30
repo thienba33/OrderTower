@@ -18,14 +18,21 @@ export interface AssistantCitation {
   href: string;
 }
 
+export interface AssistantHistoryMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
 export interface AssistantAnswer {
   answer: string;
   citations: AssistantCitation[];
   mode: AssistantMode;
   model: string | null;
+  toolsUsed: string[];
   generatedAt: string;
 }
 
 export interface AssistantQuestionInput {
   question?: unknown;
+  history?: unknown;
 }

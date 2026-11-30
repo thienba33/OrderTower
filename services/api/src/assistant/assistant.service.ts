@@ -27,6 +27,10 @@ import { InventoryService } from '../inventory/inventory.service';
 import type { InventoryItem } from '../inventory/inventory.types';
 import { NotificationsService } from '../notifications/notification.service';
 import type { Notification } from '../notifications/notification.types';
+import { OrdersService } from '../orders/orders.service';
+import type { Order } from '../orders/orders.types';
+import { ShipmentsService } from '../shipments/shipment.service';
+import { WorkflowInstanceService } from '../workflow/instance.service';
 import { WorkflowTaskService } from '../workflow/task.service';
 import type { WorkflowTask } from '../workflow/task.types';
 import {
@@ -36,12 +40,48 @@ import {
 import type {
   AssistantAnswer,
   AssistantCitation,
+  AssistantHistoryMessage,
   AssistantQuestionInput,
 } from './assistant.types';
 
 const MAX_QUESTION_LENGTH = 500;
+const MAX_HISTORY_MESSAGES = 8;
+const MAX_HISTORY_CONTENT = 1000;
+const MAX_HISTORY_TOTAL = 6000;
+const MAX_TOOL_ROUNDS = 3;
 const RATE_LIMIT_PER_MINUTE = 10;
 const CONTEXT_LIMIT = 10;
+
+type AssistantToolName =
+  | 'get_order_detail'
+  | 'get_order_timeline'
+  | 'get_shipments'
+  | 'get_overdue_tasks'
+  | 'get_pending_approvals'
+  | 'get_low_stock'
+  | 'get_archive_summary';
+
+const TOOL_PROMPT = [
+  'Bạn là agent điều hành OrderTower, chỉ đọc dữ liệu.',
+  'Có thể gọi tối đa 3 tool. Mỗi lượt chỉ trả về đúng một JSON:',
+  'Gọi tool: {"action":"tool","tool":"<tên>","args":{...}}',
+  'Kết thúc: {"action":"final","answer":"...","citationIds":["..."]}',
+  'Tools:',
+  '- get_order_detail {orderId}: trạng thái, hạn, tổng, SKU/số lượng.',
+  '- get_order_timeline {orderId}: lịch sử trạng thái.',
+  '- get_shipments {orderId}: chuyến giao của đơn.',
+  '- get_overdue_tasks {}: task quá hạn trong phạm vi vai.',
+  '- get_pending_approvals {}: approval đang chờ.',
+  '- get_low_stock {}: SKU tồn thấp.',
+  '- get_archive_summary {}: cold data.',
+  'Không bịa ID. Không đưa phone/address/tên khách. Không tự hành động.',
+  'Viết tiếng Việt có dấu, đúng chính tả; không thêm suy luận vào answer.',
+  'Câu chào hỏi/meta có thể final với citationIds rỗng.',
+  'Câu hỏi dữ liệu phải có citationIds lấy từ CONTEXT hoặc tool result.',
+  'Đếm quá hạn dùng taskStats.overdue; CONTEXT.tasks chỉ chứa tối đa 10 task.',
+  'Nếu taskStats.overdue <= số task đã liệt kê thì trả lời không còn đơn quá hạn khác.',
+  'Không dùng notification cũ làm danh sách quá hạn hiện tại.',
+].join('\n');
 
 interface OrderCount {
   state: string;
@@ -88,6 +128,7 @@ interface InventoryContext {
 interface AssistantContext {
   counts: OrderCount[];
   tasks: TaskContext[];
+  taskStats: { overdue: number; dueSoon: number };
   approvals: ApprovalContext[];
   recommendations: RecommendationContext[];
   notifications: NotificationContext[];
@@ -117,6 +158,18 @@ function parseJsonObject(text: string): Record<string, unknown> | null {
   }
 }
 
+function isMetaQuestion(question: string): boolean {
+  const q = question.toLowerCase();
+  return (
+    /^(xin chào|chào|hello|hi|hey|bạn là ai|bạn làm được gì|giúp gì|cảm ơn|thanks|thank you)\b/.test(
+      q,
+    ) ||
+    q.includes('bạn là ai') ||
+    q.includes('làm được gì') ||
+    q.includes('giúp được gì')
+  );
+}
+
 function uniqueCitations(items: AssistantCitation[]): AssistantCitation[] {
   const seen = new Set<string>();
   const result: AssistantCitation[] = [];
@@ -143,6 +196,9 @@ export class AssistantService {
     private readonly notifications: NotificationsService,
     private readonly inventory: InventoryService,
     private readonly archive: ArchiveService,
+    private readonly orders: OrdersService,
+    private readonly shipments: ShipmentsService,
+    private readonly instances: WorkflowInstanceService,
     private readonly audit: AuditService,
     private readonly ai: CloudflareAiService,
   ) {}
@@ -152,6 +208,7 @@ export class AssistantService {
     input: AssistantQuestionInput,
   ): Promise<AssistantAnswer> {
     const question = this.parseQuestion(input);
+    const history = this.parseHistory(input.history);
     this.checkRate(caller.userId);
 
     const context = await this.loadContext(caller);
@@ -160,7 +217,13 @@ export class AssistantService {
 
     let answer: AssistantAnswer | null = null;
     if (this.ai.enabled) {
-      answer = await this.askModel(question, context, citationMap);
+      answer = await this.runAgent(
+        question,
+        history,
+        context,
+        citationMap,
+        caller,
+      );
     }
     if (!answer) {
       answer = this.ruleAnswer(question, context, citationMap);
@@ -174,7 +237,9 @@ export class AssistantService {
         orderId: 'assistant',
         from: null,
         to: null,
-        detail: `mode=${answer.mode} citations=${answer.citations.length} questionLength=${question.length}`,
+        detail: `mode=${answer.mode} tools=${
+          answer.toolsUsed.join(',') || '-'
+        } citations=${answer.citations.length} questionLength=${question.length}`,
       });
     } catch (error) {
       this.logger.warn(
@@ -207,6 +272,49 @@ export class AssistantService {
     return trimmed;
   }
 
+  private parseHistory(value: unknown): AssistantHistoryMessage[] {
+    if (value === undefined || value === null) {
+      return [];
+    }
+    if (!Array.isArray(value)) {
+      throw new BadRequestException('history phải là mảng.');
+    }
+    if (value.length > MAX_HISTORY_MESSAGES) {
+      throw new BadRequestException(
+        `history chỉ được tối đa ${MAX_HISTORY_MESSAGES} lượt.`,
+      );
+    }
+    let total = 0;
+    const result: AssistantHistoryMessage[] = [];
+    for (const item of value) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        throw new BadRequestException('history có phần tử không hợp lệ.');
+      }
+      const role = (item as { role?: unknown }).role;
+      const content = (item as { content?: unknown }).content;
+      if (role !== 'user' && role !== 'assistant') {
+        throw new BadRequestException(
+          'history.role phải là user hoặc assistant.',
+        );
+      }
+      if (typeof content !== 'string' || content.trim() === '') {
+        throw new BadRequestException('history.content phải là chuỗi.');
+      }
+      const trimmed = content.trim();
+      if (trimmed.length > MAX_HISTORY_CONTENT) {
+        throw new BadRequestException(
+          `history.content tối đa ${MAX_HISTORY_CONTENT} ký tự.`,
+        );
+      }
+      total += trimmed.length;
+      if (total > MAX_HISTORY_TOTAL) {
+        throw new BadRequestException('history quá dài.');
+      }
+      result.push({ role, content: trimmed });
+    }
+    return result;
+  }
+
   private checkRate(userId: string): void {
     const now = Date.now();
     const current = this.rate.get(userId);
@@ -224,7 +332,7 @@ export class AssistantService {
   }
 
   private async loadContext(caller: Caller): Promise<AssistantContext> {
-    const [counts, tasks, approvals, recommendations, notifications, inventory, archive] =
+    const [counts, taskResult, approvals, recommendations, notifications, inventory, archive] =
       await Promise.all([
         this.loadCounts(),
         this.loadTasks(caller),
@@ -236,7 +344,8 @@ export class AssistantService {
       ]);
     return {
       counts,
-      tasks,
+      tasks: taskResult.items,
+      taskStats: taskResult.stats,
       approvals,
       recommendations,
       notifications,
@@ -266,16 +375,25 @@ export class AssistantService {
     }
   }
 
-  private async loadTasks(caller: Caller): Promise<TaskContext[]> {
+  private async loadTasks(caller: Caller): Promise<{
+    items: TaskContext[];
+    stats: { overdue: number; dueSoon: number };
+  }> {
     if (!hasAnyRole(caller.roles, WORKFLOW_READ_ROLES)) {
-      return [];
+      return { items: [], stats: { overdue: 0, dueSoon: 0 } };
     }
     try {
       const tasks = await this.workflowTasks.list(caller, {
         limit: 50,
       });
-      return tasks
-        .filter((task) => task.slaState !== 'normal')
+      const relevant = tasks.filter((task) => task.slaState !== 'normal');
+      const stats = {
+        overdue: relevant.filter((task) => task.slaState === 'overdue')
+          .length,
+        dueSoon: relevant.filter((task) => task.slaState === 'due-soon')
+          .length,
+      };
+      const items = relevant
         .sort((a, b) => {
           if (a.slaState !== b.slaState) {
             return a.slaState === 'overdue' ? -1 : 1;
@@ -290,13 +408,14 @@ export class AssistantService {
           dueAt: task.dueAt,
           updatedAt: task.updatedAt,
         }));
+      return { items, stats };
     } catch (error) {
       this.logger.warn(
         `Không đọc được task cho assistant: ${
           error instanceof Error ? error.message : String(error)
         }`,
       );
-      return [];
+      return { items: [], stats: { overdue: 0, dueSoon: 0 } };
     }
   }
 
@@ -481,64 +600,294 @@ export class AssistantService {
     return uniqueCitations(citations);
   }
 
-  private async askModel(
+  private async runAgent(
     question: string,
+    history: AssistantHistoryMessage[],
     context: AssistantContext,
     citationMap: Map<string, AssistantCitation>,
+    caller: Caller,
   ): Promise<AssistantAnswer | null> {
-    const system = [
-      'Bạn là trợ lý điều hành OrderTower.',
-      'Chỉ dùng dữ liệu trong CONTEXT, không bịa ID hay số liệu.',
-      'Trả lời tiếng Việt, ngắn gọn, nêu số liệu cụ thể.',
-      'Không đưa số điện thoại, địa chỉ, tên khách hàng hoặc PII.',
-      'Không đề xuất tự động thực hiện hành động; chỉ giải thích và gợi ý.',
-      'Trả về JSON đúng dạng: {"answer":"...","citationIds":["order:DH-1001"]}.',
-      'citationIds chỉ được lấy từ CITATIONS.',
-    ].join(' ');
     const payload = {
       context,
       citationIds: [...citationMap.keys()],
     };
-    const raw = await this.ai.chat(
-      [
-        { role: 'system', content: system },
-        {
+    const messages: Array<{
+      role: 'system' | 'user' | 'assistant';
+      content: string;
+    }> = [
+      { role: 'system', content: TOOL_PROMPT },
+      ...history.map((item) => ({
+        role: item.role,
+        content: item.content,
+      })),
+      {
+        role: 'user',
+        content: `CONTEXT:\n${JSON.stringify(payload)}\n\nCÂU HỎI: ${question}`,
+      },
+    ];
+    const toolsUsed: AssistantToolName[] = [];
+    const toolCitationIds = new Set<string>();
+
+    for (let round = 0; round <= MAX_TOOL_ROUNDS; round += 1) {
+      const raw = await this.ai.chat(messages, 800);
+      if (!raw) {
+        return null;
+      }
+      const parsed = parseJsonObject(raw);
+      if (!parsed) {
+        return null;
+      }
+      const action = parsed.action;
+      const toolName = parsed.tool;
+      const wantsTool =
+        action === 'tool' ||
+        (action === undefined && typeof toolName === 'string');
+      if (wantsTool) {
+        if (
+          toolsUsed.length >= MAX_TOOL_ROUNDS ||
+          typeof toolName !== 'string' ||
+          !this.isToolName(toolName)
+        ) {
+          return null;
+        }
+        const args =
+          parsed.args &&
+          typeof parsed.args === 'object' &&
+          !Array.isArray(parsed.args)
+            ? (parsed.args as Record<string, unknown>)
+            : {};
+        const result = await this.executeTool(
+          toolName,
+          args,
+          context,
+          citationMap,
+          caller,
+        );
+        toolsUsed.push(toolName);
+        for (const citation of result.citations) {
+          citationMap.set(citation.id, citation);
+          toolCitationIds.add(citation.id);
+        }
+        messages.push({ role: 'assistant', content: raw });
+        messages.push({
           role: 'user',
-          content: `CONTEXT:\n${JSON.stringify(payload)}\n\nCÂU HỎI: ${question}`,
-        },
-      ],
-      700,
+          content: `TOOL_RESULT ${toolName}:\n${JSON.stringify(result.summary)}`,
+        });
+        continue;
+      }
+
+      const answer = parsed.answer;
+      const ids = parsed.citationIds;
+      if (typeof answer !== 'string' || answer.trim().length < 5) {
+        return null;
+      }
+      const selected = Array.isArray(ids)
+        ? uniqueCitations(
+            ids
+              .filter((id): id is string => typeof id === 'string')
+              .map((id) => citationMap.get(id))
+              .filter((item): item is AssistantCitation => item !== undefined),
+          )
+        : [];
+      // Khi đã gọi tool, citation phải đến từ chính tool đó — tránh việc model
+      // gắn citation không liên quan (vd. notification) vào câu trả lời đơn.
+      const grounded =
+        toolsUsed.length > 0
+          ? selected.filter((item) => toolCitationIds.has(item.id))
+          : selected;
+      if (grounded.length === 0 && toolsUsed.length > 0) {
+        return null;
+      }
+      if (grounded.length === 0 && !isMetaQuestion(question)) {
+        return null;
+      }
+      return {
+        answer: answer.trim(),
+        citations: grounded,
+        mode: 'ai',
+        model: this.ai.modelName || DEFAULT_ASSISTANT_MODEL,
+        toolsUsed,
+        generatedAt: new Date().toISOString(),
+      };
+    }
+    return null;
+  }
+
+  private isToolName(value: string): value is AssistantToolName {
+    return (
+      value === 'get_order_detail' ||
+      value === 'get_order_timeline' ||
+      value === 'get_shipments' ||
+      value === 'get_overdue_tasks' ||
+      value === 'get_pending_approvals' ||
+      value === 'get_low_stock' ||
+      value === 'get_archive_summary'
     );
-    if (!raw) {
-      return null;
+  }
+
+  private async executeTool(
+    tool: AssistantToolName,
+    args: Record<string, unknown>,
+    context: AssistantContext,
+    citationMap: Map<string, AssistantCitation>,
+    caller: Caller,
+  ): Promise<{ summary: Record<string, unknown>; citations: AssistantCitation[] }> {
+    try {
+      switch (tool) {
+        case 'get_order_detail': {
+          const orderId = this.toolOrderId(args);
+          const order = await this.orders.findOneForCaller(orderId, caller);
+          return this.orderResult(order, citationMap);
+        }
+        case 'get_order_timeline': {
+          const orderId = this.toolOrderId(args);
+          const instance = await this.instances.findByBusinessKey(
+            'order-flow',
+            orderId,
+          );
+          if (!instance) {
+            return {
+              summary: { orderId, found: false },
+              citations: [],
+            };
+          }
+          return {
+            summary: {
+              orderId,
+              currentState: instance.currentState,
+              status: instance.status,
+              updatedAt: instance.updatedAt,
+              history: instance.history.map((entry) => ({
+                from: entry.from,
+                to: entry.to,
+                role: entry.role,
+                at: entry.at,
+              })),
+            },
+            citations: this.orderCitation(orderId, citationMap),
+          };
+        }
+        case 'get_shipments': {
+          const orderId = this.toolOrderId(args);
+          const shipments = await this.shipments.listForCaller(
+            { orderId },
+            caller,
+          );
+          return {
+            summary: {
+              orderId,
+              shipments: shipments.map((shipment) => ({
+                id: shipment.id,
+                status: shipment.status,
+                driverId: shipment.driverId,
+                vehicleId: shipment.vehicleId,
+                updatedAt: shipment.updatedAt,
+              })),
+            },
+            citations: this.orderCitation(orderId, citationMap),
+          };
+        }
+        case 'get_overdue_tasks': {
+          const overdue = context.tasks.filter(
+            (task) => task.slaState === 'overdue',
+          );
+          return {
+            summary: {
+              total: context.taskStats.overdue,
+              listed: overdue.length,
+              tasks: overdue,
+            },
+            citations: overdue
+              .map((task) => this.orderCitation(task.orderId, citationMap))
+              .flat(),
+          };
+        }
+        case 'get_pending_approvals':
+          return {
+            summary: { approvals: context.approvals },
+            citations: context.approvals
+              .map((approval) => citationMap.get(`approval:${approval.id}`))
+              .filter((item): item is AssistantCitation => item !== undefined),
+          };
+        case 'get_low_stock':
+          return {
+            summary: { inventory: context.inventory },
+            citations: context.inventory
+              .map((item) => citationMap.get(`inventory:${item.sku}`))
+              .filter((item): item is AssistantCitation => item !== undefined),
+          };
+        case 'get_archive_summary':
+          return {
+            summary: { archive: context.archive },
+            citations: context.archive
+              ? [
+                  citationMap.get('archive:summary') ?? {
+                    type: 'archive',
+                    id: 'archive:summary',
+                    label: 'Cold data',
+                    href: '/cold-data',
+                  },
+                ]
+              : [],
+          };
+      }
+    } catch (error) {
+      return {
+        summary: {
+          error:
+            error instanceof Error ? error.message : String(error),
+        },
+        citations: [],
+      };
     }
-    const parsed = parseJsonObject(raw);
-    if (!parsed) {
-      return null;
+  }
+
+  private toolOrderId(args: Record<string, unknown>): string {
+    const value = args.orderId;
+    if (typeof value !== 'string' || value.trim() === '') {
+      throw new BadRequestException('orderId là bắt buộc.');
     }
-    const answer = parsed.answer;
-    const ids = parsed.citationIds;
-    if (typeof answer !== 'string' || answer.trim().length < 5) {
-      return null;
-    }
-    const selected = Array.isArray(ids)
-      ? uniqueCitations(
-          ids
-            .filter((id): id is string => typeof id === 'string')
-            .map((id) => citationMap.get(id))
-            .filter((item): item is AssistantCitation => item !== undefined),
-        )
-      : [];
-    if (selected.length === 0) {
-      return null;
-    }
+    return value.trim();
+  }
+
+  private orderResult(
+    order: Order,
+    citationMap: Map<string, AssistantCitation>,
+  ): { summary: Record<string, unknown>; citations: AssistantCitation[] } {
     return {
-      answer: answer.trim(),
-      citations: selected,
-      mode: 'ai',
-      model: this.ai.modelName ?? DEFAULT_ASSISTANT_MODEL,
-      generatedAt: new Date().toISOString(),
+      summary: {
+        orderId: order.id,
+        state: order.state,
+        deadline: order.deadline,
+        total: order.total,
+        createdAt: order.createdAt,
+        updatedAt: order.updatedAt,
+        channelId: order.channelId,
+        items: order.items.map((item) => ({
+          sku: item.sku,
+          quantity: item.quantity,
+        })),
+      },
+      citations: this.orderCitation(order.id, citationMap),
     };
+  }
+
+  private orderCitation(
+    orderId: string,
+    citationMap: Map<string, AssistantCitation>,
+  ): AssistantCitation[] {
+    const existing = citationMap.get(`order:${orderId}`);
+    if (existing) {
+      return [existing];
+    }
+    return [
+      {
+        type: 'order',
+        id: `order:${orderId}`,
+        label: `Đơn ${orderId}`,
+        href: `/orders/${encodeURIComponent(orderId)}`,
+      },
+    ];
   }
 
   private ruleAnswer(
@@ -546,6 +895,17 @@ export class AssistantService {
     context: AssistantContext,
     citationMap: Map<string, AssistantCitation>,
   ): AssistantAnswer {
+    if (isMetaQuestion(question)) {
+      return {
+        answer:
+          'Xin chào! Tôi là trợ lý điều hành OrderTower. Tôi có thể tra cứu trạng thái đơn, hạn xử lý/SLA, chuyến giao, approval đang chờ, tồn kho thấp và cold data. Bạn hãy nêu mã đơn hoặc câu hỏi cụ thể.',
+        citations: [],
+        mode: 'rules',
+        model: null,
+        toolsUsed: [],
+        generatedAt: new Date().toISOString(),
+      };
+    }
     const q = question.toLowerCase();
     const lines: string[] = [];
     const picked: AssistantCitation[] = [];
@@ -563,7 +923,9 @@ export class AssistantService {
     const wantsArchive = /archive|lakehouse|kho lạnh|cold/.test(q);
 
     if (wantsOverdue) {
-      lines.push(`Có ${overdue.length} task quá hạn trong phạm vi bạn xem.`);
+      lines.push(
+        `Có ${context.taskStats.overdue} task quá hạn trong phạm vi bạn xem.`,
+      );
       for (const task of overdue.slice(0, 5)) {
         lines.push(
           `- Đơn ${task.orderId}: ${task.state}, hạn ${task.dueAt ?? 'không có'}.`,
@@ -604,7 +966,7 @@ export class AssistantService {
         `Hệ thống đang có ${context.counts.reduce((sum, item) => sum + item.count, 0)} đơn.`,
       );
       lines.push(
-        `Task quá hạn: ${overdue.length}; approval chờ: ${context.approvals.length}; đề xuất BI chờ: ${context.recommendations.length}.`,
+        `Task quá hạn: ${context.taskStats.overdue}; approval chờ: ${context.approvals.length}; đề xuất BI chờ: ${context.recommendations.length}.`,
       );
       for (const count of context.counts.slice(0, 5)) {
         lines.push(`- ${count.state}: ${count.count}`);
@@ -629,6 +991,7 @@ export class AssistantService {
       citations: uniqueCitations(picked),
       mode: 'rules',
       model: null,
+      toolsUsed: [],
       generatedAt: new Date().toISOString(),
     };
   }

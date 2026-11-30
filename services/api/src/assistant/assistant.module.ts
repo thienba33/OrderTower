@@ -7,6 +7,8 @@ import { BiModule } from '../bi/bi.module';
 import { DbModule } from '../db/db.module';
 import { InventoryModule } from '../inventory/inventory.module';
 import { NotificationsModule } from '../notifications/notification.module';
+import { OrdersModule } from '../orders/orders.module';
+import { ShipmentsModule } from '../shipments/shipment.module';
 import { WorkflowModule } from '../workflow/workflow.module';
 import { AssistantController } from './assistant.controller';
 import { AssistantService } from './assistant.service';
@@ -21,6 +23,8 @@ import { CloudflareAiService } from './cloudflare-ai.service';
     DbModule,
     InventoryModule,
     NotificationsModule,
+    OrdersModule,
+    ShipmentsModule,
     WorkflowModule,
   ],
   controllers: [AssistantController],

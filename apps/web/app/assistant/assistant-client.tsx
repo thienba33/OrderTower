@@ -38,6 +38,7 @@ type Turn =
       citations: ApiAssistantCitation[];
       mode: "ai" | "rules";
       model: string | null;
+      toolsUsed: string[];
     };
 
 interface ApiErrorBody {
@@ -92,6 +93,9 @@ export default function AssistantClient({
     }
     setError("");
     setInput("");
+    const history = turns
+      .slice(-8)
+      .map((turn) => ({ role: turn.role, content: turn.text }));
     const userId = nextId.current++;
     setTurns((current) => [
       ...current,
@@ -102,7 +106,7 @@ export default function AssistantClient({
       const response = await fetch("/api/assistant/query", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ question }),
+        body: JSON.stringify({ question, history }),
       });
       const data = (await response.json().catch(() => null)) as
         | ApiAssistantAnswer
@@ -132,6 +136,9 @@ export default function AssistantClient({
           citations: answer.citations,
           mode: answer.mode,
           model: answer.model,
+          toolsUsed: Array.isArray(answer.toolsUsed)
+            ? answer.toolsUsed
+            : [],
         },
       ]);
     } catch (caught) {
@@ -221,6 +228,19 @@ export default function AssistantClient({
                     </span>
                   ) : null}
                 </div>
+                {turn.toolsUsed.length > 0 ? (
+                  <p className="flex flex-wrap items-center gap-1.5 text-[11px] text-gray-500">
+                    Đã tra:
+                    {turn.toolsUsed.map((tool) => (
+                      <span
+                        key={tool}
+                        className="rounded bg-gray-100 px-1.5 py-0.5 font-medium text-gray-700"
+                      >
+                        {tool}
+                      </span>
+                    ))}
+                  </p>
+                ) : null}
                 <p className="whitespace-pre-wrap text-sm leading-6 text-gray-800">
                   {turn.text}
                 </p>

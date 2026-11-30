@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Injectable, Logger } from '@nestjs/common';
 
-export const DEFAULT_ASSISTANT_MODEL =
-  '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
-const TIMEOUT_MS = 20_000;
+export const DEFAULT_ASSISTANT_MODEL = '@cf/qwen/qwen3.8-27b';
+const TIMEOUT_MS = 25_000;
 
 interface CloudflareResponse {
   result?: {
@@ -53,6 +52,15 @@ export class CloudflareAiService {
     const url = `https://api.cloudflare.com/client/v4/accounts/${this.accountId}/ai/run/${this.model}`;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    const payload: Record<string, unknown> = {
+      messages,
+      max_tokens: maxTokens,
+      temperature: 0.2,
+    };
+    // Qwen3 bật reasoning mặc định; tắt để giảm độ trễ và giữ JSON ổn định.
+    if (this.model.includes('qwen')) {
+      payload.chat_template_kwargs = { enable_thinking: false };
+    }
     try {
       const response = await fetch(url, {
         method: 'POST',
@@ -60,11 +68,7 @@ export class CloudflareAiService {
           Authorization: `Bearer ${this.apiToken}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          messages,
-          max_tokens: maxTokens,
-          temperature: 0.2,
-        }),
+        body: JSON.stringify(payload),
         signal: controller.signal,
       });
       const text = await response.text();

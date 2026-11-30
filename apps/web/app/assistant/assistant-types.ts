@@ -21,5 +21,6 @@ export interface ApiAssistantAnswer {
   citations: ApiAssistantCitation[];
   mode: "ai" | "rules";
   model: string | null;
+  toolsUsed: string[];
   generatedAt: string;
 }
