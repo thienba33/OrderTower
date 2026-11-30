@@ -199,6 +199,15 @@ export const APPROVAL_READ_ROLES: readonly string[] = [
 
 export const WORKFLOW_READ_ROLES: readonly string[] = INTERNAL_ROLES;
 
+// Trợ lý AI đọc dữ liệu vận hành; tài xế/khách hàng không có màn này.
+export const ASSISTANT_ROLES: readonly string[] = [
+  ADMIN,
+  MANAGER,
+  DISPATCHER,
+  WAREHOUSE,
+  CUSTOMER_SERVICE,
+];
+
 export const WORKFLOW_INSTANCE_ROLES: readonly string[] = [ADMIN, MANAGER];
 
 // Deploy definition mới là thay đổi cấu hình luồng, chỉ quản lý/admin.

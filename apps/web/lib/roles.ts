@@ -36,6 +36,7 @@
 export const SCREEN_ORDER: readonly string[] = [
   "/",
   "/notifications",
+  "/assistant",
   "/orders",
   "/approval-queue",
   "/restricted-list",
@@ -57,6 +58,7 @@ export const ROLE_SCREENS: Record<string, readonly string[]> = {
   "Quản lý": [
     "/",
     "/notifications",
+    "/assistant",
     "/orders",
     "/approval-queue",
     "/warehouse",
@@ -69,6 +71,7 @@ export const ROLE_SCREENS: Record<string, readonly string[]> = {
   "Điều phối viên": [
     "/",
     "/notifications",
+    "/assistant",
     "/orders",
     "/warehouse",
     "/fleet-twin",
@@ -80,6 +83,7 @@ export const ROLE_SCREENS: Record<string, readonly string[]> = {
   "Nhân viên kho": [
     "/",
     "/notifications",
+    "/assistant",
     "/orders",
     "/warehouse",
     "/fleet-twin",
@@ -88,6 +92,7 @@ export const ROLE_SCREENS: Record<string, readonly string[]> = {
   "Nhân viên chăm sóc khách hàng": [
     "/",
     "/notifications",
+    "/assistant",
     "/orders",
     "/customer-care",
     "/address-split",
