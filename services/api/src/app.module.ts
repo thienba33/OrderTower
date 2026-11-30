@@ -4,6 +4,7 @@ import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AiAssignmentsModule } from './ai-assignments/ai-assignments.module';
 import { ApprovalsModule } from './approvals/approval.module';
+import { AssistantModule } from './assistant/assistant.module';
 import { ArchiveModule } from './archive/archive.module';
 import { AssignmentModule } from './assignments/assignment.module';
 import { AuditModule } from './audit/audit.module';
@@ -38,6 +39,7 @@ import { WorkflowModule } from './workflow/workflow.module';
     AiAssignmentsModule,
     ApprovalsModule,
     ArchiveModule,
+    AssistantModule,
     AssignmentModule,
     AuditModule,
     AuthModule,

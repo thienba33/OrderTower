@@ -46,6 +46,11 @@ import { WorkflowService } from './workflow.service';
       inject: [DbService],
     },
   ],
-  exports: [WorkflowService, WorkflowInstanceService, WORKFLOW_VERSION_STORE],
+  exports: [
+    WorkflowService,
+    WorkflowInstanceService,
+    WorkflowTaskService,
+    WORKFLOW_VERSION_STORE,
+  ],
 })
 export class WorkflowModule {}

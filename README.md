@@ -89,6 +89,7 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 | **OpenBao dev** | KV v2 `secret/ordertower` cho DB/S3/Keycloak/demo (MPL 2.0); API đọc secret qua entrypoint, fallback env; tài liệu rotate/AppRole/HSM |
 | **Automation nội bộ** | Scheduler 15s/60s/24h: outbox relay có retry/dead-letter, SLA scan tạo notification/escalation, lakehouse archive theo retention; run log + console admin |
 | **Zero-Trust/GitOps** | API chỉ loopback ở compose; K8s manifest API/web + TLS ingress + NetworkPolicy default-deny; ArgoCD Application; cookie `Secure` theo env |
+| **Trợ lý AI** | RAG nhẹ trên task/approval/BI/tồn kho/notification/cold data; citation, fallback luật, model chat 70B; chỉ đọc, không tự hành động |
 | **Lưu trữ file kiểm dịch** | Ảnh bằng chứng giao hàng và chứng từ tải qua API lưu trên SeaweedFS S3, quét ClamAV qua giao thức `INSTREAM` |
 | **Nguồn mở chuẩn PoF** | Giấy phép Apache 2.0, kiểm tra REUSE/SPDX trong CI, đầy đủ `CHANGELOG.md`, `LICENSES.md` và SBOM CycloneDX 1.7 |
 
@@ -179,6 +180,7 @@ OrderTower/
 │           ├── tickets/           # Ticket CSKH tối thiểu
 │           ├── bi/                # Lớp BI pilot + DX-Score v1
 │           ├── automation/        # Scheduler, outbox relay, SLA scan, run log
+│           ├── assistant/         # Trợ lý AI RAG nhẹ, citation, fallback luật
 │           ├── notifications/     # Hộp thư theo vai + đánh dấu đã đọc
 │           ├── seed/              # Nạp dữ liệu lịch sử 112 đơn
 │           └── db/                # Kết nối Postgres + 22 SQL migrations (001..022)
