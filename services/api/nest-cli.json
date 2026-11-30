@@ -3,6 +3,7 @@
   "collection": "@nestjs/schematics",
   "compilerOptions": {
     "assets": [
+      "assistant/*.openapi.json",
       "workflow/definitions/*.json",
       "inventory/data/*.json",
       "address/data/*.json",

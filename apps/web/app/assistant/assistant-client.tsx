@@ -26,6 +26,7 @@ const SUGGESTIONS = [
   "Đơn nào đang quá hạn nhiều nhất?",
   "Có gì đang chờ duyệt?",
   "SKU nào sắp hết hàng?",
+  "Đơn nào đang giao?",
   "Kho lạnh đang có bao nhiêu đơn?",
 ];
 
@@ -113,11 +114,19 @@ export default function AssistantClient({
         | ApiErrorBody
         | null;
       if (!response.ok) {
-        const detail =
+        const apiMessage =
           data && typeof (data as ApiErrorBody).message === "string"
             ? String((data as ApiErrorBody).message)
-            : `API trả về ${response.status}.`;
-        throw new Error(detail);
+            : null;
+        const friendly =
+          response.status === 403
+            ? "Yêu cầu bị WAF chặn (403). Vui lòng thử diễn đạt khác hoặc tải lại trang."
+            : response.status === 429
+              ? "Bạn hỏi quá nhanh (429). Vui lòng thử lại sau ít phút."
+              : response.status === 401
+                ? "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+                : `API trả về ${response.status}.`;
+        throw new Error(apiMessage ?? friendly);
       }
       const answer = data as ApiAssistantAnswer;
       if (

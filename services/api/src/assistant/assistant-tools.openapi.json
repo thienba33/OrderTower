@@ -1,0 +1,246 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "OrderTower Assistant Tools",
+    "version": "1.0.0",
+    "description": "Read-only tool catalog exposed to the OrderTower assistant agent. The backend converts each operation into a JSON-Schema tool definition for the model, then executes the matching internal handler. OpenAPI describes the contract; it does not execute anything."
+  },
+  "x-read-only": true,
+  "paths": {
+    "/tools/get_order_detail": {
+      "post": {
+        "tags": ["assistant-tools"],
+        "operationId": "get_order_detail",
+        "summary": "Chi tiết đơn",
+        "description": "Trạng thái, hạn xử lý, tổng tiền, kênh và SKU/số lượng của một đơn. Không trả tên khách, số điện thoại hay địa chỉ.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "orderId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": ["orderId"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kết quả tool"
+          }
+        }
+      }
+    },
+    "/tools/get_order_timeline": {
+      "post": {
+        "tags": ["assistant-tools"],
+        "operationId": "get_order_timeline",
+        "summary": "Lịch sử trạng thái đơn",
+        "description": "Lịch sử chuyển trạng thái của một đơn theo thời gian; không trả lý do nhạy cảm.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "orderId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": ["orderId"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kết quả tool"
+          }
+        }
+      }
+    },
+    "/tools/get_shipments": {
+      "post": {
+        "tags": ["assistant-tools"],
+        "operationId": "get_shipments",
+        "summary": "Chuyến giao của đơn",
+        "description": "Các chuyến giao của một đơn: mã chuyến, trạng thái, tài xế, xe và thời điểm cập nhật.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "orderId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": ["orderId"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kết quả tool"
+          }
+        }
+      }
+    },
+    "/tools/search_orders": {
+      "post": {
+        "tags": ["assistant-tools"],
+        "operationId": "search_orders",
+        "summary": "Tìm đơn",
+        "description": "Tìm các đơn mới nhất theo trạng thái và/hoặc kênh; trả tối đa 10 đơn, kèm tổng số khớp.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "maxLength": 50
+                  },
+                  "channelId": {
+                    "type": "string",
+                    "maxLength": 50
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kết quả tool"
+          }
+        }
+      }
+    },
+    "/tools/get_overdue_tasks": {
+      "post": {
+        "tags": ["assistant-tools"],
+        "operationId": "get_overdue_tasks",
+        "summary": "Task quá hạn",
+        "description": "Tổng số task quá hạn và tối đa 10 task quá hạn trong phạm vi vai của người gọi.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kết quả tool"
+          }
+        }
+      }
+    },
+    "/tools/get_pending_approvals": {
+      "post": {
+        "tags": ["assistant-tools"],
+        "operationId": "get_pending_approvals",
+        "summary": "Approval đang chờ",
+        "description": "Các approval đang chờ duyệt trong phạm vi vai của người gọi.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kết quả tool"
+          }
+        }
+      }
+    },
+    "/tools/get_low_stock": {
+      "post": {
+        "tags": ["assistant-tools"],
+        "operationId": "get_low_stock",
+        "summary": "SKU tồn thấp",
+        "description": "Các SKU có tồn kho thấp trong phạm vi vai của người gọi.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kết quả tool"
+          }
+        }
+      }
+    },
+    "/tools/get_archive_summary": {
+      "post": {
+        "tags": ["assistant-tools"],
+        "operationId": "get_archive_summary",
+        "summary": "Cold data",
+        "description": "Tóm tắt dữ liệu lạnh/lakehouse: số đơn đã archive, số run và dung lượng.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kết quả tool"
+          }
+        }
+      }
+    }
+  }
+}

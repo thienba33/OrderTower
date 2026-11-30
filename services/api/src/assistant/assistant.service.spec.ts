@@ -8,6 +8,7 @@ import type { BiService } from '../bi/bi.service';
 import type { DbService } from '../db/db.service';
 import type { InventoryService } from '../inventory/inventory.service';
 import type { NotificationsService } from '../notifications/notification.service';
+import { MetricsService } from '../observability/metrics.service';
 import type { OrdersService } from '../orders/orders.service';
 import type { ShipmentsService } from '../shipments/shipment.service';
 import type { WorkflowInstanceService } from '../workflow/instance.service';
@@ -36,7 +37,10 @@ function task(orderId: string, slaState: 'overdue' | 'due-soon') {
   };
 }
 
-function makeService(aiChat: () => Promise<string | null>) {
+function makeService(
+  aiChat: () => Promise<string | null>,
+  metrics: MetricsService = new MetricsService(),
+) {
   const db = {
     query: jest.fn(async () => ({
       rows: [
@@ -123,17 +127,25 @@ function makeService(aiChat: () => Promise<string | null>) {
       lastRun: { id: 'AR-1002' },
     })),
   } as unknown as ArchiveService;
+  const order = (orderId: string, state: string) => ({
+    id: orderId,
+    state,
+    deadline: null,
+    total: 100,
+    createdAt: '2026-11-27T08:00:00.000Z',
+    updatedAt: '2026-11-27T09:00:00.000Z',
+    channelId: 'K-1001',
+    items: [{ sku: 'NM-25', quantity: 2 }],
+  });
   const orders = {
-    findOneForCaller: jest.fn(async (orderId: string) => ({
-      id: orderId,
-      state: 'Chờ kho',
-      deadline: null,
-      total: 100,
-      createdAt: '2026-11-27T08:00:00.000Z',
-      updatedAt: '2026-11-27T09:00:00.000Z',
-      channelId: 'K-1001',
-      items: [{ sku: 'NM-25', quantity: 2 }],
-    })),
+    findOneForCaller: jest.fn(async (orderId: string) =>
+      order(orderId, 'Chờ kho'),
+    ),
+    list: jest.fn(async () => [
+      order('DH-1009', 'Đã giao'),
+      order('DH-1010', 'Chờ kho'),
+      order('DH-1011', 'Đã giao'),
+    ]),
   } as unknown as OrdersService;
   const shipments = {
     listForCaller: jest.fn(async () => []),
@@ -144,8 +156,21 @@ function makeService(aiChat: () => Promise<string | null>) {
   const audit = { append: jest.fn(async () => ({})) } as unknown as AuditService;
   const ai = {
     enabled: true,
-    modelName: '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
-    chat: jest.fn(aiChat),
+    available: true,
+    modelName: '@cf/qwen/qwen3.8-27b',
+    chatWithUsage: jest.fn(async () => {
+      const text = await aiChat();
+      return text
+        ? {
+            text,
+            usage: {
+              promptTokens: 10,
+              completionTokens: 5,
+              neurons: 1,
+            },
+          }
+        : null;
+    }),
   } as unknown as CloudflareAiService;
 
   return new AssistantService(
@@ -161,6 +186,7 @@ function makeService(aiChat: () => Promise<string | null>) {
     instances,
     audit,
     ai,
+    metrics,
   );
 }
 
@@ -180,7 +206,7 @@ describe('AssistantService', () => {
     expect(result.mode).toBe('ai');
     expect(result.answer).toContain('DH-1001');
     expect(result.citations.map((item) => item.id)).toEqual(['order:DH-1001']);
-    expect(result.model).toContain('llama-3.3');
+    expect(result.model).toContain('qwen');
   });
 
   it('fallback luật khi AI tắt/lỗi và vẫn có citation', async () => {
@@ -298,6 +324,115 @@ describe('AssistantService', () => {
 
     expect(result.mode).toBe('rules');
     expect(result.toolsUsed).toEqual([]);
+  });
+
+  it('agent tìm đơn theo trạng thái bằng search_orders', async () => {
+    let calls = 0;
+    const service = makeService(async () => {
+      calls += 1;
+      return calls === 1
+        ? JSON.stringify({
+            action: 'tool',
+            tool: 'search_orders',
+            args: { state: 'da giao', limit: 2 },
+          })
+        : JSON.stringify({
+            action: 'final',
+            answer: 'Có 2 đơn đã giao: DH-1009 và DH-1011.',
+            citationIds: ['order:DH-1009', 'order:DH-1011'],
+          });
+    });
+
+    const result = await service.query(caller, {
+      question: 'Đơn nào đã giao?',
+    });
+
+    expect(result.mode).toBe('ai');
+    expect(result.toolsUsed).toEqual(['search_orders']);
+    expect(result.citations.map((item) => item.id)).toEqual(
+      expect.arrayContaining(['order:DH-1009', 'order:DH-1011']),
+    );
+  });
+
+  it('sửa args sau TOOL_ERROR rồi trả lời', async () => {
+    let calls = 0;
+    const service = makeService(async () => {
+      calls += 1;
+      if (calls === 1) {
+        return JSON.stringify({
+          action: 'tool',
+          tool: 'get_order_detail',
+          args: {},
+        });
+      }
+      if (calls === 2) {
+        return JSON.stringify({
+          action: 'tool',
+          tool: 'get_order_detail',
+          args: { orderId: 'DH-1001' },
+        });
+      }
+      return JSON.stringify({
+        action: 'final',
+        answer: 'Đơn DH-1001 đang Chờ kho.',
+        citationIds: ['order:DH-1001'],
+      });
+    });
+
+    const result = await service.query(caller, {
+      question: 'Chi tiết đơn DH-1001',
+    });
+
+    expect(result.mode).toBe('ai');
+    expect(result.toolsUsed).toEqual(['get_order_detail']);
+  });
+
+  it('che PII trong câu trả lời', async () => {
+    const service = makeService(async () =>
+      JSON.stringify({
+        action: 'final',
+        answer: 'Liên hệ 0901234501 hoặc a@b.com nhé.',
+        citationIds: [],
+      }),
+    );
+
+    const result = await service.query(caller, { question: 'Xin chào' });
+
+    expect(result.mode).toBe('ai');
+    expect(result.answer).not.toContain('0901234501');
+    expect(result.answer).not.toContain('a@b.com');
+    expect(result.answer).toContain('[SĐT]');
+    expect(result.answer).toContain('[EMAIL]');
+  });
+
+  it('ghi metrics request/tool/usage', async () => {
+    const metrics = new MetricsService();
+    let calls = 0;
+    const service = makeService(async () => {
+      calls += 1;
+      return calls === 1
+        ? JSON.stringify({
+            action: 'tool',
+            tool: 'get_order_detail',
+            args: { orderId: 'DH-1001' },
+          })
+        : JSON.stringify({
+            action: 'final',
+            answer: 'Đơn DH-1001 đang Chờ kho.',
+            citationIds: ['order:DH-1001'],
+          });
+    }, metrics);
+
+    await service.query(caller, { question: 'Chi tiết đơn DH-1001' });
+
+    const text = metrics.render();
+    expect(text).toContain('assistant_requests_total{mode="ai"} 1');
+    expect(text).toContain(
+      'assistant_tool_calls_total{tool="get_order_detail"} 1',
+    );
+    expect(text).toContain(
+      'assistant_ai_usage_total{kind="prompt_tokens"} 20',
+    );
   });
 
   it('chặn turns sai dạng hoặc quá dài', async () => {

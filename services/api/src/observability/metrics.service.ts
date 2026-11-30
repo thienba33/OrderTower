@@ -6,6 +6,11 @@ interface DurationMetric {
   sumSeconds: number;
 }
 
+interface SummaryMetric {
+  count: number;
+  sum: number;
+}
+
 function escapeLabel(value: string): string {
   return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n');
 }
@@ -14,6 +19,17 @@ function escapeLabel(value: string): string {
 export class MetricsService {
   private readonly requests = new Map<string, number>();
   private readonly durations = new Map<string, DurationMetric>();
+  private readonly assistantRequests = new Map<string, number>();
+  private readonly assistantToolCalls = new Map<string, number>();
+  private readonly assistantToolErrors = new Map<string, number>();
+  private readonly assistantAiUsage = new Map<string, number>();
+  private readonly assistantAiFailures = new Map<string, number>();
+  private assistantRequestDuration: DurationMetric = {
+    count: 0,
+    sumSeconds: 0,
+  };
+  private assistantAiRounds: SummaryMetric = { count: 0, sum: 0 };
+  private assistantToolCount: SummaryMetric = { count: 0, sum: 0 };
   private inFlight = 0;
 
   startRequest(): void {
@@ -40,6 +56,70 @@ export class MetricsService {
     current.count += 1;
     current.sumSeconds += Math.max(0, durationMs) / 1000;
     this.durations.set(durationKey, current);
+  }
+
+  recordAssistantRequest(
+    mode: string,
+    toolCount: number,
+    durationMs: number,
+  ): void {
+    this.assistantRequests.set(
+      mode,
+      (this.assistantRequests.get(mode) ?? 0) + 1,
+    );
+    this.assistantRequestDuration.count += 1;
+    this.assistantRequestDuration.sumSeconds +=
+      Math.max(0, durationMs) / 1000;
+    this.assistantToolCount.count += 1;
+    this.assistantToolCount.sum += Math.max(0, toolCount);
+  }
+
+  recordAssistantTool(tool: string): void {
+    this.assistantToolCalls.set(
+      tool,
+      (this.assistantToolCalls.get(tool) ?? 0) + 1,
+    );
+  }
+
+  recordAssistantToolError(tool: string): void {
+    this.assistantToolErrors.set(
+      tool,
+      (this.assistantToolErrors.get(tool) ?? 0) + 1,
+    );
+  }
+
+  recordAssistantAiUsage(usage: {
+    promptTokens: number;
+    completionTokens: number;
+    neurons: number;
+  }): void {
+    this.assistantAiUsage.set(
+      'prompt_tokens',
+      (this.assistantAiUsage.get('prompt_tokens') ?? 0) +
+        Math.max(0, usage.promptTokens),
+    );
+    this.assistantAiUsage.set(
+      'completion_tokens',
+      (this.assistantAiUsage.get('completion_tokens') ?? 0) +
+        Math.max(0, usage.completionTokens),
+    );
+    this.assistantAiUsage.set(
+      'neurons',
+      (this.assistantAiUsage.get('neurons') ?? 0) +
+        Math.max(0, usage.neurons),
+    );
+  }
+
+  recordAssistantAiRound(rounds: number): void {
+    this.assistantAiRounds.count += 1;
+    this.assistantAiRounds.sum += Math.max(0, rounds);
+  }
+
+  recordAssistantAiFailure(reason: string): void {
+    this.assistantAiFailures.set(
+      reason,
+      (this.assistantAiFailures.get(reason) ?? 0) + 1,
+    );
   }
 
   render(): string {
@@ -70,6 +150,74 @@ export class MetricsService {
       lines.push(
         `http_request_duration_seconds_sum{${labels}} ${metric.sumSeconds.toFixed(6)}`,
         `http_request_duration_seconds_count{${labels}} ${metric.count}`,
+      );
+    }
+
+    lines.push(
+      '# HELP assistant_requests_total Số request assistant theo mode.',
+      '# TYPE assistant_requests_total counter',
+    );
+    for (const [mode, count] of [...this.assistantRequests.entries()].sort(
+      ([a], [b]) => a.localeCompare(b),
+    )) {
+      lines.push(
+        `assistant_requests_total{mode="${escapeLabel(mode)}"} ${count}`,
+      );
+    }
+    lines.push(
+      '# HELP assistant_request_duration_seconds Thời lượng request assistant.',
+      '# TYPE assistant_request_duration_seconds summary',
+      `assistant_request_duration_seconds_sum ${this.assistantRequestDuration.sumSeconds.toFixed(6)}`,
+      `assistant_request_duration_seconds_count ${this.assistantRequestDuration.count}`,
+      '# HELP assistant_tool_count Số tool gọi trong mỗi request.',
+      '# TYPE assistant_tool_count summary',
+      `assistant_tool_count_sum ${this.assistantToolCount.sum}`,
+      `assistant_tool_count_count ${this.assistantToolCount.count}`,
+      '# HELP assistant_tool_calls_total Số lần gọi từng tool.',
+      '# TYPE assistant_tool_calls_total counter',
+    );
+    for (const [tool, count] of [...this.assistantToolCalls.entries()].sort(
+      ([a], [b]) => a.localeCompare(b),
+    )) {
+      lines.push(
+        `assistant_tool_calls_total{tool="${escapeLabel(tool)}"} ${count}`,
+      );
+    }
+    lines.push(
+      '# HELP assistant_tool_errors_total Số lỗi args/unknown tool.',
+      '# TYPE assistant_tool_errors_total counter',
+    );
+    for (const [tool, count] of [...this.assistantToolErrors.entries()].sort(
+      ([a], [b]) => a.localeCompare(b),
+    )) {
+      lines.push(
+        `assistant_tool_errors_total{tool="${escapeLabel(tool)}"} ${count}`,
+      );
+    }
+    lines.push(
+      '# HELP assistant_ai_usage_total Token/neuron đã dùng.',
+      '# TYPE assistant_ai_usage_total counter',
+    );
+    for (const [kind, value] of [...this.assistantAiUsage.entries()].sort(
+      ([a], [b]) => a.localeCompare(b),
+    )) {
+      lines.push(
+        `assistant_ai_usage_total{kind="${escapeLabel(kind)}"} ${value}`,
+      );
+    }
+    lines.push(
+      '# HELP assistant_ai_rounds Số vòng model mỗi request.',
+      '# TYPE assistant_ai_rounds summary',
+      `assistant_ai_rounds_sum ${this.assistantAiRounds.sum}`,
+      `assistant_ai_rounds_count ${this.assistantAiRounds.count}`,
+      '# HELP assistant_ai_failures_total Số lần AI fallback theo lý do.',
+      '# TYPE assistant_ai_failures_total counter',
+    );
+    for (const [reason, count] of [...this.assistantAiFailures.entries()].sort(
+      ([a], [b]) => a.localeCompare(b),
+    )) {
+      lines.push(
+        `assistant_ai_failures_total{reason="${escapeLabel(reason)}"} ${count}`,
       );
     }
 
