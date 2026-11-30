@@ -8,6 +8,7 @@ import {
 import { DbService } from '../db/db.service';
 
 const LIMIT_PER_WINDOW = 10;
+export const ASSISTANT_TENANT_LIMIT_PER_WINDOW = 60;
 const WINDOW_MS = 60_000;
 const CLEANUP_INTERVAL_MS = 60 * 60_000;
 
@@ -40,7 +41,10 @@ export class AssistantRateLimitService
     }
   }
 
-  async consume(userId: string): Promise<AssistantRateLimitResult> {
+  async consume(
+    userId: string,
+    limit = LIMIT_PER_WINDOW,
+  ): Promise<AssistantRateLimitResult> {
     const windowStart = new Date(
       Math.floor(Date.now() / WINDOW_MS) * WINDOW_MS,
     );
@@ -58,7 +62,7 @@ export class AssistantRateLimitService
         (result.rows[0] as { count?: unknown } | undefined)?.count ?? 1,
       );
       return {
-        allowed: count <= LIMIT_PER_WINDOW,
+        allowed: count <= limit,
         count,
         resetAt,
       };

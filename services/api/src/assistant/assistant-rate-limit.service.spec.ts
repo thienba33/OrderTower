@@ -43,4 +43,24 @@ describe('AssistantRateLimitService', () => {
 
     expect(result.allowed).toBe(true);
   });
+
+  it('áp dụng ngưỡng riêng cho bucket tenant', async () => {
+    const allowedDb = {
+      query: jest.fn(async () => ({ rows: [{ count: 60 }] })),
+    } as unknown as DbService;
+    const allowed = await new AssistantRateLimitService(allowedDb).consume(
+      'tenant:default',
+      60,
+    );
+    expect(allowed.allowed).toBe(true);
+
+    const deniedDb = {
+      query: jest.fn(async () => ({ rows: [{ count: 61 }] })),
+    } as unknown as DbService;
+    const denied = await new AssistantRateLimitService(deniedDb).consume(
+      'tenant:default',
+      60,
+    );
+    expect(denied.allowed).toBe(false);
+  });
 });
