@@ -46,6 +46,7 @@ import {
 } from './cloudflare-ai.service';
 import { AssistantConversationService } from './assistant-conversation.service';
 import { AssistantRateLimitService } from './assistant-rate-limit.service';
+import { AssistantWriteService } from './assistant-write.service';
 import { formatVnDateTime } from './assistant-format';
 import { detectPromptInjection } from './assistant-guard';
 import {
@@ -74,17 +75,19 @@ import type {
   AssistantConversationView,
   AssistantHistoryMessage,
   AssistantQuestionInput,
+  AssistantRestockDraft,
 } from './assistant.types';
 
 const MAX_QUESTION_LENGTH = 500;
 const MAX_HISTORY_MESSAGES = 8;
 const MAX_TOOL_ROUNDS = 3;
 const CONTEXT_LIMIT = 10;
-const ASSISTANT_PROMPT_VERSION = '2026-11-30.4';
+const ASSISTANT_PROMPT_VERSION = '2026-11-30.5';
 
 interface ToolExecutionResult {
   summary: Record<string, unknown>;
   citations: AssistantCitation[];
+  drafts?: AssistantRestockDraft[];
 }
 
 type AssistantAnswerDraft = Omit<AssistantAnswer, 'conversationId'>;
@@ -110,6 +113,7 @@ const TOOL_PROMPT = [
   'Không dùng notification cũ làm danh sách quá hạn hiện tại.',
   'Nếu tool trả total > returned, nói rõ chỉ liệt kê một phần; không liệt kê quá 10 đơn.',
   'Hỏi "ai/những ai" dùng list_drivers/list_vehicles; hỏi "bao nhiêu" dùng get_fleet_summary.',
+  'propose_restock chỉ tạo DRAFT; không nói đã nhập kho. User phải bấm xác nhận trên UI.',
 ].join('\n');
 
 interface OrderCount {
@@ -265,6 +269,7 @@ export class AssistantService {
     private readonly instances: WorkflowInstanceService,
     private readonly rateLimit: AssistantRateLimitService,
     private readonly conversations: AssistantConversationService,
+    private readonly write: AssistantWriteService,
     private readonly audit: AuditService,
     private readonly ai: CloudflareAiService,
     private readonly metrics: MetricsService,
@@ -311,6 +316,7 @@ export class AssistantService {
         mode: 'rules',
         model: null,
         toolsUsed: [],
+        drafts: [],
         generatedAt: new Date().toISOString(),
       };
     } else if (this.ai.available) {
@@ -320,6 +326,7 @@ export class AssistantService {
         context,
         citationMap,
         caller,
+        conversation.conversationId,
       );
     }
     if (!answer) {
@@ -336,6 +343,7 @@ export class AssistantService {
           content: answer.answer,
           citations: answer.citations,
           toolsUsed: answer.toolsUsed,
+          drafts: answer.drafts,
           mode: answer.mode,
           model: answer.model,
           generatedAt: answer.generatedAt,
@@ -395,11 +403,47 @@ export class AssistantService {
     return { ...answer, conversationId: conversation.conversationId };
   }
 
-  getConversation(
+  async getConversation(
     caller: Caller,
     conversationId: string,
   ): Promise<AssistantConversationView> {
-    return this.conversations.get(caller, conversationId);
+    const view = await this.conversations.get(caller, conversationId);
+    const draftIds = view.turns.flatMap(
+      (turn) => turn.drafts?.map((draft) => draft.id) ?? [],
+    );
+    if (draftIds.length === 0) {
+      return view;
+    }
+    const hydrated = await this.write.getMany(caller, draftIds);
+    return {
+      ...view,
+      turns: view.turns.map((turn) =>
+        turn.drafts
+          ? {
+              ...turn,
+              drafts: turn.drafts.map(
+                (draft) => hydrated.get(draft.id) ?? draft,
+              ),
+            }
+          : turn,
+      ),
+    };
+  }
+
+  confirmDraft(
+    caller: Caller,
+    draftId: string,
+    version: unknown,
+  ): Promise<AssistantRestockDraft> {
+    return this.write.confirm(caller, draftId, version);
+  }
+
+  cancelDraft(
+    caller: Caller,
+    draftId: string,
+    version: unknown,
+  ): Promise<AssistantRestockDraft> {
+    return this.write.cancel(caller, draftId, version);
   }
 
   private parseQuestion(input: AssistantQuestionInput): string {
@@ -705,6 +749,7 @@ export class AssistantService {
     context: AssistantContext,
     citationMap: Map<string, AssistantCitation>,
     caller: Caller,
+    conversationId: string,
   ): Promise<AssistantAnswerDraft | null> {
     const payload = {
       context,
@@ -727,6 +772,7 @@ export class AssistantService {
       },
     ];
     const toolsUsed: AssistantToolName[] = [];
+    const drafts: AssistantRestockDraft[] = [];
     const toolCitationIds = new Set<string>();
     const toolCache = new Map<string, ToolExecutionResult>();
     let aiRounds = 0;
@@ -813,6 +859,7 @@ export class AssistantService {
             context,
             citationMap,
             caller,
+            conversationId,
           );
           toolCache.set(cacheKey, result);
           toolsUsed.push(toolName);
@@ -820,6 +867,11 @@ export class AssistantService {
           for (const citation of result.citations) {
             citationMap.set(citation.id, citation);
             toolCitationIds.add(citation.id);
+          }
+          for (const draft of result.drafts ?? []) {
+            if (!drafts.some((item) => item.id === draft.id)) {
+              drafts.push(draft);
+            }
           }
         }
         messages.push({ role: 'assistant', content: raw });
@@ -872,6 +924,7 @@ export class AssistantService {
         mode: 'ai',
         model: this.ai.modelName || DEFAULT_ASSISTANT_MODEL,
         toolsUsed: [...new Set(toolsUsed)],
+        drafts,
         generatedAt: new Date().toISOString(),
       };
     }
@@ -886,6 +939,7 @@ export class AssistantService {
     context: AssistantContext,
     citationMap: Map<string, AssistantCitation>,
     caller: Caller,
+    conversationId: string,
   ): Promise<ToolExecutionResult> {
     try {
       switch (tool) {
@@ -1078,6 +1132,21 @@ export class AssistantService {
             citations: sorted.map((item) =>
               this.inventoryCitation(inventoryView(item), citationMap),
             ),
+          };
+        }
+        case 'propose_restock': {
+          const draft = await this.write.proposeRestock(
+            caller,
+            conversationId,
+            args,
+          );
+          return {
+            summary: {
+              draft,
+              note: 'Đây chỉ là draft; chưa cộng tồn. User phải xác nhận trên UI.',
+            },
+            citations: [this.restockCitation(draft, citationMap)],
+            drafts: [draft],
           };
         }
         case 'get_fleet_summary': {
@@ -1304,6 +1373,23 @@ export class AssistantService {
     };
   }
 
+  private restockCitation(
+    draft: AssistantRestockDraft,
+    citationMap: Map<string, AssistantCitation>,
+  ): AssistantCitation {
+    const id = `inventory:${draft.sku}`;
+    const existing = citationMap.get(id);
+    if (existing) {
+      return existing;
+    }
+    return {
+      type: 'inventory',
+      id,
+      label: `Tồn kho ${draft.sku} · khả dụng ${draft.currentStock}`,
+      href: '/warehouse',
+    };
+  }
+
   private fleetCitation(
     citationMap: Map<string, AssistantCitation>,
     kind: 'summary' | 'drivers' | 'vehicles' = 'summary',
@@ -1356,6 +1442,7 @@ export class AssistantService {
         mode: 'rules',
         model: null,
         toolsUsed: [],
+        drafts: [],
         generatedAt: new Date().toISOString(),
       };
     }
@@ -1447,6 +1534,7 @@ export class AssistantService {
       mode: 'rules',
       model: null,
       toolsUsed: [],
+      drafts: [],
       generatedAt: new Date().toISOString(),
     };
   }

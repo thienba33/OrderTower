@@ -132,7 +132,13 @@ export class CloudflareAiService {
         });
         const text = await response.text();
         if (!response.ok) {
-          if (response.status >= 500 && attempt === 0) {
+          const capacityExceeded =
+            response.status === 429 &&
+            /capacity temporarily exceeded/i.test(text);
+          if (
+            (response.status >= 500 || capacityExceeded) &&
+            attempt === 0
+          ) {
             this.logger.warn(
               `Workers AI assistant trả ${response.status}; thử lại${
                 this.fallbackModel === '' ? '' : ' bằng fallback model'
@@ -144,7 +150,11 @@ export class CloudflareAiService {
             `Workers AI assistant trả ${response.status}: ${text.slice(0, 200)}`,
           );
           this.markFailure(
-            response.status === 429 ? 'http_429' : 'http_error',
+            capacityExceeded
+              ? 'http_429_capacity'
+              : response.status === 429
+                ? 'http_429'
+                : 'http_error',
           );
           return null;
         }
@@ -191,9 +201,11 @@ export class CloudflareAiService {
     const cooldownMs =
       reason === 'http_429'
         ? QUOTA_COOLDOWN_MS
-        : this.failures >= 3
+        : reason === 'http_429_capacity'
           ? FAILURE_COOLDOWN_MS
-          : 0;
+          : this.failures >= 3
+            ? FAILURE_COOLDOWN_MS
+            : 0;
     if (cooldownMs === 0) {
       return;
     }

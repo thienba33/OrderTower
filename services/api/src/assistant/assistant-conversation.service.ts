@@ -68,6 +68,14 @@ function parseTurns(value: unknown): AssistantStoredTurn[] {
           (tool): tool is string => typeof tool === 'string',
         );
       }
+      if (Array.isArray(record.drafts)) {
+        turn.drafts = record.drafts.filter(
+          (draft) =>
+            draft &&
+            typeof draft === 'object' &&
+            typeof (draft as { id?: unknown }).id === 'string',
+        ) as AssistantStoredTurn['drafts'];
+      }
       if (record.mode === 'ai' || record.mode === 'rules') {
         turn.mode = record.mode;
       }

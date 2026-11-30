@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "OrderTower Assistant Tools",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "description": "Read-only tool catalog exposed to the OrderTower assistant agent. The backend converts each operation into a JSON-Schema tool definition for the model, then executes the matching internal handler. OpenAPI describes the contract; it does not execute anything."
   },
   "x-read-only": true,
@@ -151,6 +151,47 @@
         "responses": {
           "200": {
             "description": "Kết quả tool"
+          }
+        }
+      }
+    },
+    "/tools/propose_restock": {
+      "post": {
+        "tags": ["assistant-tools"],
+        "operationId": "propose_restock",
+        "summary": "Tạo nháp đề xuất nhập kho",
+        "description": "Tạo DRAFT đề xuất nhập kho; KHÔNG cộng tồn, KHÔNG commit. User có quyền nhập kho phải xác nhận trên UI. AI chỉ được gửi sku + quantity + reason.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sku": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "quantity": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100000
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                },
+                "required": ["sku", "quantity"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Draft nhập kho, chưa commit"
           }
         }
       }

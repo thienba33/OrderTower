@@ -174,6 +174,32 @@ export class InventoryService implements OnModuleInit {
     return held;
   }
 
+  // Nhập kho trong transaction của caller (dùng cho confirmation gate của
+  // assistant write). Không tự ghi audit; caller chịu trách nhiệm audit.
+  async restockWithClient(
+    sku: string,
+    input: RestockInput,
+    client: Queryable,
+  ): Promise<{ before: number; after: number; item: InventoryItem }> {
+    if (
+      !input ||
+      !Number.isInteger(input.quantity) ||
+      input.quantity <= 0
+    ) {
+      throw new BadRequestException(
+        'Số lượng nhập phải là số nguyên dương.',
+      );
+    }
+    const held = await this.store.get(sku, client, true);
+    if (!held) {
+      throw new NotFoundException(`Không tìm thấy SKU ${sku} trong kho.`);
+    }
+    const before = held.stock;
+    held.stock += input.quantity;
+    await this.store.save(held, client);
+    return { before, after: held.stock, item: held };
+  }
+
   private loadSeed(): InventorySeedItem[] {
     const path = this.resolveSeedPath();
     let raw: string;

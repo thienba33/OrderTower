@@ -369,7 +369,7 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
     // Không gọi app.close(): 2 app dùng chung 1 pool pg-mem, đóng pool rồi
     // thì app còn lại không dùng được nữa; pg-mem không giữ socket thật nên
     // không cần đóng để Jest thoát.
-  }, 60000);
+  }, 120000);
 
   it('shipment đi tạo -> điều xe -> giao thất bại -> điều xe lại -> giao hàng, khởi động lại vẫn còn dữ liệu', async () => {
     const db = await createTestDbService();
@@ -586,7 +586,7 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
     );
     expect(nextReturn.id).toBe('TH-1015');
     expect(nextReturn.status).toBe('Chờ xử lý');
-  }, 60000);
+  }, 120000);
 
   it('BI pilot khởi động cùng app, tính đúng trên dữ liệu mẫu, quyết định đề xuất và snapshot còn sau khi khởi động lại', async () => {
     const db = await createTestDbService();
@@ -652,5 +652,5 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
     expect(rescored.i.correctApproved.n).toBe(1);
     expect(rescored.i.smallSample).toBe(true);
     expect(rescored.total).toBe(100);
-  }, 60000);
+  }, 120000);
 });

@@ -18,6 +18,7 @@ import type { WorkflowInstanceService } from '../workflow/instance.service';
 import type { WorkflowTaskService } from '../workflow/task.service';
 import type { AssistantConversationService } from './assistant-conversation.service';
 import type { AssistantRateLimitService } from './assistant-rate-limit.service';
+import type { AssistantWriteService } from './assistant-write.service';
 import type { CloudflareAiService } from './cloudflare-ai.service';
 import type { AssistantStoredTurn } from './assistant.types';
 
@@ -234,6 +235,31 @@ function makeService(
     append: jest.fn(async () => undefined),
     get: jest.fn(async () => conversation),
   } as unknown as AssistantConversationService;
+  const draft = {
+    id: 'draft-1',
+    type: 'restock' as const,
+    status: 'draft' as const,
+    version: 1,
+    sku: 'CK-03',
+    name: 'Cá khô 300g',
+    unit: 'gói',
+    quantity: 10,
+    reason: 'test',
+    currentStock: 324,
+    expiresAt: '2026-11-30T10:00:00.000Z',
+    createdAt: '2026-11-30T09:45:00.000Z',
+  };
+  const write = {
+    proposeRestock: jest.fn(async () => draft),
+    confirm: jest.fn(async () => ({
+      ...draft,
+      status: 'applied' as const,
+      version: 2,
+      stockAfter: 334,
+    })),
+    cancel: jest.fn(async () => ({ ...draft, status: 'cancelled' as const })),
+    getMany: jest.fn(async () => new Map()),
+  } as unknown as AssistantWriteService;
   const audit = { append: jest.fn(async () => ({})) } as unknown as AuditService;
   const ai = {
     enabled: true,
@@ -272,6 +298,7 @@ function makeService(
     instances,
     rateLimit,
     conversations,
+    write,
     audit,
     ai,
     metrics,
@@ -452,6 +479,7 @@ describe('AssistantService', () => {
     ['get_order_timeline', { orderId: 'DH-1001' }, 'order:DH-1001'],
     ['get_shipments', { orderId: 'DH-1001' }, 'order:DH-1001'],
     ['search_inventory', { query: 'CK-03' }, 'inventory:CK-03'],
+    ['propose_restock', { sku: 'CK-03', quantity: 10 }, 'inventory:CK-03'],
     ['get_fleet_summary', {}, 'fleet:summary'],
     ['list_drivers', { status: 'san sang' }, 'fleet:drivers'],
     ['list_vehicles', { status: 'dang giao' }, 'fleet:vehicles'],
@@ -479,6 +507,10 @@ describe('AssistantService', () => {
     expect(result.mode).toBe('ai');
     expect(result.toolsUsed).toEqual([tool]);
     expect(result.citations.map((item) => item.id)).toContain(citation);
+    if (tool === 'propose_restock') {
+      expect(result.drafts).toHaveLength(1);
+      expect(result.drafts[0].id).toBe('draft-1');
+    }
   });
 
   it('tìm tồn kho theo tên sản phẩm', async () => {

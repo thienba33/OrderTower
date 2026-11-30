@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Body, Controller, Get, Param, Post, Req } from '@nestjs/common';
 import type { AuthenticatedRequest } from '../auth/auth.types';
-import { ASSISTANT_ROLES } from '../auth/permissions';
+import {
+  ASSISTANT_ROLES,
+  INVENTORY_WRITE_ROLES,
+} from '../auth/permissions';
 import { Roles } from '../auth/roles.decorator';
 import { AssistantService } from './assistant.service';
 import type {
   AssistantAnswer,
   AssistantConversationView,
+  AssistantDraftConfirmInput,
   AssistantQuestionInput,
+  AssistantRestockDraft,
 } from './assistant.types';
 
 @Controller('assistant')
@@ -29,5 +34,24 @@ export class AssistantController {
     @Param('id') id: string,
   ): Promise<AssistantConversationView> {
     return this.assistant.getConversation(req.user, id);
+  }
+
+  @Post('drafts/:id/confirm')
+  @Roles(...INVENTORY_WRITE_ROLES)
+  confirmDraft(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() body: AssistantDraftConfirmInput,
+  ): Promise<AssistantRestockDraft> {
+    return this.assistant.confirmDraft(req.user, id, body?.version);
+  }
+
+  @Post('drafts/:id/cancel')
+  cancelDraft(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() body: AssistantDraftConfirmInput,
+  ): Promise<AssistantRestockDraft> {
+    return this.assistant.cancelDraft(req.user, id, body?.version);
   }
 }
