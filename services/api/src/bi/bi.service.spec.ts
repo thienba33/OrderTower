@@ -26,6 +26,7 @@ function makeOrder(overrides: Partial<Order> & { id: string }): Order {
     customerId: null,
     addressTrust: null,
     addressLevel: null,
+    routedToCskhAt: null,
     workflowInstanceId: `WF-${overrides.id}`,
     state: overrides.state ?? 'Mới tạo',
     history: overrides.history ?? [

@@ -118,6 +118,18 @@ export interface ApiAssignment {
 
 export type CallResult = "Thành công" | "Thất bại";
 
+// Điều chỉnh đơn theo kết quả cuộc gọi CSKH (khớp CallOrderAction của
+// API). 'none' là không điều chỉnh; 3 action chỉ ghi nhận không đổi đơn,
+// 3 action còn lại đổi đơn qua API.
+export type CallOrderAction =
+  | "none"
+  | "confirm-address"
+  | "update-address"
+  | "cancel-order"
+  | "confirm-delivery"
+  | "reschedule-delivery"
+  | "confirm-cod";
+
 // Nhật ký cuộc gọi: CSKH ghi lại kết quả 1 cuộc gọi cho đơn được phân
 // telesale. Ghi xong thì phân đơn đó tự sang "Hoàn thành".
 export interface ApiCallLog {
@@ -128,7 +140,73 @@ export interface ApiCallLog {
   result: CallResult;
   durationSeconds: number;
   note: string | null;
+  orderAction: CallOrderAction;
+  orderActionDetail: string | null;
   createdAt: string;
+}
+
+// Kết quả POST /api/call-logs: nhật ký đã lưu kèm điều chỉnh đã áp dụng
+// lên đơn (null khi không điều chỉnh).
+export interface CreateCallLogResponse {
+  log: ApiCallLog;
+  orderAdjustment: {
+    action: CallOrderAction;
+    detail: string | null;
+  } | null;
+}
+
+// Lựa chọn "Điều chỉnh đơn" trong form ghi kết quả gọi.
+export const CALL_ORDER_ACTIONS: readonly {
+  value: CallOrderAction;
+  label: string;
+}[] = [
+  { value: "none", label: "Không điều chỉnh" },
+  { value: "confirm-address", label: "Khách xác nhận địa chỉ đúng" },
+  { value: "update-address", label: "Khách cho địa chỉ mới" },
+  { value: "cancel-order", label: "Khách hủy đơn" },
+  { value: "confirm-delivery", label: "Khách xác nhận nhận hàng đúng hẹn" },
+  { value: "reschedule-delivery", label: "Khách hẹn giờ giao khác" },
+  { value: "confirm-cod", label: "Khách xác nhận COD" },
+];
+
+// Câu hiện điều chỉnh đã áp dụng, dùng chung cho form ghi kết quả và lịch
+// sử liên hệ. detail là địa chỉ thô mới / lý do hủy / mốc giao mới ISO.
+export function callOrderActionText(
+  action: CallOrderAction,
+  detail: string | null,
+): string | null {
+  switch (action) {
+    case "none":
+      return null;
+    case "confirm-address":
+      return "Đã ghi nhận xác minh địa chỉ";
+    case "update-address":
+      return `Đã đổi địa chỉ mới: ${detail ?? ""} (đơn về Chờ tách để tách lại)`;
+    case "cancel-order":
+      return `Đã hủy đơn${detail ? `: ${detail}` : ""}`;
+    case "confirm-delivery":
+      return "Đã ghi nhận khách xác nhận nhận hàng đúng hẹn";
+    case "reschedule-delivery": {
+      // Mốc giao mới dạng ISO: hiện dạng "DD/MM HH:mm" giờ Việt Nam.
+      const date = detail === null ? null : new Date(detail);
+      if (date === null || Number.isNaN(date.getTime())) {
+        return "Đã hẹn lại giờ giao";
+      }
+      const parts = new Intl.DateTimeFormat("vi-VN", {
+        timeZone: "Asia/Ho_Chi_Minh",
+        day: "2-digit",
+        month: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }).formatToParts(date);
+      const get = (type: Intl.DateTimeFormatPartTypes) =>
+        parts.find((part) => part.type === type)?.value ?? "";
+      return `Đã hẹn lại giờ giao: ${get("day")}/${get("month")} ${get("hour")}:${get("minute")}`;
+    }
+    case "confirm-cod":
+      return "Đã ghi nhận khách xác nhận COD";
+  }
 }
 
 // Cuộc gọi tiếp theo do AI gợi ý (POST /ai-assignments/telesale/next):
@@ -152,6 +230,16 @@ export interface ApiNextCall {
   order: ApiNextCallOrder | null;
   reason: string;
   existing: boolean;
+}
+
+// Đơn lỗi tách đã chuyển sang hàng chờ CSKH (routedToCskhAt khác null),
+// chờ Điều phối viên chia tay cho nhân viên CSKH cụ thể ở tab Phân chia
+// đơn. Chỉ lấy trường mục này dùng, không lấy toàn bộ đơn.
+export interface RoutedOrder {
+  id: string;
+  customer: string;
+  phone: string | null;
+  routedToCskhAt: string;
 }
 
 // Lỗi tải dữ liệu cuộc gọi: hết phiên thì hiện link đăng nhập lại, lỗi

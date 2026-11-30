@@ -39,6 +39,9 @@ export interface ApiOrderDetail {
   address?: ApiOrderAddress;
   addressTrust: number | null;
   addressLevel: "Tin cậy cao" | "Cần lưu ý" | "Rủi ro cao" | null;
+  // Thời điểm đơn lỗi tách được chuyển sang hàng chờ CSKH, null khi
+  // chưa chuyển (API Order.routedToCskhAt).
+  routedToCskhAt: string | null;
   state: string;
   history: ApiOrderHistoryEntry[];
   createdAt: string;

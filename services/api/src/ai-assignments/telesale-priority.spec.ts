@@ -21,6 +21,7 @@ function makeOrder(overrides: Partial<Order> = {}): Order {
     customerId: null,
     addressTrust: 100,
     addressLevel: 'Tin cậy cao',
+    routedToCskhAt: null,
     workflowInstanceId: 'wf-1',
     state: 'Mới tạo',
     history: [],

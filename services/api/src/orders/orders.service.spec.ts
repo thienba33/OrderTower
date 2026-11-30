@@ -271,6 +271,11 @@ const MANAGER: Caller = {
   username: 'quan-ly',
   roles: ['Quản lý'],
 };
+const CSKH: Caller = {
+  userId: 'user-lan',
+  username: 'lan',
+  roles: ['Nhân viên chăm sóc khách hàng'],
+};
 
 describe('OrdersService', () => {
   it('tạo đơn ở trạng thái Mới tạo, ghi lịch sử và audit', async () => {
@@ -1493,6 +1498,122 @@ describe('OrdersService', () => {
       ),
     ).toEqual(['DH-1002']);
     expect(await orders.list({ customerId: 'KH-9999' })).toHaveLength(0);
+  });
+});
+
+describe('OrdersService.routeToCskh', () => {
+  async function createSplitErrorOrder(
+    services: Awaited<ReturnType<typeof buildServices>>,
+    key: string,
+  ) {
+    const order = await services.orders.create(
+      {
+        idempotencyKey: key,
+        customer: 'Hộ nước mắm A',
+        items: [{ sku: 'NM-40', quantity: 1 }],
+        address: { raw: 'Số 12 ngõ không tên, chỗ nào không rõ' },
+      },
+      COORDINATOR,
+    );
+    // Ghi lỗi phân tách lên đơn qua đường sửa đơn có sẵn (chỉ ghi/xóa
+    // lỗi, giữ nguyên địa chỉ và tin cậy).
+    await services.orders.update(
+      order.id,
+      {
+        address: {
+          splitError: {
+            code: 'province-not-found',
+            message: 'Không xác định được tỉnh/thành phố.',
+          },
+        },
+      },
+      COORDINATOR,
+    );
+    return services.orders.findOne(order.id);
+  }
+
+  it('route thành công: cờ set, ghi audit, trạng thái/tin cậy/lỗi không đổi', async () => {
+    const services = await buildServices();
+    const order = await createSplitErrorOrder(services, 'key-route-1');
+    expect(order.addressTrust).toBeNull();
+    const routed = await services.orders.routeToCskh(order.id, COORDINATOR);
+    expect(typeof routed.routedToCskhAt).toBe('string');
+    expect(Number.isNaN(Date.parse(routed.routedToCskhAt as string))).toBe(
+      false,
+    );
+    expect(routed.state).toBe('Mới tạo');
+    expect(routed.addressTrust).toBeNull();
+    expect(routed.address?.splitError?.code).toBe('province-not-found');
+    const records = (await services.audit.getAll()).filter(
+      (record) => record.action === 'order.routed-to-cskh',
+    );
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      actor: 'son',
+      orderId: order.id,
+      from: null,
+      to: routed.routedToCskhAt,
+    });
+  });
+
+  it('route lần 2 thì báo 409, cờ giữ nguyên lần đầu', async () => {
+    const services = await buildServices();
+    const order = await createSplitErrorOrder(services, 'key-route-2');
+    const first = await services.orders.routeToCskh(order.id, COORDINATOR);
+    await expect(
+      services.orders.routeToCskh(order.id, COORDINATOR),
+    ).rejects.toThrow('đã chuyển sang hàng chờ CSKH');
+    expect((await services.orders.findOne(order.id)).routedToCskhAt).toBe(
+      first.routedToCskhAt,
+    );
+  });
+
+  it('route đơn không có lỗi phân tách thì báo 409', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(createInput('key-route-3'), COORDINATOR);
+    await expect(
+      services.orders.routeToCskh(order.id, COORDINATOR),
+    ).rejects.toThrow('không có lỗi phân tách');
+    expect(
+      (await services.orders.findOne(order.id)).routedToCskhAt,
+    ).toBeNull();
+  });
+
+  it('route đơn đã kết thúc thì báo 409', async () => {
+    const services = await buildServices();
+    const order = await createSplitErrorOrder(services, 'key-route-4');
+    await services.orders.transition(
+      order.id,
+      { to: 'Hủy', reason: 'Khách hủy' },
+      COORDINATOR,
+    );
+    await expect(
+      services.orders.routeToCskh(order.id, COORDINATOR),
+    ).rejects.toThrow('đã kết thúc ở trạng thái "Hủy"');
+  });
+
+  it('vai không phải Điều phối viên trở lên thì bị chặn', async () => {
+    const services = await buildServices();
+    const order = await createSplitErrorOrder(services, 'key-route-5');
+    await expect(
+      services.orders.routeToCskh(order.id, CSKH),
+    ).rejects.toThrow('cần vai Điều phối viên trở lên');
+    await expect(
+      services.orders.routeToCskh(order.id, WAREHOUSE),
+    ).rejects.toThrow('cần vai Điều phối viên trở lên');
+    expect(
+      (await services.orders.findOne(order.id)).routedToCskhAt,
+    ).toBeNull();
+    // Quản lý (Điều phối viên trở lên) chuyển được.
+    const routed = await services.orders.routeToCskh(order.id, MANAGER);
+    expect(routed.routedToCskhAt).not.toBeNull();
+  });
+
+  it('route đơn không có thì báo 404', async () => {
+    const services = await buildServices();
+    await expect(
+      services.orders.routeToCskh('DH-9999', COORDINATOR),
+    ).rejects.toThrow('Không tìm thấy đơn DH-9999');
   });
 });
 

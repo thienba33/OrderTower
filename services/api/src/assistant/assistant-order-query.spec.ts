@@ -20,6 +20,7 @@ function order(overrides: Partial<Order> & { id: string }): Order {
     customerId: null,
     addressTrust: null,
     addressLevel: null,
+    routedToCskhAt: null,
     workflowInstanceId: `WF-${id}`,
     state: 'Chờ kho',
     history: [],

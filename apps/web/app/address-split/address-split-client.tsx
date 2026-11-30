@@ -221,6 +221,23 @@ function joinAddress(order: ApiOrderDetail): string {
   return "-";
 }
 
+// Giờ chuyển sang hàng chờ CSKH dạng "DD/MM HH:mm" giờ Việt Nam, "-" khi
+// chuỗi ISO không hợp lệ.
+function formatRoutedAt(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return "-";
+  }
+  return new Intl.DateTimeFormat("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(date);
+}
+
 function trustLabel(order: ApiOrderDetail): string {
   if (order.addressTrust === null) return "-";
   const level = order.addressLevel ?? trustLevel(order.addressTrust);
@@ -368,6 +385,14 @@ export default function AddressSplitClient({
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<ModeTab>("pending");
+
+  // Nút Chuyển CSKH chỉ hiện với vai được chuyển đơn lỗi tách sang hàng
+  // chờ CSKH: Điều phối viên trở lên (khớp guard của endpoint
+  // POST /orders/:id/route-to-cskh; API kiểm tra lại).
+  const canRouteToCskh =
+    roles.includes("Điều phối viên") ||
+    roles.includes("Quản trị viên") ||
+    roles.includes("Quản lý");
 
   // Bước tiếp theo của 1 đơn theo định nghĩa luồng: chuyển mà vai của
   // người dùng được làm, bỏ qua Hủy. Đơn đã qua bước địa chỉ (Chờ kho
@@ -806,6 +831,35 @@ export default function AddressSplitClient({
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ address: { splitError } }),
+      });
+    } catch {
+      return { ok: false, message: "Không gọi được API." };
+    }
+    let data: unknown = null;
+    try {
+      data = await response.json();
+    } catch {
+      // Rơi xuống thông báo mặc định ở dưới.
+    }
+    if (!response.ok) {
+      return { ok: false, message: parseApiMessage(data, `API trả về ${response.status}.`) };
+    }
+    return { ok: true };
+  };
+
+  // Chuyển đơn lỗi tách sang hàng chờ CSKH: chỉ set cờ routedToCskhAt,
+  // không đổi trạng thái/tin cậy/lỗi. Không mở dialog, không tạo phân
+  // đơn; Điều phối viên chia tay cho nhân viên CSKH ở màn Chăm sóc
+  // khách hàng.
+  const routeToCskh = async (
+    id: string,
+  ): Promise<{ ok: true } | { ok: false; message: string }> => {
+    let response: Response;
+    try {
+      response = await fetch(`/api/orders/${encodeURIComponent(id)}/route-to-cskh`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({}),
       });
     } catch {
       return { ok: false, message: "Không gọi được API." };
@@ -1637,6 +1691,33 @@ export default function AddressSplitClient({
                 Ẩn
               </button>
             )}
+            {splitError !== null && order.routedToCskhAt !== null && (
+              <p className="text-xs font-medium text-gray-900">
+                Đã chuyển CSKH lúc {formatRoutedAt(order.routedToCskhAt)}
+              </p>
+            )}
+            {splitError !== null &&
+              order.routedToCskhAt === null &&
+              canRouteToCskh && (
+                <button
+                  type="button"
+                  disabled={pendingBusy}
+                  onClick={async () => {
+                    const routed = await routeToCskh(order.id);
+                    if (!routed.ok) {
+                      setPendingError(`Đơn ${order.id}: ${routed.message}`);
+                      return;
+                    }
+                    setPendingNote(
+                      `Đã chuyển đơn ${order.id} sang hàng chờ CSKH để chia cho nhân viên gọi điện.`,
+                    );
+                    router.refresh();
+                  }}
+                  className="flex h-8 items-center self-start rounded-md border border-gray-300 bg-white px-2.5 text-xs font-medium text-gray-700 hover:bg-gray-100"
+                >
+                  Chuyển CSKH
+                </button>
+              )}
           </div>
         );
       },

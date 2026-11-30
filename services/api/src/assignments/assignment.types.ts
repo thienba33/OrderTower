@@ -57,6 +57,19 @@ export type CallResult = 'Thành công' | 'Thất bại';
 
 // Một nhật ký cuộc gọi: nhân viên CSKH ghi lại kết quả gọi cho đơn được
 // phân. Ghi nhật ký xong thì phân đơn telesale đó tự sang "Hoàn thành".
+// Điều chỉnh đơn theo kết quả gọi: 'none' là không điều chỉnh (hành vi
+// cũ). 3 action chỉ ghi nhận (confirm-address, confirm-delivery,
+// confirm-cod) không đổi gì trên đơn; 3 action còn lại đổi đơn qua đường
+// có sẵn của OrdersService (update/transition), không tự sửa DB.
+export type CallOrderAction =
+  | 'none'
+  | 'confirm-address'
+  | 'update-address'
+  | 'cancel-order'
+  | 'confirm-delivery'
+  | 'reschedule-delivery'
+  | 'confirm-cod';
+
 export interface CallLog {
   id: string;
   assignmentId: string;
@@ -65,6 +78,12 @@ export interface CallLog {
   result: CallResult;
   durationSeconds: number;
   note: string | null;
+  // Điều chỉnh đơn theo kết quả gọi: 'none' khi không điều chỉnh.
+  orderAction: CallOrderAction;
+  // Chi tiết điều chỉnh: địa chỉ thô mới (update-address), lý do hủy
+  // (cancel-order), mốc giao mới dạng ISO (reschedule-delivery); null
+  // với các action còn lại.
+  orderActionDetail: string | null;
   createdAt: string;
 }
 
@@ -73,6 +92,18 @@ export interface CreateCallLogInput {
   result: CallResult;
   durationSeconds: number;
   note?: string;
+  orderAction?: CallOrderAction;
+  orderActionDetail?: string | null;
+}
+
+// Kết quả ghi nhật ký cuộc gọi: nhật ký đã lưu kèm điều chỉnh đã áp dụng
+// lên đơn (null khi không điều chỉnh), để web hiện được điều chỉnh.
+export interface CreateCallLogResult {
+  log: CallLog;
+  orderAdjustment: {
+    action: CallOrderAction;
+    detail: string | null;
+  } | null;
 }
 
 // Lối ra vào kho nhật ký cuộc gọi, cùng cách tổ chức như AssignmentStore.

@@ -69,4 +69,19 @@ export class OrdersController {
   ): Promise<Order> {
     return this.orders.update(id, body, req.user);
   }
+
+  // Chuyển đơn lỗi tách sang hàng chờ CSKH: chỉ Điều phối viên trở lên,
+  // service kiểm tra lại vai và trạng thái/lỗi phân tách của đơn.
+  @Post(':id/route-to-cskh')
+  @Roles(
+    BUSINESS_ROLE.ADMIN,
+    BUSINESS_ROLE.MANAGER,
+    BUSINESS_ROLE.DISPATCHER,
+  )
+  routeToCskh(
+    @Param('id') id: string,
+    @Req() req: AuthenticatedRequest,
+  ): Promise<Order> {
+    return this.orders.routeToCskh(id, req.user);
+  }
 }

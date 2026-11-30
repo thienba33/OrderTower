@@ -22,17 +22,22 @@ import {
 } from "../../data/cskh";
 import { isUrgentEta } from "../../data/telesale";
 import {
+  CALL_ORDER_ACTIONS,
   DEMO_CSKH_ACCOUNTS,
+  callOrderActionText,
   type ApiAssignment,
   type ApiCallLog,
   type ApiNextCall,
   type ApiTicketKpis,
   type AssignmentStatus,
+  type CallOrderAction,
   type CallResult,
   type CallsError,
+  type CreateCallLogResponse,
   type PriorityRow,
   type ReturnChannelStat,
   type ReturnsError,
+  type RoutedOrder,
   type TicketsError,
 } from "./customer-care-types";
 
@@ -47,6 +52,7 @@ interface CskhClientProps {
   assignments: ApiAssignment[];
   callLogs: ApiCallLog[];
   historyRows: ContactHistoryRow[];
+  routedOrders: RoutedOrder[];
   callsError: CallsError | null;
   username: string;
   roles: string[];
@@ -135,6 +141,7 @@ export default function CskhPage({
   assignments,
   callLogs,
   historyRows,
+  routedOrders,
   callsError,
   username,
   roles,
@@ -295,7 +302,8 @@ export default function CskhPage({
   // Gửi thao tác cuộc gọi (chia đơn, bắt đầu gọi, ghi kết quả) qua route
   // nội bộ; lỗi hiện message của API, xong thì tải lại dữ liệu server.
   // Ẩn/hiện theo vai chỉ là tiện ích giao diện; API kiểm tra lại vai trò
-  // và trạng thái ở mỗi thao tác. Trả true khi thao tác thành công.
+  // và trạng thái ở mỗi thao tác. Trả về body JSON khi thành công (để
+  // form ghi kết quả đọc điều chỉnh đã áp dụng), null khi lỗi.
   const postCall = async (path: string, body: unknown, action: string) => {
     setBusyCall(action);
     setCallsErrorText("");
@@ -313,13 +321,13 @@ export default function CskhPage({
             ? message
             : `Thao tác cuộc gọi lỗi (${response.status}).`,
         );
-        return false;
+        return null;
       }
       router.refresh();
-      return true;
+      return (await response.json().catch(() => null)) as unknown;
     } catch {
       setCallsErrorText("Không gọi được máy chủ, thử lại sau.");
-      return false;
+      return null;
     } finally {
       setBusyCall(null);
     }
@@ -481,16 +489,49 @@ export default function CskhPage({
   );
 
   // Form ghi kết quả theo từng phân đơn: kết quả, thời lượng giây, ghi
-  // chú không bắt buộc. Thời lượng để trống hoặc âm thì không cho ghi.
+  // chú không bắt buộc, kèm điều chỉnh đơn theo kết quả gọi (mặc định
+  // không điều chỉnh). Thời lượng để trống hoặc âm thì không cho ghi.
+  // Điều chỉnh vừa ghi xong (đọc từ response) hiện ngay ở dòng đã hoàn
+  // thành; tải lại trang thì đọc từ nhật ký đã lưu.
   const [callForms, setCallForms] = useState<
-    Record<string, { result: CallResult; duration: string; note: string }>
+    Record<
+      string,
+      {
+        result: CallResult;
+        duration: string;
+        note: string;
+        orderAction: CallOrderAction;
+        newAddress: string;
+        cancelReason: string;
+        newDeadline: string;
+      }
+    >
   >({});
   const callFormFor = (id: string) =>
-    callForms[id] ?? { result: "Thành công", duration: "", note: "" };
+    callForms[id] ?? {
+      result: "Thành công",
+      duration: "",
+      note: "",
+      orderAction: "none" as CallOrderAction,
+      newAddress: "",
+      cancelReason: "",
+      newDeadline: "",
+    };
   const setCallForm = (
     id: string,
-    patch: Partial<{ result: CallResult; duration: string; note: string }>,
+    patch: Partial<{
+      result: CallResult;
+      duration: string;
+      note: string;
+      orderAction: CallOrderAction;
+      newAddress: string;
+      cancelReason: string;
+      newDeadline: string;
+    }>,
   ) => setCallForms((prev) => ({ ...prev, [id]: { ...callFormFor(id), ...patch } }));
+  const [loggedAdjustments, setLoggedAdjustments] = useState<
+    Record<string, { action: CallOrderAction; detail: string | null }>
+  >({});
 
   // 3 tab cấp trang: Yêu cầu hỗ trợ, Cuộc gọi, Lịch sử liên hệ. Tab
   // mặc định là Yêu cầu hỗ trợ (mục đầu tiên như hiện tại); một tab
@@ -582,6 +623,106 @@ export default function CskhPage({
     { key: "suggestion", header: "Gợi ý", render: (row) => row.suggestion, cellClassName: "w-[129px]" },
     { key: "reason", header: "Lý do", render: (row) => row.reason, cellClassName: "w-[179px]" },
   ];
+  // Control chia đơn gọi điện cho 1 đơn: chọn nhân viên CSKH rồi bấm Chia
+  // đơn (chỉ Điều phối viên; API kiểm tra lại). Đã có phân đơn telesale
+  // đang hoạt động thì hiện tên người nhận, không chia trùng. Dùng chung
+  // cho bảng đơn ưu tiên và mục Chờ chia (đơn lỗi tách đã chuyển sang
+  // hàng chờ CSKH).
+  const assignControlFor = (orderId: string) => {
+    const active = activeAssignmentByOrder.get(orderId);
+    if (active) {
+      return <span className="text-xs text-gray-500">Đã chia cho {active.assignedTo}</span>;
+    }
+    const selected = assignTo[orderId] ?? DEFAULT_ASSIGNEE;
+    return (
+      <span className="flex items-center gap-2">
+        <select
+          value={selected}
+          onChange={(e) => setAssignTo((prev) => ({ ...prev, [orderId]: e.target.value }))}
+          aria-label={`Chọn nhân viên cho đơn ${orderId}`}
+          className="h-9 rounded-md border border-gray-300 px-2 text-sm text-gray-700"
+        >
+          {DEMO_CSKH_ACCOUNTS.map((account) => (
+            <option key={account} value={account}>{account}</option>
+          ))}
+        </select>
+        <button
+          type="button"
+          disabled={busyCall !== null}
+          onClick={() =>
+            postCall(
+              "/api/assignments",
+              { orderId, kind: "telesale", assignedTo: selected },
+              `assign-${orderId}`,
+            )
+          }
+          className="flex h-9 shrink-0 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white disabled:opacity-50"
+        >
+          {busyCall === `assign-${orderId}` ? "Đang chia..." : "Chia đơn"}
+        </button>
+      </span>
+    );
+  };
+
+  // Đơn lỗi tách đã chuyển sang hàng chờ CSKH mà chưa có phân đơn telesale
+  // đang hoạt động: Điều phối viên chia tay ở mục Chờ chia. Đơn đã có
+  // phân đơn đang hoạt động thì rời khỏi mục này (đi vào danh sách việc
+  // của nhân viên CSKH đó).
+  const waitingRouted = useMemo(
+    () =>
+      routedOrders.filter((order) => !activeAssignmentByOrder.has(order.id)),
+    [routedOrders, activeAssignmentByOrder],
+  );
+  const waitingColumns: TableColumn<RoutedOrder>[] = [
+    {
+      key: "id",
+      header: "Mã đơn",
+      render: (row) => (
+        <span className="font-medium text-gray-900">{row.id}</span>
+      ),
+      cellClassName: "w-[109px]",
+    },
+    {
+      key: "customer",
+      header: "Khách hàng",
+      render: (row) => row.customer,
+      cellClassName: "w-[149px]",
+    },
+    {
+      key: "phone",
+      header: "SĐT",
+      render: (row) => row.phone ?? "-",
+      cellClassName: "w-[129px]",
+    },
+    {
+      key: "routedAt",
+      header: "Đã chuyển lúc",
+      render: (row) => {
+        const date = new Date(row.routedToCskhAt);
+        if (Number.isNaN(date.getTime())) {
+          return "-";
+        }
+        return new Intl.DateTimeFormat("vi-VN", {
+          timeZone: "Asia/Ho_Chi_Minh",
+          day: "2-digit",
+          month: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+        }).format(date);
+      },
+      cellClassName: "w-[149px]",
+    },
+  ];
+  if (isDispatcher) {
+    waitingColumns.push({
+      key: "assign-action",
+      header: "Chia đơn",
+      render: (row) => assignControlFor(row.id),
+      cellClassName: "w-[260px]",
+    });
+  }
+
   // Bảng đơn ưu tiên ở tab Phân chia đơn: thêm cột Phân đơn và (chỉ điều
   // phối viên) cột Chia đơn; các cột khác giữ nguyên như tab Tổng quan.
   const priorityAssignColumns: TableColumn<PriorityRow>[] = [
@@ -610,41 +751,7 @@ export default function CskhPage({
     priorityAssignColumns.push({
       key: "assign-action",
       header: "Chia đơn",
-      render: (row) => {
-        const active = activeAssignmentByOrder.get(row.id);
-        if (active) {
-          return <span className="text-xs text-gray-500">Đã chia cho {active.assignedTo}</span>;
-        }
-        const selected = assignTo[row.id] ?? DEFAULT_ASSIGNEE;
-        return (
-          <span className="flex items-center gap-2">
-            <select
-              value={selected}
-              onChange={(e) => setAssignTo((prev) => ({ ...prev, [row.id]: e.target.value }))}
-              aria-label={`Chọn nhân viên cho đơn ${row.id}`}
-              className="h-9 rounded-md border border-gray-300 px-2 text-sm text-gray-700"
-            >
-              {DEMO_CSKH_ACCOUNTS.map((account) => (
-                <option key={account} value={account}>{account}</option>
-              ))}
-            </select>
-            <button
-              type="button"
-              disabled={busyCall !== null}
-              onClick={() =>
-                postCall(
-                  "/api/assignments",
-                  { orderId: row.id, kind: "telesale", assignedTo: selected },
-                  `assign-${row.id}`,
-                )
-              }
-              className="flex h-9 shrink-0 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white disabled:opacity-50"
-            >
-              {busyCall === `assign-${row.id}` ? "Đang chia..." : "Chia đơn"}
-            </button>
-          </span>
-        );
-      },
+      render: (row) => assignControlFor(row.id),
       cellClassName: "w-[260px]",
     });
   }
@@ -1036,6 +1143,29 @@ export default function CskhPage({
 
             {callTab === "assign" && priorityTable(priorityAssignColumns)}
 
+            {callTab === "assign" && waitingRouted.length > 0 && (
+              <div className="mt-6">
+                <p className="mb-2 text-sm font-semibold text-gray-900">
+                  CHỜ CHIA ({waitingRouted.length})
+                </p>
+                <p className="mb-2 text-sm text-gray-700">
+                  Đơn lỗi tách đã chuyển sang hàng chờ CSKH, chưa có phân đơn
+                  gọi điện đang hoạt động. Điều phối viên chia tay cho nhân
+                  viên CSKH cụ thể; đơn đã có phân đơn đang hoạt động thì
+                  không hiện ở đây nữa.
+                </p>
+                <div className="overflow-x-auto">
+                  <Table
+                    columns={waitingColumns}
+                    rows={waitingRouted}
+                    rowKey={(row) => row.id}
+                    emptyText="Không có đơn nào đang chờ chia."
+                    bare
+                  />
+                </div>
+              </div>
+            )}
+
             {callTab === "work" && isCskh && (
               <div>
                 <p className="mb-2 text-sm font-semibold text-gray-900">VIỆC CỦA TÔI</p>
@@ -1094,7 +1224,36 @@ export default function CskhPage({
                         form.duration.trim() !== "" &&
                         Number.isInteger(durationNumber) &&
                         durationNumber >= 0;
+                      // Điều chỉnh đơn cần đủ chi tiết: địa chỉ mới/lý do
+                      // hủy không được rỗng, giờ giao mới phải là ngày giờ
+                      // hợp lệ trong tương lai.
+                      const orderActionValid =
+                        form.orderAction === "update-address"
+                          ? form.newAddress.trim() !== ""
+                          : form.orderAction === "cancel-order"
+                            ? form.cancelReason.trim() !== ""
+                            : form.orderAction === "reschedule-delivery"
+                              ? form.newDeadline !== "" &&
+                                !Number.isNaN(Date.parse(form.newDeadline)) &&
+                                new Date(form.newDeadline).getTime() >
+                                  Date.now()
+                              : true;
                       const log = callLogByAssignment.get(item.id);
+                      const adjustment =
+                        loggedAdjustments[item.id] ??
+                        (log !== undefined && log.orderAction !== "none"
+                          ? {
+                              action: log.orderAction,
+                              detail: log.orderActionDetail,
+                            }
+                          : null);
+                      const adjustmentText =
+                        adjustment !== null
+                          ? callOrderActionText(
+                              adjustment.action,
+                              adjustment.detail,
+                            )
+                          : null;
                       return (
                         <div
                           key={item.id}
@@ -1157,25 +1316,102 @@ export default function CskhPage({
                                 aria-label="Ghi chú cuộc gọi"
                                 className="h-9 w-[220px] rounded-md border border-gray-300 px-3 text-sm text-gray-900 placeholder:text-gray-500"
                               />
+                              <select
+                                value={form.orderAction}
+                                onChange={(e) =>
+                                  setCallForm(item.id, {
+                                    orderAction: e.target.value as CallOrderAction,
+                                  })
+                                }
+                                aria-label="Điều chỉnh đơn"
+                                className="h-9 rounded-md border border-gray-300 px-2 text-sm text-gray-700"
+                              >
+                                {CALL_ORDER_ACTIONS.map((action) => (
+                                  <option key={action.value} value={action.value}>
+                                    {action.label}
+                                  </option>
+                                ))}
+                              </select>
+                              {form.orderAction === "update-address" && (
+                                <input
+                                  type="text"
+                                  value={form.newAddress}
+                                  onChange={(e) => setCallForm(item.id, { newAddress: e.target.value })}
+                                  placeholder="Địa chỉ thô mới (bắt buộc)"
+                                  aria-label="Địa chỉ thô mới"
+                                  className="h-9 w-[260px] rounded-md border border-gray-300 px-3 text-sm text-gray-900 placeholder:text-gray-500"
+                                />
+                              )}
+                              {form.orderAction === "cancel-order" && (
+                                <input
+                                  type="text"
+                                  value={form.cancelReason}
+                                  onChange={(e) => setCallForm(item.id, { cancelReason: e.target.value })}
+                                  placeholder="Lý do hủy (bắt buộc)"
+                                  aria-label="Lý do hủy đơn"
+                                  className="h-9 w-[220px] rounded-md border border-gray-300 px-3 text-sm text-gray-900 placeholder:text-gray-500"
+                                />
+                              )}
+                              {form.orderAction === "reschedule-delivery" && (
+                                <input
+                                  type="datetime-local"
+                                  value={form.newDeadline}
+                                  onChange={(e) => setCallForm(item.id, { newDeadline: e.target.value })}
+                                  aria-label="Ngày giờ giao mới"
+                                  className="h-9 rounded-md border border-gray-300 px-3 text-sm text-gray-900"
+                                />
+                              )}
                               <button
                                 type="button"
-                                disabled={!durationValid || busyCall !== null}
+                                disabled={!durationValid || !orderActionValid || busyCall !== null}
                                 onClick={async () => {
-                                  const ok = await postCall(
+                                  // Điều chỉnh chỉ gửi khi khác 'none'; chi
+                                  // tiết đi kèm đúng action (địa chỉ mới /
+                                  // lý do hủy / mốc giao mới dạng ISO).
+                                  const body: {
+                                    assignmentId: string;
+                                    result: CallResult;
+                                    durationSeconds: number;
+                                    note?: string;
+                                    orderAction?: CallOrderAction;
+                                    orderActionDetail?: string;
+                                  } = {
+                                    assignmentId: item.id,
+                                    result: form.result,
+                                    durationSeconds: durationNumber,
+                                    ...(form.note.trim() === ""
+                                      ? {}
+                                      : { note: form.note.trim() }),
+                                  };
+                                  if (form.orderAction !== "none") {
+                                    body.orderAction = form.orderAction;
+                                    if (form.orderAction === "update-address") {
+                                      body.orderActionDetail = form.newAddress.trim();
+                                    } else if (form.orderAction === "cancel-order") {
+                                      body.orderActionDetail = form.cancelReason.trim();
+                                    } else if (form.orderAction === "reschedule-delivery") {
+                                      body.orderActionDetail = new Date(
+                                        form.newDeadline,
+                                      ).toISOString();
+                                    }
+                                  }
+                                  const data = (await postCall(
                                     "/api/call-logs",
-                                    {
-                                      assignmentId: item.id,
-                                      result: form.result,
-                                      durationSeconds: durationNumber,
-                                      ...(form.note.trim() === ""
-                                        ? {}
-                                        : { note: form.note.trim() }),
-                                    },
+                                    body,
                                     `log-${item.id}`,
-                                  );
+                                  )) as CreateCallLogResponse | null;
                                   // Ghi kết quả xong thì AI tự nhảy cuộc
                                   // tiếp theo cho chính người vừa gọi xong.
-                                  if (ok) {
+                                  if (data !== null) {
+                                    if (data.orderAdjustment !== null) {
+                                      setLoggedAdjustments((prev) => ({
+                                        ...prev,
+                                        [item.id]: data.orderAdjustment as {
+                                          action: CallOrderAction;
+                                          detail: string | null;
+                                        },
+                                      }));
+                                    }
                                     await fetchNextCall();
                                   }
                                 }}
@@ -1186,11 +1422,18 @@ export default function CskhPage({
                             </div>
                           )}
                           {item.status === "Hoàn thành" && (
-                            <p className="text-sm text-gray-700">
-                              {log
-                                ? `Kết quả: ${log.result} · ${log.durationSeconds} giây${log.note ? ` · ${log.note}` : ""}`
-                                : "Đã hoàn thành."}
-                            </p>
+                            <div className="flex flex-col gap-1">
+                              <p className="text-sm text-gray-700">
+                                {log
+                                  ? `Kết quả: ${log.result} · ${log.durationSeconds} giây${log.note ? ` · ${log.note}` : ""}`
+                                  : "Đã hoàn thành."}
+                              </p>
+                              {adjustmentText !== null && (
+                                <p className="text-sm font-medium text-gray-900">
+                                  {adjustmentText}
+                                </p>
+                              )}
+                            </div>
                           )}
                           {item.status === "Đã hủy" && (
                             <p className="text-sm text-gray-700">

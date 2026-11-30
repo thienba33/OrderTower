@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { AddressService } from '../address/address.service';
+import { TelesaleService } from '../ai-assignments/telesale.service';
 import { ApprovalService } from '../approvals/approval.service';
 import { InMemoryApprovalStore } from '../approvals/approval.store';
 import { AuditService } from '../audit/audit.service';
@@ -49,6 +50,7 @@ async function buildServices(): Promise<{
   const assignments = new AssignmentsService(orders, audit, assignmentStore);
   await assignments.onModuleInit();
   const callLogs = new CallLogsService(
+    orders,
     audit,
     assignmentStore,
     new InMemoryCallLogStore(),
@@ -71,6 +73,14 @@ const CSKH_HOA: Caller = {
   userId: 'user-hoa',
   username: 'hoa',
   roles: ['Nhân viên chăm sóc khách hàng'],
+};
+// CSKH kiêm Điều phối viên: chỉ người có cả 2 vai mới hủy được đơn qua
+// cuộc gọi, vì chuyển Hủy trong định nghĩa luồng yêu cầu vai Điều phối
+// viên trong khi ghi nhật ký yêu cầu vai CSKH.
+const CSKH_LAN_DISPATCHER: Caller = {
+  userId: 'user-lan',
+  username: 'lan',
+  roles: ['Nhân viên chăm sóc khách hàng', 'Điều phối viên'],
 };
 const WAREHOUSE_MINH: Caller = {
   userId: 'user-minh',
@@ -519,7 +529,7 @@ describe('CallLogsService', () => {
   it('ghi nhật ký thành công, phân đơn tự sang Hoàn thành, ghi 2 audit', async () => {
     const services = await buildServices();
     const { order, assignmentId } = await startedTelesaleAssignment(services);
-    const log = await services.callLogs.create(
+    const { log, orderAdjustment } = await services.callLogs.create(
       {
         assignmentId,
         result: 'Thành công',
@@ -535,6 +545,10 @@ describe('CallLogsService', () => {
     expect(log.result).toBe('Thành công');
     expect(log.durationSeconds).toBe(180);
     expect(log.note).toBe('Khách xác nhận địa chỉ');
+    // Không gửi orderAction thì giữ hành vi cũ: không điều chỉnh đơn.
+    expect(log.orderAction).toBe('none');
+    expect(log.orderActionDetail).toBeNull();
+    expect(orderAdjustment).toBeNull();
     expect(
       (await services.assignments.get(assignmentId)).status,
     ).toBe('Hoàn thành');
@@ -554,7 +568,7 @@ describe('CallLogsService', () => {
   it('ghi nhật ký thất bại và thời lượng 0 giây vẫn được', async () => {
     const services = await buildServices();
     const { assignmentId } = await startedTelesaleAssignment(services);
-    const log = await services.callLogs.create(
+    const { log } = await services.callLogs.create(
       { assignmentId, result: 'Thất bại', durationSeconds: 0 },
       CSKH_LAN,
     );
@@ -722,5 +736,443 @@ describe('CallLogsService', () => {
       (await services.callLogs.list({ caller: 'lan' }))[0].caller,
     ).toBe('lan');
     expect(MANAGER.roles).toContain('Quản lý');
+  });
+
+  // Mốc giao tính theo giờ thật lúc chạy test, để test xác định dù chạy lúc nào.
+  function isoFromNow(ms: number): string {
+    return new Date(Date.now() + ms).toISOString();
+  }
+
+  async function startedAssignmentForOrder(
+    services: Awaited<ReturnType<typeof buildServices>>,
+    order: Order,
+  ): Promise<string> {
+    const assignment = await services.assignments.create(
+      { orderId: order.id, kind: 'telesale', assignedTo: 'lan' },
+      DISPATCHER,
+    );
+    await services.assignments.start(assignment.id, CSKH_LAN);
+    return assignment.id;
+  }
+
+  it('update-address thành công: đơn Mới tạo đổi sang chuỗi thô mới, tin cậy về null', async () => {
+    const services = await buildServices();
+    const { order, assignmentId } = await startedTelesaleAssignment(services);
+    const newRaw = 'Số 12 phố Hàng Bè, Phường Hai Bà Trưng, Hà Nội';
+    const { log, orderAdjustment } = await services.callLogs.create(
+      {
+        assignmentId,
+        result: 'Thành công',
+        durationSeconds: 120,
+        orderAction: 'update-address',
+        orderActionDetail: newRaw,
+      },
+      CSKH_LAN,
+    );
+    expect(log.orderAction).toBe('update-address');
+    expect(log.orderActionDetail).toBe(newRaw);
+    expect(orderAdjustment).toEqual({
+      action: 'update-address',
+      detail: newRaw,
+    });
+    const updated = await services.orders.findOne(order.id);
+    expect(updated.address?.raw).toBe(newRaw);
+    expect(updated.addressTrust).toBeNull();
+    expect(updated.address?.splitError).toBeUndefined();
+    expect(updated.state).toBe('Mới tạo');
+    expect(
+      (await services.assignments.get(assignmentId)).status,
+    ).toBe('Hoàn thành');
+    expect(
+      await actionCount(services.audit, 'call-log.order-address-updated'),
+    ).toBe(1);
+    const record = (await services.audit.getAll()).find(
+      (item) => item.action === 'call-log.order-address-updated',
+    );
+    expect(record).toMatchObject({ orderId: order.id, to: newRaw });
+    expect(record?.from).toContain('Số 8 phố Hàng Bè');
+  });
+
+  it('update-address thiếu địa chỉ mới thì báo 400, không lưu log', async () => {
+    const services = await buildServices();
+    const { assignmentId } = await startedTelesaleAssignment(services);
+    await expect(
+      services.callLogs.create(
+        {
+          assignmentId,
+          result: 'Thành công',
+          durationSeconds: 60,
+          orderAction: 'update-address',
+        },
+        CSKH_LAN,
+      ),
+    ).rejects.toThrow('Đổi địa chỉ qua cuộc gọi cần có địa chỉ thô mới');
+    expect(await services.callLogs.list()).toHaveLength(0);
+    expect(
+      (await services.assignments.get(assignmentId)).status,
+    ).toBe('Đang xử lý');
+  });
+
+  it('update-address khi đơn đã đóng thì báo 409, không lưu log', async () => {
+    const services = await buildServices();
+    const order = await createOrder(services.orders);
+    await services.orders.transition(
+      order.id,
+      { to: 'Hủy', reason: 'Khách hủy trước khi gọi' },
+      DISPATCHER,
+    );
+    const assignmentId = await startedAssignmentForOrder(services, order);
+    await expect(
+      services.callLogs.create(
+        {
+          assignmentId,
+          result: 'Thành công',
+          durationSeconds: 60,
+          orderAction: 'update-address',
+          orderActionDetail: 'Số 12 phố Hàng Bè, Phường Hai Bà Trưng, Hà Nội',
+        },
+        CSKH_LAN,
+      ),
+    ).rejects.toThrow('đã đóng ở trạng thái "Hủy"');
+    expect(await services.callLogs.list()).toHaveLength(0);
+    expect(
+      (await services.assignments.get(assignmentId)).status,
+    ).toBe('Đang xử lý');
+  });
+
+  it('cancel-order thành công với người có cả 2 vai: đơn sang Hủy kèm lý do', async () => {
+    const services = await buildServices();
+    const { order, assignmentId } = await startedTelesaleAssignment(services);
+    const reason = 'Khách đổi ý, không lấy nữa';
+    const { log, orderAdjustment } = await services.callLogs.create(
+      {
+        assignmentId,
+        result: 'Thành công',
+        durationSeconds: 90,
+        orderAction: 'cancel-order',
+        orderActionDetail: reason,
+      },
+      CSKH_LAN_DISPATCHER,
+    );
+    expect(log.orderAction).toBe('cancel-order');
+    expect(log.orderActionDetail).toBe(reason);
+    expect(orderAdjustment).toEqual({ action: 'cancel-order', detail: reason });
+    expect((await services.orders.findOne(order.id)).state).toBe('Hủy');
+    expect(
+      await actionCount(services.audit, 'call-log.order-cancelled'),
+    ).toBe(1);
+    const record = (await services.audit.getAll()).find(
+      (item) => item.action === 'call-log.order-cancelled',
+    );
+    expect(record).toMatchObject({
+      orderId: order.id,
+      from: 'Mới tạo',
+      to: 'Hủy',
+    });
+  });
+
+  it('cancel-order thiếu lý do thì báo 400, không lưu log', async () => {
+    const services = await buildServices();
+    const { assignmentId } = await startedTelesaleAssignment(services);
+    await expect(
+      services.callLogs.create(
+        {
+          assignmentId,
+          result: 'Thành công',
+          durationSeconds: 60,
+          orderAction: 'cancel-order',
+        },
+        CSKH_LAN_DISPATCHER,
+      ),
+    ).rejects.toThrow('Hủy đơn qua cuộc gọi cần có lý do hủy');
+    expect(await services.callLogs.list()).toHaveLength(0);
+  });
+
+  it('cancel-order khi đơn đã đi xa (Chờ kho) thì báo 409, không lưu log', async () => {
+    const services = await buildServices();
+    const order = await createOrder(services.orders);
+    await services.orders.transition(order.id, { to: 'Đã kiểm tra' }, DISPATCHER);
+    await services.orders.transition(order.id, { to: 'Chờ kho' }, DISPATCHER);
+    const assignmentId = await startedAssignmentForOrder(services, order);
+    await expect(
+      services.callLogs.create(
+        {
+          assignmentId,
+          result: 'Thành công',
+          durationSeconds: 60,
+          orderAction: 'cancel-order',
+          orderActionDetail: 'Khách hủy',
+        },
+        CSKH_LAN_DISPATCHER,
+      ),
+    ).rejects.toThrow('chỉ hủy được từ "Mới tạo" hoặc "Đã kiểm tra"');
+    expect(await services.callLogs.list()).toHaveLength(0);
+    expect(
+      (await services.assignments.get(assignmentId)).status,
+    ).toBe('Đang xử lý');
+  });
+
+  it('cancel-order với CSKH chỉ có 1 vai thì báo 409 vai trò, không lưu log', async () => {
+    const services = await buildServices();
+    const { assignmentId } = await startedTelesaleAssignment(services);
+    await expect(
+      services.callLogs.create(
+        {
+          assignmentId,
+          result: 'Thành công',
+          durationSeconds: 60,
+          orderAction: 'cancel-order',
+          orderActionDetail: 'Khách hủy',
+        },
+        CSKH_LAN,
+      ),
+    ).rejects.toThrow('Hủy đơn cần vai Điều phối viên');
+    expect(await services.callLogs.list()).toHaveLength(0);
+    expect(
+      (await services.assignments.get(assignmentId)).status,
+    ).toBe('Đang xử lý');
+  });
+
+  it('confirm-address chỉ ghi nhận, không đổi đơn', async () => {
+    const services = await buildServices();
+    const { order, assignmentId } = await startedTelesaleAssignment(services);
+    const before = await services.orders.findOne(order.id);
+    const { log, orderAdjustment } = await services.callLogs.create(
+      {
+        assignmentId,
+        result: 'Thành công',
+        durationSeconds: 60,
+        orderAction: 'confirm-address',
+      },
+      CSKH_LAN,
+    );
+    expect(log.orderAction).toBe('confirm-address');
+    expect(log.orderActionDetail).toBeNull();
+    expect(orderAdjustment).toEqual({
+      action: 'confirm-address',
+      detail: null,
+    });
+    const after = await services.orders.findOne(order.id);
+    expect(after.address).toEqual(before.address);
+    expect(after.addressTrust).toBe(before.addressTrust);
+    expect(after.state).toBe(before.state);
+    expect(
+      await actionCount(services.audit, 'call-log.address-confirmed'),
+    ).toBe(1);
+  });
+
+  it('confirm-delivery chỉ ghi nhận, không đổi đơn', async () => {
+    const services = await buildServices();
+    const { order, assignmentId } = await startedTelesaleAssignment(services);
+    const { orderAdjustment } = await services.callLogs.create(
+      {
+        assignmentId,
+        result: 'Thành công',
+        durationSeconds: 60,
+        orderAction: 'confirm-delivery',
+      },
+      CSKH_LAN,
+    );
+    expect(orderAdjustment).toEqual({
+      action: 'confirm-delivery',
+      detail: null,
+    });
+    expect((await services.orders.findOne(order.id)).state).toBe(
+      order.state,
+    );
+    expect(
+      await actionCount(services.audit, 'call-log.delivery-confirmed'),
+    ).toBe(1);
+  });
+
+  it('confirm-cod chỉ ghi nhận, không đổi đơn', async () => {
+    const services = await buildServices();
+    const { order, assignmentId } = await startedTelesaleAssignment(services);
+    const { orderAdjustment } = await services.callLogs.create(
+      {
+        assignmentId,
+        result: 'Thành công',
+        durationSeconds: 60,
+        orderAction: 'confirm-cod',
+      },
+      CSKH_LAN,
+    );
+    expect(orderAdjustment).toEqual({
+      action: 'confirm-cod',
+      detail: null,
+    });
+    expect((await services.orders.findOne(order.id)).state).toBe(
+      order.state,
+    );
+    expect(
+      await actionCount(services.audit, 'call-log.cod-confirmed'),
+    ).toBe(1);
+  });
+
+  it('reschedule-delivery thành công: mốc giao hẹn đổi sang mốc mới', async () => {
+    const services = await buildServices();
+    const { order, assignmentId } = await startedTelesaleAssignment(services);
+    const newDeadline = isoFromNow(2 * 24 * 60 * 60 * 1000);
+    const { log, orderAdjustment } = await services.callLogs.create(
+      {
+        assignmentId,
+        result: 'Thành công',
+        durationSeconds: 60,
+        orderAction: 'reschedule-delivery',
+        orderActionDetail: newDeadline,
+      },
+      CSKH_LAN,
+    );
+    expect(log.orderAction).toBe('reschedule-delivery');
+    expect(log.orderActionDetail).toBe(newDeadline);
+    expect(orderAdjustment).toEqual({
+      action: 'reschedule-delivery',
+      detail: newDeadline,
+    });
+    expect((await services.orders.findOne(order.id)).deadline).toBe(
+      newDeadline,
+    );
+    expect(
+      await actionCount(services.audit, 'call-log.order-deadline-updated'),
+    ).toBe(1);
+    const record = (await services.audit.getAll()).find(
+      (item) => item.action === 'call-log.order-deadline-updated',
+    );
+    expect(record).toMatchObject({
+      orderId: order.id,
+      from: 'không có',
+      to: newDeadline,
+    });
+  });
+
+  it('reschedule-delivery sai định dạng hoặc quá khứ thì báo 400, không lưu log', async () => {
+    const services = await buildServices();
+    const { assignmentId } = await startedTelesaleAssignment(services);
+    await expect(
+      services.callLogs.create(
+        {
+          assignmentId,
+          result: 'Thành công',
+          durationSeconds: 60,
+          orderAction: 'reschedule-delivery',
+          orderActionDetail: 'ngày mai lúc 10 giờ',
+        },
+        CSKH_LAN,
+      ),
+    ).rejects.toThrow('không đúng định dạng ngày giờ');
+    await expect(
+      services.callLogs.create(
+        {
+          assignmentId,
+          result: 'Thành công',
+          durationSeconds: 60,
+          orderAction: 'reschedule-delivery',
+          orderActionDetail: isoFromNow(-60 * 60 * 1000),
+        },
+        CSKH_LAN,
+      ),
+    ).rejects.toThrow('Mốc giao mới phải ở tương lai');
+    expect(await services.callLogs.list()).toHaveLength(0);
+  });
+
+  it('reschedule-delivery khi đơn đã hủy thì báo 409, không lưu log', async () => {
+    const services = await buildServices();
+    const order = await createOrder(services.orders);
+    await services.orders.transition(
+      order.id,
+      { to: 'Hủy', reason: 'Khách hủy trước khi gọi' },
+      DISPATCHER,
+    );
+    const assignmentId = await startedAssignmentForOrder(services, order);
+    await expect(
+      services.callLogs.create(
+        {
+          assignmentId,
+          result: 'Thành công',
+          durationSeconds: 60,
+          orderAction: 'reschedule-delivery',
+          orderActionDetail: isoFromNow(24 * 60 * 60 * 1000),
+        },
+        CSKH_LAN,
+      ),
+    ).rejects.toThrow('không hẹn lại giờ giao được');
+    expect(await services.callLogs.list()).toHaveLength(0);
+  });
+
+  it('orderAction lạ thì báo 400, không lưu log', async () => {
+    const services = await buildServices();
+    const { assignmentId } = await startedTelesaleAssignment(services);
+    await expect(
+      services.callLogs.create(
+        {
+          assignmentId,
+          result: 'Thành công',
+          durationSeconds: 60,
+          // @ts-expect-error kiểm tra action lạ lọt qua typecheck
+          orderAction: 'doi-ten-khach',
+        },
+        CSKH_LAN,
+      ),
+    ).rejects.toThrow('Điều chỉnh đơn chỉ là');
+    expect(await services.callLogs.list()).toHaveLength(0);
+  });
+
+  it('đơn đã chuyển CSKH hiện trong hàng chờ chia và biến mất khỏi đó sau khi đã có phân đơn đang hoạt động', async () => {
+    const services = await buildServices();
+    const order = await createOrder(services.orders);
+    // Đơn lỗi tách: ghi lỗi phân tách lên đơn qua đường sửa đơn có sẵn.
+    await services.orders.update(
+      order.id,
+      {
+        address: {
+          splitError: {
+            code: 'province-not-found',
+            message: 'Không xác định được tỉnh/thành phố.',
+          },
+        },
+      },
+      DISPATCHER,
+    );
+    // Hàng chờ chia ở tab Phân chia đơn: đơn đã chuyển mà chưa có phân
+    // đơn telesale đang hoạt động (đúng bộ lọc web dùng).
+    const waitingRouted = async (): Promise<string[]> => {
+      const orders = await services.orders.list();
+      const routed = orders.filter(
+        (item) => item.routedToCskhAt !== null,
+      );
+      const active = await services.assignments.list({ kind: 'telesale' });
+      const activeOrderIds = new Set(
+        active
+          .filter(
+            (item) =>
+              item.status === 'Chờ xử lý' || item.status === 'Đang xử lý',
+          )
+          .map((item) => item.orderId),
+      );
+      return routed
+        .filter((item) => !activeOrderIds.has(item.id))
+        .map((item) => item.id);
+    };
+    expect(await waitingRouted()).toEqual([]);
+    await services.orders.routeToCskh(order.id, DISPATCHER);
+    expect(await waitingRouted()).toEqual([order.id]);
+    // Điều phối viên chia tay cho Lan: đơn có phân đơn đang hoạt động thì
+    // không còn ở hàng chờ chia nữa.
+    const assignment = await services.assignments.create(
+      { orderId: order.id, kind: 'telesale', assignedTo: 'lan' },
+      DISPATCHER,
+    );
+    expect(assignment.status).toBe('Chờ xử lý');
+    expect(await waitingRouted()).toEqual([]);
+    // Luật pending-first có sẵn: next() của đúng Lan trả đơn này trước.
+    const telesale = new TelesaleService(
+      services.orders,
+      services.assignments,
+      services.audit,
+    );
+    const next = await telesale.next(CSKH_LAN);
+    expect(next.existing).toBe(true);
+    expect(next.assignment?.id).toBe(assignment.id);
+    expect(next.assignment?.orderId).toBe(order.id);
   });
 });

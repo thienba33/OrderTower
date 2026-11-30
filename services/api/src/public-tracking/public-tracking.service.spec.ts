@@ -54,6 +54,7 @@ function makeOrder(overrides: Partial<Order> & { id: string }): Order {
     customerId: null,
     addressTrust: null,
     addressLevel: null,
+    routedToCskhAt: null,
     workflowInstanceId: 'WF-1001',
     state: 'Đã giao',
     history: [

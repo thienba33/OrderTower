@@ -24,6 +24,9 @@ export interface ApiOrder {
   customerId: string | null;
   addressTrust: number | null;
   addressLevel: ApiAddressLevel | null;
+  // Thời điểm đơn lỗi tách được chuyển sang hàng chờ CSKH, null khi
+  // chưa chuyển (API Order.routedToCskhAt).
+  routedToCskhAt: string | null;
   state: string;
   createdAt: string;
 }
