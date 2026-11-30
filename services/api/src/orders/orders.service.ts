@@ -746,6 +746,16 @@ export class OrdersService implements OnModuleInit {
     if (typeof input.to !== 'string' || input.to.trim() === '') {
       throw new BadRequestException('to là bắt buộc, dạng chuỗi.');
     }
+    if (
+      input.sourceRef !== undefined &&
+      (typeof input.sourceRef !== 'string' ||
+        input.sourceRef.trim() === '' ||
+        input.sourceRef.length > 80)
+    ) {
+      throw new BadRequestException(
+        'sourceRef phải là chuỗi 1–80 ký tự khi có.',
+      );
+    }
     const now = opts?.at ?? new Date().toISOString();
     try {
       return await this.withTransaction((client) =>
@@ -959,6 +969,7 @@ export class OrdersService implements OnModuleInit {
       role: check.requiredRole ?? caller.roles[0] ?? '',
       at: updated.updatedAt,
       ...(input.reason ? { reason: input.reason } : {}),
+      ...(input.sourceRef ? { sourceRef: input.sourceRef } : {}),
       ...(handling ? { handling } : {}),
     });
     // Lưu đơn trước khi giữ hàng: giống bản bộ nhớ cũ, thay đổi trạng thái
@@ -975,6 +986,7 @@ export class OrdersService implements OnModuleInit {
           to: input.to,
           by: caller.username,
           role: check.requiredRole ?? caller.roles[0] ?? '',
+          ...(input.sourceRef ? { sourceRef: input.sourceRef } : {}),
           workflowInstanceId: order.workflowInstanceId,
           definitionVersion: instance.definitionVersion,
           items: order.items,

@@ -15,7 +15,7 @@ describe('DbService', () => {
     }
   });
 
-  it('migration 001 đến 029 áp dụng được và chạy lại là không làm gì thêm', async () => {
+  it('migration 001 đến 030 áp dụng được và chạy lại là không làm gì thêm', async () => {
     const db = await createTestDbService();
     const first = await db.query(
       'SELECT version FROM schema_migrations ORDER BY version',
@@ -50,6 +50,7 @@ describe('DbService', () => {
       '027_call_log_order_action',
       '028_order_routed_to_cskh',
       '029_call_log_cancel_approval',
+      '030_order_history_source_ref',
     ]);
     for (const table of [
       'audit_log',
@@ -94,12 +95,15 @@ describe('DbService', () => {
         db.query(`SELECT tenant_id FROM ${table} LIMIT 0`),
       ).resolves.toBeDefined();
     }
+    await expect(
+      db.query('SELECT source_ref FROM order_history LIMIT 0'),
+    ).resolves.toBeDefined();
     // Chạy lại toàn bộ migration: không lỗi, không thêm bản ghi.
     await db.onModuleInit();
     const second = await db.query(
       'SELECT version FROM schema_migrations ORDER BY version',
     );
-    expect(second.rows).toHaveLength(29);
+    expect(second.rows).toHaveLength(30);
     expect((second.rows as Array<{ version: string }>).map((row) => row.version)).toEqual([
       '001_init',
       '002_shipments',
@@ -130,6 +134,7 @@ describe('DbService', () => {
       '027_call_log_order_action',
       '028_order_routed_to_cskh',
       '029_call_log_cancel_approval',
+      '030_order_history_source_ref',
     ]);
   });
 });

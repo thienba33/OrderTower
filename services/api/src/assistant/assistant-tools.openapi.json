@@ -2,10 +2,10 @@
   "openapi": "3.1.0",
   "info": {
     "title": "OrderTower Assistant Tools",
-    "version": "1.3.0",
-    "description": "Read-only tool catalog exposed to the OrderTower assistant agent. The backend converts each operation into a JSON-Schema tool definition for the model, then executes the matching internal handler. OpenAPI describes the contract; it does not execute anything."
+    "version": "1.4.0",
+    "description": "Tool catalog exposed to the OrderTower assistant agent. The backend converts each operation into a JSON-Schema tool definition for the model, then executes the matching internal handler. OpenAPI describes the contract; it does not execute anything. Includes read tools and draft-only write tools; there is no confirm tool."
   },
-  "x-read-only": true,
+  "x-read-only": false,
   "paths": {
     "/tools/get_order_detail": {
       "post": {
@@ -192,6 +192,43 @@
         "responses": {
           "200": {
             "description": "Draft nhập kho, chưa commit"
+          }
+        }
+      }
+    },
+    "/tools/propose_order_cancel": {
+      "post": {
+        "tags": ["assistant-tools"],
+        "operationId": "propose_order_cancel",
+        "summary": "Tạo nháp đề xuất huỷ đơn",
+        "description": "Tạo DRAFT đề xuất huỷ đơn; KHÔNG huỷ đơn, KHÔNG commit. User có quyền điều phối phải xác nhận trên UI. Chỉ đơn ở trạng thái Mới tạo hoặc Đã kiểm tra mới tạo được draft.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "orderId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 200
+                  }
+                },
+                "required": ["orderId", "reason"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Draft huỷ đơn, chưa commit"
           }
         }
       }

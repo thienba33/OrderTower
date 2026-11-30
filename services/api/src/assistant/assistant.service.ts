@@ -74,6 +74,7 @@ import type {
   AssistantHistoryMessage,
   AssistantQuestionInput,
   AssistantRestockDraft,
+  AssistantWriteDraft,
 } from './assistant.types';
 
 const MAX_QUESTION_LENGTH = 500;
@@ -85,13 +86,13 @@ const ASSISTANT_PROMPT_VERSION = '2026-11-30.5';
 interface ToolExecutionResult {
   summary: Record<string, unknown>;
   citations: AssistantCitation[];
-  drafts?: AssistantRestockDraft[];
+  drafts?: AssistantWriteDraft[];
 }
 
 type AssistantAnswerDraft = Omit<AssistantAnswer, 'conversationId'>;
 
 const TOOL_PROMPT = [
-  'Bạn là agent điều hành OrderTower, chỉ đọc dữ liệu.',
+  'Bạn là agent điều hành OrderTower, chỉ đọc dữ liệu và tạo draft; không tự commit hay xác nhận.',
   'Có thể gọi tối đa 3 tool. Mỗi lượt chỉ trả về đúng một JSON:',
   'Gọi tool: {"action":"tool","tool":"<tên>","args":{...}}',
   'Kết thúc: {"action":"final","answer":"...","citationIds":["..."]}',
@@ -433,7 +434,7 @@ export class AssistantService {
     caller: Caller,
     draftId: string,
     version: unknown,
-  ): Promise<AssistantRestockDraft> {
+  ): Promise<AssistantWriteDraft> {
     return this.write.confirm(caller, draftId, version);
   }
 
@@ -441,7 +442,7 @@ export class AssistantService {
     caller: Caller,
     draftId: string,
     version: unknown,
-  ): Promise<AssistantRestockDraft> {
+  ): Promise<AssistantWriteDraft> {
     return this.write.cancel(caller, draftId, version);
   }
 
@@ -771,7 +772,7 @@ export class AssistantService {
       },
     ];
     const toolsUsed: AssistantToolName[] = [];
-    const drafts: AssistantRestockDraft[] = [];
+    const drafts: AssistantWriteDraft[] = [];
     const toolCitationIds = new Set<string>();
     const toolCache = new Map<string, ToolExecutionResult>();
     let aiRounds = 0;
@@ -1146,6 +1147,21 @@ export class AssistantService {
               note: 'Đây chỉ là draft; chưa cộng tồn. User phải xác nhận trên UI.',
             },
             citations: [this.restockCitation(draft, citationMap)],
+            drafts: [draft],
+          };
+        }
+        case 'propose_order_cancel': {
+          const draft = await this.write.proposeOrderCancel(
+            caller,
+            conversationId,
+            args,
+          );
+          return {
+            summary: {
+              draft,
+              note: 'Đây chỉ là draft; đơn chưa bị huỷ. User có quyền điều phối phải xác nhận trên UI.',
+            },
+            citations: this.orderCitation(draft.orderId, citationMap),
             drafts: [draft],
           };
         }

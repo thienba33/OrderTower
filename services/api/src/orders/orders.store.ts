@@ -29,6 +29,7 @@ function mapHistoryRow(row: Record<string, unknown>): OrderHistoryEntry {
     role: row.role as string,
     at: toIso(row.created_at),
     ...(row.reason ? { reason: row.reason as string } : {}),
+    ...(row.source_ref ? { sourceRef: row.source_ref as string } : {}),
     ...(row.handling ? { handling: row.handling as string } : {}),
   };
 }
@@ -61,7 +62,7 @@ function mapOrderRow(
     ...(row.address ? { address: parseJson(row.address) } : {}),
     addressTrust: (row.address_trust as number | null) ?? null,
     addressLevel: (row.address_level as AddressLevel | null) ?? null,
-    // Đơn cũ ghi trước migration 027 không có cột này thì về null.
+    // Đơn cũ ghi trước migration 030 không có cột này thì về null.
     routedToCskhAt: row.routed_to_cskh_at
       ? toIso(row.routed_to_cskh_at)
       : null,
@@ -81,7 +82,7 @@ const ORDER_COLUMNS = `id, idempotency_key, customer, phone, items, total,
   workflow_instance_id, channel_id, customer_id, created_at, updated_at`;
 
 const ORDER_HISTORY_COLUMNS = `from_state, to_state, actor, role, reason,
-  handling, created_at`;
+  source_ref, handling, created_at`;
 
 // Lưu đơn trong bộ nhớ. Mọi bản sao trả ra đều tách khỏi kho.
 @Injectable()
@@ -175,9 +176,9 @@ export class PostgresOrderStore implements OrderStore {
       for (const entry of order.history) {
         await runner.query(
           `INSERT INTO order_history
-             (order_id, from_state, to_state, actor, role, reason, handling,
-              created_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+             (order_id, from_state, to_state, actor, role, reason, source_ref,
+              handling, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
           [
             order.id,
             entry.from,
@@ -185,6 +186,7 @@ export class PostgresOrderStore implements OrderStore {
             entry.by,
             entry.role,
             entry.reason ?? null,
+            entry.sourceRef ?? null,
             entry.handling ?? null,
             entry.at,
           ],

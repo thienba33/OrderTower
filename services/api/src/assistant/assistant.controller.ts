@@ -4,6 +4,7 @@ import type { AuthenticatedRequest } from '../auth/auth.types';
 import {
   ASSISTANT_ROLES,
   INVENTORY_WRITE_ROLES,
+  ORDER_CANCEL_ROLES,
 } from '../auth/permissions';
 import { Roles } from '../auth/roles.decorator';
 import { AssistantService } from './assistant.service';
@@ -12,7 +13,7 @@ import type {
   AssistantConversationView,
   AssistantDraftConfirmInput,
   AssistantQuestionInput,
-  AssistantRestockDraft,
+  AssistantWriteDraft,
 } from './assistant.types';
 
 @Controller('assistant')
@@ -37,12 +38,12 @@ export class AssistantController {
   }
 
   @Post('drafts/:id/confirm')
-  @Roles(...INVENTORY_WRITE_ROLES)
+  @Roles(...INVENTORY_WRITE_ROLES, ...ORDER_CANCEL_ROLES)
   confirmDraft(
     @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
     @Body() body: AssistantDraftConfirmInput,
-  ): Promise<AssistantRestockDraft> {
+  ): Promise<AssistantWriteDraft> {
     return this.assistant.confirmDraft(req.user, id, body?.version);
   }
 
@@ -51,7 +52,7 @@ export class AssistantController {
     @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
     @Body() body: AssistantDraftConfirmInput,
-  ): Promise<AssistantRestockDraft> {
+  ): Promise<AssistantWriteDraft> {
     return this.assistant.cancelDraft(req.user, id, body?.version);
   }
 }
