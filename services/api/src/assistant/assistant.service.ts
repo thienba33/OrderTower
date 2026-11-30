@@ -40,10 +40,8 @@ import { VehiclesService } from '../vehicles/vehicle.service';
 import { WorkflowInstanceService } from '../workflow/instance.service';
 import { WorkflowTaskService } from '../workflow/task.service';
 import type { WorkflowTask } from '../workflow/task.types';
-import {
-  CloudflareAiService,
-  DEFAULT_ASSISTANT_MODEL,
-} from './cloudflare-ai.service';
+import { AssistantAiService } from './assistant-ai.service';
+import { DEFAULT_ASSISTANT_MODEL } from './cloudflare-ai.service';
 import { AssistantConversationService } from './assistant-conversation.service';
 import { AssistantRateLimitService } from './assistant-rate-limit.service';
 import { AssistantWriteService } from './assistant-write.service';
@@ -271,7 +269,7 @@ export class AssistantService {
     private readonly conversations: AssistantConversationService,
     private readonly write: AssistantWriteService,
     private readonly audit: AuditService,
-    private readonly ai: CloudflareAiService,
+    private readonly ai: AssistantAiService,
     private readonly metrics: MetricsService,
     private readonly requestContext: RequestContextService,
   ) {}
@@ -395,6 +393,7 @@ export class AssistantService {
         latencyMs: Date.now() - startedAt,
         promptVersion: ASSISTANT_PROMPT_VERSION,
         toolsVersion: ASSISTANT_TOOL_VERSION,
+        provider: answer.provider ?? null,
         model: answer.model,
         conversationId: conversation.conversationId,
       }),
@@ -786,7 +785,7 @@ export class AssistantService {
         this.metrics.recordAssistantAiRound(aiRounds);
         return null;
       }
-      this.metrics.recordAssistantAiUsage(response.usage);
+      this.metrics.recordAssistantAiUsage(response.provider, response.usage);
       const raw = response.text;
       let parsed = parseJsonObject(raw);
       if (!parsed && jsonRepairs < 1) {
@@ -922,7 +921,8 @@ export class AssistantService {
         answer: redactPii(answer.trim()),
         citations: grounded,
         mode: 'ai',
-        model: this.ai.modelName || DEFAULT_ASSISTANT_MODEL,
+        model: response.model || DEFAULT_ASSISTANT_MODEL,
+        provider: response.provider,
         toolsUsed: [...new Set(toolsUsed)],
         drafts,
         generatedAt: new Date().toISOString(),

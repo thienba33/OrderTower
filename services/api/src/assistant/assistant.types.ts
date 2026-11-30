@@ -66,6 +66,7 @@ export interface AssistantAnswer {
   citations: AssistantCitation[];
   mode: AssistantMode;
   model: string | null;
+  provider?: string | null;
   toolsUsed: string[];
   drafts: AssistantRestockDraft[];
   conversationId: string;

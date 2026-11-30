@@ -19,7 +19,7 @@ import type { WorkflowTaskService } from '../workflow/task.service';
 import type { AssistantConversationService } from './assistant-conversation.service';
 import type { AssistantRateLimitService } from './assistant-rate-limit.service';
 import type { AssistantWriteService } from './assistant-write.service';
-import type { CloudflareAiService } from './cloudflare-ai.service';
+import type { AssistantAiService } from './assistant-ai.service';
 import type { AssistantStoredTurn } from './assistant.types';
 
 const caller: Caller = {
@@ -265,6 +265,7 @@ function makeService(
     enabled: true,
     available: true,
     modelName: '@cf/qwen/qwen3.8-27b',
+    providerName: 'cloudflare',
     chatWithUsage: jest.fn(async () => {
       const text = await aiChat();
       return text
@@ -275,10 +276,12 @@ function makeService(
               completionTokens: 5,
               neurons: 1,
             },
+            provider: 'cloudflare',
+            model: '@cf/qwen/qwen3.8-27b',
           }
         : null;
     }),
-  } as unknown as CloudflareAiService;
+  } as unknown as AssistantAiService;
   const requestContext = {
     getRequestId: jest.fn(() => 'req-test'),
   } as unknown as RequestContextService;
@@ -651,7 +654,7 @@ describe('AssistantService', () => {
       'assistant_tool_calls_total{tool="get_order_detail"} 1',
     );
     expect(text).toContain(
-      'assistant_ai_usage_total{kind="prompt_tokens"} 20',
+      'assistant_ai_usage_total{provider="cloudflare",kind="prompt_tokens"} 20',
     );
   });
 
