@@ -66,6 +66,9 @@ export class CloudflareAiService {
   private readonly model =
     (process.env.CLOUDFLARE_CHAT_MODEL ?? '').trim() ||
     DEFAULT_ASSISTANT_MODEL;
+  private readonly fallbackModel = (
+    process.env.CLOUDFLARE_CHAT_FALLBACK_MODEL ?? ''
+  ).trim();
   private failures = 0;
   private openUntil = 0;
 
@@ -98,64 +101,89 @@ export class CloudflareAiService {
     if (!this.available) {
       return null;
     }
-    const url = `https://api.cloudflare.com/client/v4/accounts/${this.accountId}/ai/run/${this.model}`;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-    const payload: Record<string, unknown> = {
-      messages,
-      max_tokens: maxTokens,
-      temperature: 0.2,
-    };
-    // Qwen3 bật reasoning mặc định; tắt để giảm độ trễ và giữ JSON ổn định.
-    if (this.model.includes('qwen')) {
-      payload.chat_template_kwargs = { enable_thinking: false };
-    }
-    try {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${this.apiToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(payload),
-        signal: controller.signal,
-      });
-      const text = await response.text();
-      if (!response.ok) {
-        this.logger.warn(
-          `Workers AI assistant trả ${response.status}: ${text.slice(0, 200)}`,
-        );
-        this.markFailure(
-          response.status === 429 ? 'http_429' : 'http_error',
-        );
-        return null;
+    // Retry một lần cho 5xx/network reset. Không retry 429 quota hoặc timeout
+    // vì sẽ làm request chậm gấp đôi. Lần 2 dùng fallback model nếu có.
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const model =
+        attempt === 0 || this.fallbackModel === ''
+          ? this.model
+          : this.fallbackModel;
+      const url = `https://api.cloudflare.com/client/v4/accounts/${this.accountId}/ai/run/${model}`;
+      const payload: Record<string, unknown> = {
+        messages,
+        max_tokens: maxTokens,
+        temperature: 0.2,
+      };
+      // Qwen3 bật reasoning mặc định; tắt để giảm độ trễ và giữ JSON ổn định.
+      if (model.includes('qwen')) {
+        payload.chat_template_kwargs = { enable_thinking: false };
       }
-      let body: unknown;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
       try {
-        body = JSON.parse(text);
-      } catch {
-        this.markFailure('invalid_body');
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${this.apiToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
+        const text = await response.text();
+        if (!response.ok) {
+          if (response.status >= 500 && attempt === 0) {
+            this.logger.warn(
+              `Workers AI assistant trả ${response.status}; thử lại${
+                this.fallbackModel === '' ? '' : ' bằng fallback model'
+              }.`,
+            );
+            continue;
+          }
+          this.logger.warn(
+            `Workers AI assistant trả ${response.status}: ${text.slice(0, 200)}`,
+          );
+          this.markFailure(
+            response.status === 429 ? 'http_429' : 'http_error',
+          );
+          return null;
+        }
+        let body: unknown;
+        try {
+          body = JSON.parse(text);
+        } catch {
+          this.markFailure('invalid_body');
+          return null;
+        }
+        const answer = extractText(body);
+        if (!answer) {
+          this.markFailure('empty_answer');
+          return null;
+        }
+        this.failures = 0;
+        this.openUntil = 0;
+        return { text: answer, usage: extractUsage(body) };
+      } catch (error) {
+        const aborted =
+          error instanceof Error && error.name === 'AbortError';
+        if (!aborted && attempt === 0) {
+          this.logger.warn(
+            'Workers AI assistant lỗi mạng; thử lại một lần.',
+          );
+          continue;
+        }
+        this.logger.warn(
+          `Workers AI assistant lỗi: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+        this.markFailure('exception');
         return null;
+      } finally {
+        clearTimeout(timer);
       }
-      const answer = extractText(body);
-      if (!answer) {
-        this.markFailure('empty_answer');
-        return null;
-      }
-      this.failures = 0;
-      this.openUntil = 0;
-      return { text: answer, usage: extractUsage(body) };
-    } catch (error) {
-      this.logger.warn(
-        `Workers AI assistant lỗi: ${
-          error instanceof Error ? error.message : String(error)
-        }`,
-      );
-      this.markFailure('exception');
-      return null;
-    } finally {
-      clearTimeout(timer);
     }
+    return null;
   }
 
   private markFailure(reason: string): void {

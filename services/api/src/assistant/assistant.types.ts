@@ -23,17 +23,31 @@ export interface AssistantHistoryMessage {
   content: string;
 }
 
+export interface AssistantStoredTurn extends AssistantHistoryMessage {
+  citations?: AssistantCitation[];
+  toolsUsed?: string[];
+  mode?: AssistantMode;
+  model?: string | null;
+  generatedAt?: string;
+}
+
+export interface AssistantConversationView {
+  conversationId: string;
+  turns: AssistantStoredTurn[];
+}
+
 export interface AssistantAnswer {
   answer: string;
   citations: AssistantCitation[];
   mode: AssistantMode;
   model: string | null;
   toolsUsed: string[];
+  conversationId: string;
   generatedAt: string;
 }
 
 export interface AssistantQuestionInput {
   question?: unknown;
-  // Không dùng key `history`: WAF CRS 930120 coi `.history` là LFI và trả 403.
-  turns?: unknown;
+  // Lịch sử nằm server-side; client chỉ gửi conversationId.
+  conversationId?: unknown;
 }

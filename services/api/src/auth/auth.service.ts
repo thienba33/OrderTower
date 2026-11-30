@@ -56,7 +56,16 @@ export class AuthService {
     ];
     const tenantId = tenantIdFromClaim(payload.tenant_id);
     return {
-      userId: typeof payload.sub === 'string' ? payload.sub : '',
+      // Keycloak hiện không phát `sub` trong access token của realm này; fallback
+      // preferred_username để conversation/rate-limit vẫn scope theo user.
+      userId:
+        typeof payload.sub === 'string' && payload.sub !== ''
+          ? payload.sub
+          : typeof payload.preferred_username === 'string'
+            ? payload.preferred_username
+            : typeof payload.email === 'string'
+              ? payload.email
+              : '',
       username:
         typeof payload.preferred_username === 'string'
           ? payload.preferred_username

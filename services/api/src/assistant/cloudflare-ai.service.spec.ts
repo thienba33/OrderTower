@@ -4,6 +4,7 @@ import { CloudflareAiService } from './cloudflare-ai.service';
 const originalAccount = process.env.CLOUDFLARE_ACCOUNT_ID;
 const originalToken = process.env.CLOUDFLARE_API_TOKEN;
 const originalModel = process.env.CLOUDFLARE_CHAT_MODEL;
+const originalFallback = process.env.CLOUDFLARE_CHAT_FALLBACK_MODEL;
 
 describe('CloudflareAiService', () => {
   beforeEach(() => {
@@ -28,6 +29,11 @@ describe('CloudflareAiService', () => {
       delete process.env.CLOUDFLARE_CHAT_MODEL;
     } else {
       process.env.CLOUDFLARE_CHAT_MODEL = originalModel;
+    }
+    if (originalFallback === undefined) {
+      delete process.env.CLOUDFLARE_CHAT_FALLBACK_MODEL;
+    } else {
+      process.env.CLOUDFLARE_CHAT_FALLBACK_MODEL = originalFallback;
     }
   });
 
@@ -60,6 +66,35 @@ describe('CloudflareAiService', () => {
       neurons: 1,
     });
     expect(service.available).toBe(true);
+  });
+
+  it('retry một lần khi Workers AI trả 5xx', async () => {
+    process.env.CLOUDFLARE_CHAT_FALLBACK_MODEL = '@cf/fallback/model';
+    const fetchMock = jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response('upstream', { status: 503 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            result: { choices: [{ message: { content: 'ok' } }] },
+          }),
+          { status: 200 },
+        ),
+      );
+
+    const service = new CloudflareAiService();
+    const result = await service.chatWithUsage([
+      { role: 'user', content: 'ping' },
+    ]);
+
+    expect(result?.text).toBe('ok');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(String(fetchMock.mock.calls[0][0])).toContain(
+      'qwen3.8-27b',
+    );
+    expect(String(fetchMock.mock.calls[1][0])).toContain(
+      '@cf/fallback/model',
+    );
   });
 
   it('mở circuit breaker khi quota 429', async () => {

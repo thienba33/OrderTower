@@ -162,6 +162,8 @@ services:
       CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
       CLOUDFLARE_AI_MODEL: ${CLOUDFLARE_AI_MODEL:-}
       CLOUDFLARE_CHAT_MODEL: ${CLOUDFLARE_CHAT_MODEL:-}
+      CLOUDFLARE_CHAT_FALLBACK_MODEL: ${CLOUDFLARE_CHAT_FALLBACK_MODEL:-}
+      ASSISTANT_CONVERSATION_TTL_MINUTES: ${ASSISTANT_CONVERSATION_TTL_MINUTES:-1440}
       TELEMETRY_DEVICE_KEY: ${TELEMETRY_DEVICE_KEY:-dev-device-key}
       TELEMETRY_ONLINE_SECONDS: ${TELEMETRY_ONLINE_SECONDS:-300}
       TELEMETRY_STALE_SECONDS: ${TELEMETRY_STALE_SECONDS:-1800}
@@ -188,6 +190,7 @@ services:
       - --web.enable-lifecycle
     volumes:
       - ./infra/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/observability/assistant-alerts.yml:/etc/prometheus/assistant-alerts.yml:ro
       - promdata:/prometheus
     ports:
       - "127.0.0.1:9090:9090"

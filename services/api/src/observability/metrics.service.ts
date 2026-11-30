@@ -30,6 +30,7 @@ export class MetricsService {
   };
   private assistantAiRounds: SummaryMetric = { count: 0, sum: 0 };
   private assistantToolCount: SummaryMetric = { count: 0, sum: 0 };
+  private assistantRateLimited = 0;
   private inFlight = 0;
 
   startRequest(): void {
@@ -122,6 +123,10 @@ export class MetricsService {
     );
   }
 
+  recordAssistantRateLimited(): void {
+    this.assistantRateLimited += 1;
+  }
+
   render(): string {
     const lines: string[] = [
       '# HELP http_requests_total Tổng số request HTTP.',
@@ -165,6 +170,9 @@ export class MetricsService {
       );
     }
     lines.push(
+      '# HELP assistant_rate_limited_total Số request bị rate limit.',
+      '# TYPE assistant_rate_limited_total counter',
+      `assistant_rate_limited_total ${this.assistantRateLimited}`,
       '# HELP assistant_request_duration_seconds Thời lượng request assistant.',
       '# TYPE assistant_request_duration_seconds summary',
       `assistant_request_duration_seconds_sum ${this.assistantRequestDuration.sumSeconds.toFixed(6)}`,

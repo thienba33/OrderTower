@@ -15,7 +15,7 @@ describe('DbService', () => {
     }
   });
 
-  it('migration 001 đến 023 áp dụng được và chạy lại là không làm gì thêm', async () => {
+  it('migration 001 đến 025 áp dụng được và chạy lại là không làm gì thêm', async () => {
     const db = await createTestDbService();
     const first = await db.query(
       'SELECT version FROM schema_migrations ORDER BY version',
@@ -44,6 +44,8 @@ describe('DbService', () => {
       '021_lakehouse_archive',
       '022_automation',
       '023_ai_assignment_proposals',
+      '024_assistant_conversations',
+      '025_assistant_rate_limits',
     ]);
     for (const table of [
       'audit_log',
@@ -93,7 +95,7 @@ describe('DbService', () => {
     const second = await db.query(
       'SELECT version FROM schema_migrations ORDER BY version',
     );
-    expect(second.rows).toHaveLength(23);
+    expect(second.rows).toHaveLength(25);
     expect((second.rows as Array<{ version: string }>).map((row) => row.version)).toEqual([
       '001_init',
       '002_shipments',
@@ -118,6 +120,8 @@ describe('DbService', () => {
       '021_lakehouse_archive',
       '022_automation',
       '023_ai_assignment_proposals',
+      '024_assistant_conversations',
+      '025_assistant_rate_limits',
     ]);
   });
 });

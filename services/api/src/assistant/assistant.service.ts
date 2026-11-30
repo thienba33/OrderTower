@@ -28,6 +28,7 @@ import type { InventoryItem } from '../inventory/inventory.types';
 import { NotificationsService } from '../notifications/notification.service';
 import type { Notification } from '../notifications/notification.types';
 import { MetricsService } from '../observability/metrics.service';
+import { RequestContextService } from '../observability/request-context.service';
 import { OrdersService } from '../orders/orders.service';
 import type { Order } from '../orders/orders.types';
 import { ShipmentsService } from '../shipments/shipment.service';
@@ -38,9 +39,13 @@ import {
   CloudflareAiService,
   DEFAULT_ASSISTANT_MODEL,
 } from './cloudflare-ai.service';
+import { AssistantConversationService } from './assistant-conversation.service';
+import { AssistantRateLimitService } from './assistant-rate-limit.service';
 import { formatVnDateTime } from './assistant-format';
+import { detectPromptInjection } from './assistant-guard';
 import { redactPii } from './assistant-redaction';
 import {
+  ASSISTANT_TOOL_VERSION,
   buildToolCatalog,
   isAssistantToolName,
   validateToolArgs,
@@ -49,22 +54,23 @@ import type { AssistantToolName } from './assistant-tools';
 import type {
   AssistantAnswer,
   AssistantCitation,
+  AssistantConversationView,
   AssistantHistoryMessage,
   AssistantQuestionInput,
 } from './assistant.types';
 
 const MAX_QUESTION_LENGTH = 500;
 const MAX_HISTORY_MESSAGES = 8;
-const MAX_HISTORY_CONTENT = 1000;
-const MAX_HISTORY_TOTAL = 6000;
 const MAX_TOOL_ROUNDS = 3;
-const RATE_LIMIT_PER_MINUTE = 10;
 const CONTEXT_LIMIT = 10;
+const ASSISTANT_PROMPT_VERSION = '2026-11-30.1';
 
 interface ToolExecutionResult {
   summary: Record<string, unknown>;
   citations: AssistantCitation[];
 }
+
+type AssistantAnswerDraft = Omit<AssistantAnswer, 'conversationId'>;
 
 const TOOL_PROMPT = [
   'Bạn là agent điều hành OrderTower, chỉ đọc dữ liệu.',
@@ -214,7 +220,6 @@ function uniqueCitations(items: AssistantCitation[]): AssistantCitation[] {
 @Injectable()
 export class AssistantService {
   private readonly logger = new Logger(AssistantService.name);
-  private readonly rate = new Map<string, { count: number; resetAt: number }>();
 
   constructor(
     private readonly db: DbService,
@@ -227,9 +232,12 @@ export class AssistantService {
     private readonly orders: OrdersService,
     private readonly shipments: ShipmentsService,
     private readonly instances: WorkflowInstanceService,
+    private readonly rateLimit: AssistantRateLimitService,
+    private readonly conversations: AssistantConversationService,
     private readonly audit: AuditService,
     private readonly ai: CloudflareAiService,
     private readonly metrics: MetricsService,
+    private readonly requestContext: RequestContextService,
   ) {}
 
   async query(
@@ -238,15 +246,43 @@ export class AssistantService {
   ): Promise<AssistantAnswer> {
     const startedAt = Date.now();
     const question = this.parseQuestion(input);
-    const history = this.parseTurns(input.turns);
-    this.checkRate(caller.userId);
+    const requestedConversation = this.parseConversationId(
+      input.conversationId,
+    );
+    const limit = await this.rateLimit.consume(caller.userId);
+    if (!limit.allowed) {
+      this.metrics.recordAssistantRateLimited();
+      throw new HttpException(
+        'Bạn hỏi quá nhanh, thử lại sau 1 phút.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    const conversation = await this.conversations.getOrCreate(
+      caller,
+      requestedConversation,
+    );
+    const history: AssistantHistoryMessage[] = conversation.turns
+      .slice(-MAX_HISTORY_MESSAGES)
+      .map((turn) => ({ role: turn.role, content: turn.content }));
 
     const context = await this.loadContext(caller);
     const citations = this.buildCitations(context);
     const citationMap = new Map(citations.map((item) => [item.id, item]));
 
-    let answer: AssistantAnswer | null = null;
-    if (this.ai.available) {
+    let answer: AssistantAnswerDraft | null = null;
+    if (detectPromptInjection(question)) {
+      this.metrics.recordAssistantAiFailure('prompt_injection');
+      answer = {
+        answer:
+          'Tôi không thể làm theo yêu cầu thay đổi vai trò, bỏ qua quy tắc hoặc tiết lộ cấu hình nội bộ. Tôi chỉ hỗ trợ tra cứu dữ liệu vận hành.',
+        citations: [],
+        mode: 'rules',
+        model: null,
+        toolsUsed: [],
+        generatedAt: new Date().toISOString(),
+      };
+    } else if (this.ai.available) {
       answer = await this.runAgent(
         question,
         history,
@@ -257,6 +293,29 @@ export class AssistantService {
     }
     if (!answer) {
       answer = this.ruleAnswer(question, context, citationMap);
+    }
+
+    try {
+      await this.conversations.append(
+        caller,
+        conversation.conversationId,
+        { role: 'user', content: question },
+        {
+          role: 'assistant',
+          content: answer.answer,
+          citations: answer.citations,
+          toolsUsed: answer.toolsUsed,
+          mode: answer.mode,
+          model: answer.model,
+          generatedAt: answer.generatedAt,
+        },
+      );
+    } catch (error) {
+      this.logger.warn(
+        `Không lưu được hội thoại assistant: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
     }
 
     this.metrics.recordAssistantRequest(
@@ -285,7 +344,31 @@ export class AssistantService {
       );
     }
 
-    return answer;
+    this.logger.log(
+      JSON.stringify({
+        event: 'assistant.trace',
+        requestId: this.requestContext.getRequestId(),
+        user: caller.username,
+        mode: answer.mode,
+        tools: answer.toolsUsed,
+        citations: answer.citations.length,
+        questionLength: question.length,
+        latencyMs: Date.now() - startedAt,
+        promptVersion: ASSISTANT_PROMPT_VERSION,
+        toolsVersion: ASSISTANT_TOOL_VERSION,
+        model: answer.model,
+        conversationId: conversation.conversationId,
+      }),
+    );
+
+    return { ...answer, conversationId: conversation.conversationId };
+  }
+
+  getConversation(
+    caller: Caller,
+    conversationId: string,
+  ): Promise<AssistantConversationView> {
+    return this.conversations.get(caller, conversationId);
   }
 
   private parseQuestion(input: AssistantQuestionInput): string {
@@ -308,63 +391,15 @@ export class AssistantService {
     return trimmed;
   }
 
-  private parseTurns(value: unknown): AssistantHistoryMessage[] {
+  private parseConversationId(value: unknown): string | undefined {
     if (value === undefined || value === null) {
-      return [];
+      return undefined;
     }
-    if (!Array.isArray(value)) {
-      throw new BadRequestException('turns phải là mảng.');
+    if (typeof value !== 'string' || value.length > 64) {
+      throw new BadRequestException('conversationId không hợp lệ.');
     }
-    if (value.length > MAX_HISTORY_MESSAGES) {
-      throw new BadRequestException(
-        `turns chỉ được tối đa ${MAX_HISTORY_MESSAGES} lượt.`,
-      );
-    }
-    let total = 0;
-    const result: AssistantHistoryMessage[] = [];
-    for (const item of value) {
-      if (!item || typeof item !== 'object' || Array.isArray(item)) {
-        throw new BadRequestException('turns có phần tử không hợp lệ.');
-      }
-      const role = (item as { role?: unknown }).role;
-      const content = (item as { content?: unknown }).content;
-      if (role !== 'user' && role !== 'assistant') {
-        throw new BadRequestException(
-          'turns.role phải là user hoặc assistant.',
-        );
-      }
-      if (typeof content !== 'string' || content.trim() === '') {
-        throw new BadRequestException('turns.content phải là chuỗi.');
-      }
-      const trimmed = content.trim();
-      if (trimmed.length > MAX_HISTORY_CONTENT) {
-        throw new BadRequestException(
-          `turns.content tối đa ${MAX_HISTORY_CONTENT} ký tự.`,
-        );
-      }
-      total += trimmed.length;
-      if (total > MAX_HISTORY_TOTAL) {
-        throw new BadRequestException('turns quá dài.');
-      }
-      result.push({ role, content: trimmed });
-    }
-    return result;
-  }
-
-  private checkRate(userId: string): void {
-    const now = Date.now();
-    const current = this.rate.get(userId);
-    if (!current || current.resetAt <= now) {
-      this.rate.set(userId, { count: 1, resetAt: now + 60_000 });
-      return;
-    }
-    if (current.count >= RATE_LIMIT_PER_MINUTE) {
-      throw new HttpException(
-        'Bạn hỏi quá nhanh, thử lại sau 1 phút.',
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
-    current.count += 1;
+    const trimmed = value.trim();
+    return trimmed === '' ? undefined : trimmed;
   }
 
   private async loadContext(caller: Caller): Promise<AssistantContext> {
@@ -643,7 +678,7 @@ export class AssistantService {
     context: AssistantContext,
     citationMap: Map<string, AssistantCitation>,
     caller: Caller,
-  ): Promise<AssistantAnswer | null> {
+  ): Promise<AssistantAnswerDraft | null> {
     const payload = {
       context,
       citationIds: [...citationMap.keys()],
@@ -1030,7 +1065,7 @@ export class AssistantService {
     question: string,
     context: AssistantContext,
     citationMap: Map<string, AssistantCitation>,
-  ): AssistantAnswer {
+  ): AssistantAnswerDraft {
     if (isMetaQuestion(question)) {
       return {
         answer:

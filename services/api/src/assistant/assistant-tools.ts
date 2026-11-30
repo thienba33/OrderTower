@@ -52,6 +52,7 @@ interface OpenApiOperation {
 
 interface OpenApiDocument {
   openapi?: unknown;
+  info?: { version?: unknown };
   paths?: Record<string, { post?: OpenApiOperation }>;
 }
 
@@ -61,6 +62,11 @@ type ToolArgsValidation =
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const document = require('./assistant-tools.openapi.json') as OpenApiDocument;
+
+export const ASSISTANT_TOOL_VERSION =
+  typeof document.info?.version === 'string'
+    ? document.info.version
+    : 'unknown';
 
 function buildTools(): Record<AssistantToolName, AssistantToolDefinition> {
   const fromSpec = new Map<string, AssistantToolDefinition>();

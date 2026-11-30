@@ -12,6 +12,8 @@ import { OrdersModule } from '../orders/orders.module';
 import { ShipmentsModule } from '../shipments/shipment.module';
 import { WorkflowModule } from '../workflow/workflow.module';
 import { AssistantController } from './assistant.controller';
+import { AssistantConversationService } from './assistant-conversation.service';
+import { AssistantRateLimitService } from './assistant-rate-limit.service';
 import { AssistantService } from './assistant.service';
 import { CloudflareAiService } from './cloudflare-ai.service';
 
@@ -30,7 +32,16 @@ import { CloudflareAiService } from './cloudflare-ai.service';
     WorkflowModule,
   ],
   controllers: [AssistantController],
-  providers: [AssistantService, CloudflareAiService],
-  exports: [AssistantService],
+  providers: [
+    AssistantService,
+    AssistantConversationService,
+    AssistantRateLimitService,
+    CloudflareAiService,
+  ],
+  exports: [
+    AssistantService,
+    AssistantConversationService,
+    AssistantRateLimitService,
+  ],
 })
 export class AssistantModule {}
