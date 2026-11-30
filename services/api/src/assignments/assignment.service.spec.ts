@@ -1045,6 +1045,7 @@ describe('CallLogsService', () => {
     expect(log.orderActionDetail).toBe(reason);
     expect(orderAdjustment).toEqual({ action: 'cancel-order', detail: reason });
     expect(cancelApproval).toBeNull();
+    expect(log.cancelApprovalId).toBeNull();
     expect((await services.orders.findOne(order.id)).state).toBe('Hủy');
     expect(
       await actionCount(services.audit, 'call-log.order-cancelled'),
@@ -1124,8 +1125,14 @@ describe('CallLogsService', () => {
     expect(cancelApproval?.requestedBy).toBe('lan');
     expect(cancelApproval?.status).toBe('pending');
     expect(cancelApproval?.reason).toBe(`${reason} (Cuộc gọi ${log.id})`);
+    expect(log.cancelApprovalId).toBe(cancelApproval?.id);
     expect((await services.orders.findOne(order.id)).state).toBe('Mới tạo');
     expect(await services.callLogs.list()).toHaveLength(1);
+    // Nhật ký đã lưu mang mã phê duyệt nên lịch sử hiện đúng câu chờ
+    // duyệt cả sau khi tải lại trang, không chỉ trong phiên ghi.
+    expect((await services.callLogs.list())[0].cancelApprovalId).toBe(
+      cancelApproval?.id,
+    );
     expect(
       (await services.assignments.get(assignmentId)).status,
     ).toBe('Hoàn thành');

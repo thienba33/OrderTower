@@ -55,12 +55,14 @@ function mapCallLogRow(row: Record<string, unknown>): CallLog {
     // Đơn cũ ghi trước migration 026 không có 2 cột này thì về 'none'/null.
     orderAction: (row.order_action as CallOrderAction | null) ?? 'none',
     orderActionDetail: (row.order_action_detail as string | null) ?? null,
+    // Log cũ ghi trước migration 028 không có cột này thì về null.
+    cancelApprovalId: (row.cancel_approval_id as string | null) ?? null,
     createdAt: toIso(row.created_at),
   };
 }
 
 const ASSIGNMENT_COLUMNS = `id, order_id, kind, assigned_to, assigned_by, status, cancel_reason, created_at, updated_at`;
-const CALL_LOG_COLUMNS = `id, assignment_id, order_id, caller, result, duration_seconds, note, order_action, order_action_detail, created_at`;
+const CALL_LOG_COLUMNS = `id, assignment_id, order_id, caller, result, duration_seconds, note, order_action, order_action_detail, cancel_approval_id, created_at`;
 
 // Lưu phân đơn trong bộ nhớ. Mọi bản sao trả ra đều tách khỏi kho.
 @Injectable()
@@ -194,8 +196,8 @@ export class PostgresCallLogStore implements CallLogStore {
   async save(log: CallLog): Promise<void> {
     await this.db.query(
       `INSERT INTO call_logs
-         (id, assignment_id, order_id, caller, result, duration_seconds, note, order_action, order_action_detail, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         (id, assignment_id, order_id, caller, result, duration_seconds, note, order_action, order_action_detail, cancel_approval_id, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
        ON CONFLICT (id) DO UPDATE SET
          assignment_id = EXCLUDED.assignment_id,
          order_id = EXCLUDED.order_id,
@@ -205,6 +207,7 @@ export class PostgresCallLogStore implements CallLogStore {
          note = EXCLUDED.note,
          order_action = EXCLUDED.order_action,
          order_action_detail = EXCLUDED.order_action_detail,
+         cancel_approval_id = EXCLUDED.cancel_approval_id,
          created_at = EXCLUDED.created_at`,
       [
         log.id,
@@ -216,6 +219,7 @@ export class PostgresCallLogStore implements CallLogStore {
         log.note,
         log.orderAction,
         log.orderActionDetail,
+        log.cancelApprovalId,
         log.createdAt,
       ],
     );

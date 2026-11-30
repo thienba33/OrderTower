@@ -142,6 +142,9 @@ export interface ApiCallLog {
   note: string | null;
   orderAction: CallOrderAction;
   orderActionDetail: string | null;
+  // Mã yêu cầu phê duyệt hủy tạo kèm khi CSKH ghi hủy (khác null thì
+  // lịch sử hiện "đã gửi yêu cầu chờ duyệt" thay vì "đã hủy đơn").
+  cancelApprovalId: string | null;
   createdAt: string;
 }
 

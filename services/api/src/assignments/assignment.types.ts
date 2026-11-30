@@ -86,6 +86,12 @@ export interface CallLog {
   // (cancel-order), mốc giao mới dạng ISO (reschedule-delivery); null
   // với các action còn lại.
   orderActionDetail: string | null;
+  // Mã yêu cầu phê duyệt hủy đơn tạo kèm khi cancel-order do CSKH
+  // không có vai Điều phối viên ghi (đơn chưa hủy, chỉ chờ duyệt):
+  // null khi hủy trực tiếp hoặc action khác. Lịch sử liên hệ đọc
+  // trường này để hiện "đã gửi yêu cầu chờ duyệt" thay vì "đã hủy
+  // đơn" sau khi tải lại trang.
+  cancelApprovalId: string | null;
   createdAt: string;
 }
 

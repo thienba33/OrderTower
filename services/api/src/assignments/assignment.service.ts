@@ -594,6 +594,7 @@ export class CallLogsService implements OnModuleInit {
       note,
       orderAction: adjustment.action,
       orderActionDetail: adjustment.detail,
+      cancelApprovalId: null,
       createdAt: now,
     };
     await this.store.save(log);
@@ -654,6 +655,11 @@ export class CallLogsService implements OnModuleInit {
           },
           caller,
         );
+        // Lưu mã yêu cầu vào nhật ký để lịch sử hiện đúng sau khi tải
+        // lại trang, không chỉ trong phiên ghi (save là upsert nên ghi
+        // đè được hàng vừa lưu ở trên).
+        log.cancelApprovalId = cancelApproval.id;
+        await this.store.save(log);
         adjustmentAudit = {
           action: 'call-log.cancel-requested',
           from: fromState,

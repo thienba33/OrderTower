@@ -240,6 +240,7 @@ function buildHistoryRows(
     const adjustmentText = callOrderActionText(
       log.orderAction,
       log.orderActionDetail,
+      log.cancelApprovalId,
     );
     const noteParts = [
       ...(log.note !== null && log.note !== "" ? [log.note] : []),

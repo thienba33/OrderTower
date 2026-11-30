@@ -534,8 +534,9 @@ export default function CskhPage({
   >({});
   // Mã phê duyệt hủy tạo kèm khi ghi hủy (assignmentId -> approvalId):
   // có yêu cầu thì lịch sử hiện "đã gửi yêu cầu chờ duyệt" thay vì "đã
-  // hủy đơn". Chỉ sống trong phiên; tải lại trang thì lịch sử hiện lại
-  // câu hủy trực tiếp vì nhật ký không lưu mã phê duyệt.
+  // hủy đơn". Chỉ sống trong phiên: nhật ký vừa ghi chưa có trong danh
+  // sách đã tải nên dòng hoàn thành đọc mã từ đây; tải lại trang thì
+  // nhật ký đã lưu mang sẵn cancelApprovalId nên vẫn hiện đúng.
   const [loggedCancelRequests, setLoggedCancelRequests] = useState<
     Record<string, string>
   >({});
@@ -1259,7 +1260,9 @@ export default function CskhPage({
                           ? callOrderActionText(
                               adjustment.action,
                               adjustment.detail,
-                              loggedCancelRequests[item.id] ?? null,
+                              log?.cancelApprovalId ??
+                                loggedCancelRequests[item.id] ??
+                                null,
                             )
                           : null;
                       return (
