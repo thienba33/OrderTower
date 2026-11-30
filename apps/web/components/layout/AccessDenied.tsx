@@ -16,9 +16,9 @@ export function AccessDenied({
       <p className="rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700">
         Bạn không có quyền xem màn này.{" "}
         {roles.length > 0 ? (
-          <>Vai hiện tại của bạn: {roles.join(", ")}.{" "}</>
+          <>Vai trò hiện tại của bạn: {roles.join(", ")}.{" "}</>
         ) : (
-          <>Tài khoản của bạn chưa có vai nào được gán.{" "}</>
+          <>Tài khoản của bạn chưa có vai trò nào được gán.{" "}</>
         )}
         <Link href="/" className="font-medium text-red-700 underline">
           Về trang chủ

@@ -29,15 +29,15 @@ const ALIGN_CLASS = {
 
 export function Table<T>({ columns, rows, rowKey, emptyText = "Không có dữ liệu", bare = false, onRowClick, rowClassName }: TableProps<T>) {
   return (
-    <div className={bare ? "overflow-x-auto" : "overflow-x-auto rounded-lg border bg-white"}>
+    <div className={bare ? "overflow-x-auto" : "overflow-x-auto rounded-lg border border-slate-200 bg-white"}>
       <table className="w-full text-sm">
-        <thead className="bg-white">
+        <thead className="border-b border-slate-200 bg-slate-50/70">
           <tr>
             {columns.map((column) => (
               <th
                 key={column.key}
                 scope="col"
-                className={`h-11 whitespace-nowrap border-l px-3 align-middle text-xs font-semibold text-gray-800 first:border-l-0 ${ALIGN_CLASS[column.align ?? "left"]} ${column.headerClassName ?? ""}`}
+                className={`h-11 whitespace-nowrap px-3 align-middle text-xs font-semibold text-slate-700 ${ALIGN_CLASS[column.align ?? "left"]} ${column.headerClassName ?? ""}`}
               >
                 {column.header}
               </th>
@@ -47,7 +47,7 @@ export function Table<T>({ columns, rows, rowKey, emptyText = "Không có dữ l
         <tbody>
           {rows.length === 0 ? (
             <tr>
-              <td colSpan={columns.length} className="px-3 py-8 text-center text-gray-500">
+              <td colSpan={columns.length} className="px-3 py-8 text-center text-sm text-slate-500">
                 {emptyText}
               </td>
             </tr>
@@ -56,12 +56,12 @@ export function Table<T>({ columns, rows, rowKey, emptyText = "Không có dữ l
               <tr
                 key={rowKey(row, index)}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
-                className={`border-t ${onRowClick ? "cursor-pointer" : ""} ${rowClassName ? rowClassName(row) : ""}`}
+                className={`border-t border-slate-200 ${onRowClick ? "cursor-pointer hover:bg-slate-50/60" : ""} ${rowClassName ? rowClassName(row) : ""}`}
               >
                 {columns.map((column) => (
                   <td
                     key={column.key}
-                    className={`whitespace-nowrap border-l px-3 py-3 first:border-l-0 ${ALIGN_CLASS[column.align ?? "left"]} ${column.cellClassName ?? ""}`}
+                    className={`whitespace-nowrap px-3 py-3 ${ALIGN_CLASS[column.align ?? "left"]} ${column.cellClassName ?? ""}`}
                   >
                     {column.render(row)}
                   </td>

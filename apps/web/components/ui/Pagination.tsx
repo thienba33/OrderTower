@@ -73,10 +73,10 @@ export function Pagination({ page, totalPages, onPageChange, range }: Pagination
               aria-label={`Trang ${item.page}`}
               aria-current={item.page === page ? "page" : undefined}
               onClick={() => onPageChange(item.page)}
-              className={`${buttonClass} ${
+              className={`${buttonClass} tabular-nums ${
                 item.page === page
-                  ? "border-red-700 bg-red-700 text-white"
-                  : "hover:bg-gray-50"
+                  ? "border-primary bg-primary text-white"
+                  : "text-slate-700 hover:bg-slate-50"
               }`}
             >
               {item.page}

@@ -1,9 +1,9 @@
 "use client";
 
 // SPDX-License-Identifier: Apache-2.0
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Bell, Menu, PanelLeft } from "lucide-react";
+import { Bell, ChevronDown, LogOut, Menu, PanelLeft } from "lucide-react";
 import { SearchInput } from "@/components/ui/SearchInput";
 import type { Session } from "@/lib/auth";
 
@@ -19,9 +19,33 @@ export function Header({
   unreadCount?: number;
 }) {
   const [query, setQuery] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) {
+      return;
+    }
+    const onPointerDown = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [menuOpen]);
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b bg-white px-5">
+    <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-slate-200 bg-white px-4 md:px-5">
       <button
         type="button"
         onClick={onMenuClick}
@@ -50,7 +74,7 @@ export function Header({
         />
       </div>
       {session ? (
-        <div className="flex shrink-0 items-center gap-2.5">
+        <div className="flex shrink-0 items-center gap-2">
           <Link
             href="/notifications"
             aria-label={
@@ -62,30 +86,68 @@ export function Header({
           >
             <Bell size={18} />
             {unreadCount > 0 ? (
-              <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-white">
+              <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-white tabular-nums">
                 {unreadCount > 99 ? "99+" : unreadCount}
               </span>
             ) : null}
           </Link>
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-sm font-medium text-white">
-            {session.username.charAt(0).toUpperCase()}
-          </div>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-medium leading-tight text-slate-900">
-              {session.username}
-            </p>
-            {session.roles.length > 0 ? (
-              <p className="truncate text-xs leading-tight text-slate-500">
-                {session.roles[0]}
-              </p>
+          <div ref={menuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setMenuOpen((prev) => !prev)}
+              aria-expanded={menuOpen}
+              aria-haspopup="menu"
+              aria-label={`Tài khoản ${session.username}`}
+              className="flex h-10 items-center gap-2 rounded-lg border border-transparent px-1.5 py-1 text-left transition-colors hover:border-slate-200 hover:bg-slate-50"
+            >
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white">
+                {session.username.charAt(0).toUpperCase()}
+              </span>
+              <span className="hidden min-w-0 max-w-[140px] sm:block">
+                <span className="block truncate text-sm font-medium leading-tight text-slate-900">
+                  {session.username}
+                </span>
+                {session.roles.length > 0 ? (
+                  <span className="block truncate text-[11px] leading-tight text-slate-500">
+                    {session.roles[0]}
+                  </span>
+                ) : null}
+              </span>
+              <ChevronDown
+                size={14}
+                aria-hidden="true"
+                className={`shrink-0 text-slate-400 transition-transform ${
+                  menuOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+            {menuOpen ? (
+              <div
+                role="menu"
+                className="absolute right-0 mt-1.5 w-56 rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg"
+              >
+                <div className="px-2.5 py-2">
+                  <p className="truncate text-sm font-semibold text-slate-900">
+                    {session.username}
+                  </p>
+                  {session.roles.length > 0 ? (
+                    <p className="mt-0.5 truncate text-xs text-slate-500">
+                      {session.roles.join(", ")}
+                    </p>
+                  ) : null}
+                </div>
+                <div className="my-1 h-px bg-slate-100" />
+                <a
+                  href="/api/auth/logout"
+                  role="menuitem"
+                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                >
+                  <LogOut size={15} aria-hidden="true" className="text-slate-500" />
+                  Đăng xuất
+                </a>
+              </div>
             ) : null}
           </div>
-          <a
-            href="/api/auth/logout"
-            className="ml-1 text-sm text-slate-500 underline hover:text-slate-900"
-          >
-            Đăng xuất
-          </a>
         </div>
       ) : (
         <a

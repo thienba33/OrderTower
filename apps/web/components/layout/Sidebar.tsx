@@ -10,6 +10,27 @@ import { NAV_SECTIONS, NAV_TOP, type NavLeaf } from "./navigation";
 import { allowedScreens } from "@/lib/roles";
 import type { Session } from "@/lib/auth";
 
+function isNavActive(pathname: string, href: string): boolean {
+  if (href === "/") {
+    return pathname === "/";
+  }
+  if (pathname === href) {
+    return true;
+  }
+  if (!pathname.startsWith(`${href}/`)) {
+    return false;
+  }
+  // Tránh highlight nhầm mục cha (vd /admin) khi đang ở mục con riêng (/admin/automation).
+  return !NAV_SECTIONS.some((section) =>
+    section.items.some(
+      (other) =>
+        other.href !== href &&
+        other.href.startsWith(`${href}/`) &&
+        (pathname === other.href || pathname.startsWith(`${other.href}/`)),
+    ),
+  );
+}
+
 function NavRow({
   item,
   collapsed,
@@ -20,7 +41,7 @@ function NavRow({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-  const active = pathname === item.href;
+  const active = isNavActive(pathname, item.href);
   const Icon = item.icon;
 
   return (
@@ -94,21 +115,23 @@ function SidebarBody({
             : "flex h-14 shrink-0 items-center gap-2.5 border-b px-3"
         }
       >
-        <Image
-          src="/logo-mark.png"
-          alt="OrderTower"
-          width={32}
-          height={32}
-          className="h-8 w-8 shrink-0 object-contain"
-        />
-        {collapsed ? null : (
+        {collapsed ? (
+          <Image
+            src="/ordertower_favicon.png"
+            alt="OrderTower"
+            width={32}
+            height={32}
+            className="h-8 w-8 shrink-0 object-contain"
+          />
+        ) : (
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[15px] font-medium leading-tight text-slate-900">
-              OrderTower
-            </p>
-            <p className="truncate text-[11px] leading-tight text-slate-500">
-              Điều hành đơn hàng
-            </p>
+            <Image
+              src="/ordertower_logo.png"
+              alt="OrderTower"
+              width={200}
+              height={28}
+              className="h-7 w-auto max-w-full object-contain object-left"
+            />
           </div>
         )}
         {headerAction}
