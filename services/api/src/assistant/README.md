@@ -1,9 +1,10 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Trợ lý AI (Tier 2 I)
 
-`POST /api/assistant/query` là agent hội thoại read-only: nhận câu hỏi +
-các lượt trước, chọn tool khi cần, trả lời có citation và fallback luật.
-Assistant **chỉ đọc**, không tự duyệt, không tự chuyển trạng thái.
+`POST /api/assistant/query` là agent hội thoại: nhận câu hỏi + các lượt trước,
+chọn tool khi cần, trả lời có citation và fallback luật. Assistant **không tự
+duyệt, không tự chuyển trạng thái**; write Phase 1 chỉ tạo draft nhập kho và
+confirm qua endpoint riêng có kiểm tra quyền.
 
 ## Hội thoại
 
@@ -41,6 +42,7 @@ mô tả contract, không tự chạy.
 | `get_order_timeline` | lịch sử trạng thái, không lý do nhạy cảm |
 | `get_shipments` | chuyến giao của đơn |
 | `search_orders` | tìm đơn theo trạng thái/kênh/ngày tạo/quá hạn; tối đa 10 đơn |
+| `propose_restock` | tạo **draft** đề xuất nhập kho; không commit, không cộng tồn |
 | `get_order_stats` | đếm đơn theo state/channel, lọc ngày, kèm overdue |
 | `list_drivers` | tài xế theo trạng thái; chỉ driverId/status/vehicleId |
 | `list_vehicles` | xe theo trạng thái; chỉ vehicleId/type/status |
@@ -53,6 +55,25 @@ mô tả contract, không tự chạy.
 
 Tool không có quyền ghi. Tool lạ/args sai trả `TOOL_ERROR` để model sửa; quá
 3 vòng hoặc JSON sai thì fallback luật.
+
+## Write Phase 1 — restock draft
+
+- Tool `propose_restock` chỉ tạo draft `assistant_write_drafts`; AI **không** có
+  tool confirm và không được commit.
+- Draft có state machine: `draft -> applied` hoặc `draft -> cancelled`;
+  `applied/cancelled` là terminal. Draft hết hạn sau 15 phút.
+- Confirm gate: `POST /api/assistant/drafts/:id/confirm {version}` chỉ cho
+  `INVENTORY_WRITE_ROLES` (admin/manager/warehouse) và chỉ creator.
+- Idempotency: key theo tenant + user + conversation + SKU + quantity + reason;
+  confirm lần 2 trả cùng kết quả, không cộng tồn lần 2.
+- Khi confirm, backend khóa dòng draft + đọc lại SKU tồn kho trong transaction;
+  AI chỉ gửi `sku`/`quantity`/`reason`, không gửi giá/tồn.
+- Audit: `assistant.restock.proposed`, `inventory.restocked`,
+  `assistant.restock.confirmed`, `assistant.restock.cancelled` với tồn
+  trước/sau.
+- UI `/assistant` render card đề xuất, nút Xác nhận/Huỷ; reload hydrate lại
+  trạng thái draft từ DB.
+- Phase 1 **không** tạo/huỷ đơn thật, không thanh toán/hoàn tiền.
 
 ## Nguồn dữ liệu
 
@@ -94,10 +115,13 @@ trạng thái/hạn/tổng/SKU/số lượng, không trả PII.
 
 ## Guardrail
 
-- Chỉ đọc; không gọi tool ghi.
+- Không tool nào tự commit; `propose_restock` chỉ tạo draft, confirm là endpoint
+  riêng ngoài tool catalog.
 - Mỗi tool tự kiểm tra role ở backend (`INVENTORY_READ_ROLES`,
   `DRIVER_READ_ROLES` + `VEHICLE_READ_ROLES`, `ORDER_VIEW_ROLES`,
   `WORKFLOW_READ_ROLES`); model không thể tự cấp quyền hay gọi dịch vụ ngoài.
+- Write tool/confirm dùng riêng `INVENTORY_WRITE_ROLES` (admin/manager/kho);
+  confirm là endpoint riêng, không nằm trong tool catalog của model.
 - Lịch sử hội thoại do server lưu, scope theo tenant + user; client không thể
   sửa turns để prompt injection.
 - Không trả PII thô. SĐT/email trong câu hỏi, lịch sử và câu trả lời được che
@@ -118,10 +142,10 @@ trạng thái/hạn/tổng/SKU/số lượng, không trả PII.
   tối đa 10 đơn; `search_inventory` tối đa 10 SKU.
 - Ngưỡng tồn thấp lấy từ `ASSISTANT_LOW_STOCK_THRESHOLD` (mặc định 10) và chỉ
   áp dụng cho context cảnh báo; `search_inventory` tra được mọi SKU.
-- Circuit breaker: 429 quota mở 5 phút; 3 lỗi liên tiếp mở 60 giây, request
-  đi thẳng vào fallback luật.
-- 5xx/network reset được retry một lần; lần 2 dùng
-  `CLOUDFLARE_CHAT_FALLBACK_MODEL` nếu có. 429 quota không retry.
+- Circuit breaker theo từng provider: 401/403/429 quota mở 5 phút; 3 lỗi liên
+  tiếp mở 60 giây, request đi thẳng vào fallback provider/luật.
+- 5xx/network reset được retry một lần; lần 2 dùng model fallback nếu có. 429
+  quota không retry.
 
 ## Observability
 
@@ -133,18 +157,20 @@ trạng thái/hạn/tổng/SKU/số lượng, không trả PII.
 - `assistant_tool_count`
 - `assistant_tool_calls_total{tool}`
 - `assistant_tool_errors_total{tool}`
-- `assistant_ai_usage_total{kind="prompt_tokens|completion_tokens|neurons"}`
+- `assistant_ai_usage_total{provider,kind="prompt_tokens|completion_tokens|neurons"}`
 - `assistant_ai_rounds`
 - `assistant_ai_failures_total{reason}`
 
 Mỗi request ghi một log `assistant.trace` (JSON) gồm requestId, user, mode,
-tools, citations, latency, promptVersion, toolsVersion, model,
+tools, citations, latency, promptVersion, toolsVersion, provider, model,
 conversationId; **không** ghi nội dung câu hỏi. Dashboard
 `infra/observability/grafana/dashboards/assistant.json` và alert
 `infra/observability/assistant-alerts.yml` theo dõi fallback, tool error, AI
 failure và latency.
 
 ## Cấu hình
+
+Mặc định dùng Cloudflare Workers AI:
 
 ```env
 CLOUDFLARE_ACCOUNT_ID=
@@ -154,6 +180,29 @@ CLOUDFLARE_CHAT_FALLBACK_MODEL=
 ASSISTANT_CONVERSATION_TTL_MINUTES=1440
 ASSISTANT_LOW_STOCK_THRESHOLD=10
 ```
+
+Có thể chuyển sang provider **OpenAI-compatible** (DeepSeek, OpenAI, vLLM,
+Ollama…):
+
+```env
+ASSISTANT_AI_PROVIDER=openai-compatible
+ASSISTANT_AI_BASE_URL=https://api.deepseek.com
+ASSISTANT_AI_API_KEY=
+ASSISTANT_AI_MODEL=deepseek-chat
+ASSISTANT_AI_FALLBACK_PROVIDER=cloudflare
+```
+
+- `ASSISTANT_AI_PROVIDER`: `cloudflare` (mặc định) hoặc `openai-compatible`.
+- `ASSISTANT_AI_FALLBACK_PROVIDER`: `cloudflare` | `openai-compatible` | `none`;
+  để trống sẽ tự chọn provider còn lại nếu có key.
+- Tùy chọn: `ASSISTANT_AI_TIMEOUT_MS` (5000–60000),
+  `ASSISTANT_AI_MAX_TOKENS_FIELD` (`max_tokens`/`max_completion_tokens`),
+  `ASSISTANT_AI_SUPPORTS_TEMPERATURE`, `ASSISTANT_AI_ALLOW_PRIVATE_HOST`,
+  `ASSISTANT_AI_FALLBACK_MODEL`.
+- Key chỉ nằm trong `.env`/secret manager; không trả client, không ghi log.
+- Provider ngoài tắt mặc định và phải bật rõ bằng env.
+
+Chi tiết ví dụ DeepSeek/OpenAI/self-host: `docs/assistant-providers.md`.
 
 `CLOUDFLARE_CHAT_FALLBACK_MODEL` chỉ dùng khi model chính lỗi 5xx/network,
 không dùng cho 429 quota (quota tính theo account).
@@ -167,8 +216,9 @@ Qwen, client tự gửi `enable_thinking=false` để giảm độ trễ và gi�
 `/assistant` có ô hỏi, câu hỏi gợi ý, câu trả lời, badge AI/Luật, model, tool
 đã tra và citation link tới đơn/duyệt/BI/thông báo/kho/cold data. UI lưu
 `conversationId` trong localStorage, khôi phục hội thoại khi reload và có nút
-“Hội thoại mới”. Đang chờ có nút “Dừng”; lỗi có nút “Thử lại”. Lỗi 403/429
-được map sang thông báo dễ hiểu thay vì “API trả về 403”.
+“Hội thoại mới”. Đang chờ có nút “Dừng”; lỗi có nút “Thử lại”. Card draft nhập
+kho có nút “Xác nhận nhập kho”/“Huỷ”. Lỗi 403/429 được map sang thông báo dễ
+hiểu thay vì “API trả về 403”.
 
 ## Giới hạn
 
@@ -176,6 +226,7 @@ Qwen, client tự gửi `enable_thinking=false` để giảm độ trễ và gi�
 - Chưa stream câu trả lời.
 - Chưa có golden-set evaluation tự động cho chất lượng câu trả lời; hiện có
   unit test cho tool contract, redaction, format, metrics, circuit breaker.
-- Model phụ thuộc Cloudflare Workers AI; fallback luật là đường dự phòng.
+- Model phụ thuộc provider đã cấu hình (mặc định Cloudflare Workers AI); fallback
+  provider và fallback luật là đường dự phòng.
 - `assistant-tools.openapi.json` chỉ là tool manifest. OpenAPI cho toàn bộ HTTP
   API core vẫn là task P0.6 riêng.

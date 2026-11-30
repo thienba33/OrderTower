@@ -22,7 +22,7 @@ export class MetricsService {
   private readonly assistantRequests = new Map<string, number>();
   private readonly assistantToolCalls = new Map<string, number>();
   private readonly assistantToolErrors = new Map<string, number>();
-  private readonly assistantAiUsage = new Map<string, number>();
+  private readonly assistantAiUsage = new Map<string, Map<string, number>>();
   private readonly assistantAiFailures = new Map<string, number>();
   private assistantRequestDuration: DurationMetric = {
     count: 0,
@@ -89,26 +89,27 @@ export class MetricsService {
     );
   }
 
-  recordAssistantAiUsage(usage: {
-    promptTokens: number;
-    completionTokens: number;
-    neurons: number;
-  }): void {
-    this.assistantAiUsage.set(
-      'prompt_tokens',
-      (this.assistantAiUsage.get('prompt_tokens') ?? 0) +
-        Math.max(0, usage.promptTokens),
-    );
-    this.assistantAiUsage.set(
-      'completion_tokens',
-      (this.assistantAiUsage.get('completion_tokens') ?? 0) +
-        Math.max(0, usage.completionTokens),
-    );
-    this.assistantAiUsage.set(
-      'neurons',
-      (this.assistantAiUsage.get('neurons') ?? 0) +
-        Math.max(0, usage.neurons),
-    );
+  recordAssistantAiUsage(
+    provider: string,
+    usage: {
+      promptTokens: number;
+      completionTokens: number;
+      neurons: number;
+    },
+  ): void {
+    const providerKey = provider.trim() || 'unknown';
+    let byKind = this.assistantAiUsage.get(providerKey);
+    if (!byKind) {
+      byKind = new Map<string, number>();
+      this.assistantAiUsage.set(providerKey, byKind);
+    }
+    for (const [kind, value] of [
+      ['prompt_tokens', usage.promptTokens],
+      ['completion_tokens', usage.completionTokens],
+      ['neurons', usage.neurons],
+    ] as const) {
+      byKind.set(kind, (byKind.get(kind) ?? 0) + Math.max(0, value));
+    }
   }
 
   recordAssistantAiRound(rounds: number): void {
@@ -206,12 +207,18 @@ export class MetricsService {
       '# HELP assistant_ai_usage_total Token/neuron đã dùng.',
       '# TYPE assistant_ai_usage_total counter',
     );
-    for (const [kind, value] of [...this.assistantAiUsage.entries()].sort(
-      ([a], [b]) => a.localeCompare(b),
-    )) {
-      lines.push(
-        `assistant_ai_usage_total{kind="${escapeLabel(kind)}"} ${value}`,
-      );
+    for (const [provider, byKind] of [
+      ...this.assistantAiUsage.entries(),
+    ].sort(([a], [b]) => a.localeCompare(b))) {
+      for (const [kind, value] of [...byKind.entries()].sort(([a], [b]) =>
+        a.localeCompare(b),
+      )) {
+        lines.push(
+          `assistant_ai_usage_total{provider="${escapeLabel(
+            provider,
+          )}",kind="${escapeLabel(kind)}"} ${value}`,
+        );
+      }
     }
     lines.push(
       '# HELP assistant_ai_rounds Số vòng model mỗi request.',

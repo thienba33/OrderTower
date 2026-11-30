@@ -24,6 +24,7 @@ export const ASSISTANT_TOOL_NAMES = [
   'get_order_timeline',
   'get_shipments',
   'search_orders',
+  'propose_restock',
   'get_order_stats',
   'list_drivers',
   'list_vehicles',

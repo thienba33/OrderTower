@@ -22,6 +22,7 @@ import type {
   ApiAssistantAnswer,
   ApiAssistantCitation,
   ApiAssistantConversation,
+  ApiAssistantRestockDraft,
 } from "./assistant-types";
 
 const SUGGESTIONS = [
@@ -41,6 +42,7 @@ type Turn =
       role: "assistant";
       text: string;
       citations: ApiAssistantCitation[];
+      drafts: ApiAssistantRestockDraft[];
       mode: "ai" | "rules";
       model: string | null;
       toolsUsed: string[];
@@ -91,6 +93,7 @@ export default function AssistantClient({
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [lastQuestion, setLastQuestion] = useState("");
   const [error, setError] = useState("");
+  const [draftBusy, setDraftBusy] = useState<string | null>(null);
   const nextId = useRef(1);
   const bottomRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -138,6 +141,7 @@ export default function AssistantClient({
                   citations: Array.isArray(turn.citations)
                     ? turn.citations
                     : [],
+                  drafts: Array.isArray(turn.drafts) ? turn.drafts : [],
                   mode: turn.mode === "rules" ? "rules" : "ai",
                   model: typeof turn.model === "string" ? turn.model : null,
                   toolsUsed: Array.isArray(turn.toolsUsed)
@@ -169,6 +173,57 @@ export default function AssistantClient({
     setError("");
     setInput("");
     window.localStorage.removeItem(CONVERSATION_KEY);
+  }
+
+  async function decideDraft(
+    turnId: number,
+    draft: ApiAssistantRestockDraft,
+    action: "confirm" | "cancel",
+  ): Promise<void> {
+    setDraftBusy(draft.id);
+    setError("");
+    try {
+      const response = await fetch(
+        `/api/assistant/drafts/${encodeURIComponent(draft.id)}/${action}`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ version: draft.version }),
+        },
+      );
+      const data = (await response.json().catch(() => null)) as
+        | ApiAssistantRestockDraft
+        | ApiErrorBody
+        | null;
+      if (!response.ok) {
+        const message =
+          data && typeof (data as ApiErrorBody).message === "string"
+            ? String((data as ApiErrorBody).message)
+            : `Không ${action === "confirm" ? "xác nhận" : "huỷ"} được đề xuất.`;
+        throw new Error(message);
+      }
+      const updated = data as ApiAssistantRestockDraft;
+      setTurns((current) =>
+        current.map((turn) =>
+          turn.id === turnId && turn.role === "assistant"
+            ? {
+                ...turn,
+                drafts: turn.drafts.map((item) =>
+                  item.id === updated.id ? updated : item,
+                ),
+              }
+            : turn,
+        ),
+      );
+    } catch (caught) {
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : "Không cập nhật được đề xuất.",
+      );
+    } finally {
+      setDraftBusy(null);
+    }
   }
 
   async function ask(raw: string): Promise<void> {
@@ -238,6 +293,7 @@ export default function AssistantClient({
           role: "assistant",
           text: answer.answer,
           citations: answer.citations,
+          drafts: Array.isArray(answer.drafts) ? answer.drafts : [],
           mode: answer.mode,
           model: answer.model,
           toolsUsed: Array.isArray(answer.toolsUsed)
@@ -386,6 +442,65 @@ export default function AssistantClient({
                         </Link>
                       );
                     })}
+                  </div>
+                ) : null}
+                {turn.drafts.length > 0 ? (
+                  <div className="flex flex-col gap-2">
+                    {turn.drafts.map((draft) => (
+                      <div
+                        key={draft.id}
+                        className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950"
+                      >
+                        <p className="font-semibold">
+                          Đề xuất nhập kho ·{" "}
+                          {draft.status === "draft"
+                            ? "chờ xác nhận"
+                            : draft.status === "applied"
+                              ? "đã nhập kho"
+                              : draft.status === "cancelled"
+                                ? "đã huỷ"
+                                : "hết hạn"}
+                        </p>
+                        <p className="mt-1">
+                          {draft.sku} · {draft.name} · +{draft.quantity}{" "}
+                          {draft.unit}
+                        </p>
+                        <p className="text-amber-800">
+                          Tồn hiện tại: {draft.currentStock}
+                          {draft.reason ? ` · Lý do: ${draft.reason}` : ""}
+                        </p>
+                        {draft.status === "applied" &&
+                        typeof draft.stockAfter === "number" ? (
+                          <p className="text-emerald-700">
+                            Đã nhập kho; tồn sau: {draft.stockAfter}.
+                          </p>
+                        ) : null}
+                        {draft.status === "draft" ? (
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              disabled={draftBusy === draft.id}
+                              onClick={() =>
+                                void decideDraft(turn.id, draft, "confirm")
+                              }
+                              className="rounded-md bg-emerald-700 px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
+                            >
+                              Xác nhận nhập kho
+                            </button>
+                            <button
+                              type="button"
+                              disabled={draftBusy === draft.id}
+                              onClick={() =>
+                                void decideDraft(turn.id, draft, "cancel")
+                              }
+                              className="rounded-md border border-amber-300 bg-white px-2.5 py-1.5 text-[11px] font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+                            >
+                              Huỷ
+                            </button>
+                          </div>
+                        ) : null}
+                      </div>
+                    ))}
                   </div>
                 ) : null}
               </div>

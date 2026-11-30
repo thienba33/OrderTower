@@ -33,6 +33,7 @@ export const TENANT_RLS_TABLES: readonly string[] = [
   'automation_runs',
   'assistant_conversations',
   'assistant_rate_limits',
+  'assistant_write_drafts',
 ];
 
 export const TENANT_TRIGGER_ONLY_TABLES: readonly string[] = ['audit_log'];

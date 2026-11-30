@@ -1,21 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Injectable, Logger } from '@nestjs/common';
+import type {
+  AiChatResult,
+  AiUsage,
+  AssistantAiClient,
+  AssistantAiMessage,
+} from './assistant-ai.types';
 
 export const DEFAULT_ASSISTANT_MODEL = '@cf/qwen/qwen3.8-27b';
 const TIMEOUT_MS = 25_000;
 const FAILURE_COOLDOWN_MS = 60_000;
 const QUOTA_COOLDOWN_MS = 5 * 60_000;
-
-export interface AiUsage {
-  promptTokens: number;
-  completionTokens: number;
-  neurons: number;
-}
-
-export interface AiChatResult {
-  text: string;
-  usage: AiUsage;
-}
 
 interface CloudflareUsage {
   prompt_tokens?: unknown;
@@ -59,7 +54,7 @@ function extractUsage(body: unknown): AiUsage {
 // Client Workers AI riêng cho chat/assistant. Không dùng chung model với
 // chuẩn hóa địa chỉ: địa chỉ cần 8B nhanh, assistant cần model lớn hơn.
 @Injectable()
-export class CloudflareAiService {
+export class CloudflareAiService implements AssistantAiClient {
   private readonly logger = new Logger(CloudflareAiService.name);
   private readonly accountId = (process.env.CLOUDFLARE_ACCOUNT_ID ?? '').trim();
   private readonly apiToken = (process.env.CLOUDFLARE_API_TOKEN ?? '').trim();
@@ -86,8 +81,12 @@ export class CloudflareAiService {
     return this.model;
   }
 
+  get providerName(): string {
+    return 'cloudflare';
+  }
+
   async chat(
-    messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
+    messages: AssistantAiMessage[],
     maxTokens = 700,
   ): Promise<string | null> {
     const result = await this.chatWithUsage(messages, maxTokens);
@@ -95,7 +94,7 @@ export class CloudflareAiService {
   }
 
   async chatWithUsage(
-    messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
+    messages: AssistantAiMessage[],
     maxTokens = 700,
   ): Promise<AiChatResult | null> {
     if (!this.available) {
@@ -132,7 +131,13 @@ export class CloudflareAiService {
         });
         const text = await response.text();
         if (!response.ok) {
-          if (response.status >= 500 && attempt === 0) {
+          const capacityExceeded =
+            response.status === 429 &&
+            /capacity temporarily exceeded/i.test(text);
+          if (
+            (response.status >= 500 || capacityExceeded) &&
+            attempt === 0
+          ) {
             this.logger.warn(
               `Workers AI assistant trả ${response.status}; thử lại${
                 this.fallbackModel === '' ? '' : ' bằng fallback model'
@@ -144,7 +149,11 @@ export class CloudflareAiService {
             `Workers AI assistant trả ${response.status}: ${text.slice(0, 200)}`,
           );
           this.markFailure(
-            response.status === 429 ? 'http_429' : 'http_error',
+            capacityExceeded
+              ? 'http_429_capacity'
+              : response.status === 429
+                ? 'http_429'
+                : 'http_error',
           );
           return null;
         }
@@ -162,7 +171,12 @@ export class CloudflareAiService {
         }
         this.failures = 0;
         this.openUntil = 0;
-        return { text: answer, usage: extractUsage(body) };
+        return {
+          text: answer,
+          usage: extractUsage(body),
+          provider: 'cloudflare',
+          model,
+        };
       } catch (error) {
         const aborted =
           error instanceof Error && error.name === 'AbortError';
@@ -191,9 +205,11 @@ export class CloudflareAiService {
     const cooldownMs =
       reason === 'http_429'
         ? QUOTA_COOLDOWN_MS
-        : this.failures >= 3
+        : reason === 'http_429_capacity'
           ? FAILURE_COOLDOWN_MS
-          : 0;
+          : this.failures >= 3
+            ? FAILURE_COOLDOWN_MS
+            : 0;
     if (cooldownMs === 0) {
       return;
     }
