@@ -300,6 +300,7 @@ make lint   # yêu cầu đã cài reuse CLI
 ## Tài liệu
 
 - [docs/architecture.md](docs/architecture.md) — Kiến trúc chi tiết, danh sách mô-đun, migration và các màn đã nối API
+- [docs/assistant-providers.md](docs/assistant-providers.md) — Cấu hình provider AI cho Trợ lý (Cloudflare, DeepSeek, OpenAI, self-host)
 - [infra/README.md](infra/README.md) — Hướng dẫn chi tiết PostgreSQL, Keycloak và Apache APISIX
 - [docs/adr/0001-workflow-engine.md](docs/adr/0001-workflow-engine.md) — Quyết định kiến trúc Workflow engine
 - [docs/demo-m2-runbook.md](docs/demo-m2-runbook.md) — Kịch bản chạy thử và tài khoản demo

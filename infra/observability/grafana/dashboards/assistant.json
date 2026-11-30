@@ -182,12 +182,12 @@
       },
       "targets": [
         {
-          "expr": "sum by (kind) (rate(assistant_ai_usage_total[5m]))",
-          "legendFormat": "{{kind}}",
+          "expr": "sum by (provider, kind) (rate(assistant_ai_usage_total[5m]))",
+          "legendFormat": "{{provider}} · {{kind}}",
           "refId": "A"
         }
       ],
-      "title": "Token/neuron theo kind",
+      "title": "Token/neuron theo provider",
       "type": "timeseries"
     },
     {

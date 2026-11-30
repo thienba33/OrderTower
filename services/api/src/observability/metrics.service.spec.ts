@@ -31,4 +31,32 @@ describe('MetricsService', () => {
     metrics.recordRequest('GET', '/a"b\nc', 200, 1);
     expect(metrics.render()).toContain('route="/a\\"b\\nc"');
   });
+
+  it('tách usage assistant theo provider', () => {
+    const metrics = new MetricsService();
+    metrics.recordAssistantAiUsage('cloudflare', {
+      promptTokens: 10,
+      completionTokens: 5,
+      neurons: 2,
+    });
+    metrics.recordAssistantAiUsage('openai-compatible', {
+      promptTokens: 7,
+      completionTokens: 3,
+      neurons: 0,
+    });
+
+    const text = metrics.render();
+    expect(text).toContain(
+      'assistant_ai_usage_total{provider="cloudflare",kind="prompt_tokens"} 10',
+    );
+    expect(text).toContain(
+      'assistant_ai_usage_total{provider="cloudflare",kind="neurons"} 2',
+    );
+    expect(text).toContain(
+      'assistant_ai_usage_total{provider="openai-compatible",kind="completion_tokens"} 3',
+    );
+    expect(text).toContain(
+      'assistant_ai_usage_total{provider="openai-compatible",kind="neurons"} 0',
+    );
+  });
 });
