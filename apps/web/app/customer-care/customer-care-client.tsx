@@ -571,13 +571,13 @@ export default function CskhPage({
     { key: "product", header: "Sản phẩm", render: (row) => row.product, cellClassName: "w-[187px]" },
     {
       key: "eta",
-      header: "ETA",
+      header: "Hạn giao",
       render: (row) => (
-        <span className={row.eta === "Quá hạn" || isUrgentEta(row.eta) ? "font-medium text-red-700" : ""}>
+        <span className={row.eta === "Quá hạn" || isUrgentEta(row.eta) ? "font-medium text-red-700 tabular-nums" : "tabular-nums"}>
           {row.eta}
         </span>
       ),
-      cellClassName: "w-[79px]",
+      cellClassName: "w-[92px]",
     },
     { key: "suggestion", header: "Gợi ý", render: (row) => row.suggestion, cellClassName: "w-[129px]" },
     { key: "reason", header: "Lý do", render: (row) => row.reason, cellClassName: "w-[179px]" },
@@ -739,11 +739,11 @@ export default function CskhPage({
           }}
           className={`flex h-9 items-center justify-center rounded-md border px-3 text-sm font-medium ${
             callSortByEta
-              ? "border-red-200 bg-red-50 text-red-700"
-              : "border-gray-300 bg-white text-gray-700"
+              ? "border-primary bg-primary text-white"
+              : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
           }`}
         >
-          Sắp xếp theo ETA
+          Sắp xếp theo hạn giao
         </button>
         <button
           type="button"
@@ -752,7 +752,7 @@ export default function CskhPage({
             setCallSortByEta(false);
             setCallPage(1);
           }}
-          className="flex h-9 items-center justify-center rounded-md bg-white px-3 text-sm font-medium text-gray-700"
+          className="flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
         >
           Xóa bộ lọc
         </button>
@@ -904,7 +904,7 @@ export default function CskhPage({
           <button
             type="button"
             onClick={resetFilters}
-            className="flex h-9 items-center justify-center rounded-md px-3 text-sm font-medium text-gray-700"
+            className="flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
             Xóa bộ lọc
           </button>
@@ -915,7 +915,7 @@ export default function CskhPage({
             <button
               type="button"
               onClick={() => { setCallOnly(false); setPage(1); }}
-              className="text-xs font-medium text-red-700 underline"
+              className="rounded-md px-2 py-1 text-xs font-medium text-primary hover:bg-slate-100"
             >
               Bỏ lọc này
             </button>
@@ -1049,7 +1049,7 @@ export default function CskhPage({
                       {nextCall.order.phone !== null ? ` · ${nextCall.order.phone}` : ""}
                     </p>
                     <p className="text-sm text-gray-700">
-                      {nextCall.order.reason} · ETA {nextCall.order.eta}
+                      {nextCall.order.reason} · Hạn giao {nextCall.order.eta}
                       {nextCall.order.suggestion !== "" ? ` · ${nextCall.order.suggestion}` : ""}
                     </p>
                     <div className="flex flex-wrap items-center gap-2">
@@ -1267,7 +1267,7 @@ export default function CskhPage({
               columns={historyColumns}
               rows={historyPaged}
               rowKey={(row, index) => `${row.time}-${row.customer}-${index}`}
-              emptyText="Chưa có lịch sử liên hệ. Ghi nhật ký cuộc gọi ở tab Công việc để hiện ở đây."
+              emptyText="Chưa có lịch sử liên hệ. Ghi nhật ký cuộc gọi ở tab Cuộc gọi để hiển thị ở đây."
               bare
             />
             <div className="border-t">

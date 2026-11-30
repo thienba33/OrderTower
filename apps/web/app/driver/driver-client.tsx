@@ -38,11 +38,12 @@ function formatTime(iso: string | null): string {
 function MobileHeader({ title, vehicleLabel }: { title: string; vehicleLabel: string }) {
   return (
     <div className="flex h-14 shrink-0 items-center gap-3 px-4">
-      <Link href="/" aria-label="Quay lại Tổng quan" className="shrink-0 text-lg font-medium text-gray-700">
-        {"<"}
-      </Link>
-      <p className="min-w-0 flex-1 text-base font-semibold text-gray-900">{title}</p>
-      <p className="shrink-0 text-[13px] text-gray-500">{vehicleLabel}</p>
+      <p className="min-w-0 flex-1 text-base font-semibold text-slate-900">{title}</p>
+      {vehicleLabel !== "" && (
+        <span className="shrink-0 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-600">
+          {vehicleLabel}
+        </span>
+      )}
     </div>
   );
 }
@@ -51,36 +52,36 @@ function ProgressCard({ cards }: { cards: DriverOrderCard[] }) {
   const delivered = cards.filter((card) => card.shipmentStatus === "Đã giao").length;
   const percent = cards.length === 0 ? 0 : Math.round((delivered / cards.length) * 100);
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-gray-200 bg-gray-50 p-3">
-      <div className="flex items-center gap-2 text-[13px]">
-        <p className="min-w-0 flex-1 font-medium text-gray-800">
+    <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+      <div className="flex items-center gap-2 text-[13px] tabular-nums">
+        <p className="min-w-0 flex-1 font-medium text-slate-800">
           Đã giao {delivered}/{cards.length} đơn
         </p>
-        <p className="shrink-0 font-semibold text-red-700">{percent}%</p>
+        <p className="shrink-0 font-semibold text-slate-900">{percent}%</p>
       </div>
-      <div className="h-2 w-full overflow-hidden rounded-full bg-gray-200">
-        <div className="h-2 rounded-full bg-red-700" style={{ width: `${percent}%` }} />
+      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
+        <div className="h-2 rounded-full bg-primary transition-[width]" style={{ width: `${percent}%` }} />
       </div>
     </div>
   );
 }
 
 function OrderCard({ card, primary }: { card: DriverOrderCard; primary: boolean }) {
-  const buttonClass = `flex h-9 w-full items-center justify-center rounded-md text-sm font-medium ${
-    primary ? "bg-primary text-white hover:bg-slate-800" : "border border-gray-300 bg-white text-gray-700 hover:bg-gray-100"
+  const buttonClass = `flex h-11 w-full items-center justify-center rounded-md text-sm font-medium ${
+    primary ? "bg-primary text-white hover:bg-slate-800" : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
   }`;
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-gray-200 bg-white p-3">
+    <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3.5">
       <div className="flex items-center gap-2">
-        <p className="min-w-0 flex-1 text-sm font-semibold text-gray-900">{card.orderId}</p>
-        <span className={`flex h-[22px] shrink-0 items-center justify-center rounded-full px-2.5 text-xs font-medium ${DRIVER_SHIPMENT_PILL[card.shipmentStatus]}`}>
+        <p className="min-w-0 flex-1 text-sm font-semibold text-slate-900 tabular-nums">{card.orderId}</p>
+        <span className={`flex h-6 shrink-0 items-center justify-center rounded-full px-2.5 text-xs font-medium ${DRIVER_SHIPMENT_PILL[card.shipmentStatus]}`}>
           {DRIVER_SHIPMENT_LABEL[card.shipmentStatus]}
         </span>
       </div>
-      <p className="text-xs text-gray-600">{card.address}</p>
-      <div className="flex items-center gap-2 text-xs">
-        <p className="min-w-0 flex-1 text-gray-500">Mốc giao: {formatTime(card.deadline)}</p>
-        <p className="shrink-0 text-gray-700">{card.itemsText}</p>
+      <p className="text-xs leading-relaxed text-slate-600">{card.address}</p>
+      <div className="flex items-center gap-2 text-xs tabular-nums">
+        <p className="min-w-0 flex-1 text-slate-500">Mốc giao: {formatTime(card.deadline)}</p>
+        <p className="shrink-0 font-medium text-slate-700">{card.itemsText}</p>
       </div>
       <Link href={`/driver/${card.orderId}`} className={buttonClass}>
         {card.shipmentStatus === "Đã giao" ? "Xem bằng chứng" : "Xem chi tiết"}

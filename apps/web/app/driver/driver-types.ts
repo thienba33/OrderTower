@@ -30,10 +30,10 @@ export const DRIVER_SHIPMENT_LABEL: Record<ApiShipmentStatus, string> = {
 
 export const DRIVER_SHIPMENT_PILL: Record<ApiShipmentStatus, string> = {
   "Chờ điều xe": "bg-amber-50 text-amber-800",
-  "Đang giao": "bg-green-50 text-green-700",
-  "Đã giao": "bg-gray-100 text-gray-700",
+  "Đang giao": "bg-sky-50 text-sky-700",
+  "Đã giao": "bg-emerald-50 text-emerald-700",
   "Giao thất bại": "bg-red-50 text-red-700",
-  "Đã hủy": "bg-gray-100 text-gray-700",
+  "Đã hủy": "bg-slate-100 text-slate-700",
 };
 
 // Shipment đang hoạt động (hiện ở tab Đơn) và đã kết thúc (tab Lịch sử).

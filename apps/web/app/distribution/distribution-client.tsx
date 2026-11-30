@@ -15,6 +15,7 @@ import { ChevronDown, Search } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Pagination } from "@/components/ui/Pagination";
 import { Table, type TableColumn } from "@/components/ui/Table";
+import { ORDER_STATUS_PILL, type OrderStatus } from "@/data/orders";
 import {
   DEMO_WAREHOUSE_ACCOUNTS,
   OVERLOAD_STANDARD,
@@ -99,7 +100,20 @@ export default function DistributionClient({
   const isDispatcher = roles.includes("Điều phối viên");
 
   const [tab, setTab] = useState<Tab>("all");
-  const [subTab, setSubTab] = useState<SubTab>("assigned");
+  // Mở mặc định tab Chưa chia khi chưa có phân đơn đang hoạt động nhưng có
+  // đơn chờ kho/đóng gói cần chia, tránh mở vào màn trống.
+  const [subTab, setSubTab] = useState<SubTab>(() => {
+    const activeByOrder = activeAssignmentByOrder(assignments);
+    const hasAssigned = orders.some(
+      (order) =>
+        PACKING_STATES.includes(order.state) && activeByOrder.has(order.id),
+    );
+    const hasUnassigned = orders.some(
+      (order) =>
+        PACKING_STATES.includes(order.state) && !activeByOrder.has(order.id),
+    );
+    return !hasAssigned && hasUnassigned ? "unassigned" : "assigned";
+  });
   const [search, setSearch] = useState("");
   const [stateFilter, setStateFilter] = useState("");
   const [workerFilter, setWorkerFilter] = useState("");
@@ -653,7 +667,13 @@ export default function DistributionClient({
     {
       key: "state",
       header: "Trạng thái đơn",
-      render: (row) => row.order.state,
+      render: (row) => (
+        <span
+          className={`inline-flex h-[22px] items-center whitespace-nowrap rounded-full px-2.5 text-xs font-medium ${ORDER_STATUS_PILL[row.order.state as OrderStatus] ?? "bg-slate-100 text-slate-700"}`}
+        >
+          {row.order.state}
+        </span>
+      ),
       cellClassName: "text-xs text-gray-700",
       headerClassName: "w-[149px]",
     },
@@ -692,7 +712,7 @@ export default function DistributionClient({
         <button
           type="button"
           onClick={() => openDialog(row)}
-          className="text-xs font-medium text-red-700 underline"
+          className="inline-flex items-center rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-primary"
         >
           Chi tiết
         </button>
@@ -756,9 +776,9 @@ export default function DistributionClient({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-2">
-        <h1 className="flex-1 text-xl font-bold text-slate-900">Phân phối đơn hàng</h1>
-        <div className="flex gap-2">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-xl font-bold text-slate-900">Phân phối đơn hàng</h1>
+        <div className="flex flex-wrap gap-2">
           {TABS.map((item) => (
             <button
               key={item.key}
@@ -767,7 +787,7 @@ export default function DistributionClient({
               className={`flex h-9 items-center justify-center rounded-md px-3 text-sm ${
                 tab === item.key
                   ? "bg-primary font-bold text-white"
-                  : "border border-gray-100 bg-white font-medium text-gray-700 hover:bg-gray-50"
+                  : "border border-slate-200 bg-white font-medium text-slate-700 hover:bg-slate-50"
               }`}
             >
               {item.label}
@@ -786,9 +806,9 @@ export default function DistributionClient({
             value: recentProposals.filter((item) => item.status === "Chờ duyệt" || item.status === "Chờ duyệt vượt tải").length,
           },
         ].map((kpi) => (
-          <div key={kpi.label} className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-5">
-            <p className="text-sm font-medium text-gray-600">{kpi.label}</p>
-            <p className="text-xl font-bold text-slate-900">{kpi.value}</p>
+          <div key={kpi.label} className="flex flex-col justify-between gap-2 rounded-lg border border-slate-200 bg-white p-4 sm:p-5">
+            <p className="text-sm font-medium text-slate-600">{kpi.label}</p>
+            <p className="text-xl font-bold text-slate-900 tabular-nums">{kpi.value}</p>
           </div>
         ))}
       </section>
@@ -811,17 +831,17 @@ export default function DistributionClient({
         <>
           {tab === "all" && (
             <>
-              <div className="flex gap-1 rounded-lg border border-gray-300 bg-white p-1">
+              <div className="flex gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1">
                 <button
                   type="button"
                   onClick={() => {
                     setSubTab("assigned");
                     setPage(1);
                   }}
-                  className={`flex h-9 flex-1 items-center justify-center rounded-md px-4 text-sm ${
+                  className={`flex h-9 flex-1 items-center justify-center rounded-md px-4 text-sm transition-colors ${
                     subTab === "assigned"
-                      ? "border border-gray-200 bg-white font-bold text-red-700"
-                      : "text-gray-500"
+                      ? "bg-white font-semibold text-primary shadow-sm"
+                      : "bg-transparent font-medium text-slate-600 hover:text-slate-900"
                   }`}
                 >
                   Đã chia
@@ -832,10 +852,10 @@ export default function DistributionClient({
                     setSubTab("unassigned");
                     setPage(1);
                   }}
-                  className={`flex h-9 flex-1 items-center justify-center rounded-md px-4 text-sm ${
+                  className={`flex h-9 flex-1 items-center justify-center rounded-md px-4 text-sm transition-colors ${
                     subTab === "unassigned"
-                      ? "border border-gray-200 bg-white font-bold text-red-700"
-                      : "text-gray-500"
+                      ? "bg-white font-semibold text-primary shadow-sm"
+                      : "bg-transparent font-medium text-slate-600 hover:text-slate-900"
                   }`}
                 >
                   Chưa chia

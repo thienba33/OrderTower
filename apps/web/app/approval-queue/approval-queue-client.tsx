@@ -247,7 +247,7 @@ export default function ApprovalQueueClient({
             }
           }}
           onChange={toggleAllPage}
-          className="size-4 cursor-pointer accent-red-700"
+          className="size-4 cursor-pointer accent-primary"
         />
       ),
       render: (row) => (
@@ -256,7 +256,7 @@ export default function ApprovalQueueClient({
           aria-label={`Chọn mục ${row.subjectId}`}
           checked={selected.has(row.id)}
           onChange={() => toggleOne(row.id)}
-          className="size-4 cursor-pointer accent-red-700"
+          className="size-4 cursor-pointer accent-primary"
         />
       ),
       align: "center",
@@ -385,7 +385,7 @@ export default function ApprovalQueueClient({
         ))}
       </div>
 
-      <div className="flex gap-1 rounded-lg bg-gray-100 p-1">
+      <div className="flex flex-wrap gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1">
         {tabs.map((item) => (
           <button
             key={item.label}
@@ -394,8 +394,10 @@ export default function ApprovalQueueClient({
               setTab(item.label);
               setPage(1);
             }}
-            className={`h-9 flex-1 rounded-md bg-white px-4 text-sm ${
-              tab === item.label ? "font-bold text-red-700" : "text-gray-600"
+            className={`h-9 flex-1 whitespace-nowrap rounded-md px-4 text-sm tabular-nums transition-colors ${
+              tab === item.label
+                ? "bg-white font-semibold text-primary shadow-sm"
+                : "bg-transparent font-medium text-slate-600 hover:text-slate-900"
             }`}
           >
             {item.label} ({item.count})
