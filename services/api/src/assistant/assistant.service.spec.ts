@@ -249,8 +249,20 @@ function makeService(
     expiresAt: '2026-11-30T10:00:00.000Z',
     createdAt: '2026-11-30T09:45:00.000Z',
   };
+  const orderCancelDraft = {
+    id: 'draft-cancel-1',
+    type: 'order-cancel' as const,
+    status: 'draft' as const,
+    version: 1,
+    orderId: 'DH-1001',
+    fromState: 'Mới tạo',
+    reason: 'Khách đổi ý',
+    expiresAt: '2026-11-30T10:00:00.000Z',
+    createdAt: '2026-11-30T09:45:00.000Z',
+  };
   const write = {
     proposeRestock: jest.fn(async () => draft),
+    proposeOrderCancel: jest.fn(async () => orderCancelDraft),
     confirm: jest.fn(async () => ({
       ...draft,
       status: 'applied' as const,
@@ -483,6 +495,11 @@ describe('AssistantService', () => {
     ['get_shipments', { orderId: 'DH-1001' }, 'order:DH-1001'],
     ['search_inventory', { query: 'CK-03' }, 'inventory:CK-03'],
     ['propose_restock', { sku: 'CK-03', quantity: 10 }, 'inventory:CK-03'],
+    [
+      'propose_order_cancel',
+      { orderId: 'DH-1001', reason: 'Khách đổi ý' },
+      'order:DH-1001',
+    ],
     ['get_fleet_summary', {}, 'fleet:summary'],
     ['list_drivers', { status: 'san sang' }, 'fleet:drivers'],
     ['list_vehicles', { status: 'dang giao' }, 'fleet:vehicles'],
@@ -513,6 +530,10 @@ describe('AssistantService', () => {
     if (tool === 'propose_restock') {
       expect(result.drafts).toHaveLength(1);
       expect(result.drafts[0].id).toBe('draft-1');
+    }
+    if (tool === 'propose_order_cancel') {
+      expect(result.drafts).toHaveLength(1);
+      expect(result.drafts[0].type).toBe('order-cancel');
     }
   });
 

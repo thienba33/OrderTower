@@ -22,6 +22,8 @@ import type {
   ApiAssistantAnswer,
   ApiAssistantCitation,
   ApiAssistantConversation,
+  ApiAssistantDraft,
+  ApiAssistantOrderCancelDraft,
   ApiAssistantRestockDraft,
 } from "./assistant-types";
 
@@ -42,7 +44,7 @@ type Turn =
       role: "assistant";
       text: string;
       citations: ApiAssistantCitation[];
-      drafts: ApiAssistantRestockDraft[];
+      drafts: ApiAssistantDraft[];
       mode: "ai" | "rules";
       model: string | null;
       toolsUsed: string[];
@@ -78,6 +80,142 @@ const CITATION_LABEL: Record<ApiAssistantCitation["type"], string> = {
 };
 
 const CONVERSATION_KEY = "ordertower.assistant.conversationId";
+
+function draftStatusLabel(status: ApiAssistantDraft["status"]): string {
+  if (status === "draft") {
+    return "chờ xác nhận";
+  }
+  if (status === "applied") {
+    return "đã áp dụng";
+  }
+  if (status === "cancelled") {
+    return "đã huỷ";
+  }
+  return "hết hạn";
+}
+
+function DraftActions({
+  busy,
+  confirmLabel,
+  tone,
+  onConfirm,
+  onCancel,
+}: {
+  busy: boolean;
+  confirmLabel: string;
+  tone: "emerald" | "red";
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const confirmClass =
+    tone === "red"
+      ? "bg-red-700 hover:bg-red-800"
+      : "bg-emerald-700 hover:bg-emerald-800";
+  const cancelClass =
+    tone === "red"
+      ? "border-red-300 text-red-900 hover:bg-red-100"
+      : "border-amber-300 text-amber-900 hover:bg-amber-100";
+  return (
+    <div className="mt-2 flex flex-wrap gap-2">
+      <button
+        type="button"
+        disabled={busy}
+        onClick={onConfirm}
+        className={`rounded-md px-2.5 py-1.5 text-[11px] font-medium text-white disabled:opacity-50 ${confirmClass}`}
+      >
+        {confirmLabel}
+      </button>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={onCancel}
+        className={`rounded-md border bg-white px-2.5 py-1.5 text-[11px] font-medium disabled:opacity-50 ${cancelClass}`}
+      >
+        Huỷ đề xuất
+      </button>
+    </div>
+  );
+}
+
+function RestockDraftCard({
+  draft,
+  busy,
+  onConfirm,
+  onCancel,
+}: {
+  draft: ApiAssistantRestockDraft;
+  busy: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
+      <p className="font-semibold">
+        Đề xuất nhập kho · {draftStatusLabel(draft.status)}
+      </p>
+      <p className="mt-1">
+        {draft.sku} · {draft.name} · +{draft.quantity} {draft.unit}
+      </p>
+      <p className="text-amber-800">
+        Tồn hiện tại: {draft.currentStock}
+        {draft.reason ? ` · Lý do: ${draft.reason}` : ""}
+      </p>
+      {draft.status === "applied" &&
+      typeof draft.stockAfter === "number" ? (
+        <p className="text-emerald-700">
+          Đã nhập kho; tồn sau: {draft.stockAfter}.
+        </p>
+      ) : null}
+      {draft.status === "draft" ? (
+        <DraftActions
+          busy={busy}
+          confirmLabel="Xác nhận nhập kho"
+          tone="emerald"
+          onConfirm={onConfirm}
+          onCancel={onCancel}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function OrderCancelDraftCard({
+  draft,
+  busy,
+  onConfirm,
+  onCancel,
+}: {
+  draft: ApiAssistantOrderCancelDraft;
+  busy: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <div className="rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-950">
+      <p className="font-semibold">
+        Đề xuất huỷ đơn · {draftStatusLabel(draft.status)}
+      </p>
+      <p className="mt-1">
+        {draft.orderId} · trạng thái hiện tại: {draft.fromState}
+      </p>
+      <p className="text-red-800">Lý do: {draft.reason}</p>
+      {draft.status === "applied" ? (
+        <p className="text-emerald-700">
+          Đơn đã chuyển sang {draft.toState ?? "Hủy"}.
+        </p>
+      ) : null}
+      {draft.status === "draft" ? (
+        <DraftActions
+          busy={busy}
+          confirmLabel="Xác nhận huỷ đơn"
+          tone="red"
+          onConfirm={onConfirm}
+          onCancel={onCancel}
+        />
+      ) : null}
+    </div>
+  );
+}
 
 export default function AssistantClient({
   username,
@@ -177,7 +315,7 @@ export default function AssistantClient({
 
   async function decideDraft(
     turnId: number,
-    draft: ApiAssistantRestockDraft,
+    draft: ApiAssistantDraft,
     action: "confirm" | "cancel",
   ): Promise<void> {
     setDraftBusy(draft.id);
@@ -192,7 +330,7 @@ export default function AssistantClient({
         },
       );
       const data = (await response.json().catch(() => null)) as
-        | ApiAssistantRestockDraft
+        | ApiAssistantDraft
         | ApiErrorBody
         | null;
       if (!response.ok) {
@@ -202,7 +340,7 @@ export default function AssistantClient({
             : `Không ${action === "confirm" ? "xác nhận" : "huỷ"} được đề xuất.`;
         throw new Error(message);
       }
-      const updated = data as ApiAssistantRestockDraft;
+      const updated = data as ApiAssistantDraft;
       setTurns((current) =>
         current.map((turn) =>
           turn.id === turnId && turn.role === "assistant"
@@ -446,61 +584,33 @@ export default function AssistantClient({
                 ) : null}
                 {turn.drafts.length > 0 ? (
                   <div className="flex flex-col gap-2">
-                    {turn.drafts.map((draft) => (
-                      <div
-                        key={draft.id}
-                        className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950"
-                      >
-                        <p className="font-semibold">
-                          Đề xuất nhập kho ·{" "}
-                          {draft.status === "draft"
-                            ? "chờ xác nhận"
-                            : draft.status === "applied"
-                              ? "đã nhập kho"
-                              : draft.status === "cancelled"
-                                ? "đã huỷ"
-                                : "hết hạn"}
-                        </p>
-                        <p className="mt-1">
-                          {draft.sku} · {draft.name} · +{draft.quantity}{" "}
-                          {draft.unit}
-                        </p>
-                        <p className="text-amber-800">
-                          Tồn hiện tại: {draft.currentStock}
-                          {draft.reason ? ` · Lý do: ${draft.reason}` : ""}
-                        </p>
-                        {draft.status === "applied" &&
-                        typeof draft.stockAfter === "number" ? (
-                          <p className="text-emerald-700">
-                            Đã nhập kho; tồn sau: {draft.stockAfter}.
-                          </p>
-                        ) : null}
-                        {draft.status === "draft" ? (
-                          <div className="mt-2 flex flex-wrap gap-2">
-                            <button
-                              type="button"
-                              disabled={draftBusy === draft.id}
-                              onClick={() =>
-                                void decideDraft(turn.id, draft, "confirm")
-                              }
-                              className="rounded-md bg-emerald-700 px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
-                            >
-                              Xác nhận nhập kho
-                            </button>
-                            <button
-                              type="button"
-                              disabled={draftBusy === draft.id}
-                              onClick={() =>
-                                void decideDraft(turn.id, draft, "cancel")
-                              }
-                              className="rounded-md border border-amber-300 bg-white px-2.5 py-1.5 text-[11px] font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50"
-                            >
-                              Huỷ
-                            </button>
-                          </div>
-                        ) : null}
-                      </div>
-                    ))}
+                    {turn.drafts.map((draft) =>
+                      draft.type === "order-cancel" ? (
+                        <OrderCancelDraftCard
+                          key={draft.id}
+                          draft={draft}
+                          busy={draftBusy === draft.id}
+                          onConfirm={() =>
+                            void decideDraft(turn.id, draft, "confirm")
+                          }
+                          onCancel={() =>
+                            void decideDraft(turn.id, draft, "cancel")
+                          }
+                        />
+                      ) : (
+                        <RestockDraftCard
+                          key={draft.id}
+                          draft={draft}
+                          busy={draftBusy === draft.id}
+                          onConfirm={() =>
+                            void decideDraft(turn.id, draft, "confirm")
+                          }
+                          onCancel={() =>
+                            void decideDraft(turn.id, draft, "cancel")
+                          }
+                        />
+                      ),
+                    )}
                   </div>
                 ) : null}
               </div>

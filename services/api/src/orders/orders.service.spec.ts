@@ -444,8 +444,35 @@ describe('OrdersService', () => {
     const cancelled = await orders.transition(order.id, {
       to: 'Hủy',
       reason: 'Khách đổi ý',
+      sourceRef: 'assistant-draft:draft-1',
     }, COORDINATOR);
     expect(cancelled.state).toBe('Hủy');
+    expect(cancelled.history.at(-1)?.sourceRef).toBe(
+      'assistant-draft:draft-1',
+    );
+  });
+
+  it('từ chối sourceRef rỗng hoặc quá dài', async () => {
+    const { orders } = await buildServices();
+    const order = await orders.create(createInput('key-1'), COORDINATOR);
+    await expect(
+      orders.transition(
+        order.id,
+        { to: 'Hủy', reason: 'Khách đổi ý', sourceRef: '' },
+        COORDINATOR,
+      ),
+    ).rejects.toThrow('sourceRef');
+    await expect(
+      orders.transition(
+        order.id,
+        {
+          to: 'Hủy',
+          reason: 'Khách đổi ý',
+          sourceRef: 'x'.repeat(81),
+        },
+        COORDINATOR,
+      ),
+    ).rejects.toThrow('sourceRef');
   });
 
   it('từ chối chuyển trái phép, đơn giữ nguyên trạng thái, có ghi audit', async () => {

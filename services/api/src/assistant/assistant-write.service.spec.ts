@@ -4,6 +4,7 @@ import type { Caller } from '../auth/auth.types';
 import type { AuditService } from '../audit/audit.service';
 import type { DbService } from '../db/db.service';
 import type { InventoryService } from '../inventory/inventory.service';
+import type { OrdersService } from '../orders/orders.service';
 import { AssistantWriteService } from './assistant-write.service';
 
 const warehouse: Caller = {
@@ -55,21 +56,96 @@ function draftRow(overrides: Record<string, unknown> = {}) {
   };
 }
 
+function orderCancelRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'draft-1',
+    created_by: dispatcher.userId,
+    type: 'order-cancel',
+    status: 'draft',
+    version: 1,
+    idempotency_key: 'cancel-key',
+    payload: {
+      orderId: 'DH-1001',
+      fromState: 'Mới tạo',
+      reason: 'Khách đổi ý',
+    },
+    result: null,
+    expires_at: '2026-12-01T00:00:00.000Z',
+    confirmed_by: null,
+    confirmed_at: null,
+    cancelled_by: null,
+    cancelled_at: null,
+    applied_at: null,
+    created_at: '2026-11-30T00:00:00.000Z',
+    updated_at: '2026-11-30T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+function order(state = 'Mới tạo', history: unknown[] = []) {
+  return {
+    id: 'DH-1001',
+    state,
+    history,
+  };
+}
+
 function makeService(options: {
   insertRow?: Record<string, unknown> | null;
   selectRow?: Record<string, unknown> | null;
   transactionRow?: Record<string, unknown> | null;
+  orderRow?: Record<string, unknown> | null;
+  transitionError?: Error;
+  transitionResult?: Record<string, unknown>;
 }) {
   const db = {
     query: jest.fn(async (sql: string) => {
       if (sql.includes('INSERT INTO assistant_write_drafts')) {
         return { rows: options.insertRow ? [options.insertRow] : [] };
       }
-      return { rows: options.selectRow ? [options.selectRow] : [] };
+      if (sql.includes("status = 'applied'")) {
+        const row = options.selectRow ?? options.transactionRow;
+        return {
+          rows: row
+            ? [
+                {
+                  ...row,
+                  status: 'applied',
+                  version: 2,
+                  result: {
+                    orderId: 'DH-1001',
+                    fromState: 'Mới tạo',
+                    toState: 'Hủy',
+                  },
+                  confirmed_at: '2026-11-30T00:01:00.000Z',
+                },
+              ]
+            : [],
+        };
+      }
+      const row =
+        options.selectRow !== undefined
+          ? options.selectRow
+          : options.transactionRow;
+      return { rows: row ? [row] : [] };
     }),
     withTransaction: jest.fn(async (fn: (client: { query: jest.Mock }) => unknown) => {
       const client = {
         query: jest.fn(async (sql: string) => {
+          if (sql.includes("status = 'cancelled'")) {
+            return {
+              rows: options.transactionRow
+                ? [
+                    {
+                      ...options.transactionRow,
+                      status: 'cancelled',
+                      version: 2,
+                      cancelled_at: '2026-11-30T00:02:00.000Z',
+                    },
+                  ]
+                : [],
+            };
+          }
           if (sql.includes('UPDATE assistant_write_drafts')) {
             return {
               rows: options.transactionRow
@@ -102,11 +178,31 @@ function makeService(options: {
     })),
   } as unknown as InventoryService;
   const audit = { append: jest.fn(async () => ({})) } as unknown as AuditService;
+  const orders = {
+    findOne: jest.fn(async () => options.orderRow ?? order()),
+    transition: options.transitionError
+      ? jest.fn(async () => {
+          throw options.transitionError;
+        })
+      : jest.fn(
+          async () =>
+            options.transitionResult ?? {
+              ...order('Hủy', [
+                {
+                  from: 'Mới tạo',
+                  to: 'Hủy',
+                  sourceRef: 'assistant-draft:draft-1',
+                },
+              ]),
+            },
+        ),
+  } as unknown as OrdersService;
   return {
-    service: new AssistantWriteService(db, inventory, audit),
+    service: new AssistantWriteService(db, inventory, audit, orders),
     db,
     inventory,
     audit,
+    orders,
   };
 }
 
@@ -159,6 +255,9 @@ describe('AssistantWriteService', () => {
     const draft = await service.confirm(warehouse, 'draft-1', 1);
 
     expect(draft.status).toBe('applied');
+    if (draft.type !== 'restock') {
+      throw new Error('expected restock draft');
+    }
     expect(draft.stockAfter).toBe(334);
     expect(inventory.restockWithClient).toHaveBeenCalledTimes(1);
     expect(audit.append).toHaveBeenCalledWith(
@@ -190,8 +289,162 @@ describe('AssistantWriteService', () => {
     const draft = await service.confirm(warehouse, 'draft-1', 1);
 
     expect(draft.status).toBe('applied');
+    if (draft.type !== 'restock') {
+      throw new Error('expected restock draft');
+    }
     expect(draft.stockAfter).toBe(334);
     expect(inventory.restockWithClient).not.toHaveBeenCalled();
     expect(audit.append).not.toHaveBeenCalled();
+  });
+
+  it('tạo draft huỷ đơn và ghi audit', async () => {
+    const { service, orders, audit } = makeService({
+      insertRow: orderCancelRow(),
+    });
+
+    const draft = await service.proposeOrderCancel(
+      dispatcher,
+      'conv-1',
+      { orderId: 'DH-1001', reason: 'Khách đổi ý' },
+    );
+
+    expect(draft.type).toBe('order-cancel');
+    if (draft.type !== 'order-cancel') {
+      throw new Error('expected order-cancel draft');
+    }
+    expect(draft.orderId).toBe('DH-1001');
+    expect(draft.fromState).toBe('Mới tạo');
+    expect(orders.findOne).toHaveBeenCalledWith('DH-1001');
+    expect(audit.append).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'assistant.order_cancel.proposed',
+        orderId: 'DH-1001',
+        from: 'Mới tạo',
+        to: 'Hủy',
+      }),
+    );
+  });
+
+  it('chặn tạo draft huỷ đơn nếu không phải điều phối', async () => {
+    const { service } = makeService({ insertRow: orderCancelRow() });
+
+    await expect(
+      service.proposeOrderCancel(warehouse, 'conv-1', {
+        orderId: 'DH-1001',
+        reason: 'Khách đổi ý',
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('chặn draft huỷ đơn khi đơn sai trạng thái', async () => {
+    const { service } = makeService({ orderRow: order('Đang giao') });
+
+    await expect(
+      service.proposeOrderCancel(dispatcher, 'conv-1', {
+        orderId: 'DH-1001',
+        reason: 'Khách đổi ý',
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('confirm draft huỷ đơn áp dụng đúng một lần', async () => {
+    const { service, orders, audit } = makeService({
+      selectRow: orderCancelRow(),
+    });
+
+    const draft = await service.confirm(dispatcher, 'draft-1', 1);
+
+    expect(draft.status).toBe('applied');
+    if (draft.type !== 'order-cancel') {
+      throw new Error('expected order-cancel draft');
+    }
+    expect(draft.toState).toBe('Hủy');
+    expect(orders.transition).toHaveBeenCalledWith(
+      'DH-1001',
+      expect.objectContaining({
+        to: 'Hủy',
+        reason: 'Khách đổi ý',
+        sourceRef: 'assistant-draft:draft-1',
+      }),
+      dispatcher,
+    );
+    expect(audit.append).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'assistant.order_cancel.confirmed',
+        orderId: 'DH-1001',
+        from: 'Mới tạo',
+        to: 'Hủy',
+      }),
+    );
+  });
+
+  it('confirm draft huỷ đơn đã applied là idempotent', async () => {
+    const { service, orders } = makeService({
+      selectRow: orderCancelRow({
+        status: 'applied',
+        version: 2,
+        result: {
+          orderId: 'DH-1001',
+          fromState: 'Mới tạo',
+          toState: 'Hủy',
+        },
+      }),
+    });
+
+    const draft = await service.confirm(dispatcher, 'draft-1', 1);
+
+    expect(draft.status).toBe('applied');
+    expect(orders.transition).not.toHaveBeenCalled();
+  });
+
+  it('confirm lại sau crash nhận ra đơn đã huỷ bởi draft này', async () => {
+    const existing = order('Hủy', [
+      {
+        from: 'Mới tạo',
+        to: 'Hủy',
+        by: dispatcher.username,
+        role: 'Điều phối viên',
+        at: '2026-11-30T00:01:00.000Z',
+        reason: 'Khách đổi ý',
+        sourceRef: 'assistant-draft:draft-1',
+      },
+    ]);
+    const { service, orders } = makeService({
+      selectRow: orderCancelRow(),
+      orderRow: existing,
+      transitionError: new ConflictException('don da huy'),
+    });
+
+    const draft = await service.confirm(dispatcher, 'draft-1', 1);
+
+    expect(draft.status).toBe('applied');
+    expect(orders.transition).toHaveBeenCalledTimes(1);
+  });
+
+  it('chặn confirm draft huỷ đơn nếu không phải điều phối', async () => {
+    const { service, orders } = makeService({
+      selectRow: orderCancelRow(),
+    });
+
+    await expect(
+      service.confirm(warehouse, 'draft-1', 1),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(orders.transition).not.toHaveBeenCalled();
+  });
+
+  it('huỷ draft huỷ đơn ghi audit đúng loại', async () => {
+    const { service, audit } = makeService({
+      transactionRow: orderCancelRow(),
+    });
+
+    const draft = await service.cancel(dispatcher, 'draft-1', 1);
+
+    expect(draft.status).toBe('cancelled');
+    expect(audit.append).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'assistant.order_cancel.cancelled',
+        orderId: 'DH-1001',
+      }),
+    );
   });
 });

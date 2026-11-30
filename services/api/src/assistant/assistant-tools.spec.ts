@@ -25,6 +25,7 @@ describe('assistant tool catalog', () => {
     }
     expect(catalog).toContain('search_orders');
     expect(catalog).toContain('propose_restock');
+    expect(catalog).toContain('propose_order_cancel');
     expect(catalog).toContain('get_order_stats');
     expect(catalog).toContain('list_drivers');
     expect(catalog).toContain('list_vehicles');
@@ -40,6 +41,8 @@ describe('assistant tool catalog', () => {
   it('nhận diện đúng tên tool', () => {
     expect(isAssistantToolName('get_order_detail')).toBe(true);
     expect(isAssistantToolName('search_orders')).toBe(true);
+    expect(isAssistantToolName('propose_order_cancel')).toBe(true);
+    expect(isAssistantToolName('confirm_order_cancel')).toBe(false);
     expect(isAssistantToolName('delete_order')).toBe(false);
   });
 
@@ -64,6 +67,15 @@ describe('assistant tool catalog', () => {
     ).toEqual({
       ok: true,
       args: { sku: 'CK-03', quantity: 10 },
+    });
+    expect(
+      validateToolArgs('propose_order_cancel', {
+        orderId: 'DH-1001',
+        reason: 'Khách đổi ý',
+      }),
+    ).toEqual({
+      ok: true,
+      args: { orderId: 'DH-1001', reason: 'Khách đổi ý' },
     });
     expect(
       validateToolArgs('get_order_stats', { groupBy: 'channel' }),
@@ -119,6 +131,22 @@ describe('assistant tool catalog', () => {
     );
     expect(
       validateToolArgs('propose_restock', { sku: 'CK-03', quantity: 0 }).ok,
+    ).toBe(false);
+    expect(
+      validateToolArgs('propose_order_cancel', { orderId: 'DH-1001' }).ok,
+    ).toBe(false);
+    expect(
+      validateToolArgs('propose_order_cancel', {
+        orderId: 'DH-1001',
+        reason: 'x',
+      }).ok,
+    ).toBe(false);
+    expect(
+      validateToolArgs('propose_order_cancel', {
+        orderId: 'DH-1001',
+        reason: 'Khách đổi ý',
+        extra: true,
+      }).ok,
     ).toBe(false);
     expect(
       validateToolArgs('get_order_stats', { groupBy: 'week' }).ok,

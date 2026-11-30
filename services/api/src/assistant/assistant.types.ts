@@ -47,10 +47,28 @@ export interface AssistantRestockDraft {
   stockAfter?: number | null;
 }
 
+export interface AssistantOrderCancelDraft {
+  id: string;
+  type: 'order-cancel';
+  status: AssistantDraftStatus;
+  version: number;
+  orderId: string;
+  fromState: string;
+  reason: string;
+  expiresAt: string;
+  createdAt: string;
+  confirmedAt?: string | null;
+  toState?: string | null;
+}
+
+export type AssistantWriteDraft =
+  | AssistantRestockDraft
+  | AssistantOrderCancelDraft;
+
 export interface AssistantStoredTurn extends AssistantHistoryMessage {
   citations?: AssistantCitation[];
   toolsUsed?: string[];
-  drafts?: AssistantRestockDraft[];
+  drafts?: AssistantWriteDraft[];
   mode?: AssistantMode;
   model?: string | null;
   generatedAt?: string;
@@ -68,7 +86,7 @@ export interface AssistantAnswer {
   model: string | null;
   provider?: string | null;
   toolsUsed: string[];
-  drafts: AssistantRestockDraft[];
+  drafts: AssistantWriteDraft[];
   conversationId: string;
   generatedAt: string;
 }

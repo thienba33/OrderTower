@@ -34,12 +34,30 @@ export interface ApiAssistantRestockDraft {
   stockAfter?: number | null;
 }
 
+export interface ApiAssistantOrderCancelDraft {
+  id: string;
+  type: "order-cancel";
+  status: "draft" | "applied" | "cancelled" | "expired";
+  version: number;
+  orderId: string;
+  fromState: string;
+  reason: string;
+  expiresAt: string;
+  createdAt: string;
+  confirmedAt?: string | null;
+  toState?: string | null;
+}
+
+export type ApiAssistantDraft =
+  | ApiAssistantRestockDraft
+  | ApiAssistantOrderCancelDraft;
+
 export interface ApiAssistantStoredTurn {
   role: "user" | "assistant";
   content: string;
   citations?: ApiAssistantCitation[];
   toolsUsed?: string[];
-  drafts?: ApiAssistantRestockDraft[];
+  drafts?: ApiAssistantDraft[];
   mode?: "ai" | "rules";
   model?: string | null;
   generatedAt?: string;
@@ -56,7 +74,7 @@ export interface ApiAssistantAnswer {
   mode: "ai" | "rules";
   model: string | null;
   toolsUsed: string[];
-  drafts: ApiAssistantRestockDraft[];
+  drafts: ApiAssistantDraft[];
   conversationId: string;
   generatedAt: string;
 }

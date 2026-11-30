@@ -3,8 +3,8 @@
 
 `POST /api/assistant/query` là agent hội thoại: nhận câu hỏi + các lượt trước,
 chọn tool khi cần, trả lời có citation và fallback luật. Assistant **không tự
-duyệt, không tự chuyển trạng thái**; write Phase 1 chỉ tạo draft nhập kho và
-confirm qua endpoint riêng có kiểm tra quyền.
+duyệt, không tự chuyển trạng thái**; write Phase 1 tạo draft nhập kho, Phase 2
+tạo draft huỷ đơn, confirm qua endpoint riêng có kiểm tra quyền.
 
 ## Hội thoại
 
@@ -43,6 +43,7 @@ mô tả contract, không tự chạy.
 | `get_shipments` | chuyến giao của đơn |
 | `search_orders` | tìm đơn theo trạng thái/kênh/ngày tạo/quá hạn; tối đa 10 đơn |
 | `propose_restock` | tạo **draft** đề xuất nhập kho; không commit, không cộng tồn |
+| `propose_order_cancel` | tạo **draft** đề xuất huỷ đơn; không huỷ đơn |
 | `get_order_stats` | đếm đơn theo state/channel, lọc ngày, kèm overdue |
 | `list_drivers` | tài xế theo trạng thái; chỉ driverId/status/vehicleId |
 | `list_vehicles` | xe theo trạng thái; chỉ vehicleId/type/status |
@@ -74,6 +75,24 @@ Tool không có quyền ghi. Tool lạ/args sai trả `TOOL_ERROR` để model s
 - UI `/assistant` render card đề xuất, nút Xác nhận/Huỷ; reload hydrate lại
   trạng thái draft từ DB.
 - Phase 1 **không** tạo/huỷ đơn thật, không thanh toán/hoàn tiền.
+
+## Write Phase 2 — order cancellation draft
+
+- Tool `propose_order_cancel` chỉ tạo draft `assistant_write_drafts` type
+  `order-cancel`; AI **không** có tool confirm và không được huỷ đơn.
+- Chỉ vai `Điều phối viên` (`ORDER_CANCEL_ROLES`) được tạo và xác nhận draft.
+- Chỉ đơn ở trạng thái có chuyển `-> Hủy` trong order-flow (`Mới tạo`,
+  `Đã kiểm tra`) mới tạo được draft; đơn khác trả 409.
+- Confirm gọi `OrdersService.transition` với `to=Hủy` + lý do; workflow vẫn
+  kiểm vai/guard, audit ghi actor + lý do.
+- Idempotency: lịch sử đơn ghi `sourceRef=assistant-draft:<id>`; confirm lại
+  hoặc retry sau crash nhận ra đơn đã huỷ bởi chính draft này và trả `applied`,
+  không huỷ lần 2.
+- Draft hết hạn sau 15 phút; state machine `draft -> applied/cancelled`.
+- UI `/assistant` card huỷ đơn có mã đơn, trạng thái, lý do, nút xác nhận/huỷ;
+  reload hydrate lại trạng thái.
+- Phase 2 **không** hoàn tiền, không tạo return/refund, không đổi địa chỉ,
+  không điều xe, không duyệt approval.
 
 ## Nguồn dữ liệu
 
@@ -115,13 +134,14 @@ trạng thái/hạn/tổng/SKU/số lượng, không trả PII.
 
 ## Guardrail
 
-- Không tool nào tự commit; `propose_restock` chỉ tạo draft, confirm là endpoint
-  riêng ngoài tool catalog.
+- Không tool nào tự commit; `propose_restock`/`propose_order_cancel` chỉ tạo
+  draft, confirm là endpoint riêng ngoài tool catalog.
 - Mỗi tool tự kiểm tra role ở backend (`INVENTORY_READ_ROLES`,
   `DRIVER_READ_ROLES` + `VEHICLE_READ_ROLES`, `ORDER_VIEW_ROLES`,
   `WORKFLOW_READ_ROLES`); model không thể tự cấp quyền hay gọi dịch vụ ngoài.
-- Write tool/confirm dùng riêng `INVENTORY_WRITE_ROLES` (admin/manager/kho);
-  confirm là endpoint riêng, không nằm trong tool catalog của model.
+- Write tool/confirm dùng `INVENTORY_WRITE_ROLES` (admin/manager/kho) cho
+  restock và `ORDER_CANCEL_ROLES` (điều phối) cho huỷ đơn; confirm là endpoint
+  riêng, không nằm trong tool catalog của model.
 - Lịch sử hội thoại do server lưu, scope theo tenant + user; client không thể
   sửa turns để prompt injection.
 - Không trả PII thô. SĐT/email trong câu hỏi, lịch sử và câu trả lời được che

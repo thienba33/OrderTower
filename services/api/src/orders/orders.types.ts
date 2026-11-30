@@ -17,6 +17,8 @@ export interface OrderHistoryEntry {
   role: string;
   at: string;
   reason?: string;
+  // Tham chiếu nguồn ghi lịch sử (vd. assistant-draft:<id>) để idempotency.
+  sourceRef?: string;
   // Hướng xử lý ghi khi đóng đơn (chuyển sang Hoàn).
   handling?: string;
 }
@@ -114,6 +116,8 @@ export interface OrderSeedItem {
 export interface TransitionOrderInput {
   to: string;
   reason?: string;
+  // Tham chiếu nguồn (vd. assistant-draft:<id>) để chống áp dụng 2 lần.
+  sourceRef?: string;
   // Hướng xử lý, bắt buộc khi guard của chuyển nhắc tới hướng xử lý.
   handling?: string;
   // Id trả hàng đã duyệt, thay cho hướng xử lý tự gõ khi đóng đơn.

@@ -53,6 +53,10 @@ export const ORDER_WRITE_ROLES: readonly string[] = [
   CUSTOMER_SERVICE,
 ];
 
+// Huỷ đơn là chuyển trạng thái theo order-flow; định nghĩa hiện tại chỉ cho
+// Điều phối viên huỷ ở "Mới tạo"/"Đã kiểm tra". Dùng cho draft AI Phase 2.
+export const ORDER_CANCEL_ROLES: readonly string[] = [DISPATCHER];
+
 // Vai được gọi AI chuẩn hóa địa chỉ (suggest + duyệt đề xuất): đúng các
 // vai mở được màn phân tách địa chỉ ở web (apps/web/lib/roles.ts).
 // Quản trị viên thấy mọi màn; điều phối viên và CSKH là 2 vai làm việc
