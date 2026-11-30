@@ -11,7 +11,7 @@ import {
 import { AuditService } from '../audit/audit.service';
 import type { Caller } from '../auth/auth.types';
 import { computeNextNumber } from '../db/id-counter';
-import { CLOSED_STATES, OrdersService } from '../orders/orders.service';
+import { OrdersService } from '../orders/orders.service';
 import type { Order } from '../orders/orders.types';
 import {
   ASSIGNMENT_STORE,
@@ -81,6 +81,14 @@ function isCallOrderAction(value: unknown): value is CallOrderAction {
 // Trạng thái đơn được hủy qua cuộc gọi: đúng 2 chuyển Hủy trong định
 // nghĩa luồng (Mới tạo/Đã kiểm tra -> Hủy).
 const CANCELLABLE_STATES = ['Mới tạo', 'Đã kiểm tra'];
+
+// Đổi địa chỉ qua cuộc gọi chỉ cho phép đến "Chờ kho": kho chưa giữ
+// hàng thì địa chỉ mới vẫn dùng được; từ "Đang đóng gói" trở đi địa chỉ
+// đã chốt theo đơn, không đổi qua gọi được nữa. Không có đường hoàn đơn
+// về "Chờ kho" (chuyển lùi duy nhất là Đang giao -> Chờ điều xe khi giao
+// thất bại) nên thông báo 409 hướng sang Điều phối viên sửa địa chỉ tay
+// bằng đường sửa đơn thường, thay vì hướng sang đường hoàn.
+const UPDATE_ADDRESS_ALLOWED_STATES = ['Mới tạo', 'Đã kiểm tra', 'Chờ kho'];
 
 // Trạng thái đơn không hẹn lại được giờ giao: tài xế đã đi giao, đã giao
 // xong, hoặc đơn đã đóng.
@@ -435,9 +443,9 @@ export class CallLogsService implements OnModuleInit {
           'Đổi địa chỉ qua cuộc gọi cần có địa chỉ thô mới.',
         );
       }
-      if (CLOSED_STATES.includes(order.state)) {
+      if (!UPDATE_ADDRESS_ALLOWED_STATES.includes(order.state)) {
         throw new ConflictException(
-          `Đơn ${order.id} đã đóng ở trạng thái "${order.state}", không đổi được địa chỉ qua cuộc gọi.`,
+          `Đơn ${order.id} đang ở trạng thái "${order.state}", chỉ đổi được địa chỉ qua cuộc gọi khi đơn ở "Mới tạo", "Đã kiểm tra" hoặc "Chờ kho". Nhờ Điều phối viên sửa địa chỉ tay cho đơn này.`,
         );
       }
       return { action, detail };
