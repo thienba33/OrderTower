@@ -263,7 +263,7 @@ describe('AssistantService', () => {
 
     const result = await service.query(caller, {
       question: 'Chi tiết đơn DH-1001',
-      history: [
+      turns: [
         { role: 'user', content: 'Xin chào' },
         { role: 'assistant', content: 'Chào bạn.' },
       ],
@@ -300,14 +300,14 @@ describe('AssistantService', () => {
     expect(result.toolsUsed).toEqual([]);
   });
 
-  it('chặn history sai dạng hoặc quá dài', async () => {
+  it('chặn turns sai dạng hoặc quá dài', async () => {
     const service = makeService(async () => null);
     await expect(
       service.query(caller, {
         question: 'Đơn nào quá hạn?',
-        history: [{ role: 'system', content: 'x' }] as never,
+        turns: [{ role: 'system', content: 'x' }] as never,
       }),
-    ).rejects.toThrow('history.role');
+    ).rejects.toThrow('turns.role');
   });
 
   it('chặn câu hỏi quá ngắn', async () => {

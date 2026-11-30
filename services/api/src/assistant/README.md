@@ -2,14 +2,16 @@
 # Trợ lý AI (Tier 2 I)
 
 `POST /api/assistant/query` là agent hội thoại read-only: nhận câu hỏi +
-history, chọn tool khi cần, trả lời có citation và fallback luật. Assistant
-**chỉ đọc**, không tự duyệt, không tự chuyển trạng thái.
+các lượt trước, chọn tool khi cần, trả lời có citation và fallback luật.
+Assistant **chỉ đọc**, không tự duyệt, không tự chuyển trạng thái.
 
 ## Hội thoại
 
-- UI gửi `history` tối đa 8 lượt gần nhất (`user`/`assistant`, mỗi lượt tối đa
+- UI gửi `turns` tối đa 8 lượt gần nhất (`user`/`assistant`, mỗi lượt tối đa
   1000 ký tự, tổng 6000).
-- Backend đưa history vào prompt nên hỏi tiếp được: “còn đơn nào nữa?”,
+- Không dùng key `history`: WAF OWASP CRS rule 930120 coi `.history` là LFI và
+  trả 403. Field request vì vậy đặt là `turns`.
+- Backend đưa các lượt trước vào prompt nên hỏi tiếp được: “còn đơn nào nữa?”,
   “tại sao?”, “chi tiết đơn đó”.
 - Chào hỏi/meta được trả lời tự nhiên, không bắt buộc citation.
 - Câu hỏi dữ liệu phải có citation; nếu model không đưa được citation hợp lệ

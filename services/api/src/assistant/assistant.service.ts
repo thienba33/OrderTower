@@ -208,7 +208,7 @@ export class AssistantService {
     input: AssistantQuestionInput,
   ): Promise<AssistantAnswer> {
     const question = this.parseQuestion(input);
-    const history = this.parseHistory(input.history);
+    const history = this.parseTurns(input.turns);
     this.checkRate(caller.userId);
 
     const context = await this.loadContext(caller);
@@ -272,43 +272,43 @@ export class AssistantService {
     return trimmed;
   }
 
-  private parseHistory(value: unknown): AssistantHistoryMessage[] {
+  private parseTurns(value: unknown): AssistantHistoryMessage[] {
     if (value === undefined || value === null) {
       return [];
     }
     if (!Array.isArray(value)) {
-      throw new BadRequestException('history phải là mảng.');
+      throw new BadRequestException('turns phải là mảng.');
     }
     if (value.length > MAX_HISTORY_MESSAGES) {
       throw new BadRequestException(
-        `history chỉ được tối đa ${MAX_HISTORY_MESSAGES} lượt.`,
+        `turns chỉ được tối đa ${MAX_HISTORY_MESSAGES} lượt.`,
       );
     }
     let total = 0;
     const result: AssistantHistoryMessage[] = [];
     for (const item of value) {
       if (!item || typeof item !== 'object' || Array.isArray(item)) {
-        throw new BadRequestException('history có phần tử không hợp lệ.');
+        throw new BadRequestException('turns có phần tử không hợp lệ.');
       }
       const role = (item as { role?: unknown }).role;
       const content = (item as { content?: unknown }).content;
       if (role !== 'user' && role !== 'assistant') {
         throw new BadRequestException(
-          'history.role phải là user hoặc assistant.',
+          'turns.role phải là user hoặc assistant.',
         );
       }
       if (typeof content !== 'string' || content.trim() === '') {
-        throw new BadRequestException('history.content phải là chuỗi.');
+        throw new BadRequestException('turns.content phải là chuỗi.');
       }
       const trimmed = content.trim();
       if (trimmed.length > MAX_HISTORY_CONTENT) {
         throw new BadRequestException(
-          `history.content tối đa ${MAX_HISTORY_CONTENT} ký tự.`,
+          `turns.content tối đa ${MAX_HISTORY_CONTENT} ký tự.`,
         );
       }
       total += trimmed.length;
       if (total > MAX_HISTORY_TOTAL) {
-        throw new BadRequestException('history quá dài.');
+        throw new BadRequestException('turns quá dài.');
       }
       result.push({ role, content: trimmed });
     }

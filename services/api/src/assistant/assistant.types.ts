@@ -34,5 +34,6 @@ export interface AssistantAnswer {
 
 export interface AssistantQuestionInput {
   question?: unknown;
-  history?: unknown;
+  // Không dùng key `history`: WAF CRS 930120 coi `.history` là LFI và trả 403.
+  turns?: unknown;
 }

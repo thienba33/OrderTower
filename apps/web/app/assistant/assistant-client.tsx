@@ -106,7 +106,7 @@ export default function AssistantClient({
       const response = await fetch("/api/assistant/query", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ question, history }),
+        body: JSON.stringify({ question, turns: history }),
       });
       const data = (await response.json().catch(() => null)) as
         | ApiAssistantAnswer
