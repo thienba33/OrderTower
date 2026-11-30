@@ -23,6 +23,7 @@ async function buildServices(): Promise<{
   audit: AuditService;
   assignments: AssignmentsService;
   callLogs: CallLogsService;
+  approvals: ApprovalService;
   evidence: OrderShipmentEvidence[];
 }> {
   const workflow = new WorkflowService();
@@ -63,11 +64,12 @@ async function buildServices(): Promise<{
   const callLogs = new CallLogsService(
     orders,
     audit,
+    approvals,
     assignmentStore,
     new InMemoryCallLogStore(),
   );
   await callLogs.onModuleInit();
-  return { orders, audit, assignments, callLogs, evidence };
+  return { orders, audit, assignments, callLogs, approvals, evidence };
 }
 
 const DISPATCHER: Caller = {
@@ -85,9 +87,10 @@ const CSKH_HOA: Caller = {
   username: 'hoa',
   roles: ['Nhân viên chăm sóc khách hàng'],
 };
-// CSKH kiêm Điều phối viên: chỉ người có cả 2 vai mới hủy được đơn qua
-// cuộc gọi, vì chuyển Hủy trong định nghĩa luồng yêu cầu vai Điều phối
-// viên trong khi ghi nhật ký yêu cầu vai CSKH.
+// CSKH kiêm Điều phối viên: người có cả 2 vai hủy trực tiếp được qua
+// cuộc gọi; CSKH chỉ có 1 vai thì ghi nhận yêu cầu hủy để duyệt thay vì
+// hủy trực tiếp, vì chuyển Hủy trong định nghĩa luồng yêu cầu vai Điều
+// phối viên trong khi ghi nhật ký yêu cầu vai CSKH.
 const CSKH_LAN_DISPATCHER: Caller = {
   userId: 'user-lan',
   username: 'lan',
@@ -1027,19 +1030,21 @@ describe('CallLogsService', () => {
     const services = await buildServices();
     const { order, assignmentId } = await startedTelesaleAssignment(services);
     const reason = 'Khách đổi ý, không lấy nữa';
-    const { log, orderAdjustment } = await services.callLogs.create(
-      {
-        assignmentId,
-        result: 'Thành công',
-        durationSeconds: 90,
-        orderAction: 'cancel-order',
-        orderActionDetail: reason,
-      },
-      CSKH_LAN_DISPATCHER,
-    );
+    const { log, orderAdjustment, cancelApproval } =
+      await services.callLogs.create(
+        {
+          assignmentId,
+          result: 'Thành công',
+          durationSeconds: 90,
+          orderAction: 'cancel-order',
+          orderActionDetail: reason,
+        },
+        CSKH_LAN_DISPATCHER,
+      );
     expect(log.orderAction).toBe('cancel-order');
     expect(log.orderActionDetail).toBe(reason);
     expect(orderAdjustment).toEqual({ action: 'cancel-order', detail: reason });
+    expect(cancelApproval).toBeNull();
     expect((await services.orders.findOne(order.id)).state).toBe('Hủy');
     expect(
       await actionCount(services.audit, 'call-log.order-cancelled'),
@@ -1095,25 +1100,114 @@ describe('CallLogsService', () => {
     ).toBe('Đang xử lý');
   });
 
-  it('cancel-order với CSKH chỉ có 1 vai thì báo 409 vai trò, không lưu log', async () => {
+  it('cancel-order với CSKH chỉ có 1 vai thì tạo yêu cầu hủy chờ duyệt, đơn chưa hủy', async () => {
     const services = await buildServices();
-    const { assignmentId } = await startedTelesaleAssignment(services);
-    await expect(
-      services.callLogs.create(
+    const { order, assignmentId } = await startedTelesaleAssignment(services);
+    const reason = 'Khách hủy';
+    const { log, orderAdjustment, cancelApproval } =
+      await services.callLogs.create(
         {
           assignmentId,
           result: 'Thành công',
           durationSeconds: 60,
           orderAction: 'cancel-order',
-          orderActionDetail: 'Khách hủy',
+          orderActionDetail: reason,
         },
         CSKH_LAN,
-      ),
-    ).rejects.toThrow('Hủy đơn cần vai Điều phối viên');
-    expect(await services.callLogs.list()).toHaveLength(0);
+      );
+    expect(log.orderAction).toBe('cancel-order');
+    expect(log.orderActionDetail).toBe(reason);
+    expect(orderAdjustment).toEqual({ action: 'cancel-order', detail: reason });
+    expect(cancelApproval).not.toBeNull();
+    expect(cancelApproval?.type).toBe('order.cancel-request');
+    expect(cancelApproval?.subjectId).toBe(order.id);
+    expect(cancelApproval?.requestedBy).toBe('lan');
+    expect(cancelApproval?.status).toBe('pending');
+    expect(cancelApproval?.reason).toBe(`${reason} (Cuộc gọi ${log.id})`);
+    expect((await services.orders.findOne(order.id)).state).toBe('Mới tạo');
+    expect(await services.callLogs.list()).toHaveLength(1);
     expect(
       (await services.assignments.get(assignmentId)).status,
-    ).toBe('Đang xử lý');
+    ).toBe('Hoàn thành');
+    expect(
+      await actionCount(services.audit, 'call-log.cancel-requested'),
+    ).toBe(1);
+    expect(
+      await actionCount(services.audit, 'approval.requested'),
+    ).toBe(1);
+  });
+
+  it('yêu cầu hủy được duyệt rồi Điều phối viên thực thi thì đơn sang Hủy, phê duyệt dùng 1 lần', async () => {
+    const services = await buildServices();
+    const { order, assignmentId } = await startedTelesaleAssignment(services);
+    const { cancelApproval } = await services.callLogs.create(
+      {
+        assignmentId,
+        result: 'Thành công',
+        durationSeconds: 60,
+        orderAction: 'cancel-order',
+        orderActionDetail: 'Khách hủy',
+      },
+      CSKH_LAN,
+    );
+    expect(cancelApproval).not.toBeNull();
+    const approvalId = (cancelApproval as { id: string }).id;
+    const decided = await services.approvals.approve(approvalId, MANAGER);
+    expect(decided.status).toBe('approved');
+    const cancelled = await services.orders.cancelWithApproval(
+      order.id,
+      approvalId,
+      DISPATCHER,
+    );
+    expect(cancelled.state).toBe('Hủy');
+    expect(
+      (await services.approvals.get(approvalId)).appliedAt,
+    ).not.toBeNull();
+    await expect(
+      services.orders.cancelWithApproval(order.id, approvalId, DISPATCHER),
+    ).rejects.toThrow('đã được dùng');
+  });
+
+  it('yêu cầu hủy bị từ chối thì đơn giữ nguyên', async () => {
+    const services = await buildServices();
+    const { order, assignmentId } = await startedTelesaleAssignment(services);
+    const { cancelApproval } = await services.callLogs.create(
+      {
+        assignmentId,
+        result: 'Thành công',
+        durationSeconds: 60,
+        orderAction: 'cancel-order',
+        orderActionDetail: 'Khách hủy',
+      },
+      CSKH_LAN,
+    );
+    const approvalId = (cancelApproval as { id: string }).id;
+    const decided = await services.approvals.reject(
+      approvalId,
+      MANAGER,
+      'Chưa đủ căn cứ hủy',
+    );
+    expect(decided.status).toBe('rejected');
+    expect((await services.orders.findOne(order.id)).state).toBe('Mới tạo');
+  });
+
+  it('Điều phối viên duyệt yêu cầu hủy thì bị chặn theo luật phê duyệt hiện có', async () => {
+    const services = await buildServices();
+    const { assignmentId } = await startedTelesaleAssignment(services);
+    const { cancelApproval } = await services.callLogs.create(
+      {
+        assignmentId,
+        result: 'Thành công',
+        durationSeconds: 60,
+        orderAction: 'cancel-order',
+        orderActionDetail: 'Khách hủy',
+      },
+      CSKH_LAN,
+    );
+    const approvalId = (cancelApproval as { id: string }).id;
+    await expect(
+      services.approvals.approve(approvalId, DISPATCHER),
+    ).rejects.toThrow('Duyệt phê duyệt cần vai Quản lý hoặc Quản trị viên');
   });
 
   it('confirm-address chỉ ghi nhận, không đổi đơn', async () => {

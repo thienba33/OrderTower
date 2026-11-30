@@ -8,6 +8,8 @@ import {
   OnModuleInit,
   Optional,
 } from '@nestjs/common';
+import { ApprovalService } from '../approvals/approval.service';
+import type { Approval } from '../approvals/approval.types';
 import { AuditService } from '../audit/audit.service';
 import type { Caller } from '../auth/auth.types';
 import { computeNextNumber } from '../db/id-counter';
@@ -399,6 +401,7 @@ export class CallLogsService implements OnModuleInit {
   constructor(
     private readonly orders: OrdersService,
     private readonly audit: AuditService,
+    private readonly approvals: ApprovalService,
     @Optional()
     @Inject(ASSIGNMENT_STORE)
     private readonly assignments: AssignmentStore = new InMemoryAssignmentStore(),
@@ -425,7 +428,6 @@ export class CallLogsService implements OnModuleInit {
     order: Order,
     action: CallOrderAction,
     detail: string | null,
-    caller: Caller,
   ): { action: CallOrderAction; detail: string | null } {
     if (action === 'none') {
       return { action: 'none', detail: null };
@@ -459,14 +461,8 @@ export class CallLogsService implements OnModuleInit {
           `Đơn ${order.id} đang ở trạng thái "${order.state}", chỉ hủy được từ "Mới tạo" hoặc "Đã kiểm tra".`,
         );
       }
-      // Chuyển Hủy trong định nghĩa luồng yêu cầu vai Điều phối viên:
-      // CSKH chỉ có 1 vai thì không hủy trực tiếp được, kiểm tra ở đây để
-      // trả 409 trước khi ghi, không tạo nhật ký nửa vời.
-      if (!caller.roles.includes(DISPATCHER_ROLE)) {
-        throw new ConflictException(
-          `Hủy đơn cần vai ${DISPATCHER_ROLE}, tài khoản ${caller.username} không hủy trực tiếp được qua cuộc gọi; chuyển cho Điều phối viên hủy.`,
-        );
-      }
+      // Vai không kiểm ở đây: Điều phối viên hủy trực tiếp, CSKH ghi
+      // nhận yêu cầu hủy để duyệt (xem bước áp dụng bên dưới).
       return { action, detail };
     }
     // reschedule-delivery: mốc giao mới phải là chuỗi ngày giờ hợp lệ và
@@ -586,7 +582,6 @@ export class CallLogsService implements OnModuleInit {
       order,
       orderAction,
       orderActionDetail,
-      caller,
     );
     const now = new Date().toISOString();
     const log: CallLog = {
@@ -611,6 +606,9 @@ export class CallLogsService implements OnModuleInit {
       to: string | null;
       detail: string;
     } | null = null;
+    // Yêu cầu phê duyệt hủy tạo kèm khi CSKH ghi hủy (không hủy trực
+    // tiếp được): null khi hủy trực tiếp hoặc action khác.
+    let cancelApproval: Approval | null = null;
     if (adjustment.action === 'update-address') {
       const oldAddress = formatOrderAddress(order);
       const newRaw = adjustment.detail as string;
@@ -628,17 +626,41 @@ export class CallLogsService implements OnModuleInit {
     } else if (adjustment.action === 'cancel-order') {
       const fromState = order.state;
       const reason = adjustment.detail as string;
-      await this.orders.transition(
-        order.id,
-        { to: 'Hủy', reason },
-        caller,
-      );
-      adjustmentAudit = {
-        action: 'call-log.order-cancelled',
-        from: fromState,
-        to: 'Hủy',
-        detail: `Khách hủy đơn qua điện thoại. Lý do: ${reason}.`,
-      };
+      if (caller.roles.includes(DISPATCHER_ROLE)) {
+        // Điều phối viên hủy trực tiếp qua chuyển Hủy như trước.
+        await this.orders.transition(
+          order.id,
+          { to: 'Hủy', reason },
+          caller,
+        );
+        adjustmentAudit = {
+          action: 'call-log.order-cancelled',
+          from: fromState,
+          to: 'Hủy',
+          detail: `Khách hủy đơn qua điện thoại. Lý do: ${reason}.`,
+        };
+      } else {
+        // CSKH không hủy trực tiếp được (chuyển Hủy cần vai Điều phối
+        // viên): ghi nhận yêu cầu hủy để Quản lý/Quản trị viên duyệt
+        // theo luật phê duyệt hiện có; Điều phối viên thực thi sau khi
+        // duyệt bằng đường hủy theo yêu cầu đã duyệt. Đơn chưa hủy lúc
+        // này. Lý do kèm tham chiếu nhật ký cuộc gọi để Hàng đợi duyệt
+        // hiện được cuộc gọi nào đã ghi nhận yêu cầu.
+        cancelApproval = await this.approvals.request(
+          {
+            type: 'order.cancel-request',
+            subjectId: order.id,
+            reason: `${reason} (Cuộc gọi ${log.id})`,
+          },
+          caller,
+        );
+        adjustmentAudit = {
+          action: 'call-log.cancel-requested',
+          from: fromState,
+          to: fromState,
+          detail: `Khách xin hủy đơn qua điện thoại; đã gửi yêu cầu hủy ${cancelApproval.id} chờ duyệt. Lý do: ${reason}.`,
+        };
+      }
     } else if (adjustment.action === 'reschedule-delivery') {
       const oldDeadline = order.deadline;
       const newDeadline = adjustment.detail as string;
@@ -715,6 +737,7 @@ export class CallLogsService implements OnModuleInit {
         adjustment.action === 'none'
           ? null
           : { action: adjustment.action, detail: adjustment.detail },
+      cancelApproval,
     };
   }
 

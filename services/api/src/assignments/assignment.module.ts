@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { forwardRef, Module } from '@nestjs/common';
+import { ApprovalsModule } from '../approvals/approval.module';
 import { AuditModule } from '../audit/audit.module';
 import { DbModule } from '../db/db.module';
 import { DbService } from '../db/db.service';
@@ -16,7 +17,12 @@ import {
 @Module({
   // forwardRef với OrdersModule: phân đơn cần kiểm tra đơn có thật.
   // Vòng lặp chỉ ở mức mô-đun, giống ReturnsModule.
-  imports: [AuditModule, DbModule, forwardRef(() => OrdersModule)],
+  imports: [
+    ApprovalsModule,
+    AuditModule,
+    DbModule,
+    forwardRef(() => OrdersModule),
+  ],
   controllers: [AssignmentsController, CallLogsController],
   providers: [
     AssignmentsService,

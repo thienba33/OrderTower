@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
+import type { Approval } from '../approvals/approval.types';
+
 // Loại phân đơn: gọi điện chăm sóc khách (telesale) hoặc đóng gói ở kho.
 export type AssignmentKind = 'telesale' | 'warehouse';
 
@@ -98,12 +100,15 @@ export interface CreateCallLogInput {
 
 // Kết quả ghi nhật ký cuộc gọi: nhật ký đã lưu kèm điều chỉnh đã áp dụng
 // lên đơn (null khi không điều chỉnh), để web hiện được điều chỉnh.
+// cancelApproval là yêu cầu phê duyệt hủy đơn tạo kèm khi CSKH (không có
+// vai Điều phối viên) ghi hủy: null khi hủy trực tiếp hoặc action khác.
 export interface CreateCallLogResult {
   log: CallLog;
   orderAdjustment: {
     action: CallOrderAction;
     detail: string | null;
   } | null;
+  cancelApproval: Approval | null;
 }
 
 // Lối ra vào kho nhật ký cuộc gọi, cùng cách tổ chức như AssignmentStore.

@@ -82,6 +82,7 @@ async function buildServices(): Promise<{
   const callLogs = new CallLogsService(
     orders,
     audit,
+    approvals,
     assignmentStore,
     new InMemoryCallLogStore(),
   );

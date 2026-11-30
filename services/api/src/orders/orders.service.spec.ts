@@ -1617,6 +1617,163 @@ describe('OrdersService.routeToCskh', () => {
   });
 });
 
+describe('OrdersService.cancelWithApproval', () => {
+  async function approvedCancelRequest(
+    services: Awaited<ReturnType<typeof buildServices>>,
+    orderId: string,
+  ) {
+    const approval = await services.approvals.request(
+      {
+        type: 'order.cancel-request',
+        subjectId: orderId,
+        reason: 'Khách hủy (Cuộc gọi CG-1001)',
+      },
+      CSKH,
+    );
+    await services.approvals.approve(approval.id, MANAGER);
+    return approval;
+  }
+
+  it('thực thi yêu cầu đã duyệt: đơn sang Hủy kèm lý do yêu cầu, phê duyệt dùng 1 lần', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(
+      createInput('key-cancel-1'),
+      COORDINATOR,
+    );
+    const approval = await approvedCancelRequest(services, order.id);
+    const cancelled = await services.orders.cancelWithApproval(
+      order.id,
+      approval.id,
+      COORDINATOR,
+    );
+    expect(cancelled.state).toBe('Hủy');
+    expect(cancelled.history.at(-1)).toMatchObject({
+      from: 'Mới tạo',
+      to: 'Hủy',
+      reason: 'Khách hủy (Cuộc gọi CG-1001)',
+    });
+    expect(
+      (await services.approvals.get(approval.id)).appliedAt,
+    ).not.toBeNull();
+  });
+
+  it('thực thi lần 2 thì báo 409 vì phê duyệt đã dùng', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(
+      createInput('key-cancel-2'),
+      COORDINATOR,
+    );
+    const approval = await approvedCancelRequest(services, order.id);
+    await services.orders.cancelWithApproval(
+      order.id,
+      approval.id,
+      COORDINATOR,
+    );
+    await expect(
+      services.orders.cancelWithApproval(order.id, approval.id, COORDINATOR),
+    ).rejects.toThrow('đã được dùng');
+  });
+
+  it('thực thi khi yêu cầu chưa duyệt thì báo 409, đơn giữ nguyên', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(
+      createInput('key-cancel-3'),
+      COORDINATOR,
+    );
+    const approval = await services.approvals.request(
+      {
+        type: 'order.cancel-request',
+        subjectId: order.id,
+        reason: 'Khách hủy (Cuộc gọi CG-1001)',
+      },
+      CSKH,
+    );
+    await expect(
+      services.orders.cancelWithApproval(order.id, approval.id, COORDINATOR),
+    ).rejects.toThrow('chưa duyệt nên chưa hủy được');
+    expect((await services.orders.findOne(order.id)).state).toBe('Mới tạo');
+  });
+
+  it('thực thi với phê duyệt sai loại thì báo 400', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(
+      createInput('key-cancel-4'),
+      COORDINATOR,
+    );
+    const approval = await services.approvals.request(
+      {
+        type: 'order.edit.closed',
+        subjectId: order.id,
+        reason: 'Sửa đơn đã đóng',
+      },
+      COORDINATOR,
+    );
+    await services.approvals.approve(approval.id, MANAGER);
+    await expect(
+      services.orders.cancelWithApproval(order.id, approval.id, COORDINATOR),
+    ).rejects.toThrow('không phải yêu cầu hủy đơn');
+  });
+
+  it('thực thi với phê duyệt của đơn khác thì báo 400', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(
+      createInput('key-cancel-5'),
+      COORDINATOR,
+    );
+    const other = await services.orders.create(
+      createInput('key-cancel-6'),
+      COORDINATOR,
+    );
+    const approval = await approvedCancelRequest(services, other.id);
+    await expect(
+      services.orders.cancelWithApproval(order.id, approval.id, COORDINATOR),
+    ).rejects.toThrow(
+      `không phải yêu cầu hủy đơn ${order.id}`,
+    );
+  });
+
+  it('thực thi với mã phê duyệt không có thì báo 404', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(
+      createInput('key-cancel-7'),
+      COORDINATOR,
+    );
+    await expect(
+      services.orders.cancelWithApproval(order.id, 'AP-9999', COORDINATOR),
+    ).rejects.toThrow('Không tìm thấy phê duyệt AP-9999');
+  });
+
+  it('thực thi thiếu mã phê duyệt thì báo 400', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(
+      createInput('key-cancel-8'),
+      COORDINATOR,
+    );
+    await expect(
+      services.orders.cancelWithApproval(order.id, '', COORDINATOR),
+    ).rejects.toThrow('cần có mã phê duyệt');
+  });
+
+  it('người không có vai Điều phối viên thực thi thì bị chặn', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(
+      createInput('key-cancel-9'),
+      COORDINATOR,
+    );
+    const approval = await approvedCancelRequest(services, order.id);
+    await expect(
+      services.orders.cancelWithApproval(order.id, approval.id, CSKH),
+    ).rejects.toThrow('cần vai Điều phối viên');
+    await expect(
+      services.orders.cancelWithApproval(order.id, approval.id, MANAGER),
+    ).rejects.toThrow('cần vai Điều phối viên');
+    expect((await services.orders.findOne(order.id)).state).toBe('Mới tạo');
+    expect(
+      (await services.approvals.get(approval.id)).appliedAt,
+    ).toBeNull();
+  });
+});
+
 describe('PostgresOrderStore', () => {
   // Dựng toàn bộ service trên 1 DB ảo. Truyền db đã có để mô phỏng khởi
   // động lại API: service mới, cùng dữ liệu Postgres.

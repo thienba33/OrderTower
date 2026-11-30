@@ -84,4 +84,17 @@ export class OrdersController {
   ): Promise<Order> {
     return this.orders.routeToCskh(id, req.user);
   }
+
+  // Hủy đơn theo yêu cầu đã duyệt: Điều phối viên thực thi sau khi yêu
+  // cầu 'order.cancel-request' được duyệt; service kiểm tra lại vai, loại
+  // yêu cầu, trạng thái duyệt và dùng 1 lần.
+  @Post(':id/cancel-with-approval')
+  @Roles(...ORDER_TRANSITION_ROLES)
+  cancelWithApproval(
+    @Param('id') id: string,
+    @Body() body: { approvalId: string },
+    @Req() req: AuthenticatedRequest,
+  ): Promise<Order> {
+    return this.orders.cancelWithApproval(id, body.approvalId, req.user);
+  }
 }

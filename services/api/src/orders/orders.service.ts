@@ -1377,6 +1377,57 @@ export class OrdersService implements OnModuleInit {
     });
     return copyOrder(order);
   }
+
+  // Hủy đơn theo yêu cầu đã duyệt: Điều phối viên thực thi sau khi Quản
+  // lý hoặc Quản trị viên duyệt yêu cầu 'order.cancel-request' (CSKH ghi
+  // nhận yêu cầu khi khách xin hủy qua điện thoại). Phê duyệt là cổng ủy
+  // quyền theo kiểu mẫu sửa đơn đã đóng: phải đúng loại, đúng đơn, đã
+  // duyệt và chưa dùng; hủy xong thì đánh dấu đã dùng 1 lần. Người duyệt
+  // không thực thi được vì chuyển Hủy cần vai Điều phối viên.
+  async cancelWithApproval(
+    id: string,
+    approvalId: string,
+    caller: Caller,
+  ): Promise<Order> {
+    if (!caller.roles.includes('Điều phối viên')) {
+      throw new ConflictException(
+        'Hủy đơn theo yêu cầu đã duyệt cần vai Điều phối viên.',
+      );
+    }
+    if (typeof approvalId !== 'string' || approvalId.trim() === '') {
+      throw new BadRequestException(
+        'Hủy đơn theo yêu cầu đã duyệt cần có mã phê duyệt (approvalId).',
+      );
+    }
+    const approval = await this.approvals.get(approvalId.trim());
+    if (approval.type !== 'order.cancel-request') {
+      throw new BadRequestException(
+        `Phê duyệt ${approval.id} không phải yêu cầu hủy đơn.`,
+      );
+    }
+    if (approval.subjectId !== id) {
+      throw new BadRequestException(
+        `Phê duyệt ${approval.id} không phải yêu cầu hủy đơn ${id}.`,
+      );
+    }
+    if (approval.status !== 'approved') {
+      throw new ConflictException(
+        `Yêu cầu hủy ${approval.id} đang ở trạng thái "${approval.status}", chưa duyệt nên chưa hủy được.`,
+      );
+    }
+    if (approval.appliedAt !== null) {
+      throw new ConflictException(
+        `Yêu cầu hủy ${approval.id} đã được dùng.`,
+      );
+    }
+    const cancelled = await this.transition(
+      id,
+      { to: 'Hủy', reason: approval.reason },
+      caller,
+    );
+    await this.approvals.markApplied(approval.id, caller);
+    return cancelled;
+  }
 }
 
 // SĐT liên hệ: trim, chuỗi rỗng/toàn khoảng trắng về null, không kiểm

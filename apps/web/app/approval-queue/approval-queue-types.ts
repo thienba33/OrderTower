@@ -29,6 +29,7 @@ export const APPROVAL_TYPE_LABEL: Record<string, string> = {
   "order.overload": "Phân đơn vượt tải",
   "sales.regulate": "Điều tiết bán hàng và nhập hàng",
   "ai.proposal": "Áp dụng đề xuất AI",
+  "order.cancel-request": "Yêu cầu hủy đơn",
 };
 
 export function approvalTypeLabel(type: string): string {
@@ -38,6 +39,7 @@ export function approvalTypeLabel(type: string): string {
 const APPROVAL_TYPE_PILL: Record<string, string> = {
   "address.low-trust": "bg-amber-50 text-amber-800",
   "customer.restrict": "bg-red-50 text-red-700",
+  "order.cancel-request": "bg-red-50 text-red-700",
 };
 
 export function approvalTypePill(type: string): string {

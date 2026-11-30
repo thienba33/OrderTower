@@ -146,13 +146,15 @@ export interface ApiCallLog {
 }
 
 // Kết quả POST /api/call-logs: nhật ký đã lưu kèm điều chỉnh đã áp dụng
-// lên đơn (null khi không điều chỉnh).
+// lên đơn (null khi không điều chỉnh) và yêu cầu hủy đã tạo (null khi
+// hủy trực tiếp hoặc action khác).
 export interface CreateCallLogResponse {
   log: ApiCallLog;
   orderAdjustment: {
     action: CallOrderAction;
     detail: string | null;
   } | null;
+  cancelApproval: { id: string } | null;
 }
 
 // Lựa chọn "Điều chỉnh đơn" trong form ghi kết quả gọi.
@@ -171,9 +173,12 @@ export const CALL_ORDER_ACTIONS: readonly {
 
 // Câu hiện điều chỉnh đã áp dụng, dùng chung cho form ghi kết quả và lịch
 // sử liên hệ. detail là địa chỉ thô mới / lý do hủy / mốc giao mới ISO.
+// cancelApprovalId khác null khi CSKH ghi hủy tạo yêu cầu chờ duyệt thay
+// vì hủy trực tiếp: hiện rõ là đã gửi yêu cầu, không hiện "Đã hủy đơn".
 export function callOrderActionText(
   action: CallOrderAction,
   detail: string | null,
+  cancelApprovalId: string | null = null,
 ): string | null {
   switch (action) {
     case "none":
@@ -183,6 +188,9 @@ export function callOrderActionText(
     case "update-address":
       return `Đã đổi địa chỉ mới: ${detail ?? ""} (đơn về Chờ tách để tách lại)`;
     case "cancel-order":
+      if (cancelApprovalId !== null) {
+        return `Đã gửi yêu cầu hủy ${cancelApprovalId} chờ duyệt.`;
+      }
       return `Đã hủy đơn${detail ? `: ${detail}` : ""}`;
     case "confirm-delivery":
       return "Đã ghi nhận khách xác nhận nhận hàng đúng hẹn";

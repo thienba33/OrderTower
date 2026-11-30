@@ -532,6 +532,13 @@ export default function CskhPage({
   const [loggedAdjustments, setLoggedAdjustments] = useState<
     Record<string, { action: CallOrderAction; detail: string | null }>
   >({});
+  // Mã phê duyệt hủy tạo kèm khi ghi hủy (assignmentId -> approvalId):
+  // có yêu cầu thì lịch sử hiện "đã gửi yêu cầu chờ duyệt" thay vì "đã
+  // hủy đơn". Chỉ sống trong phiên; tải lại trang thì lịch sử hiện lại
+  // câu hủy trực tiếp vì nhật ký không lưu mã phê duyệt.
+  const [loggedCancelRequests, setLoggedCancelRequests] = useState<
+    Record<string, string>
+  >({});
 
   // 3 tab cấp trang: Yêu cầu hỗ trợ, Cuộc gọi, Lịch sử liên hệ. Tab
   // mặc định là Yêu cầu hỗ trợ (mục đầu tiên như hiện tại); một tab
@@ -1252,6 +1259,7 @@ export default function CskhPage({
                           ? callOrderActionText(
                               adjustment.action,
                               adjustment.detail,
+                              loggedCancelRequests[item.id] ?? null,
                             )
                           : null;
                       return (
@@ -1410,6 +1418,14 @@ export default function CskhPage({
                                           action: CallOrderAction;
                                           detail: string | null;
                                         },
+                                      }));
+                                    }
+                                    if (data.cancelApproval !== null) {
+                                      const approvalId =
+                                        data.cancelApproval.id;
+                                      setLoggedCancelRequests((prev) => ({
+                                        ...prev,
+                                        [item.id]: approvalId,
                                       }));
                                     }
                                     await fetchNextCall();
