@@ -87,8 +87,9 @@ describe('AuthService', () => {
     expiresIn?: string;
     signWith?: CryptoKey;
     tenantId?: string;
+    omitSub?: boolean;
   }): Promise<string> {
-    return new SignJWT({
+    let jwt = new SignJWT({
       realm_access: { roles: options.realmRoles ?? [] },
       resource_access: {
         'ordertower-web': { roles: options.clientRoles ?? [] },
@@ -101,8 +102,11 @@ describe('AuthService', () => {
     })
       .setProtectedHeader({ alg: 'RS256', kid: KID })
       .setIssuer(options.issuer ?? `${baseUrl}/realms/ordertower`)
-      .setAudience('ordertower-web')
-      .setSubject('user-son')
+      .setAudience('ordertower-web');
+    if (!options.omitSub) {
+      jwt = jwt.setSubject('user-son');
+    }
+    return jwt
       .setIssuedAt()
       .setExpirationTime(options.expiresIn ?? '1h')
       .sign(options.signWith ?? privateKey);
@@ -113,6 +117,19 @@ describe('AuthService', () => {
     const token = await signToken({ clientRoles: ['dispatcher'] });
     await expect(service.verifyToken(token)).resolves.toEqual({
       userId: 'user-son',
+      username: 'son',
+      roles: ['Điều phối viên'],
+    });
+  });
+
+  it('fallback userId về preferred_username khi token thiếu sub', async () => {
+    const service = new AuthService();
+    const token = await signToken({
+      clientRoles: ['dispatcher'],
+      omitSub: true,
+    });
+    await expect(service.verifyToken(token)).resolves.toEqual({
+      userId: 'son',
       username: 'son',
       roles: ['Điều phối viên'],
     });

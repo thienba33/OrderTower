@@ -7,7 +7,8 @@ export type AssistantCitationType =
   | "recommendation"
   | "notification"
   | "inventory"
-  | "archive";
+  | "archive"
+  | "fleet";
 
 export interface ApiAssistantCitation {
   type: AssistantCitationType;
@@ -16,10 +17,27 @@ export interface ApiAssistantCitation {
   href: string;
 }
 
+export interface ApiAssistantStoredTurn {
+  role: "user" | "assistant";
+  content: string;
+  citations?: ApiAssistantCitation[];
+  toolsUsed?: string[];
+  mode?: "ai" | "rules";
+  model?: string | null;
+  generatedAt?: string;
+}
+
+export interface ApiAssistantConversation {
+  conversationId: string;
+  turns: ApiAssistantStoredTurn[];
+}
+
 export interface ApiAssistantAnswer {
   answer: string;
   citations: ApiAssistantCitation[];
   mode: "ai" | "rules";
   model: string | null;
+  toolsUsed: string[];
+  conversationId: string;
   generatedAt: string;
 }

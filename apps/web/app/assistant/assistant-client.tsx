@@ -1,7 +1,7 @@
 "use client";
 
 // SPDX-License-Identifier: Apache-2.0
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   BarChart3,
@@ -15,17 +15,22 @@ import {
   Send,
   ShieldCheck,
   Sparkles,
+  Truck,
   User,
 } from "lucide-react";
 import type {
   ApiAssistantAnswer,
   ApiAssistantCitation,
+  ApiAssistantConversation,
 } from "./assistant-types";
 
 const SUGGESTIONS = [
   "Đơn nào đang quá hạn nhiều nhất?",
   "Có gì đang chờ duyệt?",
   "SKU nào sắp hết hàng?",
+  "Kho còn bao nhiêu CK-03?",
+  "Đội xe có bao nhiêu người?",
+  "Đơn nào đang giao?",
   "Kho lạnh đang có bao nhiêu đơn?",
 ];
 
@@ -38,6 +43,7 @@ type Turn =
       citations: ApiAssistantCitation[];
       mode: "ai" | "rules";
       model: string | null;
+      toolsUsed: string[];
     };
 
 interface ApiErrorBody {
@@ -55,6 +61,7 @@ const CITATION_ICON: Record<
   notification: Bell,
   inventory: Package,
   archive: Database,
+  fleet: Truck,
 };
 
 const CITATION_LABEL: Record<ApiAssistantCitation["type"], string> = {
@@ -65,7 +72,10 @@ const CITATION_LABEL: Record<ApiAssistantCitation["type"], string> = {
   notification: "Thông báo",
   inventory: "Tồn kho",
   archive: "Cold data",
+  fleet: "Đội xe",
 };
+
+const CONVERSATION_KEY = "ordertower.assistant.conversationId";
 
 export default function AssistantClient({
   username,
@@ -77,9 +87,89 @@ export default function AssistantClient({
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [restoring, setRestoring] = useState(true);
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [lastQuestion, setLastQuestion] = useState("");
   const [error, setError] = useState("");
   const nextId = useRef(1);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const stored = window.localStorage.getItem(CONVERSATION_KEY);
+    if (!stored) {
+      setRestoring(false);
+      return;
+    }
+    void (async () => {
+      try {
+        const response = await fetch(
+          `/api/assistant/conversations/${encodeURIComponent(stored)}`,
+        );
+        if (!response.ok) {
+          if (response.status === 404 || response.status === 401) {
+            window.localStorage.removeItem(CONVERSATION_KEY);
+          }
+          return;
+        }
+        const data = (await response.json()) as ApiAssistantConversation | null;
+        if (
+          cancelled ||
+          !data ||
+          typeof data.conversationId !== "string" ||
+          !Array.isArray(data.turns)
+        ) {
+          return;
+        }
+        setConversationId(data.conversationId);
+        setTurns(
+          data.turns.map((turn) =>
+            turn.role === "user"
+              ? {
+                  id: nextId.current++,
+                  role: "user" as const,
+                  text: turn.content,
+                }
+              : {
+                  id: nextId.current++,
+                  role: "assistant" as const,
+                  text: turn.content,
+                  citations: Array.isArray(turn.citations)
+                    ? turn.citations
+                    : [],
+                  mode: turn.mode === "rules" ? "rules" : "ai",
+                  model: typeof turn.model === "string" ? turn.model : null,
+                  toolsUsed: Array.isArray(turn.toolsUsed)
+                    ? turn.toolsUsed
+                    : [],
+                },
+          ),
+        );
+        setTimeout(
+          () => bottomRef.current?.scrollIntoView({ behavior: "smooth" }),
+          50,
+        );
+      } catch {
+        // Không khôi phục được thì bắt đầu hội thoại mới.
+      } finally {
+        if (!cancelled) {
+          setRestoring(false);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  function resetConversation(): void {
+    setTurns([]);
+    setConversationId(null);
+    setError("");
+    setInput("");
+    window.localStorage.removeItem(CONVERSATION_KEY);
+  }
 
   async function ask(raw: string): Promise<void> {
     const question = raw.trim();
@@ -87,42 +177,60 @@ export default function AssistantClient({
       setError("Câu hỏi cần ít nhất 3 ký tự.");
       return;
     }
-    if (loading) {
+    if (loading || restoring) {
       return;
     }
     setError("");
     setInput("");
+    setLastQuestion(question);
     const userId = nextId.current++;
     setTurns((current) => [
       ...current,
       { id: userId, role: "user", text: question },
     ]);
     setLoading(true);
+    const controller = new AbortController();
+    abortRef.current = controller;
     try {
       const response = await fetch("/api/assistant/query", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ question }),
+        body: JSON.stringify({
+          question,
+          conversationId: conversationId ?? undefined,
+        }),
+        signal: controller.signal,
       });
       const data = (await response.json().catch(() => null)) as
         | ApiAssistantAnswer
         | ApiErrorBody
         | null;
       if (!response.ok) {
-        const detail =
+        const apiMessage =
           data && typeof (data as ApiErrorBody).message === "string"
             ? String((data as ApiErrorBody).message)
-            : `API trả về ${response.status}.`;
-        throw new Error(detail);
+            : null;
+        const friendly =
+          response.status === 403
+            ? "Yêu cầu bị WAF chặn (403). Vui lòng thử diễn đạt khác hoặc tải lại trang."
+            : response.status === 429
+              ? "Bạn hỏi quá nhanh (429). Vui lòng thử lại sau ít phút."
+              : response.status === 401
+                ? "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+                : `API trả về ${response.status}.`;
+        throw new Error(apiMessage ?? friendly);
       }
       const answer = data as ApiAssistantAnswer;
       if (
         !answer ||
         typeof answer.answer !== "string" ||
-        !Array.isArray(answer.citations)
+        !Array.isArray(answer.citations) ||
+        typeof answer.conversationId !== "string"
       ) {
         throw new Error("API trả về dữ liệu không đúng dạng.");
       }
+      setConversationId(answer.conversationId);
+      window.localStorage.setItem(CONVERSATION_KEY, answer.conversationId);
       setTurns((current) => [
         ...current,
         {
@@ -132,13 +240,21 @@ export default function AssistantClient({
           citations: answer.citations,
           mode: answer.mode,
           model: answer.model,
+          toolsUsed: Array.isArray(answer.toolsUsed)
+            ? answer.toolsUsed
+            : [],
         },
       ]);
     } catch (caught) {
-      setError(
-        caught instanceof Error ? caught.message : "Không hỏi được trợ lý.",
-      );
+      if (caught instanceof DOMException && caught.name === "AbortError") {
+        setError("Đã dừng yêu cầu.");
+      } else {
+        setError(
+          caught instanceof Error ? caught.message : "Không hỏi được trợ lý.",
+        );
+      }
     } finally {
+      abortRef.current = null;
       setLoading(false);
       setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 50);
     }
@@ -151,9 +267,23 @@ export default function AssistantClient({
           <ShieldCheck size={14} className="text-emerald-600" />
           Chỉ đọc dữ liệu · không tự duyệt/giao hàng
         </span>
-        <span>
-          {username} · {roles.join(" · ")}
-        </span>
+        <div className="flex flex-wrap items-center gap-3">
+          {restoring ? (
+            <span className="text-gray-400">Đang khôi phục hội thoại...</span>
+          ) : null}
+          {turns.length > 0 ? (
+            <button
+              type="button"
+              onClick={resetConversation}
+              className="rounded-md border border-gray-200 bg-gray-50 px-2 py-1 text-[11px] font-medium text-gray-700 hover:border-red-200 hover:bg-red-50 hover:text-red-800"
+            >
+              Hội thoại mới
+            </button>
+          ) : null}
+          <span>
+            {username} · {roles.join(" · ")}
+          </span>
+        </div>
       </div>
 
       <div className="flex flex-col gap-3">
@@ -179,7 +309,8 @@ export default function AssistantClient({
                   key={suggestion}
                   type="button"
                   onClick={() => void ask(suggestion)}
-                  className="rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-left text-sm text-gray-700 hover:border-red-200 hover:bg-red-50 hover:text-red-800"
+                  disabled={restoring || loading}
+                  className="rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-left text-sm text-gray-700 hover:border-red-200 hover:bg-red-50 hover:text-red-800 disabled:opacity-50"
                 >
                   {suggestion}
                 </button>
@@ -221,6 +352,19 @@ export default function AssistantClient({
                     </span>
                   ) : null}
                 </div>
+                {turn.toolsUsed.length > 0 ? (
+                  <p className="flex flex-wrap items-center gap-1.5 text-[11px] text-gray-500">
+                    Đã tra:
+                    {turn.toolsUsed.map((tool) => (
+                      <span
+                        key={tool}
+                        className="rounded bg-gray-100 px-1.5 py-0.5 font-medium text-gray-700"
+                      >
+                        {tool}
+                      </span>
+                    ))}
+                  </p>
+                ) : null}
                 <p className="whitespace-pre-wrap text-sm leading-6 text-gray-800">
                   {turn.text}
                 </p>
@@ -253,15 +397,31 @@ export default function AssistantClient({
           <div className="flex items-center gap-2 px-2 text-sm text-gray-500">
             <span className="h-4 w-4 animate-spin rounded-full border-2 border-gray-300 border-t-red-700" />
             Đang tra dữ liệu và tổng hợp...
+            <button
+              type="button"
+              onClick={() => abortRef.current?.abort()}
+              className="rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-medium text-gray-600 hover:border-red-200 hover:bg-red-50 hover:text-red-800"
+            >
+              Dừng
+            </button>
           </div>
         ) : null}
         <div ref={bottomRef} />
       </div>
 
       {error !== "" ? (
-        <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-          {error}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+          <span>{error}</span>
+          {lastQuestion !== "" ? (
+            <button
+              type="button"
+              onClick={() => void ask(lastQuestion)}
+              className="rounded-md border border-red-200 bg-white px-2 py-1 text-[11px] font-medium text-red-800 hover:bg-red-100"
+            >
+              Thử lại
+            </button>
+          ) : null}
+        </div>
       ) : null}
 
       <form
@@ -282,12 +442,17 @@ export default function AssistantClient({
           }}
           rows={2}
           maxLength={500}
-          placeholder="Ví dụ: Đơn nào quá hạn? Có gì chờ duyệt? SKU nào sắp hết?"
-          className="min-h-[44px] flex-1 resize-none rounded-md border-0 px-3 py-2 text-sm text-gray-900 outline-none"
+          disabled={restoring}
+          placeholder={
+            restoring
+              ? "Đang khôi phục hội thoại..."
+              : "Ví dụ: Đơn nào quá hạn? Có gì chờ duyệt? SKU nào sắp hết?"
+          }
+          className="min-h-[44px] flex-1 resize-none rounded-md border-0 px-3 py-2 text-sm text-gray-900 outline-none disabled:bg-gray-50"
         />
         <button
           type="submit"
-          disabled={loading || input.trim().length < 3}
+          disabled={loading || restoring || input.trim().length < 3}
           className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:opacity-50"
         >
           <Send size={15} />
