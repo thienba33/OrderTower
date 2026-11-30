@@ -680,10 +680,10 @@ export default function BiDxScorePage({
               setActiveTab(tab);
               setPage(1);
             }}
-            className={`flex h-9 items-center justify-center rounded-md px-4 text-sm ${
+            className={`flex h-9 items-center justify-center rounded-md px-4 text-sm transition-colors ${
               activeTab === tab
-                ? "bg-red-700 font-medium text-white"
-                : "border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+                ? "bg-primary font-medium text-white"
+                : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
             }`}
           >
             {tab}
@@ -753,8 +753,8 @@ export default function BiDxScorePage({
                           {row.forecast7d} đơn (tuần trước {row.salesLast7d}, {formatChange(row.change)})
                         </p>
                       </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-gray-200">
-                        <div className="h-2 rounded-full bg-red-700" style={{ width: `${row.barPercent}%` }} />
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                        <div className="h-2 rounded-full bg-primary" style={{ width: `${row.barPercent}%` }} />
                       </div>
                     </div>
                   ))}
@@ -767,7 +767,7 @@ export default function BiDxScorePage({
               <div className="mt-3 flex flex-col gap-3">
                 {BI_TODOS.map((todo) => (
                   <div key={todo.rank} className="flex items-center gap-2">
-                    <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-red-700 text-xs font-bold text-white">
+                    <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-white tabular-nums">
                       {todo.rank}
                     </span>
                     <p className="flex-1 text-[13px] text-gray-700">{todo.text}</p>
@@ -836,7 +836,7 @@ export default function BiDxScorePage({
             <div className="flex items-center gap-2">
               <h2 className="flex-1 text-sm font-semibold text-gray-900">DX-Score radar HPDI - đo từ log vận hành thật</h2>
               {dxScore !== null && (
-                <p className="shrink-0 text-sm font-semibold text-red-700">
+                <p className="shrink-0 text-sm font-semibold text-slate-900 tabular-nums">
                   {dxScore.total} / 100 - H {dxScore.h.score}/100
                 </p>
               )}
@@ -851,13 +851,13 @@ export default function BiDxScorePage({
                   {dxAxes.map((axis) => (
                     <div key={axis.key} className="flex items-center gap-3">
                       <p className="w-6 shrink-0 text-[13px] font-semibold text-gray-900">{axis.key}</p>
-                      <div className="h-2.5 w-full overflow-hidden rounded-full bg-gray-200">
+                      <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200">
                         <div
-                          className="h-2.5 rounded-full bg-red-700"
+                          className="h-2.5 rounded-full bg-primary"
                           style={{ width: `${(axis.value / axis.max) * 100}%` }}
                         />
                       </div>
-                      <p className="w-[70px] shrink-0 text-[13px] font-semibold text-gray-900">
+                      <p className="w-[70px] shrink-0 text-[13px] font-semibold text-slate-900 tabular-nums">
                         {axis.value} / {axis.max}
                       </p>
                     </div>

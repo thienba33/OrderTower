@@ -432,7 +432,7 @@ export default function RestrictedListPage({
             }
           }}
           onChange={toggleAllPage}
-          className="size-4 cursor-pointer accent-red-700"
+          className="size-4 cursor-pointer accent-primary"
         />
       ),
       render: (flag) => (
@@ -441,7 +441,7 @@ export default function RestrictedListPage({
           aria-label={`Chọn đơn ${flag.orderId}`}
           checked={selected.has(flag.id)}
           onChange={() => toggleOne(flag.id)}
-          className="size-4 cursor-pointer accent-red-700"
+          className="size-4 cursor-pointer accent-primary"
         />
       ),
       align: "center",
@@ -531,7 +531,7 @@ export default function RestrictedListPage({
         <button
           type="button"
           onClick={() => openDialog(flag)}
-          className="text-xs font-medium text-red-700 underline"
+          className="inline-flex items-center rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-primary"
         >
           Chi tiết
         </button>

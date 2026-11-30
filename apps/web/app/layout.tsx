@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import "@fontsource/be-vietnam-pro/400.css";
+import "@fontsource/be-vietnam-pro/500.css";
+import "@fontsource/be-vietnam-pro/600.css";
+import "@fontsource/be-vietnam-pro/700.css";
 import "./globals.css";
 import { Shell } from "@/components/layout/Shell";
 import { apiFetch } from "@/lib/api";
@@ -8,6 +12,9 @@ import { getSession } from "@/lib/auth";
 
 export const metadata: Metadata = {
   title: "OrderTower",
+  icons: {
+    icon: "/ordertower_favicon.png",
+  },
 };
 
 // Chuông thông báo cần số chưa đọc ở mọi màn. API lỗi/session hết hạn không

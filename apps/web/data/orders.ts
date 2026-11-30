@@ -63,7 +63,7 @@ export const ORDER_PRODUCTS: OrderProduct[] = [
 ];
 
 export function formatMoney(amount: number): string {
-  return `${String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, ".")}đ`;
+  return `${new Intl.NumberFormat("vi-VN").format(amount)} ₫`;
 }
 
 // 8 dong trang 1 la du lieu mau co dinh.

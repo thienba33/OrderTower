@@ -14,6 +14,7 @@
 | lucide-react | 0.454.0 | ISC | Icon giao diện |
 | NestJS | 12.4.2 | MIT | API dịch vụ |
 | Tailwind CSS | 3.4.17 | MIT | Giao diện |
+| @fontsource/be-vietnam-pro | 5.3.0 | OFL-1.1 | Font chữ tiếng Việt tự đóng gói |
 | @aws-sdk/client-s3 | 3.1177.0 | Apache-2.0 | Truy cập kho đối tượng SeaweedFS qua S3 (API) |
 | jose | 6.2.17 | MIT | Xác thực JWT Keycloak (API) |
 | pg | 8.23.1 | MIT | Truy cập Postgres (API) |

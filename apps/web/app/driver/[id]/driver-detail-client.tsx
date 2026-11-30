@@ -2,9 +2,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, ChevronLeft } from "lucide-react";
 import { DriverPhone } from "@/components/driver/DriverPhone";
 import { Modal } from "@/components/ui/Modal";
 import { formatMoney } from "@/data/orders";
@@ -62,24 +63,32 @@ function formatDateTime(iso: string | null): string {
 
 function TimelineDot({ future }: { future: boolean }) {
   return future ? (
-    <span className="size-2 shrink-0 rounded-full border border-gray-300 bg-white" aria-hidden="true" />
+    <span className="size-2 shrink-0 rounded-full border border-slate-300 bg-white" aria-hidden="true" />
   ) : (
-    <span className="size-2 shrink-0 rounded-full bg-red-700" aria-hidden="true" />
+    <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
   );
 }
 
 function PhoneHeader({ title }: { title: string }) {
   return (
     <>
-      <div className="flex h-14 shrink-0 items-center gap-3 px-4">
-        <Link href="/driver" aria-label="Quay lại danh sách đơn" className="shrink-0 text-lg font-medium text-gray-700">
-          {"<"}
+      <div className="flex h-14 shrink-0 items-center gap-2 px-3">
+        <Link
+          href="/driver"
+          aria-label="Quay lại danh sách đơn"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-slate-700 hover:bg-slate-100"
+        >
+          <ChevronLeft size={20} aria-hidden="true" />
         </Link>
-        <p className="min-w-0 flex-1 text-base font-semibold text-gray-900">{title}</p>
+        <p className="min-w-0 flex-1 text-base font-semibold text-slate-900">{title}</p>
       </div>
-      <div className="h-px shrink-0 bg-gray-200" />
+      <div className="h-px shrink-0 bg-slate-200" />
     </>
   );
+}
+
+function displayActor(actor: string): string {
+  return actor.trim().toLowerCase() === "seed" ? "Hệ thống" : actor;
 }
 
 function PhoneNotice({ title, message, login }: { title: string; message: string; login?: boolean }) {
@@ -187,14 +196,15 @@ function DriverDetailOk({ view }: { view: Extract<DriverDetailView, { kind: "ok"
       const description =
         [entry.reason, entry.handling]
           .filter((part) => part !== undefined && part.trim() !== "")
-          .join("; ") || `${entry.by} (${entry.role})`;
+          .join("; ") || `${displayActor(entry.by)} (${entry.role})`;
       entries.push({ time: entry.at, label: `${entry.to} - ${description}`, future: false });
     }
     for (const event of events) {
+      const actor = displayActor(event.by);
       const label =
         event.note !== null && event.note.trim() !== ""
-          ? `${event.type} - ${event.note} (${event.by})`
-          : `${event.type} (${event.by})`;
+          ? `${event.type} - ${event.note} (${actor})`
+          : `${event.type} (${actor})`;
       entries.push({ time: event.at, label, future: false });
     }
     entries.sort((a, b) => a.time.localeCompare(b.time));
@@ -215,7 +225,6 @@ function DriverDetailOk({ view }: { view: Extract<DriverDetailView, { kind: "ok"
   const resultTime = lastHistory ? formatTime(lastHistory.at) : "";
   const resultReason = lastHistory?.reason ?? "";
 
-  const [nextStatus, setNextStatus] = useState<UpdateChoice>("Đã giao");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogStatus, setDialogStatus] = useState<UpdateChoice>("Đã giao");
   const [proofPhotoFile, setProofPhotoFile] = useState<File | null>(null);
@@ -323,23 +332,27 @@ function DriverDetailOk({ view }: { view: Extract<DriverDetailView, { kind: "ok"
   const telHref =
     order.phone === null ? null : `tel:${order.phone.replace(/\s+/g, "")}`;
 
+  const proofPreviewSrc = shipment.proofPhotoFileId
+    ? `/api/files/${encodeURIComponent(shipment.proofPhotoFileId)}/content`
+    : null;
+
   return (
-    <DriverPhone activeTab="orders" onTab={() => router.push("/driver")}>
+    <DriverPhone activeTab={finished ? "history" : "orders"} onTab={() => router.push("/driver")}>
       <PhoneHeader title={`Chi tiết đơn ${order.id}`} />
       <div className="flex flex-1 flex-col gap-3 p-4">
-        <div className="flex flex-col gap-2 rounded-lg border border-gray-200 bg-white p-3">
+        <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3.5">
           <div className="flex items-center gap-2">
-            <p className="min-w-0 flex-1 text-base font-semibold text-gray-900">{order.id}</p>
-            <span className={`flex h-[22px] shrink-0 items-center justify-center rounded-full px-2.5 text-xs font-medium ${statusPill}`}>
+            <p className="min-w-0 flex-1 text-base font-semibold text-slate-900 tabular-nums">{order.id}</p>
+            <span className={`flex h-6 shrink-0 items-center justify-center rounded-full px-2.5 text-xs font-medium ${statusPill}`}>
               {statusLabel}
             </span>
           </div>
-          <p className="text-[13px] text-gray-800">
-            {order.customer} - {order.phone ?? "-"}
+          <p className="text-[13px] font-medium text-slate-800">
+            {order.customer} · {order.phone ?? "-"}
           </p>
-          <p className="text-xs text-gray-600">{address}</p>
-          <p className="text-xs text-gray-600">
-            Mốc giao hẹn: {formatDateTime(order.deadline)} - COD: {formatMoney(order.total)}
+          <p className="text-xs leading-relaxed text-slate-600">{address}</p>
+          <p className="text-xs text-slate-600 tabular-nums">
+            Mốc giao hẹn: {formatDateTime(order.deadline)} · Thu hộ: {formatMoney(order.total)}
           </p>
           {order.items.map((item) => {
             const product = productBySku.get(item.sku);
@@ -348,84 +361,89 @@ function DriverDetailOk({ view }: { view: Extract<DriverDetailView, { kind: "ok"
                 ? "-"
                 : formatMoney(product.unitPrice * item.quantity);
             return (
-              <p key={item.sku} className="text-xs text-gray-600">
-                {product?.name ?? item.sku} ({item.sku}) - x{item.quantity} - {lineTotal}
+              <p key={item.sku} className="text-xs text-slate-600 tabular-nums">
+                {product?.name ?? item.sku} ({item.sku}) × {item.quantity} · {lineTotal}
               </p>
             );
           })}
         </div>
 
-        <div className="flex flex-col gap-2 rounded-lg border border-gray-200 bg-white p-3">
-          <p className="text-sm font-semibold text-gray-900">Lịch sử giao hàng</p>
+        <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3.5">
+          <p className="text-sm font-semibold text-slate-900">Lịch sử giao hàng</p>
           {timeline.length === 0 && (
-            <p className="text-xs text-gray-500">Chưa có lịch sử giao hàng.</p>
+            <p className="text-xs text-slate-500">Chưa có lịch sử giao hàng.</p>
           )}
           {timeline.map((event, index) => (
-            <div key={`${event.time}-${event.label}-${index}`} className="flex items-center gap-2">
+            <div key={`${event.time}-${event.label}-${index}`} className="flex items-baseline gap-2.5">
               <TimelineDot future={event.future} />
-              <p className="w-11 shrink-0 text-xs text-gray-500">{formatTime(event.time)}</p>
-              <p className="min-w-0 flex-1 text-[13px] text-gray-800">{event.label}</p>
+              <p className="w-[74px] shrink-0 text-xs text-slate-500 tabular-nums">{formatDateTime(event.time)}</p>
+              <p className="min-w-0 flex-1 text-[13px] leading-snug text-slate-800">{event.label}</p>
             </div>
           ))}
         </div>
 
-        <div className="flex flex-col gap-2 rounded-lg border border-gray-300 bg-gray-50 p-3">
-          <p className="text-sm font-semibold text-gray-900">Ảnh bằng chứng giao hàng</p>
-          {shipment.proofPhotoKey ? (
-            <p className="text-sm font-medium text-green-700">
-              Đã giao kèm ảnh bằng chứng, khóa tệp: {shipment.proofPhotoKey}
-            </p>
+        <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3.5">
+          <p className="text-sm font-semibold text-slate-900">Ảnh bằng chứng giao hàng</p>
+          {proofPreviewSrc ? (
+            <div className="flex flex-col gap-2">
+              <Image
+                src={proofPreviewSrc}
+                alt={`Ảnh bằng chứng đơn ${order.id}`}
+                width={360}
+                height={240}
+                unoptimized
+                className="max-h-48 w-full rounded-md border border-slate-200 bg-white object-contain"
+              />
+              {shipment.proofPhotoKey && (
+                <p className="break-all text-xs text-slate-600">Tệp lưu trữ: {shipment.proofPhotoKey}</p>
+              )}
+            </div>
+          ) : shipment.proofPhotoKey ? (
+            <div className="flex flex-col gap-1">
+              <p className="text-xs font-medium text-emerald-700">Đã ghi nhận ảnh bằng chứng giao hàng</p>
+              <p className="break-all rounded border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700">
+                {shipment.proofPhotoKey}
+              </p>
+            </div>
           ) : (
-            <p className="text-sm text-gray-600">
-              Chưa có ảnh bằng chứng. Nhập khóa tệp khi xác nhận đã giao.
+            <p className="text-xs leading-relaxed text-slate-600">
+              Chưa có ảnh bằng chứng. Tải ảnh lên khi bấm Xác nhận đã giao.
             </p>
           )}
         </div>
 
         {finished && (
-          <div className={`flex flex-col gap-1 rounded-lg border p-3 ${delivered ? "border-green-200 bg-green-50" : "border-red-200 bg-red-50"}`}>
-            <p className={`text-sm font-semibold ${delivered ? "text-green-700" : "text-red-700"}`}>
+          <div className={`flex flex-col gap-1 rounded-lg border p-3 ${delivered ? "border-emerald-200 bg-emerald-50" : "border-red-200 bg-red-50"}`}>
+            <p className={`text-sm font-semibold tabular-nums ${delivered ? "text-emerald-700" : "text-red-700"}`}>
               {delivered
                 ? `Đã giao lúc ${resultTime}`
                 : cancelled
-                  ? `Shipment đã hủy lúc ${resultTime}${resultReason !== "" ? ` - ${resultReason}` : ""}`
+                  ? `Chuyến giao đã hủy lúc ${resultTime}${resultReason !== "" ? ` - ${resultReason}` : ""}`
                   : `Giao không thành công lúc ${resultTime}${resultReason !== "" ? ` - ${resultReason}` : ""}`}
             </p>
           </div>
         )}
 
         {shipment.status === "Chờ điều xe" && (
-          <p className="text-sm text-gray-600">
+          <p className="text-sm text-slate-600">
             Đơn đang chờ điều xe, chưa thể cập nhật giao hàng.
           </p>
         )}
 
         {canUpdate && (
-          <div className="flex flex-col gap-2 rounded-lg border border-gray-200 bg-white p-3">
-            <p className="text-sm font-semibold text-gray-900">Cập nhật trạng thái</p>
-            <span className="relative block w-full">
-              <select
-                value={nextStatus}
-                onChange={(event) => setNextStatus(event.target.value as UpdateChoice)}
-                aria-label="Trạng thái mới"
-                className="h-10 w-full appearance-none rounded-md border border-gray-300 bg-white pl-3 pr-8 text-sm text-gray-700 outline-none focus:border-gray-500"
-              >
-                <option value="Đã giao">Đã giao</option>
-                <option value="Giao không thành công">Giao không thành công</option>
-              </select>
-              <ChevronDown size={16} aria-hidden="true" className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
-            </span>
+          <div className="flex flex-col gap-2.5 rounded-lg border border-slate-200 bg-white p-3.5">
+            <p className="text-sm font-semibold text-slate-900">Cập nhật kết quả giao</p>
             <button
               type="button"
-              onClick={() => openDialog(nextStatus)}
-              className="flex h-11 w-full items-center justify-center rounded-md bg-primary text-[15px] font-medium text-white hover:bg-slate-800"
+              onClick={() => openDialog("Đã giao")}
+              className="flex h-11 w-full items-center justify-center rounded-md bg-primary text-sm font-medium text-white hover:bg-slate-800"
             >
-              {nextStatus === "Đã giao" ? "Xác nhận đã giao" : "Giao không thành công"}
+              Xác nhận đã giao
             </button>
             <button
               type="button"
               onClick={() => openDialog("Giao không thành công")}
-              className="flex h-11 w-full items-center justify-center rounded-md border border-gray-300 bg-white text-[15px] font-medium text-gray-700 hover:bg-gray-100"
+              className="flex h-11 w-full items-center justify-center rounded-md border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
               Giao không thành công
             </button>
@@ -435,12 +453,12 @@ function DriverDetailOk({ view }: { view: Extract<DriverDetailView, { kind: "ok"
         {telHref ? (
           <a
             href={telHref}
-            className="flex h-11 w-full items-center justify-center rounded-md border border-gray-300 bg-white text-sm font-medium text-gray-700 hover:bg-gray-100"
+            className="flex h-11 w-full items-center justify-center rounded-md border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
-            Liên hệ khách qua CSKH
+            Gọi cho khách ({order.phone})
           </a>
         ) : (
-          <p className="text-xs text-gray-500">Không có SĐT khách để liên hệ.</p>
+          <p className="text-xs text-slate-500">Không có SĐT khách để liên hệ.</p>
         )}
       </div>
 

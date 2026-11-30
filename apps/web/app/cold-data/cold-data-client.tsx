@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Database, RefreshCw, Archive } from "lucide-react";
 import { Pagination, type PaginationRange } from "@/components/ui/Pagination";
+import { formatMoney } from "@/data/orders";
 import type {
   ApiArchiveRun,
   ApiArchiveSummary,
@@ -23,7 +24,7 @@ function formatBytes(bytes: number): string {
 }
 
 function formatVnd(value: number): string {
-  return `${new Intl.NumberFormat("vi-VN").format(value)} ₫`;
+  return formatMoney(value);
 }
 
 function formatDateTime(iso: string): string {
@@ -287,7 +288,7 @@ export default function ColdDataClient({
         </div>
         <div className="rounded-lg border border-gray-200 bg-white p-4">
           <p className="text-xs font-medium text-gray-500">Đơn đã archive</p>
-          <p className="mt-1 text-2xl font-semibold text-red-700">
+          <p className="mt-1 text-xl font-bold text-slate-900 tabular-nums">
             {summary.archivedOrders}
           </p>
         </div>
@@ -307,20 +308,20 @@ export default function ColdDataClient({
 
       <div className="grid gap-3 md:grid-cols-3">
         <div className="rounded-lg border border-gray-200 bg-white p-4">
-          <p className="text-xs font-medium text-gray-500">Cold rows đọc được</p>
-          <p className="mt-1 text-xl font-bold text-slate-900">
+          <p className="text-xs font-medium text-gray-500">Số dòng dữ liệu lạnh</p>
+          <p className="mt-1 text-xl font-bold text-slate-900 tabular-nums">
             {analytics.rows}
           </p>
         </div>
         <div className="rounded-lg border border-gray-200 bg-white p-4">
-          <p className="text-xs font-medium text-gray-500">Doanh thu cold</p>
-          <p className="mt-1 text-xl font-bold text-slate-900">
+          <p className="text-xs font-medium text-gray-500">Doanh thu dữ liệu lạnh</p>
+          <p className="mt-1 text-xl font-bold text-slate-900 tabular-nums">
             {formatVnd(analytics.totalRevenue)}
           </p>
         </div>
         <div className="rounded-lg border border-gray-200 bg-white p-4">
-          <p className="text-xs font-medium text-gray-500">Parquet runs đã đọc</p>
-          <p className="mt-1 text-xl font-bold text-slate-900">
+          <p className="text-xs font-medium text-gray-500">Số tệp Parquet đã đọc</p>
+          <p className="mt-1 text-xl font-bold text-slate-900 tabular-nums">
             {analytics.runs}
           </p>
         </div>
@@ -330,46 +331,46 @@ export default function ColdDataClient({
         <div className="flex items-center gap-2 border-b px-4 py-3">
           <Database size={16} className="text-gray-500" />
           <h2 className="text-sm font-semibold text-gray-900">
-            Lịch sử archive
+            Lịch sử lưu trữ lạnh
           </h2>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[900px] text-left text-sm">
-            <thead className="border-b bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+            <thead className="border-b bg-slate-50/70 text-xs font-semibold text-slate-600">
               <tr>
-                <th className="px-4 py-2">Run</th>
-                <th className="px-4 py-2">Cutoff</th>
-                <th className="px-4 py-2 text-right">Số đơn</th>
-                <th className="px-4 py-2 text-right">Dung lượng</th>
-                <th className="px-4 py-2">Trạng thái</th>
-                <th className="px-4 py-2">Thời điểm</th>
-                <th className="px-4 py-2">Object key</th>
+                <th className="px-4 py-2.5">Mã lượt</th>
+                <th className="px-4 py-2.5">Mốc cắt</th>
+                <th className="px-4 py-2.5 text-right">Số đơn</th>
+                <th className="px-4 py-2.5 text-right">Dung lượng</th>
+                <th className="px-4 py-2.5">Trạng thái</th>
+                <th className="px-4 py-2.5">Thời điểm</th>
+                <th className="px-4 py-2.5">Khóa lưu trữ</th>
               </tr>
             </thead>
             <tbody className="divide-y">
               {runsPaged.map((run) => (
                 <tr key={run.id} className="align-top">
-                  <td className="px-4 py-2 font-medium text-gray-900">
+                  <td className="px-4 py-2 font-medium text-gray-900 tabular-nums">
                     {run.id}
                   </td>
-                  <td className="px-4 py-2 text-gray-700">
+                  <td className="px-4 py-2 text-gray-700 tabular-nums">
                     {formatDateTime(run.cutoffAt)}
                   </td>
-                  <td className="px-4 py-2 text-right text-gray-700">
+                  <td className="px-4 py-2 text-right text-gray-700 tabular-nums">
                     {run.rowCount}
                   </td>
-                  <td className="px-4 py-2 text-right text-gray-700">
+                  <td className="px-4 py-2 text-right text-gray-700 tabular-nums">
                     {formatBytes(run.bytes)}
                   </td>
                   <td className="px-4 py-2">
                     <span
                       className={
                         run.status === "completed"
-                          ? "rounded bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800"
-                          : "rounded bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800"
+                          ? "rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700"
+                          : "rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-700"
                       }
                     >
-                      {run.status === "completed" ? "Completed" : "Failed"}
+                      {run.status === "completed" ? "Hoàn tất" : "Thất bại"}
                     </span>
                   </td>
                   <td className="px-4 py-2 text-gray-700">

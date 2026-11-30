@@ -251,7 +251,7 @@ export default function FleetTwinClient({
                           {twin.driver.orderId ? (
                             <Link
                               href={`/orders/${twin.driver.orderId}`}
-                              className="text-xs font-medium text-red-700 underline"
+                              className="text-xs font-medium text-primary hover:underline"
                             >
                               {twin.driver.orderId}
                             </Link>
@@ -284,7 +284,7 @@ export default function FleetTwinClient({
                           href={`https://www.openstreetmap.org/?mlat=${last.lat}&mlon=${last.lng}#map=15/${last.lat}/${last.lng}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-xs font-medium text-red-700 underline"
+                          className="text-xs font-medium text-primary hover:underline"
                         >
                           Mở bản đồ
                         </a>

@@ -486,7 +486,7 @@ export default function WarehouseClient({
                 <button
                   type="button"
                   onClick={() => openDetail(row.sku)}
-                  className="text-xs font-medium text-slate-900 underline"
+                  className="inline-flex items-center rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-primary"
                 >
                   Chi tiết
                 </button>

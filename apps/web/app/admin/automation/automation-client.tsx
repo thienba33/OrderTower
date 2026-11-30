@@ -31,16 +31,30 @@ import {
 } from "./automation-types";
 
 const JOB_LABEL: Record<ApiAutomationJobName, string> = {
-  "outbox-relay": "Outbox relay",
-  "sla-scan": "SLA scan",
-  "lakehouse-archive": "Lakehouse archive",
+  "outbox-relay": "Chuyển tiếp sự kiện",
+  "sla-scan": "Quét hạn giao (SLA)",
+  "lakehouse-archive": "Lưu trữ dữ liệu lạnh",
 };
 
 const JOB_DESCRIPTION: Record<ApiAutomationJobName, string> = {
-  "outbox-relay": "Tự phát event pending, retry backoff, dead-letter.",
-  "sla-scan": "Quét task quá hạn, tạo notification và escalation.",
+  "outbox-relay": "Phát sự kiện chờ xử lý, thử lại theo chu kỳ và ghi nhận lỗi vượt ngưỡng.",
+  "sla-scan": "Quét đơn quá hạn giao để tạo thông báo và nhắc vượt cấp.",
   "lakehouse-archive":
-    "Export đơn đã đóng quá retention ra Parquet, ghi manifest.",
+    "Xuất đơn đã đóng quá thời gian lưu giữ sang Parquet và ghi chỉ mục.",
+};
+
+const SUMMARY_KEY_LABEL: Record<string, string> = {
+  processed: "đã xử lý",
+  failed: "lỗi",
+  retried: "thử lại",
+  deadLettered: "vượt ngưỡng thử lại",
+  scanned: "đã quét",
+  escalated: "vượt cấp",
+  notificationsCreated: "thông báo mới",
+  overdueNotifications: "nhắc quá hạn",
+  archivedOrders: "đơn đã lưu trữ",
+  rowCount: "số dòng",
+  skipped: "bỏ qua",
 };
 
 function formatInterval(ms: number): string {
@@ -81,14 +95,15 @@ function summaryText(summary: Record<string, unknown>): string {
     .filter(([key]) => key !== "eventIds")
     .slice(0, 5)
     .map(([key, value]) => {
+      const label = SUMMARY_KEY_LABEL[key] ?? key;
       if (Array.isArray(value)) {
-        return `${key} ${value.length}`;
+        return `${label}: ${value.length}`;
       }
-      return `${key} ${String(value)}`;
+      return `${label}: ${String(value)}`;
     });
   const eventIds = summary.eventIds;
   if (Array.isArray(eventIds) && eventIds.length > 0) {
-    parts.push(`events ${eventIds.join(", ")}`);
+    parts.push(`sự kiện: ${eventIds.join(", ")}`);
   }
   return parts.join(" · ") || "Không có dữ liệu";
 }
@@ -129,15 +144,15 @@ const runColumns: TableColumn<ApiAutomationRun>[] = [
   },
   {
     key: "job",
-    header: "Job",
+    header: "Tác vụ",
     render: (row) => JOB_LABEL[row.jobName] ?? row.jobName,
-    cellClassName: "w-[140px]",
+    cellClassName: "w-[170px]",
   },
   {
     key: "trigger",
     header: "Nguồn",
     render: (row) =>
-      row.trigger === "manual" ? "Chạy tay" : "Scheduler",
+      row.trigger === "manual" ? "Chạy tay" : "Tự động",
     cellClassName: "w-[110px]",
   },
   {
@@ -188,7 +203,7 @@ const notificationColumns: TableColumn<ApiNotification>[] = [
       row.type === "sla.escalation" ? (
         <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-800">
           <ArrowUpCircle size={12} />
-          Escalation
+          Vượt cấp
         </span>
       ) : (
         <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">
@@ -211,7 +226,7 @@ const notificationColumns: TableColumn<ApiNotification>[] = [
       row.actionHref ? (
         <Link
           href={row.actionHref}
-          className="font-medium text-gray-900 underline decoration-gray-300 hover:text-red-700"
+          className="font-medium text-slate-900 hover:text-primary hover:underline"
         >
           {row.title}
         </Link>
@@ -223,8 +238,17 @@ const notificationColumns: TableColumn<ApiNotification>[] = [
   {
     key: "read",
     header: "Đọc",
-    render: (row) => (row.readAt ? "Đã đọc" : "Chưa đọc"),
-    cellClassName: "w-[100px]",
+    render: (row) =>
+      row.readAt ? (
+        <span className="inline-flex h-[22px] items-center rounded-full bg-slate-100 px-2.5 text-xs font-medium text-slate-600">
+          Đã đọc
+        </span>
+      ) : (
+        <span className="inline-flex h-[22px] items-center rounded-full bg-amber-50 px-2.5 text-xs font-medium text-amber-800">
+          Chưa đọc
+        </span>
+      ),
+    cellClassName: "w-[110px]",
   },
 ];
 
@@ -418,7 +442,7 @@ export default function AutomationClient({
             Tự động hóa hệ thống
           </h1>
           <p className="mt-1 text-sm text-gray-600">
-            Scheduler nội bộ chạy outbox relay và SLA scan. Job chỉ tạo thông
+            Bộ lập lịch nội bộ chạy chuyển tiếp sự kiện (outbox), quét hạn giao và lưu trữ dữ liệu lạnh. Tác vụ chỉ tạo thông
             báo/nhật ký, không tự đổi trạng thái đơn hay phê duyệt.
           </p>
         </div>
@@ -443,7 +467,7 @@ export default function AutomationClient({
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-lg border border-gray-200 bg-white p-4">
-          <p className="text-xs font-medium text-gray-500">Scheduler</p>
+          <p className="text-xs font-medium text-gray-500">Bộ lập lịch</p>
           <p
             className={
               status.enabled
@@ -457,21 +481,21 @@ export default function AutomationClient({
         </div>
         <div className="rounded-lg border border-gray-200 bg-white p-4">
           <p className="text-xs font-medium text-gray-500">Lần chạy gần nhất</p>
-          <p className="mt-1 text-lg font-semibold text-gray-900">
+          <p className="mt-1 text-lg font-semibold text-gray-900 tabular-nums">
             {latestRun ? formatDateTime(latestRun.startedAt) : "--"}
           </p>
         </div>
         <div className="rounded-lg border border-gray-200 bg-white p-4">
-          <p className="text-xs font-medium text-gray-500">Tổng run log</p>
-          <p className="mt-1 text-xl font-bold text-slate-900">
+          <p className="text-xs font-medium text-gray-500">Tổng lượt chạy</p>
+          <p className="mt-1 text-xl font-bold text-slate-900 tabular-nums">
             {runsData.total}
           </p>
         </div>
         <div className="rounded-lg border border-gray-200 bg-white p-4">
           <p className="text-xs font-medium text-gray-500">
-            Tổng notification
+            Tổng thông báo
           </p>
-          <p className="mt-1 text-xl font-bold text-slate-900">
+          <p className="mt-1 text-xl font-bold text-slate-900 tabular-nums">
             {notificationsData.total}
           </p>
         </div>
@@ -501,7 +525,7 @@ export default function AutomationClient({
 
       <section className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-gray-900">Run log</h2>
+          <h2 className="text-sm font-semibold text-gray-900">Nhật ký chạy</h2>
           <span className="text-xs text-gray-500">
             Trang {runsPage}/{runTotalPages} · {runsData.total} dòng · tự làm
             mới mỗi 30 giây
@@ -512,7 +536,7 @@ export default function AutomationClient({
             columns={runColumns}
             rows={runsData.items}
             rowKey={(row) => String(row.id)}
-            emptyText="Chưa có lần chạy nào. Bấm Chạy ngay để test."
+            emptyText="Chưa có lần chạy nào. Bấm Chạy ngay để kiểm tra."
           />
         </div>
         {runsData.total > 0 ? (
@@ -530,11 +554,11 @@ export default function AutomationClient({
       <section className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-gray-900">
-            Notification
+            Thông báo tự động
           </h2>
           <span className="text-xs text-gray-500">
             Trang {notificationsPage}/{notificationTotalPages} ·{" "}
-            {notificationsData.total} dòng · tất cả vai trong tenant
+            {notificationsData.total} dòng · tất cả vai trò trong hệ thống
           </span>
         </div>
         <div className={loadingNotifications ? "opacity-60" : ""}>
@@ -542,7 +566,7 @@ export default function AutomationClient({
             columns={notificationColumns}
             rows={notificationsData.items}
             rowKey={(row) => String(row.id)}
-            emptyText="Chưa có notification. Chạy SLA scan khi có task quá hạn."
+            emptyText="Chưa có thông báo nào. Chạy quét hạn giao khi có đơn quá hạn."
           />
         </div>
         {notificationsData.total > 0 ? (
@@ -559,9 +583,7 @@ export default function AutomationClient({
 
       <p className="flex items-start gap-2 text-xs text-gray-500">
         <ServerCog size={14} className="mt-0.5 shrink-0" />
-        Outbox retry tối đa 5 lần với backoff 30/60/90/120/150 giây; quá hạn
-        thành dead-letter và có thể requeue qua API outbox. SLA scan dedup theo
-        task/trạng thái/vai, escalation sau 60 phút.
+        Chuyển tiếp sự kiện thử lại tối đa 5 lần (30/60/90/120/150 giây) trước khi đưa vào hàng lỗi. Quét hạn giao chống trùng lặp theo đơn/trạng thái/vai trò và nhắc vượt cấp sau 60 phút.
       </p>
     </div>
   );

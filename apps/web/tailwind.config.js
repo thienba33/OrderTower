@@ -5,7 +5,14 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ["Inter", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
+        sans: [
+          '"Be Vietnam Pro"',
+          "system-ui",
+          "-apple-system",
+          "Segoe UI",
+          "Roboto",
+          "sans-serif",
+        ],
       },
       // Token shadcn theo bản Admin Console: primary slate #0F172A,
       // nền trang #F8FAFC, viền #E2E8F0, bo 8px.
