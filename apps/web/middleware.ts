@@ -190,6 +190,6 @@ export const config = {
   // Bỏ qua tài nguyên tĩnh và các route đăng nhập/xuất để không làm mới
   // token trong lúc đang thiết lập hoặc xóa phiên.
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|icon.png|auth/callback|api/auth/login|api/auth/logout).*)',
+    '/((?!_next/static|_next/image|favicon.ico|icon.png|ordertower_favicon.png|ordertower_logo.png|auth/callback|api/auth/login|api/auth/logout).*)',
   ],
 };
