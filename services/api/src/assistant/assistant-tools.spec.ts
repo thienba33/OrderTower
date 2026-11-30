@@ -24,6 +24,7 @@ describe('assistant tool catalog', () => {
       expect(catalog).toContain(name);
     }
     expect(catalog).toContain('search_orders');
+    expect(catalog).toContain('propose_restock');
     expect(catalog).toContain('get_order_stats');
     expect(catalog).toContain('list_drivers');
     expect(catalog).toContain('list_vehicles');
@@ -57,6 +58,12 @@ describe('assistant tool catalog', () => {
     ).toEqual({
       ok: true,
       args: { state: 'Đã giao', limit: 5 },
+    });
+    expect(
+      validateToolArgs('propose_restock', { sku: 'CK-03', quantity: 10 }),
+    ).toEqual({
+      ok: true,
+      args: { sku: 'CK-03', quantity: 10 },
     });
     expect(
       validateToolArgs('get_order_stats', { groupBy: 'channel' }),
@@ -106,6 +113,12 @@ describe('assistant tool catalog', () => {
     expect(validateToolArgs('search_orders', { limit: 99 }).ok).toBe(false);
     expect(
       validateToolArgs('search_orders', { from: 'hom-qua' }).ok,
+    ).toBe(false);
+    expect(validateToolArgs('propose_restock', { sku: 'CK-03' }).ok).toBe(
+      false,
+    );
+    expect(
+      validateToolArgs('propose_restock', { sku: 'CK-03', quantity: 0 }).ok,
     ).toBe(false);
     expect(
       validateToolArgs('get_order_stats', { groupBy: 'week' }).ok,

@@ -17,6 +17,7 @@ import { AssistantController } from './assistant.controller';
 import { AssistantConversationService } from './assistant-conversation.service';
 import { AssistantRateLimitService } from './assistant-rate-limit.service';
 import { AssistantService } from './assistant.service';
+import { AssistantWriteService } from './assistant-write.service';
 import { CloudflareAiService } from './cloudflare-ai.service';
 
 @Module({
@@ -40,12 +41,14 @@ import { CloudflareAiService } from './cloudflare-ai.service';
     AssistantService,
     AssistantConversationService,
     AssistantRateLimitService,
+    AssistantWriteService,
     CloudflareAiService,
   ],
   exports: [
     AssistantService,
     AssistantConversationService,
     AssistantRateLimitService,
+    AssistantWriteService,
   ],
 })
 export class AssistantModule {}

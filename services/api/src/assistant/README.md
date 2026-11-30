@@ -41,6 +41,7 @@ mô tả contract, không tự chạy.
 | `get_order_timeline` | lịch sử trạng thái, không lý do nhạy cảm |
 | `get_shipments` | chuyến giao của đơn |
 | `search_orders` | tìm đơn theo trạng thái/kênh/ngày tạo/quá hạn; tối đa 10 đơn |
+| `propose_restock` | tạo **draft** đề xuất nhập kho; không commit, không cộng tồn |
 | `get_order_stats` | đếm đơn theo state/channel, lọc ngày, kèm overdue |
 | `list_drivers` | tài xế theo trạng thái; chỉ driverId/status/vehicleId |
 | `list_vehicles` | xe theo trạng thái; chỉ vehicleId/type/status |
@@ -53,6 +54,25 @@ mô tả contract, không tự chạy.
 
 Tool không có quyền ghi. Tool lạ/args sai trả `TOOL_ERROR` để model sửa; quá
 3 vòng hoặc JSON sai thì fallback luật.
+
+## Write Phase 1 — restock draft
+
+- Tool `propose_restock` chỉ tạo draft `assistant_write_drafts`; AI **không** có
+  tool confirm và không được commit.
+- Draft có state machine: `draft -> applied` hoặc `draft -> cancelled`;
+  `applied/cancelled` là terminal. Draft hết hạn sau 15 phút.
+- Confirm gate: `POST /api/assistant/drafts/:id/confirm {version}` chỉ cho
+  `INVENTORY_WRITE_ROLES` (admin/manager/warehouse) và chỉ creator.
+- Idempotency: key theo tenant + user + conversation + SKU + quantity + reason;
+  confirm lần 2 trả cùng kết quả, không cộng tồn lần 2.
+- Khi confirm, backend khóa dòng draft + đọc lại SKU tồn kho trong transaction;
+  AI chỉ gửi `sku`/`quantity`/`reason`, không gửi giá/tồn.
+- Audit: `assistant.restock.proposed`, `inventory.restocked`,
+  `assistant.restock.confirmed`, `assistant.restock.cancelled` với tồn
+  trước/sau.
+- UI `/assistant` render card đề xuất, nút Xác nhận/Huỷ; reload hydrate lại
+  trạng thái draft từ DB.
+- Phase 1 **không** tạo/huỷ đơn thật, không thanh toán/hoàn tiền.
 
 ## Nguồn dữ liệu
 
@@ -98,6 +118,8 @@ trạng thái/hạn/tổng/SKU/số lượng, không trả PII.
 - Mỗi tool tự kiểm tra role ở backend (`INVENTORY_READ_ROLES`,
   `DRIVER_READ_ROLES` + `VEHICLE_READ_ROLES`, `ORDER_VIEW_ROLES`,
   `WORKFLOW_READ_ROLES`); model không thể tự cấp quyền hay gọi dịch vụ ngoài.
+- Write tool/confirm dùng riêng `INVENTORY_WRITE_ROLES` (admin/manager/kho);
+  confirm là endpoint riêng, không nằm trong tool catalog của model.
 - Lịch sử hội thoại do server lưu, scope theo tenant + user; client không thể
   sửa turns để prompt injection.
 - Không trả PII thô. SĐT/email trong câu hỏi, lịch sử và câu trả lời được che
@@ -167,8 +189,9 @@ Qwen, client tự gửi `enable_thinking=false` để giảm độ trễ và gi�
 `/assistant` có ô hỏi, câu hỏi gợi ý, câu trả lời, badge AI/Luật, model, tool
 đã tra và citation link tới đơn/duyệt/BI/thông báo/kho/cold data. UI lưu
 `conversationId` trong localStorage, khôi phục hội thoại khi reload và có nút
-“Hội thoại mới”. Đang chờ có nút “Dừng”; lỗi có nút “Thử lại”. Lỗi 403/429
-được map sang thông báo dễ hiểu thay vì “API trả về 403”.
+“Hội thoại mới”. Đang chờ có nút “Dừng”; lỗi có nút “Thử lại”. Card draft nhập
+kho có nút “Xác nhận nhập kho”/“Huỷ”. Lỗi 403/429 được map sang thông báo dễ
+hiểu thay vì “API trả về 403”.
 
 ## Giới hạn
 

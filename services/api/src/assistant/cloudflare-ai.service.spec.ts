@@ -97,6 +97,37 @@ describe('CloudflareAiService', () => {
     );
   });
 
+  it('dùng fallback model khi 429 capacity', async () => {
+    process.env.CLOUDFLARE_CHAT_FALLBACK_MODEL = '@cf/fallback/model';
+    const fetchMock = jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          '{"errors":[{"message":"AiError: Capacity temporarily exceeded"}]}',
+          { status: 429 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            result: { choices: [{ message: { content: 'ok' } }] },
+          }),
+          { status: 200 },
+        ),
+      );
+
+    const service = new CloudflareAiService();
+    const result = await service.chatWithUsage([
+      { role: 'user', content: 'ping' },
+    ]);
+
+    expect(result?.text).toBe('ok');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(String(fetchMock.mock.calls[1][0])).toContain(
+      '@cf/fallback/model',
+    );
+  });
+
   it('mở circuit breaker khi quota 429', async () => {
     jest.spyOn(globalThis, 'fetch').mockImplementation(async () =>
       new Response('{"errors":[{"message":"quota"}]}', { status: 429 }),

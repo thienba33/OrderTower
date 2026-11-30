@@ -17,11 +17,29 @@ export interface ApiAssistantCitation {
   href: string;
 }
 
+export interface ApiAssistantRestockDraft {
+  id: string;
+  type: "restock";
+  status: "draft" | "applied" | "cancelled" | "expired";
+  version: number;
+  sku: string;
+  name: string;
+  unit: string;
+  quantity: number;
+  reason: string | null;
+  currentStock: number;
+  expiresAt: string;
+  createdAt: string;
+  confirmedAt?: string | null;
+  stockAfter?: number | null;
+}
+
 export interface ApiAssistantStoredTurn {
   role: "user" | "assistant";
   content: string;
   citations?: ApiAssistantCitation[];
   toolsUsed?: string[];
+  drafts?: ApiAssistantRestockDraft[];
   mode?: "ai" | "rules";
   model?: string | null;
   generatedAt?: string;
@@ -38,6 +56,7 @@ export interface ApiAssistantAnswer {
   mode: "ai" | "rules";
   model: string | null;
   toolsUsed: string[];
+  drafts: ApiAssistantRestockDraft[];
   conversationId: string;
   generatedAt: string;
 }
