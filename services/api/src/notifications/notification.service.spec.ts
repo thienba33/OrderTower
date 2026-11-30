@@ -54,4 +54,25 @@ describe('NotificationsService listAllPage', () => {
     await expect(service.listAllPage(0, 0)).rejects.toThrow('limit');
     await expect(service.listAllPage(10, -1)).rejects.toThrow('offset');
   });
+
+  it('chặn actionHref không phải đường dẫn nội bộ', async () => {
+    const service = new NotificationsService(makeDb());
+
+    await expect(
+      service.create({
+        type: 'sla.overdue',
+        title: 'Security test',
+        body: 'test',
+        actionHref: 'javascript:alert(1)',
+      }),
+    ).rejects.toThrow('actionHref');
+    await expect(
+      service.create({
+        type: 'sla.overdue',
+        title: 'Security test',
+        body: 'test',
+        actionHref: 'https://evil.example/phish',
+      }),
+    ).rejects.toThrow('actionHref');
+  });
 });

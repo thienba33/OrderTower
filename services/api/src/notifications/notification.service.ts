@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import type { Caller } from '../auth/auth.types';
 import { DbService } from '../db/db.service';
+import { isSafeInternalHref } from './notification-href';
 import type {
   NewNotification,
   Notification,
@@ -140,6 +141,15 @@ export class NotificationsService {
 
   // Trả null khi dedup_key đã tồn tại, để job biết không tạo thêm.
   async create(input: NewNotification): Promise<Notification | null> {
+    if (
+      input.actionHref !== undefined &&
+      input.actionHref !== null &&
+      !isSafeInternalHref(input.actionHref)
+    ) {
+      throw new BadRequestException(
+        'actionHref phải là đường dẫn nội bộ bắt đầu bằng "/" (không dùng scheme, //, backslash hoặc control char).',
+      );
+    }
     const params = [
       input.type,
       input.title,

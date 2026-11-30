@@ -20,6 +20,7 @@ import { InventoryService } from '../inventory/inventory.service';
 import { OrdersService } from '../orders/orders.service';
 import type { Order } from '../orders/orders.types';
 import { redactPii } from './assistant-redaction';
+import { detectPromptInjection } from './assistant-guard';
 import {
   canTransition,
   isDraftExpired,
@@ -223,6 +224,11 @@ export class AssistantWriteService {
       typeof input.reason === 'string' && input.reason.trim() !== ''
         ? input.reason.trim().slice(0, MAX_REASON_LENGTH)
         : null;
+    if (reason && detectPromptInjection(reason)) {
+      throw new BadRequestException(
+        'reason chứa nội dung không hợp lệ.',
+      );
+    }
     const item =
       (await this.inventory.get(skuInput)) ??
       (await this.inventory.get(skuInput.toUpperCase()));
@@ -317,6 +323,11 @@ export class AssistantWriteService {
       );
     }
     const reason = redactPii(rawReason);
+    if (detectPromptInjection(reason)) {
+      throw new BadRequestException(
+        'reason chứa nội dung không hợp lệ.',
+      );
+    }
     const order = await this.orders.findOne(orderId);
     if (!ORDER_CANCEL_FROM_STATES.includes(order.state)) {
       throw new ConflictException(
