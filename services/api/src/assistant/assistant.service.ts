@@ -16,13 +16,17 @@ import {
   APPROVAL_READ_ROLES,
   ARCHIVE_READ_ROLES,
   BI_READ_ROLES,
+  DRIVER_READ_ROLES,
   INVENTORY_READ_ROLES,
+  ORDER_VIEW_ROLES,
+  VEHICLE_READ_ROLES,
   WORKFLOW_READ_ROLES,
   hasAnyRole,
 } from '../auth/permissions';
 import { BiService } from '../bi/bi.service';
 import type { Recommendation } from '../bi/bi.types';
 import { DbService } from '../db/db.service';
+import { DriversService } from '../drivers/driver.service';
 import { InventoryService } from '../inventory/inventory.service';
 import type { InventoryItem } from '../inventory/inventory.types';
 import { NotificationsService } from '../notifications/notification.service';
@@ -32,6 +36,7 @@ import { RequestContextService } from '../observability/request-context.service'
 import { OrdersService } from '../orders/orders.service';
 import type { Order } from '../orders/orders.types';
 import { ShipmentsService } from '../shipments/shipment.service';
+import { VehiclesService } from '../vehicles/vehicle.service';
 import { WorkflowInstanceService } from '../workflow/instance.service';
 import { WorkflowTaskService } from '../workflow/task.service';
 import type { WorkflowTask } from '../workflow/task.types';
@@ -63,7 +68,7 @@ const MAX_QUESTION_LENGTH = 500;
 const MAX_HISTORY_MESSAGES = 8;
 const MAX_TOOL_ROUNDS = 3;
 const CONTEXT_LIMIT = 10;
-const ASSISTANT_PROMPT_VERSION = '2026-11-30.1';
+const ASSISTANT_PROMPT_VERSION = '2026-11-30.2';
 
 interface ToolExecutionResult {
   summary: Record<string, unknown>;
@@ -190,6 +195,14 @@ function normalizeText(value: string): string {
     .toLowerCase();
 }
 
+function countBy(values: string[]): Record<string, number> {
+  const result: Record<string, number> = {};
+  for (const value of values) {
+    result[value] = (result[value] ?? 0) + 1;
+  }
+  return result;
+}
+
 function stableStringify(value: unknown): string {
   if (value === null || typeof value !== 'object') {
     return JSON.stringify(value) ?? 'null';
@@ -228,6 +241,8 @@ export class AssistantService {
     private readonly recommendations: BiService,
     private readonly notifications: NotificationsService,
     private readonly inventory: InventoryService,
+    private readonly drivers: DriversService,
+    private readonly vehicles: VehiclesService,
     private readonly archive: ArchiveService,
     private readonly orders: OrdersService,
     private readonly shipments: ShipmentsService,
@@ -910,6 +925,9 @@ export class AssistantService {
           };
         }
         case 'search_orders': {
+          if (!hasAnyRole(caller.roles, ORDER_VIEW_ROLES)) {
+            return { summary: { error: 'forbidden' }, citations: [] };
+          }
           const state =
             typeof args.state === 'string' && args.state.trim() !== ''
               ? args.state.trim()
@@ -947,6 +965,81 @@ export class AssistantService {
             citations: sorted
               .map((order) => this.orderCitation(order.id, citationMap))
               .flat(),
+          };
+        }
+        case 'search_inventory': {
+          if (!hasAnyRole(caller.roles, INVENTORY_READ_ROLES)) {
+            return { summary: { error: 'forbidden' }, citations: [] };
+          }
+          const query =
+            typeof args.query === 'string' ? args.query.trim() : '';
+          const limit = typeof args.limit === 'number' ? args.limit : 5;
+          const normalized = normalizeText(query);
+          const all = await this.inventory.list();
+          const matched = all.filter(
+            (item) =>
+              normalizeText(item.sku) === normalized ||
+              normalizeText(item.name).includes(normalized),
+          );
+          const sorted = matched
+            .slice()
+            .sort((a, b) => {
+              const aExact =
+                normalizeText(a.sku) === normalized ? 0 : 1;
+              const bExact =
+                normalizeText(b.sku) === normalized ? 0 : 1;
+              if (aExact !== bExact) {
+                return aExact - bExact;
+              }
+              return a.name.localeCompare(b.name);
+            })
+            .slice(0, limit);
+          return {
+            summary: {
+              query,
+              total: matched.length,
+              returned: sorted.length,
+              items: sorted.map((item) => ({
+                sku: item.sku,
+                name: item.name,
+                unit: item.unit,
+                stock: item.stock,
+                reserved: item.reserved,
+                available: item.stock,
+              })),
+            },
+            citations: sorted.map((item) =>
+              this.inventoryCitation(item, citationMap),
+            ),
+          };
+        }
+        case 'get_fleet_summary': {
+          if (
+            !hasAnyRole(caller.roles, DRIVER_READ_ROLES) ||
+            !hasAnyRole(caller.roles, VEHICLE_READ_ROLES)
+          ) {
+            return { summary: { error: 'forbidden' }, citations: [] };
+          }
+          const [drivers, vehicles] = await Promise.all([
+            this.drivers.list(),
+            this.vehicles.list(),
+          ]);
+          const driversByStatus = countBy(
+            drivers.map((driver) => driver.status),
+          );
+          const vehiclesByStatus = countBy(
+            vehicles.map((vehicle) => vehicle.status),
+          );
+          return {
+            summary: {
+              driverCount: drivers.length,
+              driversByStatus,
+              availableDrivers: driversByStatus['Sẵn sàng'] ?? 0,
+              vehicleCount: vehicles.length,
+              vehiclesByStatus,
+              availableVehicles: vehiclesByStatus['Sẵn sàng'] ?? 0,
+            },
+            citations: [this.fleetCitation(citationMap)],
           };
         }
         case 'get_overdue_tasks': {
@@ -1059,6 +1152,38 @@ export class AssistantService {
         href: `/orders/${encodeURIComponent(orderId)}`,
       },
     ];
+  }
+
+  private inventoryCitation(
+    item: InventoryItem,
+    citationMap: Map<string, AssistantCitation>,
+  ): AssistantCitation {
+    const id = `inventory:${item.sku}`;
+    const existing = citationMap.get(id);
+    if (existing) {
+      return existing;
+    }
+    return {
+      type: 'inventory',
+      id,
+      label: `Tồn kho ${item.sku} · còn ${item.stock}`,
+      href: '/warehouse',
+    };
+  }
+
+  private fleetCitation(
+    citationMap: Map<string, AssistantCitation>,
+  ): AssistantCitation {
+    const existing = citationMap.get('fleet:summary');
+    if (existing) {
+      return existing;
+    }
+    return {
+      type: 'fleet',
+      id: 'fleet:summary',
+      label: 'Đội xe',
+      href: '/distribution',
+    };
   }
 
   private ruleAnswer(

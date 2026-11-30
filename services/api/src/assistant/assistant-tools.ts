@@ -23,6 +23,8 @@ export const ASSISTANT_TOOL_NAMES = [
   'get_order_timeline',
   'get_shipments',
   'search_orders',
+  'search_inventory',
+  'get_fleet_summary',
   'get_overdue_tasks',
   'get_pending_approvals',
   'get_low_stock',

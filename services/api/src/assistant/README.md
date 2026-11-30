@@ -41,6 +41,8 @@ mô tả contract, không tự chạy.
 | `get_order_timeline` | lịch sử trạng thái, không lý do nhạy cảm |
 | `get_shipments` | chuyến giao của đơn |
 | `search_orders` | tìm đơn mới nhất theo trạng thái/kênh; tối đa 10 đơn |
+| `search_inventory` | tìm SKU theo mã/tên, tồn khả dụng/reserved; tối đa 10 SKU |
+| `get_fleet_summary` | tổng tài xế/xe và phân bố trạng thái; không PII |
 | `get_overdue_tasks` | tổng task quá hạn + tối đa 10 task theo vai |
 | `get_pending_approvals` | approval đang chờ |
 | `get_low_stock` | SKU tồn thấp |
@@ -58,7 +60,8 @@ Tool không có quyền ghi. Tool lạ/args sai trả `TOOL_ERROR` để model s
 | `approvals` | Approval đang chờ | `APPROVAL_READ_ROLES` |
 | `bi_recommendations` | Đề xuất BI chờ duyệt | `BI_READ_ROLES` |
 | `notifications` | Thông báo caller nhận được | Theo audience role/user |
-| `inventory` | SKU tồn thấp | `INVENTORY_READ_ROLES` |
+| `inventory` | SKU tồn thấp + tra cứu SKU theo mã/tên | `INVENTORY_READ_ROLES` |
+| `drivers`/`vehicles` | Tổng và trạng thái đội xe; không tên/SĐT/biển số | `DRIVER_READ_ROLES` + `VEHICLE_READ_ROLES` |
 | `archive_runs`/manifest | Cold data summary | `ARCHIVE_READ_ROLES` |
 
 Không đưa vào context nền: phone, address, customer name. Tool đơn chỉ trả
@@ -89,6 +92,9 @@ trạng thái/hạn/tổng/SKU/số lượng, không trả PII.
 ## Guardrail
 
 - Chỉ đọc; không gọi tool ghi.
+- Mỗi tool tự kiểm tra role ở backend (`INVENTORY_READ_ROLES`,
+  `DRIVER_READ_ROLES` + `VEHICLE_READ_ROLES`, `ORDER_VIEW_ROLES`,
+  `WORKFLOW_READ_ROLES`); model không thể tự cấp quyền hay gọi dịch vụ ngoài.
 - Lịch sử hội thoại do server lưu, scope theo tenant + user; client không thể
   sửa turns để prompt injection.
 - Không trả PII thô. SĐT/email trong câu hỏi, lịch sử và câu trả lời được che

@@ -24,8 +24,11 @@ describe('assistant tool catalog', () => {
       expect(catalog).toContain(name);
     }
     expect(catalog).toContain('search_orders');
+    expect(catalog).toContain('search_inventory');
+    expect(catalog).toContain('get_fleet_summary');
     expect(catalog).toContain('{orderId}');
     expect(catalog).toContain('{state?, channelId?, limit?}');
+    expect(catalog).toContain('{query, limit?}');
   });
 
   it('nhận diện đúng tên tool', () => {
@@ -50,6 +53,16 @@ describe('assistant tool catalog', () => {
       ok: true,
       args: { state: 'Đã giao', limit: 5 },
     });
+    expect(
+      validateToolArgs('search_inventory', { query: 'CK-03' }),
+    ).toEqual({
+      ok: true,
+      args: { query: 'CK-03' },
+    });
+    expect(validateToolArgs('get_fleet_summary', {})).toEqual({
+      ok: true,
+      args: {},
+    });
     expect(validateToolArgs('get_overdue_tasks', {})).toEqual({
       ok: true,
       args: {},
@@ -68,6 +81,13 @@ describe('assistant tool catalog', () => {
       }).ok,
     ).toBe(false);
     expect(validateToolArgs('search_orders', { limit: 99 }).ok).toBe(false);
+    expect(validateToolArgs('search_inventory', {}).ok).toBe(false);
+    expect(
+      validateToolArgs('search_inventory', { query: 'x', limit: 99 }).ok,
+    ).toBe(false);
+    expect(
+      validateToolArgs('get_fleet_summary', { unexpected: true }).ok,
+    ).toBe(false);
     expect(
       validateToolArgs('get_overdue_tasks', { unexpected: true }).ok,
     ).toBe(false);

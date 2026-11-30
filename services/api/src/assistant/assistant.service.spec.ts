@@ -6,12 +6,14 @@ import type { AuditService } from '../audit/audit.service';
 import type { Caller } from '../auth/auth.types';
 import type { BiService } from '../bi/bi.service';
 import type { DbService } from '../db/db.service';
+import type { DriversService } from '../drivers/driver.service';
 import type { InventoryService } from '../inventory/inventory.service';
 import type { NotificationsService } from '../notifications/notification.service';
 import { MetricsService } from '../observability/metrics.service';
 import type { RequestContextService } from '../observability/request-context.service';
 import type { OrdersService } from '../orders/orders.service';
 import type { ShipmentsService } from '../shipments/shipment.service';
+import type { VehiclesService } from '../vehicles/vehicle.service';
 import type { WorkflowInstanceService } from '../workflow/instance.service';
 import type { WorkflowTaskService } from '../workflow/task.service';
 import type { AssistantConversationService } from './assistant-conversation.service';
@@ -127,9 +129,37 @@ function makeService(
   } as unknown as NotificationsService;
   const inventory = {
     list: jest.fn(async () => [
-      { sku: 'NM-25', name: 'Nệm', unit: 'cái', unitPrice: 100, stock: 3, reserved: 1 },
+      {
+        sku: 'NM-25',
+        name: 'Nệm',
+        unit: 'cái',
+        unitPrice: 100,
+        stock: 3,
+        reserved: 1,
+      },
+      {
+        sku: 'CK-03',
+        name: 'Cá khô 300g',
+        unit: 'gói',
+        unitPrice: 50,
+        stock: 324,
+        reserved: 7,
+      },
     ]),
   } as unknown as InventoryService;
+  const drivers = {
+    list: jest.fn(async () => [
+      { id: 'TX-1001', status: 'Sẵn sàng' },
+      { id: 'TX-1002', status: 'Đang giao' },
+      { id: 'TX-1003', status: 'Đang giao' },
+    ]),
+  } as unknown as DriversService;
+  const vehicles = {
+    list: jest.fn(async () => [
+      { id: 'XE-1001', status: 'Sẵn sàng' },
+      { id: 'XE-1002', status: 'Đang giao' },
+    ]),
+  } as unknown as VehiclesService;
   const archive = {
     summary: jest.fn(async () => ({
       ordersInOltp: 112,
@@ -224,6 +254,8 @@ function makeService(
     bi,
     notifications,
     inventory,
+    drivers,
+    vehicles,
     archive,
     orders,
     shipments,
@@ -409,6 +441,8 @@ describe('AssistantService', () => {
   it.each([
     ['get_order_timeline', { orderId: 'DH-1001' }, 'order:DH-1001'],
     ['get_shipments', { orderId: 'DH-1001' }, 'order:DH-1001'],
+    ['search_inventory', { query: 'CK-03' }, 'inventory:CK-03'],
+    ['get_fleet_summary', {}, 'fleet:summary'],
     ['get_pending_approvals', {}, 'approval:AP-1001'],
     ['get_low_stock', {}, 'inventory:NM-25'],
     ['get_archive_summary', {}, 'archive:summary'],
@@ -432,6 +466,34 @@ describe('AssistantService', () => {
     expect(result.mode).toBe('ai');
     expect(result.toolsUsed).toEqual([tool]);
     expect(result.citations.map((item) => item.id)).toContain(citation);
+  });
+
+  it('tìm tồn kho theo tên sản phẩm', async () => {
+    let calls = 0;
+    const service = makeService(async () => {
+      calls += 1;
+      return calls === 1
+        ? JSON.stringify({
+            action: 'tool',
+            tool: 'search_inventory',
+            args: { query: 'Cá khô 300g' },
+          })
+        : JSON.stringify({
+            action: 'final',
+            answer: 'SKU CK-03 còn 324 gói.',
+            citationIds: ['inventory:CK-03'],
+          });
+    });
+
+    const result = await service.query(caller, {
+      question: 'Kho còn bao nhiêu Cá khô 300g?',
+    });
+
+    expect(result.mode).toBe('ai');
+    expect(result.toolsUsed).toEqual(['search_inventory']);
+    expect(result.citations.map((item) => item.id)).toContain(
+      'inventory:CK-03',
+    );
   });
 
   it('sửa args sau TOOL_ERROR rồi trả lời', async () => {

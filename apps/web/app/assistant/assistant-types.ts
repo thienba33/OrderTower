@@ -7,7 +7,8 @@ export type AssistantCitationType =
   | "recommendation"
   | "notification"
   | "inventory"
-  | "archive";
+  | "archive"
+  | "fleet";
 
 export interface ApiAssistantCitation {
   type: AssistantCitationType;

@@ -15,6 +15,7 @@ import {
   Send,
   ShieldCheck,
   Sparkles,
+  Truck,
   User,
 } from "lucide-react";
 import type {
@@ -27,6 +28,8 @@ const SUGGESTIONS = [
   "Đơn nào đang quá hạn nhiều nhất?",
   "Có gì đang chờ duyệt?",
   "SKU nào sắp hết hàng?",
+  "Kho còn bao nhiêu CK-03?",
+  "Đội xe có bao nhiêu người?",
   "Đơn nào đang giao?",
   "Kho lạnh đang có bao nhiêu đơn?",
 ];
@@ -58,6 +61,7 @@ const CITATION_ICON: Record<
   notification: Bell,
   inventory: Package,
   archive: Database,
+  fleet: Truck,
 };
 
 const CITATION_LABEL: Record<ApiAssistantCitation["type"], string> = {
@@ -68,6 +72,7 @@ const CITATION_LABEL: Record<ApiAssistantCitation["type"], string> = {
   notification: "Thông báo",
   inventory: "Tồn kho",
   archive: "Cold data",
+  fleet: "Đội xe",
 };
 
 const CONVERSATION_KEY = "ordertower.assistant.conversationId";
