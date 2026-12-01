@@ -427,9 +427,10 @@ export default function AddressSplitClient({
 
   // Đơn chờ tách: chưa tách, chưa chấm điểm (tin cậy null, không có lỗi
   // phân tách). Đơn đổ về chưa làm gì hết thì nằm ở đây với đúng địa chỉ
-  // thô khách ghi. Đơn đã tách xong (có tin cậy) sang tab xác nhận, kể cả
-  // tin cậy thấp để xác nhận lại; chỉ đơn tách bị lỗi mới sang tab lỗi
-  // phân tách.
+  // thô khách ghi. Đơn đã tách xong (có tin cậy) mà còn ở Mới tạo hoặc
+  // Đã kiểm tra thì sang tab xác nhận, kể cả tin cậy thấp để xác nhận lại;
+  // đơn đã xác nhận xong và đi tiếp (từ Chờ kho trở đi) rời khỏi tab này.
+  // Chỉ đơn tách bị lỗi mới sang tab lỗi phân tách.
   const pendingOrders = useMemo(
     () =>
       orders.filter(
@@ -444,7 +445,8 @@ export default function AddressSplitClient({
       orders.filter(
         (order) =>
           order.addressTrust !== null &&
-          (order.address?.splitError === undefined || order.address.splitError === null),
+          (order.address?.splitError === undefined || order.address.splitError === null) &&
+          (order.state === "Mới tạo" || order.state === "Đã kiểm tra"),
       ),
     [orders],
   );
@@ -1938,7 +1940,7 @@ export default function AddressSplitClient({
           )}
 
           <section aria-label="Hàng đợi xác nhận địa chỉ" className="overflow-hidden rounded-lg border border-gray-200 bg-white">
-            <Table bare columns={confirmColumns} rows={confirmPaged} rowKey={(order) => order.id} emptyText="Không có đơn đã tách xong" />
+            <Table bare columns={confirmColumns} rows={confirmPaged} rowKey={(order) => order.id} emptyText="Không có đơn chờ xác nhận địa chỉ" />
             <div className="border-t border-gray-200">
               <Pagination page={confirmSafePage} totalPages={confirmTotalPages} onPageChange={setConfirmPage} range={confirmRange} />
             </div>
