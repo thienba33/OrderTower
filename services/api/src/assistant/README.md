@@ -235,7 +235,9 @@ Qwen, client tự gửi `enable_thinking=false` để giảm độ trễ và gi�
 
 Trợ lý hiển thị dạng **widget nổi ở góc dưới phải** trên mọi màn nội bộ, không
 còn mục riêng trên sidebar: bấm icon để mở panel nhỏ, vừa chat vừa xem và thao
-tác trang hiện tại (không backdrop, Escape để đóng). Widget ẩn với tài xế/khách
+tác trang hiện tại (không backdrop, Escape để đóng). Khi mở, **thanh chức năng**
+bo góc hiện trước (Hội thoại mới, Hỏi nhanh, Mở trang đầy đủ, Đóng, nhãn "Chỉ đọc
+dữ liệu"), sau đó thân chat mở rộng dần từ thanh đó. Widget ẩn với tài xế/khách
 hàng và trên chính `/assistant`; `/assistant` vẫn giữ làm trang đầy đủ dự phòng.
 Panel và trang dùng chung một component chat: ô hỏi, câu hỏi gợi ý, câu trả lời,
 badge AI/Luật, model, tool đã tra và citation link tới đơn/duyệt/BI/thông báo/kho/cold
