@@ -15,7 +15,9 @@ thời gian, đơn hoàn kèm kênh và lý do.
 API tự nạp dữ liệu mẫu khi bảng còn trống, khởi động lại không nạp lại:
 
 - Kho (11 SKU): `services/api/src/inventory/data/inventory.seed.json`
-  (biến môi trường `INVENTORY_SEED_PATH`).
+  (biến môi trường `INVENTORY_SEED_PATH`). Seed chỉ là dữ liệu ban đầu:
+  sản phẩm mới tạo được lúc chạy qua POST /inventory hoặc màn Kho; SKU
+  tạo tay chỉ nằm trong cơ sở dữ liệu, reset toàn bộ DB sẽ mất.
 - Kênh (Chat, Web, Điện thoại):
   `services/api/src/channels/data/channels.seed.json`
   (biến môi trường `CHANNELS_SEED_PATH`).

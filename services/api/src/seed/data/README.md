@@ -82,6 +82,12 @@ DT-SAC 189000, DT-CAP 79000, DT-TAI 149000, DT-PIN 349000, DT-LOA
 CK-03, NM-30, NM-45, MT-12, HS-MUC, CK-07) vẫn giữ giá null, không tự
 đặt giá cho chúng.
 
+Tệp seed chỉ là dữ liệu ban đầu: sản phẩm mới tạo được lúc chạy qua
+POST /inventory hoặc nút "Thêm sản phẩm" trên màn Kho (vai Quản trị
+viên, Quản lý, Nhân viên kho), tồn đầu kỳ là số nguyên không âm, sản
+phẩm mới chưa giữ hàng cho đơn nào. SKU tạo tay chỉ nằm trong cơ sở dữ
+liệu, reset toàn bộ DB sẽ mất; muốn giữ lâu dài thì thêm vào tệp seed.
+
 ## Tiền điều kiện cho lớp BI (mục 3 bản dự thảo)
 
 - Tồn kho sắp hết (số ngày còn lại dưới 7 ngày và có đơn bán trong 7
