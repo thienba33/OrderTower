@@ -40,7 +40,7 @@ describe('InventoryService', () => {
     expect(await service.get('XX-00')).toBeNull();
   });
 
-  it('seed nạp đúng giá: 33 SKU có giá, 7 SKU chưa có giá', async () => {
+  it('seed nạp đúng giá: cả 40 SKU đều có giá', async () => {
     const service = await loadService();
     expect((await service.get('NM-25'))?.unitPrice).toBe(93000);
     expect((await service.get('NM-40'))?.unitPrice).toBe(142000);
@@ -50,16 +50,19 @@ describe('InventoryService', () => {
     expect((await service.get('NM-35'))?.unitPrice).toBe(118000);
     expect((await service.get('HS-TOM'))?.unitPrice).toBe(245000);
     expect((await service.get('DT-SAC'))?.unitPrice).toBe(189000);
-    for (const sku of [
-      'MT-08',
-      'CK-03',
-      'NM-30',
-      'NM-45',
-      'MT-12',
-      'HS-MUC',
-      'CK-07',
-    ]) {
-      expect((await service.get(sku))?.unitPrice).toBeNull();
+    // 7 SKU gốc nay đã có giá (điền giá 01/12/2026, nội suy theo thang
+    // giá các món cùng loại), không còn SKU nào chưa có giá trong seed.
+    const expected: Record<string, number> = {
+      'MT-08': 55000,
+      'CK-03': 65000,
+      'NM-30': 105000,
+      'NM-45': 155000,
+      'MT-12': 95000,
+      'HS-MUC': 150000,
+      'CK-07': 105000,
+    };
+    for (const [sku, price] of Object.entries(expected)) {
+      expect((await service.get(sku))?.unitPrice).toBe(price);
     }
   });
 
@@ -239,6 +242,79 @@ describe('InventoryService', () => {
     });
     expect(String(appended[0].detail)).toContain('NM-99');
     expect(String(appended[0].detail)).toContain('10 chai');
+  });
+
+  it('sửa đơn giá: giá mới lưu lại, tồn kho và số đã giữ không đổi', async () => {
+    const service = await loadService();
+    const caller = { userId: 'u1', username: 'demo.warehouse-staff', roles: ['Nhân viên kho'] };
+    const updated = await service.updatePrice('NM-25', { unitPrice: 100000 }, caller);
+    expect(updated).toMatchObject({
+      sku: 'NM-25',
+      unitPrice: 100000,
+      stock: 496,
+      reserved: 0,
+    });
+    expect(await service.get('NM-25')).toMatchObject({
+      unitPrice: 100000,
+      stock: 496,
+      reserved: 0,
+    });
+  });
+
+  it('sửa đơn giá về null thì xóa giá về chưa biết giá', async () => {
+    const service = await loadService();
+    const caller = { userId: 'u1', username: 'demo.warehouse-staff', roles: ['Nhân viên kho'] };
+    const updated = await service.updatePrice('NM-25', { unitPrice: null }, caller);
+    expect(updated).toMatchObject({ sku: 'NM-25', unitPrice: null, stock: 496 });
+  });
+
+  it('sửa đơn giá âm, không nguyên hoặc thiếu thì 400', async () => {
+    const service = await loadService();
+    const caller = { userId: 'u1', username: 'demo.warehouse-staff', roles: ['Nhân viên kho'] };
+    await expect(
+      service.updatePrice('NM-25', { unitPrice: -1000 }, caller),
+    ).rejects.toThrow('Đơn giá phải là số nguyên không âm');
+    await expect(
+      service.updatePrice('NM-25', { unitPrice: 1.5 }, caller),
+    ).rejects.toThrow('Đơn giá phải là số nguyên không âm');
+    await expect(
+      service.updatePrice('NM-25', {} as unknown as { unitPrice: number | null }, caller),
+    ).rejects.toThrow('Đơn giá phải là số nguyên không âm');
+    expect((await service.get('NM-25'))?.unitPrice).toBe(93000);
+  });
+
+  it('sửa đơn giá cho SKU không có trong kho thì 404', async () => {
+    const service = await loadService();
+    const caller = { userId: 'u1', username: 'demo.warehouse-staff', roles: ['Nhân viên kho'] };
+    await expect(
+      service.updatePrice('XX-00', { unitPrice: 1000 }, caller),
+    ).rejects.toThrow('Không tìm thấy SKU XX-00');
+  });
+
+  it('sửa đơn giá ghi audit inventory.price-updated với giá cũ -> giá mới', async () => {
+    const appended: Array<Record<string, unknown>> = [];
+    const audit = {
+      append: async (input: Record<string, unknown>) => {
+        appended.push(input);
+        return undefined;
+      },
+    };
+    const service = new InventoryService(
+      undefined,
+      audit as unknown as import('../audit/audit.service').AuditService,
+    );
+    await service.onModuleInit();
+    const caller = { userId: 'u1', username: 'demo.warehouse-staff', roles: ['Nhân viên kho'] };
+    await service.updatePrice('NM-25', { unitPrice: 100000 }, caller);
+    expect(appended).toHaveLength(1);
+    expect(appended[0]).toMatchObject({
+      actor: 'demo.warehouse-staff',
+      role: 'Nhân viên kho',
+      action: 'inventory.price-updated',
+    });
+    expect(String(appended[0].detail)).toContain('NM-25');
+    expect(String(appended[0].detail)).toContain('93000');
+    expect(String(appended[0].detail)).toContain('100000');
   });
 
   it('nhập thêm hàng ghi audit inventory.restocked với tồn kho trước/sau', async () => {

@@ -5,6 +5,7 @@ import {
   Get,
   NotFoundException,
   Param,
+  Patch,
   Post,
   Req,
 } from '@nestjs/common';
@@ -16,6 +17,7 @@ import type {
   CreateInventoryInput,
   InventoryItem,
   RestockInput,
+  UpdatePriceInput,
 } from './inventory.types';
 
 @Controller('inventory')
@@ -46,6 +48,19 @@ export class InventoryController {
     @Req() req: AuthenticatedRequest,
   ): Promise<InventoryItem> {
     return this.inventory.create(body, req.user);
+  }
+
+  // Sửa đơn giá 1 SKU: chỉ nhân viên kho, quản lý và quản trị viên, cùng
+  // vai được nhập hàng và tạo sản phẩm. Giá mới là số nguyên không âm,
+  // null nghĩa là xóa giá về "chưa biết giá"; SKU không có thì 404.
+  @Patch(':sku')
+  @Roles(...INVENTORY_WRITE_ROLES)
+  updatePrice(
+    @Param('sku') sku: string,
+    @Body() body: UpdatePriceInput,
+    @Req() req: AuthenticatedRequest,
+  ): Promise<InventoryItem> {
+    return this.inventory.updatePrice(sku, body, req.user);
   }
 
   // Nhập thêm hàng: chỉ nhân viên kho, quản lý và quản trị viên. Vai trò

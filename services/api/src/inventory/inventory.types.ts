@@ -52,3 +52,9 @@ export interface CreateInventoryInput {
   unitPrice?: number | null;
   stock: number;
 }
+
+// Đầu vào khi sửa đơn giá của 1 SKU: đơn giá mới là số nguyên không âm,
+// null nghĩa là xóa giá về "chưa biết giá".
+export interface UpdatePriceInput {
+  unitPrice: number | null;
+}

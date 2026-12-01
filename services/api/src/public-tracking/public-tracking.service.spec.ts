@@ -184,6 +184,13 @@ async function buildServices(): Promise<{
   const audit = new AuditService();
   const inventory = new InventoryService();
   await inventory.onModuleInit();
+  // Seed nay không còn SKU nào chưa có giá, nên tạo 1 SKU chưa có giá
+  // ngay trong test để giữ bao phủ cho nhánh đơn giá null ở tra cứu
+  // công khai (đơn DH-1008 dưới đây dùng SKU này).
+  await inventory.create(
+    { sku: 'XX-00', name: 'Hàng chưa có giá', unit: 'cái', stock: 10 },
+    { userId: 'u1', username: 'seed', roles: ['Quản trị viên'] },
+  );
   const address = new AddressService();
   address.onModuleInit();
   const instances = new WorkflowInstanceService(
@@ -393,7 +400,7 @@ async function buildServices(): Promise<{
     makeOrder({
       id: 'DH-1008',
       phone: '0908888888',
-      items: [{ sku: 'MT-08', quantity: 1 }],
+      items: [{ sku: 'XX-00', quantity: 1 }],
       total: 0,
       state: 'Mới tạo',
       history: [
@@ -574,7 +581,7 @@ describe('PublicTrackingService', () => {
     const { tracking } = await buildServices();
     const result = await tracking.track('DH-1008', '0908888888');
     expect(result.order.items).toEqual([
-      { sku: 'MT-08', quantity: 1, name: 'Mắm tôm 250g', unitPrice: null },
+      { sku: 'XX-00', quantity: 1, name: 'Hàng chưa có giá', unitPrice: null },
     ]);
   });
 

@@ -617,18 +617,24 @@ describe('OrdersService', () => {
   });
 
   it('đơn chứa SKU không giá thì total chỉ tính phần có giá', async () => {
-    const { orders } = await buildServices();
+    const { orders, inventory } = await buildServices();
+    // Seed nay không còn SKU nào chưa có giá, nên tạo 1 SKU chưa có giá
+    // ngay trong test để giữ bao phủ cho nhánh (unitPrice ?? 0).
+    await inventory.create(
+      { sku: 'XX-00', name: 'Hàng chưa có giá', unit: 'cái', stock: 10 },
+      COORDINATOR,
+    );
     const order = await orders.create(
       {
         ...createInput('key-1'),
         items: [
           { sku: 'NM-25', quantity: 1 },
-          { sku: 'MT-08', quantity: 2 },
+          { sku: 'XX-00', quantity: 2 },
         ],
       },
       COORDINATOR,
     );
-    // NM-25 93000 x 1 + MT-08 chưa có giá x 2 = 93000.
+    // NM-25 93000 x 1 + XX-00 chưa có giá x 2 = 93000.
     expect(order.total).toBe(93000);
   });
 
