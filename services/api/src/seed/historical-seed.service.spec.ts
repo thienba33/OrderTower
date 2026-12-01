@@ -25,6 +25,8 @@ import { ReturnGateAdapter } from '../returns/return-gate.adapter';
 import { ReturnsService } from '../returns/return.service';
 import { InMemoryReturnStore } from '../returns/return.store';
 import type { ReturnStore } from '../returns/return.types';
+import { RestrictedFlagsService } from '../restricted-flags/restricted-flag.service';
+import { InMemoryRestrictedFlagStore } from '../restricted-flags/restricted-flag.store';
 import { ShipmentGateAdapter } from '../shipments/shipment-gate.adapter';
 import { ShipmentsService } from '../shipments/shipment.service';
 import { InMemoryShipmentStore } from '../shipments/shipment.store';
@@ -102,11 +104,19 @@ async function buildStack() {
     deliveryEvents,
   );
   await shipments.onModuleInit();
+  const flags = new RestrictedFlagsService(
+    orders,
+    returns,
+    audit,
+    new InMemoryRestrictedFlagStore(),
+  );
+  await flags.onModuleInit();
   const seed = new HistoricalSeedService(
     orders,
     shipments,
     returns,
     inventory,
+    flags,
   );
   return {
     orders,
@@ -117,6 +127,7 @@ async function buildStack() {
     deliveryEvents,
     drivers,
     vehicles,
+    flags,
     seed,
   };
 }
@@ -249,6 +260,51 @@ describe('HistoricalSeedService', () => {
     expect((await audit.verify()).valid).toBe(true);
   });
 
+  it('nạp 4 cờ hạn chế mẫu đúng trạng thái và đúng đơn', async () => {
+    const { orders, flags, seed } = await buildStack();
+    await seed.onApplicationBootstrap();
+
+    const all = await flags.list();
+    expect(all).toHaveLength(4);
+    expect(all.map((flag) => flag.id)).toEqual([
+      'HG-1001',
+      'HG-1002',
+      'HG-1003',
+      'HG-1004',
+    ]);
+    // Mã LS theo thứ tự nạp nên đối chiếu cờ với đơn qua idempotencyKey.
+    const orderIdByKey = new Map(
+      (await orders.list()).map((order) => [order.idempotencyKey, order.id]),
+    );
+    const byId = new Map(all.map((flag) => [flag.id, flag]));
+    expect(byId.get('HG-1001')).toMatchObject({
+      orderId: orderIdByKey.get('hist-order-21'),
+      status: 'Hạn chế',
+    });
+    expect(byId.get('HG-1002')).toMatchObject({
+      orderId: orderIdByKey.get('hist-order-76'),
+      status: 'Chờ duyệt thêm',
+    });
+    expect(byId.get('HG-1003')).toMatchObject({
+      orderId: orderIdByKey.get('hist-order-90'),
+      status: 'Hoàn nhiều lần',
+    });
+    expect(byId.get('HG-1004')).toMatchObject({
+      orderId: orderIdByKey.get('hist-order-24'),
+      status: 'Đã kiểm tra',
+    });
+    // Mọi cờ đều do CSKH báo tay, người tạo là seed; cờ đã duyệt và cờ
+    // đã kiểm tra ghi người quyết định, 2 cờ đang chờ thì chưa.
+    for (const flag of all) {
+      expect(flag.source).toBe('CSKH');
+      expect(flag.createdBy).toBe('seed');
+    }
+    expect(byId.get('HG-1001')?.decidedBy).toBe('seed');
+    expect(byId.get('HG-1004')?.decidedBy).toBe('seed');
+    expect(byId.get('HG-1002')?.decidedBy).toBeNull();
+    expect(byId.get('HG-1003')?.decidedBy).toBeNull();
+  });
+
   it('đồng bộ logic mới: đơn Mới tạo chưa có tin cậy, đơn Đã kiểm tra trở đi không rủi ro cao', async () => {
     const { orders, seed } = await buildStack();
     await seed.onApplicationBootstrap();
@@ -273,10 +329,11 @@ describe('HistoricalSeedService', () => {
   });
 
   it('chạy lại thì bỏ qua, không nạp trùng', async () => {
-    const { orders, seed } = await buildStack();
+    const { orders, flags, seed } = await buildStack();
     await seed.onApplicationBootstrap();
     await seed.onApplicationBootstrap();
     expect((await orders.list()).length).toBe(120);
+    expect((await flags.list()).length).toBe(4);
   });
 
   it('kho thiếu SKU thì bỏ qua, không ném lỗi', async () => {

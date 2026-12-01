@@ -45,3 +45,21 @@ export interface HistoricalReturnSeed {
   reason: string;
   outcome: 'pending' | 'approved' | 'refunded' | 'rejected';
 }
+
+// Một mục trong tệp seed cờ hạn chế (restricted-flags.seed.json). Cờ
+// tham chiếu đơn lịch sử bằng idempotencyKey, không ghi mã LS trực tiếp
+// vì mã LS theo thứ tự nạp. Cờ được tạo qua đúng luồng thật của mô-đun
+// restricted-flags (tạo cờ rồi đề xuất/duyệt/cho đi đơn theo trạng thái
+// đích), với thời điểm là lúc API khởi động.
+export interface RestrictedFlagSeedItem {
+  // idempotencyKey của đơn lịch sử gắn cờ.
+  orderKey: string;
+  // Lý do tạo cờ, tùy chọn giống tạo cờ tay.
+  reason?: string;
+  // Lý do đề xuất hạn chế, bắt buộc khi đích là "Chờ duyệt thêm" hoặc
+  // "Hạn chế".
+  proposeReason?: string;
+  // Trạng thái cuối của cờ sau khi seed: 1 trong 4 trạng thái dùng cho
+  // demo. Không dùng "Đã hủy" làm đích seed.
+  targetState: 'Hoàn nhiều lần' | 'Chờ duyệt thêm' | 'Hạn chế' | 'Đã kiểm tra';
+}

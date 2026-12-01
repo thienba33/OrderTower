@@ -84,6 +84,18 @@ CK-03, NM-30, NM-45, MT-12, HS-MUC, CK-07) vẫn giữ giá null, không tự
 - Cầu tăng đột biến: NM-35 bán 17 đơn vị trong 7 ngày cuối, gấp 2,4
   lần mốc 7 đơn vị của 7 ngày trước đó (mốc tối thiểu 5 đơn vị).
 
+## Cờ hạn chế mẫu
+
+`restricted-flags.seed.json` nạp 4 cờ hạn chế sau khi nạp xong 112 đơn
+lịch sử, qua đúng luồng thật của mô-đun restricted-flags (CSKH tạo cờ
+rồi đề xuất/duyệt/cho đi đơn theo trạng thái đích): HG-1001 "Hạn chế"
+(Siêu thị Minh, SĐT 0901234511, hoàn 2 lần), HG-1002 "Chờ duyệt thêm"
+(Nhà hàng Tuấn), HG-1003 "Hoàn nhiều lần" (Cửa hàng tạp hóa Hà),
+HG-1004 "Đã kiểm tra" (Siêu thị mini Thảo). Mỗi cờ tham chiếu đơn bằng
+idempotencyKey trong tệp đơn lịch sử, không ghi mã LS trực tiếp vì mã LS
+theo thứ tự nạp. Cờ chỉ nạp khi kho chưa có cờ nào; DB cũ đã có đơn LS-
+nhưng chưa có cờ thì cờ không xuất hiện cho tới khi reset DB.
+
 ## Nâng cấp DB cũ và chạy lại
 
 Seed lịch sử chỉ chạy khi chưa có đơn LS- nào trong DB. Trên DB đã có

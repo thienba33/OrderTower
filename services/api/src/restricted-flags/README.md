@@ -87,8 +87,17 @@ hiểu nhầm.
 - Chưa có luật gắn cờ tự động: nguồn "Hệ thống" và "AI cảnh báo" chưa
   được tạo cờ nào; muốn tự động gắn cờ khi tỷ lệ hoàn vượt ngưỡng thì
   thêm 1 tác vụ quét dùng chung hàm tính tỷ lệ ở đây.
-- Chưa có seed: cờ bắt đầu trống, CSKH tạo trong demo, giống phân đơn
-  và nhật ký cuộc gọi.
+- Seed cờ mẫu: `src/seed/data/restricted-flags.seed.json` nạp 4 cờ lúc
+  API khởi động, sau khi nạp xong 112 đơn lịch sử, qua đúng luồng thật
+  (tạo cờ rồi đề xuất/duyệt/cho đi đơn theo trạng thái đích): HG-1001
+  "Hạn chế" cho đơn của Siêu thị Minh (SĐT 0901234511, hoàn 2 lần),
+  HG-1002 "Chờ duyệt thêm" cho đơn của Nhà hàng Tuấn, HG-1003 "Hoàn
+  nhiều lần" cho đơn của Cửa hàng tạp hóa Hà, HG-1004 "Đã kiểm tra"
+  cho đơn của Siêu thị mini Thảo. Mỗi cờ tham chiếu đơn bằng
+  idempotencyKey trong tệp đơn lịch sử, không ghi mã LS trực tiếp vì mã
+  LS theo thứ tự nạp. Cờ chỉ nạp trên DB mới (chưa có đơn LS-): DB cũ
+  đã có đơn LS- nhưng chưa có cờ thì cờ không xuất hiện cho tới khi
+  reset DB.
 - Kho cờ nằm sau interface `RestrictedFlagStore`. Khi chạy thật, kho là
   Postgres (`PostgresRestrictedFlagStore`, bảng `restricted_flags`, lưu
   bền qua `src/db/`); bản bộ nhớ (`InMemoryRestrictedFlagStore`) chỉ
