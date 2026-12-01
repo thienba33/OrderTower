@@ -265,9 +265,9 @@ describe('HistoricalSeedService', () => {
       }
     }
 
-    // Mọi thời điểm đều không vượt quá mốc chạy seed 23/11/2026 00:00
+    // Mọi thời điểm đều không vượt quá mốc chạy seed 12/12/2026 00:00
     // UTC, lịch sử đơn tăng dần theo luồng, audit vẫn kiểm tra được.
-    const cap = Date.parse('2026-11-23T00:00:00.000Z');
+    const cap = Date.parse('2026-12-12T00:00:00.000Z');
     for (const order of historical) {
       expect(Date.parse(order.createdAt)).toBeLessThanOrEqual(cap);
       let previous = 0;
@@ -417,7 +417,7 @@ describe('HistoricalSeedService', () => {
               customer: 'Hộ nước mắm A',
               channelId: 'K-1001',
               items: [{ sku: 'SKU-KHONG-CO', quantity: 1 }],
-              createdAt: '2026-11-20T02:00:00.000Z',
+              createdAt: '2026-12-09T02:00:00.000Z',
               targetState: 'Mới tạo',
             },
           ],

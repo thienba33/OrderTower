@@ -26,8 +26,8 @@ function snapshot(): DxScoreSnapshot {
   return {
     id: 'SN-1001',
     formulaVersion: 'v1',
-    referenceDate: '2026-11-22',
-    computedAt: '2026-11-22T12:00:00.000Z',
+    referenceDate: '2026-12-11',
+    computedAt: '2026-12-11T12:00:00.000Z',
     p: {
       score: 20,
       closedWithoutDetour: ratio(0.9, 10),
@@ -71,8 +71,8 @@ function order(id: string): Order {
     workflowInstanceId: `WF-${id}`,
     state: 'Hoàn',
     history: [],
-    createdAt: '2026-11-22T09:00:00.000Z',
-    updatedAt: '2026-11-22T10:00:00.000Z',
+    createdAt: '2026-12-11T09:00:00.000Z',
+    updatedAt: '2026-12-11T10:00:00.000Z',
   };
 }
 
@@ -91,8 +91,8 @@ function recommendation(): Recommendation {
     decidedBy: null,
     decidedAt: null,
     decisionReason: null,
-    createdAt: '2026-11-22T08:00:00.000Z',
-    updatedAt: '2026-11-22T08:00:00.000Z',
+    createdAt: '2026-12-11T08:00:00.000Z',
+    updatedAt: '2026-12-11T08:00:00.000Z',
   };
 }
 
@@ -103,14 +103,14 @@ function feedback(): AIFeedback {
     correct: true,
     note: 'ok',
     recordedBy: 'demo.manager',
-    recordedAt: '2026-11-22T11:00:00.000Z',
+    recordedAt: '2026-12-11T11:00:00.000Z',
   };
 }
 
 function auditRecord(): AuditRecord {
   return {
     seq: 1,
-    at: '2026-11-22T10:30:00.000Z',
+    at: '2026-12-11T10:30:00.000Z',
     actor: 'demo.dispatcher',
     role: 'Điều phối viên',
     action: 'order.transition.denied',
@@ -146,7 +146,7 @@ describe('BiLineageService', () => {
               {
                 order_id: 'DH-1001',
                 archive_key: 'warehouse/tenants/default/orders/run=AR-1001.parquet',
-                archived_at: new Date('2026-11-23T00:00:00.000Z'),
+                archived_at: new Date('2026-12-12T00:00:00.000Z'),
               },
             ],
             rowCount: 1,
@@ -160,7 +160,7 @@ describe('BiLineageService', () => {
                 object_key:
                   'warehouse/tenants/default/orders/run=AR-1001.parquet',
                 row_count: 77,
-                started_at: new Date('2026-11-23T00:00:00.000Z'),
+                started_at: new Date('2026-12-12T00:00:00.000Z'),
               },
             ],
             rowCount: 1,
