@@ -17,10 +17,10 @@ import {
 
 const PAGE_SIZE = 6;
 
-// Vai được nhập thêm hàng vào kho (khớp INVENTORY_WRITE_ROLES ở API):
-// nhân viên kho, quản lý, quản trị viên. Điều phối viên xem được màn kho
-// nhưng không thấy form nhập hàng.
-const RESTOCK_ROLES = ["Quản trị viên", "Quản lý", "Nhân viên kho"];
+// Vai được ghi tồn kho: nhập thêm hàng, thêm sản phẩm, sửa đơn giá
+// (khớp INVENTORY_WRITE_ROLES ở API). Chỉ quản lý và quản trị viên;
+// nhân viên kho chỉ đóng gói đơn được phân công ở màn Việc của tôi.
+const INVENTORY_WRITE_ROLES = ["Quản trị viên", "Quản lý"];
 
 function toRow(item: ApiInventoryItem): WarehouseRow {
   return { ...item, status: inventoryStatus(item), total: item.stock + item.reserved };
@@ -60,7 +60,7 @@ export default function WarehouseClient({
   const [statusFilter, setStatusFilter] = useState("");
   const [page, setPage] = useState(1);
   const [selectedSku, setSelectedSku] = useState<string | null>(null);
-  const canRestock = roles.some((role) => RESTOCK_ROLES.includes(role));
+  const canWriteInventory = roles.some((role) => INVENTORY_WRITE_ROLES.includes(role));
   const [restockQuantity, setRestockQuantity] = useState("");
   const [restockReason, setRestockReason] = useState("");
   const [restockBusy, setRestockBusy] = useState(false);
@@ -415,7 +415,7 @@ export default function WarehouseClient({
       <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
         <div className="flex h-11 items-center gap-2 px-4">
           <p className="flex-1 text-sm font-semibold text-gray-900">Danh sách tồn kho theo SKU</p>
-          {canRestock && (
+          {canWriteInventory && (
             <button
               type="button"
               onClick={openAddProduct}
@@ -487,7 +487,7 @@ export default function WarehouseClient({
               </div>
               <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-gray-50 p-3">
                 <p className="text-xs text-gray-500">Đơn giá</p>
-                {canRestock && priceEditSku === selected.sku ? (
+                {canWriteInventory && priceEditSku === selected.sku ? (
                   <div className="flex flex-col gap-2">
                     <input
                       type="number"
@@ -525,7 +525,7 @@ export default function WarehouseClient({
                 ) : (
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-sm font-semibold text-gray-900">{selected.unitPrice === null ? "-" : formatMoney(selected.unitPrice)}</p>
-                    {canRestock && (
+                    {canWriteInventory && (
                       <button
                         type="button"
                         onClick={() => {
@@ -549,7 +549,7 @@ export default function WarehouseClient({
                 )}
               </div>
             </div>
-            {canRestock && (
+            {canWriteInventory && (
               <div className="flex flex-col gap-3 border-t border-gray-200 pt-3">
                 <p className="text-sm font-semibold text-gray-900">Nhập thêm hàng</p>
                 <div className="flex flex-wrap items-center gap-3">

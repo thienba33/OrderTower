@@ -39,8 +39,8 @@ export class InventoryController {
     return item;
   }
 
-  // Tạo sản phẩm mới: chỉ nhân viên kho, quản lý và quản trị viên, cùng
-  // vai được nhập hàng. POST mặc định trả 201; mã SKU trùng thì 409.
+  // Tạo sản phẩm mới: chỉ quản lý và quản trị viên, cùng vai được nhập
+  // hàng. POST mặc định trả 201; mã SKU trùng thì 409.
   @Post()
   @Roles(...INVENTORY_WRITE_ROLES)
   create(
@@ -50,8 +50,8 @@ export class InventoryController {
     return this.inventory.create(body, req.user);
   }
 
-  // Sửa đơn giá 1 SKU: chỉ nhân viên kho, quản lý và quản trị viên, cùng
-  // vai được nhập hàng và tạo sản phẩm. Giá mới là số nguyên không âm,
+  // Sửa đơn giá 1 SKU: chỉ quản lý và quản trị viên, cùng vai được nhập
+  // hàng và tạo sản phẩm. Giá mới là số nguyên không âm,
   // null nghĩa là xóa giá về "chưa biết giá"; SKU không có thì 404.
   @Patch(':sku')
   @Roles(...INVENTORY_WRITE_ROLES)
@@ -63,8 +63,8 @@ export class InventoryController {
     return this.inventory.updatePrice(sku, body, req.user);
   }
 
-  // Nhập thêm hàng: chỉ nhân viên kho, quản lý và quản trị viên. Vai trò
-  // ghi ở mức handler nên thắng vai đọc ở mức controller (RolesGuard dùng
+  // Nhập thêm hàng: chỉ quản lý và quản trị viên. Vai trò ghi ở mức
+  // handler nên thắng vai đọc ở mức controller (RolesGuard dùng
   // getAllAndOverride, handler trước, class sau).
   @Post(':sku/restock')
   @Roles(...INVENTORY_WRITE_ROLES)

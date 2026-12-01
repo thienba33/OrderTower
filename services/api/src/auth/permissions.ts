@@ -135,13 +135,13 @@ export const RETURN_WRITE_ROLES: readonly string[] = [
 
 export const INVENTORY_READ_ROLES: readonly string[] = INTERNAL_ROLES;
 
-// Vai được nhập thêm hàng vào kho: nhân viên kho là người nhận hàng thật,
-// quản lý và quản trị viên cũng làm được. Điều phối viên và CSKH xem được
-// màn kho nhưng không được nhập hàng.
+// Vai được ghi tồn kho: nhập thêm hàng, tạo sản phẩm, sửa đơn giá, và
+// đề xuất nhập hàng qua trợ lý. Chỉ quản lý và quản trị viên; nhân viên
+// kho chỉ đóng gói đơn được phân công, không ghi tồn kho. Điều phối viên
+// và CSKH xem được màn kho nhưng không được ghi.
 export const INVENTORY_WRITE_ROLES: readonly string[] = [
   ADMIN,
   MANAGER,
-  WAREHOUSE,
 ];
 
 export const CHANNEL_READ_ROLES: readonly string[] = INTERNAL_ROLES;

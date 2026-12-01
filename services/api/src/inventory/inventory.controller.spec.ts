@@ -7,8 +7,8 @@ import { InventoryController } from './inventory.controller';
 import type { InventoryService } from './inventory.service';
 
 // Vai trên endpoint tạo sản phẩm kiểm tra qua RolesGuard: vai ghi ở mức
-// handler (nhân viên kho, quản lý, quản trị viên) thắng vai đọc ở mức
-// controller, nên Điều phối viên và CSKH xem được màn kho vẫn bị chặn 403.
+// handler (quản lý, quản trị viên) thắng vai đọc ở mức controller, nên
+// nhân viên kho, Điều phối viên và CSKH xem được màn kho vẫn bị chặn 403.
 describe('InventoryController.create vai trò', () => {
   const guard = new RolesGuard(new Reflector());
   const controller = new InventoryController(
@@ -30,7 +30,6 @@ describe('InventoryController.create vai trò', () => {
   it.each([
     ['Quản trị viên', 'demo.admin'],
     ['Quản lý', 'demo.manager'],
-    ['Nhân viên kho', 'demo.warehouse-staff'],
   ])('cho qua vai %s', (role, username) => {
     expect(
       guard.canActivate(
@@ -40,6 +39,7 @@ describe('InventoryController.create vai trò', () => {
   });
 
   it.each([
+    ['Nhân viên kho', 'demo.warehouse-staff'],
     ['Điều phối viên', 'demo.dispatcher'],
     ['Nhân viên CSKH', 'demo.customer-service'],
   ])('chặn 403 vai %s', (role, username) => {
@@ -85,7 +85,8 @@ describe('InventoryController.create vai trò', () => {
 });
 
 // Vai trên endpoint sửa đơn giá kiểm tra qua RolesGuard giống endpoint tạo
-// sản phẩm: cùng 3 vai ghi được qua, Điều phối viên và CSKH bị chặn 403.
+// sản phẩm: cùng 2 vai ghi được qua, nhân viên kho, Điều phối viên và CSKH
+// bị chặn 403.
 describe('InventoryController.updatePrice vai trò', () => {
   const guard = new RolesGuard(new Reflector());
   const controller = new InventoryController(
@@ -107,7 +108,6 @@ describe('InventoryController.updatePrice vai trò', () => {
   it.each([
     ['Quản trị viên', 'demo.admin'],
     ['Quản lý', 'demo.manager'],
-    ['Nhân viên kho', 'demo.warehouse-staff'],
   ])('cho qua vai %s', (role, username) => {
     expect(
       guard.canActivate(
@@ -117,6 +117,7 @@ describe('InventoryController.updatePrice vai trò', () => {
   });
 
   it.each([
+    ['Nhân viên kho', 'demo.warehouse-staff'],
     ['Điều phối viên', 'demo.dispatcher'],
     ['Nhân viên CSKH', 'demo.customer-service'],
   ])('chặn 403 vai %s', (role, username) => {
