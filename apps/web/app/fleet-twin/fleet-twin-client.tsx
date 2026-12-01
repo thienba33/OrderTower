@@ -8,8 +8,6 @@ import {
   RefreshCw,
   Radio,
   MapPin,
-  Thermometer,
-  BatteryMedium,
   User,
 } from "lucide-react";
 import { Pagination, type PaginationRange } from "@/components/ui/Pagination";
@@ -61,10 +59,6 @@ function formatAge(ageSeconds: number | null): string {
   }
   const hours = Math.floor(minutes / 60);
   return `${hours} giờ trước`;
-}
-
-function formatNumber(value: number | null, suffix: string): string {
-  return value === null ? "--" : `${value.toFixed(1)}${suffix}`;
 }
 
 export default function FleetTwinClient({
@@ -134,8 +128,8 @@ export default function FleetTwinClient({
             Giám sát đội xe
           </h1>
           <p className="mt-1 max-w-3xl text-sm text-gray-600">
-            Theo dõi vị trí, nhiệt độ, pin, tài xế phụ trách và trạng thái kết
-            nối của từng xe dựa trên dữ liệu cảm biến gần nhất.
+            Theo dõi vị trí, tài xế phụ trách và trạng thái kết nối của
+            từng xe dựa trên dữ liệu cảm biến gần nhất.
           </p>
         </div>
         {canSimulate ? (
@@ -194,8 +188,6 @@ export default function FleetTwinClient({
               <th className="px-4 py-3">Tài xế</th>
               <th className="px-4 py-3">Trạng thái</th>
               <th className="px-4 py-3">Vị trí cuối</th>
-              <th className="px-4 py-3">Nhiệt độ</th>
-              <th className="px-4 py-3">Pin</th>
               <th className="px-4 py-3">Lần cuối</th>
               <th className="px-4 py-3">Nguồn</th>
             </tr>
@@ -203,8 +195,6 @@ export default function FleetTwinClient({
           <tbody className="divide-y">
             {pagedTwins.map((twin) => {
               const last = twin.lastReading;
-              const temperature = last?.temperatureC ?? null;
-              const battery = last?.batteryPct ?? null;
               return (
                 <tr key={twin.vehicle.id} className="align-top">
                   <td className="px-4 py-3">
@@ -293,32 +283,6 @@ export default function FleetTwinClient({
                       <span className="text-gray-400">Chưa có telemetry</span>
                     )}
                   </td>
-                  <td className="px-4 py-3">
-                    <span className="inline-flex items-center gap-1 text-gray-700">
-                      <Thermometer size={14} className="text-gray-400" />
-                      {formatNumber(temperature, " °C")}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    {battery === null ? (
-                      <span className="text-gray-400">--</span>
-                    ) : (
-                      <div className="flex flex-col gap-1">
-                        <span className="inline-flex items-center gap-1 text-gray-700">
-                          <BatteryMedium size={14} className="text-gray-400" />
-                          {battery.toFixed(0)}%
-                        </span>
-                        <div className="h-1.5 w-20 rounded bg-gray-200">
-                          <div
-                            className="h-1.5 rounded bg-emerald-600"
-                            style={{
-                              width: `${Math.max(0, Math.min(100, battery))}%`,
-                            }}
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </td>
                   <td className="px-4 py-3 text-gray-700">
                     {formatDateTime(twin.lastSeen)}
                   </td>
@@ -343,7 +307,7 @@ export default function FleetTwinClient({
             {twins.length === 0 ? (
               <tr>
                 <td
-                  colSpan={8}
+                  colSpan={6}
                   className="px-4 py-8 text-center text-sm text-gray-500"
                 >
                   Chưa có xe để hiển thị twin.
