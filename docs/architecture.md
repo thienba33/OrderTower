@@ -119,8 +119,8 @@ Browser
 | Nhóm | Màn |
 |---|---|
 | Tier 2 hub | `/workspace` (H/P/D/I) |
-| H | `/workspace/notifications`, `/` tổng quan theo vai, `/tracking`, `/driver` |
-| P | `/workspace/approvals` |
+| H | `/workspace/my-work`, `/workspace/notifications`, `/` tổng quan theo vai, `/tracking`, `/driver` |
+| P | `/workspace/documents` (e-Office), `/workspace/approvals` |
 | D | `/workspace/analytics`, `/workspace/cold-data` |
 | I | `/workspace/assistant` |
 | Tier 3 OMS | `/orders`, `/orders/[id]`, `/warehouse`, `/distribution`, `/customer-care`, `/restricted-list`, `/address-split`, `/fleet-twin` |
@@ -143,7 +143,7 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 - `services/api`: 64 suite / 736 test pass (bao gồm persistence, RLS,
   assistant, workflow, archive, telemetry).
 - `apps/web`: typecheck, lint (1 warning hook deps), build pass.
-- `reuse lint`: 610/610 file compliant.
+- `reuse lint`: 614/614 file compliant.
 - `docker compose config -q`: pass; 13 service (core-api + oms-api).
 - `kubectl kustomize infra/gitops/app`: pass.
 - CI: reuse, API typecheck/build/test, web typecheck/lint/build, docker build,

@@ -9,9 +9,11 @@ import {
   ClipboardList,
   Clock,
   Database,
+  FileText,
   Headset,
   Layers,
   LayoutGrid,
+  ListChecks,
   LocateFixed,
   MapPin,
   Package,
@@ -46,7 +48,9 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     items: [
       { href: "/workspace", icon: Layers, label: "Không gian H-P-D-I" },
+      { href: "/workspace/my-work", icon: ListChecks, label: "Việc của tôi [H]" },
       { href: "/workspace/notifications", icon: Bell, label: "Thông báo [H]" },
+      { href: "/workspace/documents", icon: FileText, label: "Tài liệu e-Office [P]" },
       { href: "/workspace/approvals", icon: Clock, label: "Hàng đợi duyệt [P]" },
       { href: "/workspace/analytics", icon: BarChart3, label: "BI và DX-Score [D]" },
       { href: "/workspace/cold-data", icon: Database, label: "Kho dữ liệu lạnh [D]" },

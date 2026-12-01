@@ -62,9 +62,10 @@ nằm ở Tier 3 bên dưới.
 
 ### 5:00–9:00 — Tier 2: H-P-D-I workspace
 
-1. **H:** `/workspace/notifications` — hộp thư theo vai; `/` — dashboard KPI theo vai.
-2. **P:** `/workspace/approvals` — duyệt/từ chối; giải thích người xin không tự
-   duyệt, từ chối phải có lý do.
+1. **H:** `/workspace/my-work` — việc được giao, duyệt, ticket, thông báo;
+   `/workspace/notifications` — hộp thư theo vai.
+2. **P:** `/workspace/documents` — tải tài liệu, ClamAV quét, gửi duyệt;
+   `/workspace/approvals` — duyệt/từ chối, người xin không tự duyệt.
 3. **D:** `/workspace/analytics` — dự báo, bất thường, đề xuất, DX-Score; mở panel
    “Phả hệ dữ liệu”; `/workspace/cold-data` — Parquet/S3, manifest, cold query.
 4. **I:** mở widget Trợ lý AI (góc phải) hoặc `/workspace/assistant` — hỏi:

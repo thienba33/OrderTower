@@ -17,7 +17,7 @@
 | Yêu cầu | Hiện trạng | Trạng thái | Hành động |
 |---|---|---|---|
 | Tier 1 headless, không UI | `core-api` (`main.core.ts`) chỉ nạp CoreModule; không có OMS, không UI; OpenAPI core riêng | **Đạt phần lớn** | Còn shared kernel/DB; Phase 2 tách HTTP client + schema `core` |
-| Tier 2 ứng dụng H-P-D-I | `apps/web/app/workspace/*` có H/P/D/I + hub + nhãn sidebar; tách route group khỏi OMS | **Đạt phần lớn** | Tách `apps/workspace` thành app riêng; e-Office flagship |
+| Tier 2 ứng dụng H-P-D-I | `apps/web/app/workspace/*` có H (my-work, notification), P (e-Office documents, approval), D (BI/cold), I (assistant); tách route group khỏi OMS | **Đạt phần lớn** | Tách `apps/workspace` thành app riêng; thêm drive/wiki/BPMN designer/vector RAG |
 | Tier 3 ứng dụng nghiệp vụ | `oms-api` (`main.oms.ts`) + `apps/web` route gốc có orders, inventory, shipments, returns, tickets | **Đạt** | Dần dùng core API qua HTTP/outbox; schema `oms` |
 | Phân tách 3 tầng rạch ròi | 2 backend deployable + UI route group; core-api không có OMS | **Đạt phần lớn** | Shared kernel/DB còn lại; Phase 2 workplan |
 
@@ -62,7 +62,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Tiêu chí | Hiện trạng | Trạng thái | Hành động |
 |---|---|---|---|
-| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 610/610 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
+| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 614/614 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
 | Bản sao toàn văn license | `LICENSES/Apache-2.0.txt`; `LICENSES.md` liệt kê thành phần | **Đạt một phần** | Thêm bản toàn văn MIT/ISC/OFL/MPL/GPL/PostgreSQL/AGPL; `THIRD_PARTY_NOTICES.md` |
 | Source management public | GitHub public, issues/PR template | **Đạt** | `main` cũ 123 commit; merge/release |
 | Build from source | Dockerfile API/web, compose, Makefile; local build pass; CI typecheck/build/test + docker build | **Đạt phần lớn** | Cần clean-clone test và release artifact trên `main` |
@@ -86,7 +86,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 | `npm test -- --runInBand` (services/api) | 64/64 suite, 736/736 test pass, 300,9s |
 | `npm run typecheck` + `build` (API) | Pass |
 | `npm run typecheck` + `lint` + `build` (web) | Pass (1 warning hook deps) |
-| `reuse lint` | 610/610 file compliant |
+| `reuse lint` | 614/614 file compliant |
 | `docker compose config -q` | Pass, 13 service |
 | `kubectl kustomize infra/gitops/app` | Pass |
 | Core API health / OMS API health | 200/200 |
@@ -116,8 +116,8 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 1. `core-api`/`oms-api` đã tách deployable; còn shared kernel/DB → Phase 2
    thay bằng HTTP client/outbox + schema `core`/`oms`.
-2. UI `/workspace/*` đã tách route group; tách `apps/workspace` thành app
-   riêng + e-Office flagship.
+2. UI `/workspace/*` đã tách route group; e-Office documents đã có; còn tách
+   `apps/workspace` thành app riêng + BPMN/form designer + drive/wiki.
 3. BPMN 2.0 + designer; PostgREST; search/vector/OCR.
 4. (iii) catalog/quality; (iv) TLS/mTLS/OpenBao production/Velero.
 5. PoF: third-party notices/full texts; SBOM container/platform; release.

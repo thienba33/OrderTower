@@ -74,7 +74,7 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 **OrderTower** được thiết kế cho cuộc thi **Olympic Tin học Sinh viên Việt Nam 2026 — Khối Phần mềm nguồn mở** (chủ đề **DX-OS Open-Core**), định vị theo **3 tầng** của đề:
 
 - **Tầng 1 — DX-OS Open-Core (Platform Layer):** Lõi nền tảng chạy ngầm, không UI, cung cấp định danh/SSO/RBAC (Keycloak + `AuthGuard`/`RolesGuard`), API Gateway (Apache APISIX + WAF), cơ sở dữ liệu quan hệ (PostgreSQL 16), Workflow engine đọc định nghĩa JSON có phiên bản, Audit log nối chuỗi SHA-256, Phê duyệt dùng chung và Dịch vụ dữ liệu phi cấu trúc (SeaweedFS S3 + ClamAV). Tầng 1 không chứa nghiệp vụ logistics.
-- **Tầng 2 — DX-OS Workspace (H-P-D-I):** Lớp đệm năng lực số với 4 không gian **H → P → D → I** (*Human – Process – Data – Intelligence*), là ứng dụng minh họa của đề. Điểm vào `/workspace`; các cổng H (`/workspace/notifications`), P (`/workspace/approvals`), D (`/workspace/analytics`, `/workspace/cold-data`), I (`/workspace/assistant`) dùng API thật của Tầng 1. `fleet-twin` là nghiệp vụ vận tải thuộc Tier 3.
+- **Tầng 2 — DX-OS Workspace (H-P-D-I):** Lớp đệm năng lực số với 4 không gian **H → P → D → I** (*Human – Process – Data – Intelligence*), là ứng dụng minh họa của đề. Điểm vào `/workspace`; H (`/workspace/my-work`, `/workspace/notifications`), P (`/workspace/documents` e-Office, `/workspace/approvals`), D (`/workspace/analytics`, `/workspace/cold-data`), I (`/workspace/assistant`) dùng API thật của Tầng 1. `fleet-twin` là nghiệp vụ vận tải thuộc Tier 3.
 - **Tầng 3 — OrderTower OMS:** Ứng dụng nghiệp vụ đơn hàng/logistics cắm-rút: đơn 9 trạng thái, tồn kho, giao nhận, hoàn hàng, CSKH. Đây là ứng dụng Tier 3 tiêu thụ dịch vụ lõi, không phải nền tảng.
 
 > **Trạng thái OLP 2026:** xem `docs/olp-2026-mapping.md` (đối chiếu đề),
@@ -89,7 +89,7 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 
 | Đặc điểm | Mô tả |
 |----------|-------|
-| **Workspace H-P-D-I** | `/workspace` là điểm vào Tier 2; các màn `/workspace/notifications`, `/workspace/approvals`, `/workspace/analytics`, `/workspace/cold-data`, `/workspace/assistant`; menu tách khỏi nghiệp vụ OMS |
+| **Workspace H-P-D-I** | `/workspace` là điểm vào Tier 2; `/workspace/my-work` (H), `/workspace/documents` (P, e-Office), `/workspace/approvals`, `/workspace/notifications`, `/workspace/analytics`, `/workspace/cold-data`, `/workspace/assistant`; menu tách khỏi nghiệp vụ OMS |
 | **Tách Tier 1 / Tier 3** | `core-api` (Tier 1) chỉ nạp CoreModule, không có OMS; `oms-api` (Tier 3) nạp nghiệp vụ; WAF route theo path; Core OpenAPI chỉ có path lõi |
 | **Workflow định nghĩa bằng tệp** | Engine riêng trong `services/api/src/workflow/` đọc `order-flow.v1.json` (9 trạng thái, 10 chuyển trạng thái), tách khỏi code nghiệp vụ; BPMN 2.0 là mục tiêu Phase 3 |
 | **5 rào chắn & 5 điểm duyệt** | Rào chắn backend kiểm tra trùng mã, tồn kho, độ tin cậy địa chỉ, hướng đóng đơn, phê duyệt sửa đơn đã đóng |
@@ -122,8 +122,9 @@ Tier 3  Ứng dụng nghiệp vụ OMS
              └──▶ ClamAV (:3310, INSTREAM)
 
 Tier 2  Không gian năng lực số
-        apps/web (/workspace, /workspace/notifications, /workspace/approvals,
-                  /workspace/analytics, /workspace/cold-data, /workspace/assistant)
+        apps/web (/workspace, /workspace/my-work, /workspace/notifications,
+                  /workspace/documents, /workspace/approvals, /workspace/analytics,
+                  /workspace/cold-data, /workspace/assistant)
              │
              ▼
         dùng API Tier 1 (core-api) và API đọc của OMS
@@ -159,6 +160,19 @@ Xem phân tích chi tiết các mô-đun, migration và giới hạn đã biết
 ---
 
 ## Tính năng chính
+
+### Workspace H-P-D-I (Tier 2)
+
+- **H — Việc của tôi:** `/workspace/my-work` hợp nhất việc được giao, phê
+  duyệt, ticket, thông báo và tài liệu; `/workspace/notifications` là hộp thư
+  theo vai.
+- **P — e-Office:** `/workspace/documents` upload tài liệu → ClamAV →
+  SeaweedFS → tạo approval `document.publish`; người duyệt xử lý ở
+  `/workspace/approvals`.
+- **D — Phân tích:** `/workspace/analytics` (BI/DX-Score) và
+  `/workspace/cold-data` (Parquet/S3, cold query).
+- **I — Trợ lý AI:** `/workspace/assistant` hoặc widget nổi, có citation,
+  guardrail và fallback luật.
 
 ### Luồng đơn hàng và kho
 

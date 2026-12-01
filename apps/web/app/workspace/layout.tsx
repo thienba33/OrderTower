@@ -6,9 +6,11 @@ import { canAccessScreen } from "@/lib/roles";
 
 const WORKSPACE_NAV = [
   { href: "/workspace", label: "Tổng quan" },
+  { href: "/workspace/my-work", label: "[H] Việc của tôi" },
   { href: "/workspace/notifications", label: "[H] Thông báo" },
-  { href: "/workspace/assistant", label: "[I] Trợ lý AI" },
+  { href: "/workspace/documents", label: "[P] Tài liệu" },
   { href: "/workspace/approvals", label: "[P] Phê duyệt" },
+  { href: "/workspace/assistant", label: "[I] Trợ lý AI" },
   { href: "/workspace/analytics", label: "[D] Phân tích" },
   { href: "/workspace/cold-data", label: "[D] Dữ liệu lạnh" },
 ];

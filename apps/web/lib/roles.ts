@@ -36,9 +36,11 @@
 export const SCREEN_ORDER: readonly string[] = [
   "/",
   "/workspace",
+  "/workspace/my-work",
   "/workspace/notifications",
   "/workspace/assistant",
   "/workspace/approvals",
+  "/workspace/documents",
   "/workspace/analytics",
   "/workspace/cold-data",
   "/orders",
@@ -59,7 +61,9 @@ export const ROLE_SCREENS: Record<string, readonly string[]> = {
   "Quản lý": [
     "/",
     "/workspace",
+    "/workspace/my-work",
     "/workspace/notifications",
+    "/workspace/documents",
     "/workspace/assistant",
     "/workspace/approvals",
     "/workspace/analytics",
@@ -73,7 +77,9 @@ export const ROLE_SCREENS: Record<string, readonly string[]> = {
   "Điều phối viên": [
     "/",
     "/workspace",
+    "/workspace/my-work",
     "/workspace/notifications",
+    "/workspace/documents",
     "/workspace/assistant",
     "/workspace/approvals",
     "/orders",
@@ -87,7 +93,9 @@ export const ROLE_SCREENS: Record<string, readonly string[]> = {
   "Nhân viên kho": [
     "/",
     "/workspace",
+    "/workspace/my-work",
     "/workspace/notifications",
+    "/workspace/documents",
     "/workspace/assistant",
     "/orders",
     "/warehouse",
@@ -97,7 +105,9 @@ export const ROLE_SCREENS: Record<string, readonly string[]> = {
   "Nhân viên chăm sóc khách hàng": [
     "/",
     "/workspace",
+    "/workspace/my-work",
     "/workspace/notifications",
+    "/workspace/documents",
     "/workspace/assistant",
     "/orders",
     "/customer-care",

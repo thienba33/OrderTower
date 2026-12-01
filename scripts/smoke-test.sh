@@ -62,6 +62,8 @@ wait_for_status "API bảo vệ trả 401 khi thiếu token" "$GATEWAY/api/order
 wait_for_status "Keycloak OIDC discovery" "$GATEWAY/realms/ordertower/.well-known/openid-configuration" 200 || true
 wait_for_status "Web tracking" "$WEB/tracking" 200 || true
 wait_for_status "Web workspace chuyển login khi chưa đăng nhập" "$WEB/workspace" 307 || true
+wait_for_status "Web workspace my-work" "$WEB/workspace/my-work" 307 || true
+wait_for_status "Web workspace documents" "$WEB/workspace/documents" 307 || true
 wait_for_status "Web workspace notifications" "$WEB/workspace/notifications" 307 || true
 wait_for_status "Web OMS orders" "$WEB/orders" 307 || true
 

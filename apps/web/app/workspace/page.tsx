@@ -38,6 +38,11 @@ const SPACES: WorkspaceSpace[] = [
     icon: Users,
     links: [
       {
+        href: "/workspace/my-work",
+        label: "Việc của tôi",
+        description: "Hợp nhất việc được giao, duyệt, ticket, thông báo.",
+      },
+      {
         href: "/workspace/notifications",
         label: "Thông báo",
         description: "Hộp thư theo vai, đánh dấu đã đọc.",
@@ -61,6 +66,11 @@ const SPACES: WorkspaceSpace[] = [
       "Phê duyệt, hàng đợi công việc và tự động hóa quy trình có rào chắn.",
     icon: Workflow,
     links: [
+      {
+        href: "/workspace/documents",
+        label: "Tài liệu e-Office",
+        description: "Upload, quét mã độc, trình duyệt và theo dõi tài liệu.",
+      },
       {
         href: "/workspace/approvals",
         label: "Hàng đợi duyệt",
