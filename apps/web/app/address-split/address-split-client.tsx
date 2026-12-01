@@ -17,7 +17,6 @@ import {
   trustTextClass,
   type AddressTrustLevel,
 } from "@/data/address-split";
-import { ORDER_STATUS_PILL, type OrderStatus } from "@/data/orders";
 import type { ApiOrderDetail } from "../orders/[id]/order-detail-types";
 import type { ApiWorkflowTransition } from "../orders/[id]/order-detail-types";
 import type {
@@ -1303,19 +1302,6 @@ export default function AddressSplitClient({
       headerClassName: "w-[119px]",
     },
     {
-      key: "status",
-      header: "Trạng thái đơn",
-      render: (order) => (
-        <span
-          className={`inline-flex h-[22px] items-center whitespace-nowrap rounded-full px-2.5 text-xs font-medium ${ORDER_STATUS_PILL[order.state as OrderStatus] ?? "bg-gray-50 text-gray-700"}`}
-        >
-          {order.state}
-        </span>
-      ),
-      cellClassName: "text-xs text-gray-700",
-      headerClassName: "w-[109px]",
-    },
-    {
       key: "actions",
       header: "Hành động",
       render: (order) => {
@@ -1514,19 +1500,6 @@ export default function AddressSplitClient({
           </span>
         ),
       headerClassName: "w-[129px]",
-    },
-    {
-      key: "orderState",
-      header: "Trạng thái đơn",
-      render: (order) => (
-        <span
-          className={`inline-flex h-[22px] items-center whitespace-nowrap rounded-full px-2.5 text-xs font-medium ${ORDER_STATUS_PILL[order.state as OrderStatus] ?? "bg-gray-50 text-gray-700"}`}
-        >
-          {order.state}
-        </span>
-      ),
-      cellClassName: "text-xs text-gray-700",
-      headerClassName: "w-[109px]",
     },
     {
       key: "actions",
