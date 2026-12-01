@@ -217,12 +217,14 @@ function OrderCancelDraftCard({
   );
 }
 
-export default function AssistantClient({
+export default function AssistantChat({
   username,
   roles,
+  compact = false,
 }: {
   username: string;
   roles: string[];
+  compact?: boolean;
 }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState("");
@@ -455,183 +457,199 @@ export default function AssistantClient({
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 bg-white px-4 py-3 text-xs text-gray-500">
+    <div
+      className={
+        compact
+          ? "flex h-full min-h-0 flex-col gap-2"
+          : "flex flex-col gap-4"
+      }
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-[11px] text-gray-500">
         <span className="inline-flex items-center gap-1.5">
-          <ShieldCheck size={14} className="text-emerald-600" />
+          <ShieldCheck size={13} className="text-emerald-600" />
           Chỉ đọc dữ liệu · không tự duyệt/giao hàng
         </span>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           {restoring ? (
-            <span className="text-gray-400">Đang khôi phục hội thoại...</span>
+            <span className="text-gray-400">Đang khôi phục...</span>
           ) : null}
           {turns.length > 0 ? (
             <button
               type="button"
               onClick={resetConversation}
-              className="rounded-md border border-gray-200 bg-gray-50 px-2 py-1 text-[11px] font-medium text-gray-700 hover:border-red-200 hover:bg-red-50 hover:text-red-800"
+              className="rounded-md border border-gray-200 bg-gray-50 px-2 py-0.5 text-[10px] font-medium text-gray-700 hover:border-red-200 hover:bg-red-50 hover:text-red-800"
             >
               Hội thoại mới
             </button>
           ) : null}
-          <span>
-            {username} · {roles.join(" · ")}
-          </span>
+          {compact ? null : (
+            <span>
+              {username} · {roles.join(" · ")}
+            </span>
+          )}
         </div>
       </div>
 
-      <div className="flex flex-col gap-3">
-        {turns.length === 0 ? (
-          <div className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-5">
-            <div className="flex items-center gap-2">
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-red-50 text-red-700">
-                <Sparkles size={18} />
-              </span>
-              <div>
-                <p className="text-sm font-semibold text-gray-900">
-                  Hỏi trợ lý điều hành
-                </p>
-                <p className="text-xs text-gray-500">
-                  Trả lời từ task, approval, BI, tồn kho, notification và cold
-                  data trong phạm vi vai của bạn.
-                </p>
+      <div className={compact ? "min-h-0 flex-1 overflow-y-auto pr-1" : ""}>
+        <div className="flex flex-col gap-3">
+          {turns.length === 0 ? (
+            <div
+              className={
+                compact
+                  ? "flex flex-col gap-2 rounded-lg border border-gray-200 bg-white p-3"
+                  : "flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-5"
+              }
+            >
+              <div className="flex items-center gap-2">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-red-50 text-red-700">
+                  <Sparkles size={18} />
+                </span>
+                <div>
+                  <p className="text-sm font-semibold text-gray-900">
+                    Hỏi trợ lý điều hành
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    Trả lời từ task, approval, BI, tồn kho, notification và cold
+                    data trong phạm vi vai của bạn.
+                  </p>
+                </div>
               </div>
-            </div>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {SUGGESTIONS.map((suggestion) => (
-                <button
-                  key={suggestion}
-                  type="button"
-                  onClick={() => void ask(suggestion)}
-                  disabled={restoring || loading}
-                  className="rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-left text-sm text-gray-700 hover:border-red-200 hover:bg-red-50 hover:text-red-800 disabled:opacity-50"
-                >
-                  {suggestion}
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : null}
-
-        {turns.map((turn) =>
-          turn.role === "user" ? (
-            <div key={turn.id} className="flex justify-end">
-              <div className="flex max-w-[85%] items-start gap-2 rounded-lg bg-red-700 px-4 py-3 text-sm text-white">
-                <User size={16} className="mt-0.5 shrink-0" />
-                <p className="whitespace-pre-wrap">{turn.text}</p>
-              </div>
-            </div>
-          ) : (
-            <div key={turn.id} className="flex justify-start">
-              <div className="flex w-full max-w-[92%] flex-col gap-3 rounded-lg border border-gray-200 bg-white px-4 py-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gray-100 text-gray-700">
-                    <Bot size={15} />
-                  </span>
-                  <span className="text-sm font-medium text-gray-900">
-                    Trợ lý
-                  </span>
-                  <span
-                    className={
-                      turn.mode === "ai"
-                        ? "rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-800"
-                        : "rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800"
-                    }
+              <div className={`grid gap-2 ${compact ? "grid-cols-1" : "sm:grid-cols-2"}`}>
+                {SUGGESTIONS.map((suggestion) => (
+                  <button
+                    key={suggestion}
+                    type="button"
+                    onClick={() => void ask(suggestion)}
+                    disabled={restoring || loading}
+                    className="rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-left text-sm text-gray-700 hover:border-red-200 hover:bg-red-50 hover:text-red-800 disabled:opacity-50"
                   >
-                    {turn.mode === "ai" ? "AI" : "Luật"}
-                  </span>
-                  {turn.model ? (
-                    <span className="text-[11px] text-gray-400">
-                      {turn.model}
+                    {suggestion}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {turns.map((turn) =>
+            turn.role === "user" ? (
+              <div key={turn.id} className="flex justify-end">
+                <div className="flex max-w-[85%] items-start gap-2 rounded-lg bg-red-700 px-4 py-3 text-sm text-white">
+                  <User size={16} className="mt-0.5 shrink-0" />
+                  <p className="whitespace-pre-wrap">{turn.text}</p>
+                </div>
+              </div>
+            ) : (
+              <div key={turn.id} className="flex justify-start">
+                <div className="flex w-full max-w-[92%] flex-col gap-3 rounded-lg border border-gray-200 bg-white px-4 py-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gray-100 text-gray-700">
+                      <Bot size={15} />
                     </span>
+                    <span className="text-sm font-medium text-gray-900">
+                      Trợ lý
+                    </span>
+                    <span
+                      className={
+                        turn.mode === "ai"
+                          ? "rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-800"
+                          : "rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800"
+                      }
+                    >
+                      {turn.mode === "ai" ? "AI" : "Luật"}
+                    </span>
+                    {turn.model ? (
+                      <span className="text-[11px] text-gray-400">
+                        {turn.model}
+                      </span>
+                    ) : null}
+                  </div>
+                  {turn.toolsUsed.length > 0 ? (
+                    <p className="flex flex-wrap items-center gap-1.5 text-[11px] text-gray-500">
+                      Đã tra:
+                      {turn.toolsUsed.map((tool) => (
+                        <span
+                          key={tool}
+                          className="rounded bg-gray-100 px-1.5 py-0.5 font-medium text-gray-700"
+                        >
+                          {tool}
+                        </span>
+                      ))}
+                    </p>
+                  ) : null}
+                  <p className="whitespace-pre-wrap text-sm leading-6 text-gray-800">
+                    {turn.text}
+                  </p>
+                  {turn.citations.length > 0 ? (
+                    <div className="flex flex-wrap gap-2 border-t border-gray-100 pt-3">
+                      {turn.citations.map((citation) => {
+                        const Icon = CITATION_ICON[citation.type] ?? ClipboardList;
+                        return (
+                          <Link
+                            key={citation.id}
+                            href={citation.href}
+                            className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-xs text-gray-700 hover:border-red-200 hover:bg-red-50 hover:text-red-800"
+                          >
+                            <Icon size={13} className="shrink-0" />
+                            <span className="truncate">
+                              {CITATION_LABEL[citation.type]}: {citation.label}
+                            </span>
+                            <ExternalLink size={11} className="shrink-0" />
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                  {turn.drafts.length > 0 ? (
+                    <div className="flex flex-col gap-2">
+                      {turn.drafts.map((draft) =>
+                        draft.type === "order-cancel" ? (
+                          <OrderCancelDraftCard
+                            key={draft.id}
+                            draft={draft}
+                            busy={draftBusy === draft.id}
+                            onConfirm={() =>
+                              void decideDraft(turn.id, draft, "confirm")
+                            }
+                            onCancel={() =>
+                              void decideDraft(turn.id, draft, "cancel")
+                            }
+                          />
+                        ) : (
+                          <RestockDraftCard
+                            key={draft.id}
+                            draft={draft}
+                            busy={draftBusy === draft.id}
+                            onConfirm={() =>
+                              void decideDraft(turn.id, draft, "confirm")
+                            }
+                            onCancel={() =>
+                              void decideDraft(turn.id, draft, "cancel")
+                            }
+                          />
+                        ),
+                      )}
+                    </div>
                   ) : null}
                 </div>
-                {turn.toolsUsed.length > 0 ? (
-                  <p className="flex flex-wrap items-center gap-1.5 text-[11px] text-gray-500">
-                    Đã tra:
-                    {turn.toolsUsed.map((tool) => (
-                      <span
-                        key={tool}
-                        className="rounded bg-gray-100 px-1.5 py-0.5 font-medium text-gray-700"
-                      >
-                        {tool}
-                      </span>
-                    ))}
-                  </p>
-                ) : null}
-                <p className="whitespace-pre-wrap text-sm leading-6 text-gray-800">
-                  {turn.text}
-                </p>
-                {turn.citations.length > 0 ? (
-                  <div className="flex flex-wrap gap-2 border-t border-gray-100 pt-3">
-                    {turn.citations.map((citation) => {
-                      const Icon = CITATION_ICON[citation.type] ?? ClipboardList;
-                      return (
-                        <Link
-                          key={citation.id}
-                          href={citation.href}
-                          className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-xs text-gray-700 hover:border-red-200 hover:bg-red-50 hover:text-red-800"
-                        >
-                          <Icon size={13} className="shrink-0" />
-                          <span className="truncate">
-                            {CITATION_LABEL[citation.type]}: {citation.label}
-                          </span>
-                          <ExternalLink size={11} className="shrink-0" />
-                        </Link>
-                      );
-                    })}
-                  </div>
-                ) : null}
-                {turn.drafts.length > 0 ? (
-                  <div className="flex flex-col gap-2">
-                    {turn.drafts.map((draft) =>
-                      draft.type === "order-cancel" ? (
-                        <OrderCancelDraftCard
-                          key={draft.id}
-                          draft={draft}
-                          busy={draftBusy === draft.id}
-                          onConfirm={() =>
-                            void decideDraft(turn.id, draft, "confirm")
-                          }
-                          onCancel={() =>
-                            void decideDraft(turn.id, draft, "cancel")
-                          }
-                        />
-                      ) : (
-                        <RestockDraftCard
-                          key={draft.id}
-                          draft={draft}
-                          busy={draftBusy === draft.id}
-                          onConfirm={() =>
-                            void decideDraft(turn.id, draft, "confirm")
-                          }
-                          onCancel={() =>
-                            void decideDraft(turn.id, draft, "cancel")
-                          }
-                        />
-                      ),
-                    )}
-                  </div>
-                ) : null}
               </div>
-            </div>
-          ),
-        )}
+            ),
+          )}
 
-        {loading ? (
-          <div className="flex items-center gap-2 px-2 text-sm text-gray-500">
-            <span className="h-4 w-4 animate-spin rounded-full border-2 border-gray-300 border-t-red-700" />
-            Đang tra dữ liệu và tổng hợp...
-            <button
-              type="button"
-              onClick={() => abortRef.current?.abort()}
-              className="rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-medium text-gray-600 hover:border-red-200 hover:bg-red-50 hover:text-red-800"
-            >
-              Dừng
-            </button>
-          </div>
-        ) : null}
-        <div ref={bottomRef} />
+          {loading ? (
+            <div className="flex items-center gap-2 px-2 text-sm text-gray-500">
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-gray-300 border-t-red-700" />
+              Đang tra dữ liệu và tổng hợp...
+              <button
+                type="button"
+                onClick={() => abortRef.current?.abort()}
+                className="rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] font-medium text-gray-600 hover:border-red-200 hover:bg-red-50 hover:text-red-800"
+              >
+                Dừng
+              </button>
+            </div>
+          ) : null}
+          <div ref={bottomRef} />
+        </div>
       </div>
 
       {error !== "" ? (

@@ -233,12 +233,16 @@ Qwen, client tự gửi `enable_thinking=false` để giảm độ trễ và gi�
 
 ## UI
 
-`/assistant` có ô hỏi, câu hỏi gợi ý, câu trả lời, badge AI/Luật, model, tool
-đã tra và citation link tới đơn/duyệt/BI/thông báo/kho/cold data. UI lưu
-`conversationId` trong localStorage, khôi phục hội thoại khi reload và có nút
-“Hội thoại mới”. Đang chờ có nút “Dừng”; lỗi có nút “Thử lại”. Card draft nhập
-kho có nút “Xác nhận nhập kho”/“Huỷ”. Lỗi 403/429 được map sang thông báo dễ
-hiểu thay vì “API trả về 403”.
+Trợ lý hiển thị dạng **widget nổi ở góc dưới phải** trên mọi màn nội bộ, không
+còn mục riêng trên sidebar: bấm icon để mở panel nhỏ, vừa chat vừa xem và thao
+tác trang hiện tại (không backdrop, Escape để đóng). Widget ẩn với tài xế/khách
+hàng và trên chính `/assistant`; `/assistant` vẫn giữ làm trang đầy đủ dự phòng.
+Panel và trang dùng chung một component chat: ô hỏi, câu hỏi gợi ý, câu trả lời,
+badge AI/Luật, model, tool đã tra và citation link tới đơn/duyệt/BI/thông báo/kho/cold
+data. UI lưu `conversationId` trong localStorage, khôi phục hội thoại khi reload
+và có nút "Hội thoại mới". Đang chờ có nút "Dừng"; lỗi có nút "Thử lại". Card
+draft nhập kho có nút "Xác nhận nhập kho"/"Huỷ". Lỗi 403/429 được map sang thông
+báo dễ hiểu thay vì "API trả về 403".
 
 ## Giới hạn
 
