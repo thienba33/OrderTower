@@ -1209,6 +1209,16 @@ export default function CskhPage({
             {callTab === "work" && isCskh && (
               <div>
                 <p className="mb-2 text-sm font-semibold text-gray-900">VIỆC CỦA TÔI</p>
+                <div className="mb-3 flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={nextCallBusy || busyCall !== null}
+                    onClick={() => fetchNextCall()}
+                    className="flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white disabled:opacity-50"
+                  >
+                    {nextCallBusy ? "Đang lấy..." : "Lấy cuộc gọi tiếp theo"}
+                  </button>
+                </div>
                 {nextCall !== null && nextCall.assignment !== null && nextCall.order !== null && (
                   <div className="mb-3 flex flex-col gap-2 rounded-lg border border-red-200 bg-red-50 p-3">
                     <p className="text-sm font-semibold text-gray-900">
