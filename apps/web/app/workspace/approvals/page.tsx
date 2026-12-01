@@ -27,7 +27,7 @@ export default async function ApprovalQueuePage() {
     redirect("/api/auth/login");
   }
 
-  if (!canAccessScreen("/approval-queue", session.roles)) {
+  if (!canAccessScreen("/workspace/approvals", session.roles)) {
     return <AccessDenied roles={session.roles} screenLabel="Hàng đợi duyệt" />;
   }
 

@@ -73,6 +73,8 @@ ArgoCD Application `ordertower-app` trỏ path `infra/gitops/app`, target
 
 - Compose local vẫn HTTP; TLS chỉ ở ingress/K8s.
 - Kustomize không tạo secret thật và không deploy APISIX/WAF/Keycloak/OpenBao.
+- Manifest K8s vẫn dùng một `ordertower-api` all-in-one; compose đã tách
+  `core-api`/`oms-api`, cập nhật K8s trong Phase 2.
 - MFA TOTP admin/manager và mask PII public tracking/audit đã có; engine PII
   toàn hệ và WebAuthn thuộc workplan Phase 3/5.
 - ClamAV cần egress riêng nếu bật freshclam; policy hiện chỉ mở ingress.

@@ -20,7 +20,7 @@ import type {
   ApiColdAnalytics,
 } from "../cold-data/cold-data-types";
 import type { ApiBiLineage } from "./bi-lineage-types";
-import type { ApiChannel } from "../orders/orders-types";
+import type { ApiChannel } from "../../orders/orders-types";
 
 // Lấy danh sách từ API, trả về mảng đã kiểm tra dạng.
 async function fetchList<T>(path: string): Promise<T[]> {
@@ -80,7 +80,7 @@ export default async function BiDxScorePage() {
     redirect("/api/auth/login");
   }
 
-  if (!canAccessScreen("/bi-dx-score", session.roles)) {
+  if (!canAccessScreen("/workspace/analytics", session.roles)) {
     return <AccessDenied roles={session.roles} screenLabel="BI và DX-Score" />;
   }
 

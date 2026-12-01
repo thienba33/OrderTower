@@ -19,7 +19,7 @@ import { Table, type TableColumn } from "@/components/ui/Table";
 import type {
   ApiNotification,
   ApiNotificationPage,
-} from "../../notifications/notification-types";
+} from "../../workspace/notifications/notification-types";
 import {
   NOTIFICATION_PAGE_SIZE,
   RUN_PAGE_SIZE,

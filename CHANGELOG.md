@@ -6,7 +6,12 @@
 ### Added
 
 - Workspace Tier 2 `/workspace` gom 4 không gian H-P-D-I, menu sidebar tách
-  `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`.
+  `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; các màn Tier 2 chuyển vào
+  `/workspace/notifications`, `/workspace/approvals`, `/workspace/analytics`,
+  `/workspace/cold-data`, `/workspace/assistant`.
+- Tách backend thành `core-api` (Tier 1, `main.core.ts`, port 3001) và
+  `oms-api` (Tier 3, `main.oms.ts`, port 3002 trong container/3003 host);
+  WAF route core/OMS theo path; Core OpenAPI chỉ còn path lõi.
 - Bộ tài liệu OLP 2026: `docs/olp-2026-target-architecture.md`,
   `docs/olp-2026-workplan.md`, `docs/olp-2026-mapping.md`,
   `docs/demo-final-runbook.md`; viết lại `docs/architecture.md` theo hiện trạng.

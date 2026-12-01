@@ -124,7 +124,7 @@ export default function ColdDataSourceSection({
           Cold Parquet
         </span>
         <Link
-          href="/cold-data"
+          href="/workspace/cold-data"
           className="rounded-md px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-primary"
         >
           Quản lý kho dữ liệu lạnh
@@ -134,14 +134,14 @@ export default function ColdDataSourceSection({
       {error !== null ? (
         <p className="px-4 py-4 text-sm text-gray-700">
           Không tải được cold data.{" "}
-          <Link href="/cold-data" className="font-medium text-primary hover:underline">
+          <Link href="/workspace/cold-data" className="font-medium text-primary hover:underline">
             Mở kho dữ liệu lạnh
           </Link>
         </p>
       ) : summary === null || analytics === null || summary.runCount === 0 ? (
         <p className="px-4 py-4 text-sm text-gray-700">
           Chưa có cold data.{" "}
-          <Link href="/cold-data" className="font-medium text-primary hover:underline">
+          <Link href="/workspace/cold-data" className="font-medium text-primary hover:underline">
             Chạy archive
           </Link>{" "}
           để tạo Parquet đầu tiên.

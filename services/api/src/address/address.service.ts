@@ -43,6 +43,15 @@ export class AddressService implements OnModuleInit {
   private legacyMap: LegacyWardMapping[] = [];
 
   async onModuleInit(): Promise<void> {
+    this.ensureLoaded();
+  }
+
+  // Tải danh mục một lần, idempotent. Các service khác có thể gọi trước khi
+  // dùng để không phụ thuộc thứ tự onModuleInit của Nest.
+  ensureLoaded(): void {
+    if (this.gazetteer) {
+      return;
+    }
     this.gazetteer = this.loadGazetteer();
     this.legacyMap = this.loadLegacyMap();
     const wardCount = this.gazetteer.reduce((n, p) => n + p.wards.length, 0);
@@ -55,14 +64,12 @@ export class AddressService implements OnModuleInit {
   // hóa (bỏ dấu, bỏ tiền tố); sửa lỗi gõ thuộc về thuật toán đề xuất
   // (suggest), không thuộc về hàm chấm này.
   evaluate(address: AddressInput): AddressEvaluation {
-    if (!this.gazetteer) {
-      throw new Error('Danh mục địa chỉ chưa được tải.');
-    }
+    this.ensureLoaded();
     return scoreAddress(
       address.province,
       address.ward,
       address.street,
-      this.gazetteer,
+      this.gazetteer!,
     );
   }
 
@@ -185,6 +192,7 @@ export class AddressService implements OnModuleInit {
   }
 
   private assertLoaded(): void {
+    this.ensureLoaded();
     if (!this.gazetteer) {
       throw new Error('Danh mục địa chỉ chưa được tải.');
     }

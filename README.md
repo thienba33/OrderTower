@@ -74,20 +74,23 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 **OrderTower** được thiết kế cho cuộc thi **Olympic Tin học Sinh viên Việt Nam 2026 — Khối Phần mềm nguồn mở** (chủ đề **DX-OS Open-Core**), định vị theo **3 tầng** của đề:
 
 - **Tầng 1 — DX-OS Open-Core (Platform Layer):** Lõi nền tảng chạy ngầm, không UI, cung cấp định danh/SSO/RBAC (Keycloak + `AuthGuard`/`RolesGuard`), API Gateway (Apache APISIX + WAF), cơ sở dữ liệu quan hệ (PostgreSQL 16), Workflow engine đọc định nghĩa JSON có phiên bản, Audit log nối chuỗi SHA-256, Phê duyệt dùng chung và Dịch vụ dữ liệu phi cấu trúc (SeaweedFS S3 + ClamAV). Tầng 1 không chứa nghiệp vụ logistics.
-- **Tầng 2 — DX-OS Workspace (H-P-D-I):** Lớp đệm năng lực số với 4 không gian **H → P → D → I** (*Human – Process – Data – Intelligence*), là ứng dụng minh họa của đề. Điểm vào `/workspace`; các cổng H (thông báo, tổng quan), P (hàng đợi duyệt, workflow), D (BI/DX-Score, cold data, lineage, fleet-twin), I (trợ lý AI) dùng API thật của Tầng 1.
+- **Tầng 2 — DX-OS Workspace (H-P-D-I):** Lớp đệm năng lực số với 4 không gian **H → P → D → I** (*Human – Process – Data – Intelligence*), là ứng dụng minh họa của đề. Điểm vào `/workspace`; các cổng H (`/workspace/notifications`), P (`/workspace/approvals`), D (`/workspace/analytics`, `/workspace/cold-data`), I (`/workspace/assistant`) dùng API thật của Tầng 1. `fleet-twin` là nghiệp vụ vận tải thuộc Tier 3.
 - **Tầng 3 — OrderTower OMS:** Ứng dụng nghiệp vụ đơn hàng/logistics cắm-rút: đơn 9 trạng thái, tồn kho, giao nhận, hoàn hàng, CSKH. Đây là ứng dụng Tier 3 tiêu thụ dịch vụ lõi, không phải nền tảng.
 
 > **Trạng thái OLP 2026:** xem `docs/olp-2026-mapping.md` (đối chiếu đề),
 > `docs/olp-2026-workplan.md` (kế hoạch) và
 > `docs/olp-2026-target-architecture.md` (kiến trúc đích 3 tầng).
-> Bản hiện tại vẫn là **modular monolith**; việc tách `core-api`/`oms-api`
-> và `apps/workspace` nằm trong Phase 1–4 của workplan.
+> `core-api`/`oms-api` đã tách deployable; UI Tier 2 đã tách `/workspace/*`.
+> Giai đoạn chuyển tiếp còn **shared kernel + shared DB**; việc thay bằng
+> HTTP client/outbox, schema `core`/`oms` và app workspace riêng thuộc
+> Phase 2–4 của workplan.
 
 ### Điểm nổi bật của giải pháp
 
 | Đặc điểm | Mô tả |
 |----------|-------|
-| **Workspace H-P-D-I** | `/workspace` là điểm vào Tier 2, gom H (thông báo, tổng quan), P (duyệt, workflow), D (BI/DX-Score, cold data, lineage, fleet-twin), I (trợ lý AI); menu tách khỏi nghiệp vụ OMS |
+| **Workspace H-P-D-I** | `/workspace` là điểm vào Tier 2; các màn `/workspace/notifications`, `/workspace/approvals`, `/workspace/analytics`, `/workspace/cold-data`, `/workspace/assistant`; menu tách khỏi nghiệp vụ OMS |
+| **Tách Tier 1 / Tier 3** | `core-api` (Tier 1) chỉ nạp CoreModule, không có OMS; `oms-api` (Tier 3) nạp nghiệp vụ; WAF route theo path; Core OpenAPI chỉ có path lõi |
 | **Workflow định nghĩa bằng tệp** | Engine riêng trong `services/api/src/workflow/` đọc `order-flow.v1.json` (9 trạng thái, 10 chuyển trạng thái), tách khỏi code nghiệp vụ; BPMN 2.0 là mục tiêu Phase 3 |
 | **5 rào chắn & 5 điểm duyệt** | Rào chắn backend kiểm tra trùng mã, tồn kho, độ tin cậy địa chỉ, hướng đóng đơn, phê duyệt sửa đơn đã đóng |
 | **Audit log bất biến** | Mọi thao tác quan trọng ghi vào `audit_log` nối chuỗi hash SHA-256 kèm endpoint `/api/audit/verify` kiểm chứng toàn chuỗi |
@@ -96,7 +99,7 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 | **Observability** | JSON access log kèm `requestId`/`tenantId`, `/api/metrics`, Prometheus + Grafana, backup/restore PostgreSQL và GitOps manifest |
 | **OpenBao dev** | KV v2 `secret/ordertower` cho DB/S3/Keycloak/demo (MPL 2.0); API đọc secret qua entrypoint, fallback env; tài liệu rotate/AppRole/HSM |
 | **Automation nội bộ** | Scheduler 15s/60s/24h: outbox relay có retry/dead-letter, SLA scan tạo notification/escalation, lakehouse archive theo retention; run log + console admin |
-| **Zero-Trust/GitOps** | API chỉ loopback ở compose; K8s manifest API/web + TLS ingress + NetworkPolicy default-deny; ArgoCD Application; cookie `Secure` theo env |
+| **Zero-Trust/GitOps** | core-api/oms-api chỉ loopback ở compose; K8s manifest API/web (all-in-one, tách core/oms ở Phase 2) + TLS ingress + NetworkPolicy default-deny; ArgoCD Application; cookie `Secure` theo env |
 | **Trợ lý AI** | Agent hội thoại: OpenAPI tool catalog, lịch sử server-side, tìm/chi tiết đơn, đội xe, timeline, shipment, SLA, duyệt, tồn kho, cold data; **draft nhập kho + confirmation gate**; citation, redaction PII, metrics/alert, fallback luật, Qwen 27B |
 | **Lưu trữ file kiểm dịch** | Ảnh bằng chứng giao hàng và chứng từ tải qua API lưu trên SeaweedFS S3, quét ClamAV qua giao thức `INSTREAM` |
 | **Nguồn mở chuẩn PoF** | Giấy phép Apache 2.0, kiểm tra REUSE/SPDX trong CI, đầy đủ `CHANGELOG.md`, `LICENSES.md` và SBOM CycloneDX 1.7 |
@@ -109,20 +112,35 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 ### Luồng vận hành giữa các thành phần
 
 ```text
-Tier 3  OMS / Driver
-        apps/web (Next.js) ──▶ API NestJS (:3001) ──▶ PostgreSQL 16 (:5432)
-             │                    │   │
-             │                    │   ├──▶ SeaweedFS S3 (:8333)
-             │                    │   └──▶ ClamAV (:3310, INSTREAM)
+Tier 3  Ứng dụng nghiệp vụ OMS
+        apps/web (/orders, /warehouse, /distribution, /customer-care, ...)
              │
-Tier 2  Workspace H-P-D-I
-        /workspace (apps/web) ──▶ API thật của Tier 1
+             ▼
+        oms-api (:3002) ──▶ PostgreSQL 16 (:5432)
+             │
+             ├──▶ SeaweedFS S3 (:8333)
+             └──▶ ClamAV (:3310, INSTREAM)
+
+Tier 2  Không gian năng lực số
+        apps/web (/workspace, /workspace/notifications, /workspace/approvals,
+                  /workspace/analytics, /workspace/cold-data, /workspace/assistant)
+             │
+             ▼
+        dùng API Tier 1 (core-api) và API đọc của OMS
 
 Tier 1  DX-OS Open-Core (headless)
-        Apache APISIX (:9080) + WAF ──▶ API NestJS (:3001)
-        Keycloak (:8080) ◀── JWKS ───┘
+        Apache APISIX (:9080) + WAF
+          ├── /api/audit, /api/approvals, /api/workflow, /api/files,
+          │   /api/notifications, /api/metrics, /api/health → core-api (:3001)
+          └── các route còn lại → oms-api (:3002)
+        Keycloak (:8080) ◀── JWKS ─── core-api/oms-api
         Workflow · Audit · Approvals · Storage · Notification · Metrics
 ```
+
+> `core-api` chỉ nạp module lõi; `oms-api` nạp nghiệp vụ OMS. Giai đoạn
+> chuyển tiếp dùng **shared kernel** (OMS import CoreModule) để giữ
+> transaction; Phase 2 của workplan sẽ tách HTTP client/outbox và schema
+> `core`/`oms`.
 
 - **Workflow engine:** Hiện tại dùng mô-đun Workflow trong
   `services/api/src/workflow/`, đọc tệp JSON có phiên bản để kiểm soát
@@ -132,10 +150,9 @@ Tier 1  DX-OS Open-Core (headless)
 - **Phạm vi hiện tại:** Lớp BI (`services/api/src/bi/`) chạy ở mức pilot
   bằng quy tắc xác định; chuẩn hóa địa chỉ dùng bảng địa danh 3 tỉnh
   (`address`); assistant dùng tool-calling + fallback luật, có thể cấu hình
-  Cloudflare/OpenAI-compatible/Ollama. Việc tách riêng `apps/driver`,
-  `packages/shared` và `apps/workspace` thuộc Phase 1–4; màn hình tài xế
-  hiện nằm tại `apps/web/app/driver`, workspace hub tại
-  `apps/web/app/workspace`.
+  Cloudflare/OpenAI-compatible/Ollama. UI Tier 2 đã tách vào
+  `apps/web/app/workspace/*`; `apps/driver` và `packages/shared` vẫn là
+  khung, tách thành app/package riêng thuộc Phase 4.
 
 Xem phân tích chi tiết các mô-đun, migration và giới hạn đã biết tại [docs/architecture.md](docs/architecture.md).
 
@@ -194,8 +211,12 @@ OrderTower/
 │   ├── web/                       # Next.js 14: Tier 2 (/workspace) + Tier 3 OMS + tài xế (/driver)
 │   └── driver/                    # Khung mở rộng ứng dụng tài xế riêng (chưa tách ở bản 0.1.0)
 ├── services/
-│   └── api/                       # NestJS REST API: core + OMS (đang là modular monolith)
+│   └── api/                       # NestJS: core-api + oms-api, dùng shared kernel
 │       └── src/
+│           ├── core/              # CoreModule + CoreAppModule (Tier 1, không OMS)
+│           ├── oms/               # OmsModule + OmsAppModule (Tier 3)
+│           ├── main.core.ts       # Entrypoint core-api :3001
+│           ├── main.oms.ts        # Entrypoint oms-api :3003 (host) / :3002 (container)
 │           ├── auth/              # Xác thực JWT Keycloak (JWKS) + phân quyền RBAC (RolesGuard)
 │           ├── workflow/          # Engine riêng + định nghĩa luồng JSON có phiên bản
 │           ├── audit/             # Nhật ký nối chuỗi hash SHA-256 + verify endpoint
@@ -218,7 +239,7 @@ OrderTower/
 ├── seeds/                         # Dữ liệu mẫu minh họa cũ (API tự seed từ src/**/data/)
 ├── docs/                          # architecture, ADR, OLP 2026 mapping/workplan, demo runbook
 ├── scripts/                       # generate-sample-data, make-release, smoke-test, backup/restore
-├── compose.yaml                   # Hạ tầng 12 dịch vụ Docker Compose
+├── compose.yaml                   # Hạ tầng 13 dịch vụ Docker Compose (core-api + oms-api)
 ├── Makefile                       # up/up-build/down/reset/build/smoke/lint/release
 ├── CHANGELOG.md                   # Lịch sử phiên bản
 ├── CONTRIBUTING.md                # Hướng dẫn đóng góp và chuẩn PoF
@@ -274,7 +295,7 @@ Mở `.env` và điền các biến bắt buộc trước khi khởi động:
 - `ORDERTOWER_DEMO_PASSWORD` (mật khẩu cho 14 tài khoản demo `demo.*`)
 - Cập nhật mật khẩu tương ứng trong `DATABASE_URL`
 
-Khởi động toàn bộ 12 dịch vụ (`postgres`, `keycloak`, `apisix`, `seaweedfs`, `clamav`, `openbao`, `openbao-init`, `api`, `waf`, `prometheus`, `grafana`, `web`):
+Khởi động toàn bộ 13 dịch vụ (`postgres`, `keycloak`, `apisix`, `seaweedfs`, `clamav`, `openbao`, `openbao-init`, `core-api`, `oms-api`, `waf`, `prometheus`, `grafana`, `web`):
 
 ```bash
 make up-build
@@ -294,9 +315,11 @@ make smoke
 | **Web điều hành** | http://localhost:3000 | Chuyển hướng đăng nhập Keycloak |
 | **Workspace H-P-D-I** | http://localhost:3000/workspace | Tier 2; cần đăng nhập |
 | **Tra cứu đơn công khai** | http://localhost:3000/tracking | Không cần đăng nhập (ví dụ `DH-1001` / `0901234501`) |
-| **API Health (trực tiếp)** | http://localhost:3001/api/health | Chỉ loopback để debug; traffic thật đi qua APISIX/WAF |
-| **API Health (qua APISIX)** | http://localhost:9080/api/health | Kiểm tra routing qua Gateway |
-| **OpenAPI công khai** | http://localhost:9080/api/openapi.json | Không cần token |
+| **Core API Health (trực tiếp)** | http://localhost:3001/api/health | Tier 1; chỉ loopback để debug |
+| **OMS API Health (trực tiếp)** | http://localhost:3003/api/health | Tier 3; chỉ loopback để debug |
+| **API Health (qua APISIX)** | http://localhost:9080/api/health | Kiểm tra routing qua Gateway/WAF |
+| **Core OpenAPI công khai** | http://localhost:9080/api/openapi.json | Không cần token |
+| **OMS OpenAPI (qua APISIX)** | http://localhost:9080/api/oms/openapi.json | Contract Tier 3, không cần token |
 | **Keycloak Admin Console** | http://localhost:8081/admin/ | Chỉ mở trên `127.0.0.1` |
 
 ### 3. Chạy phát triển và kiểm thử cục bộ

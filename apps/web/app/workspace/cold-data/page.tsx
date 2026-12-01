@@ -26,7 +26,7 @@ export default async function ColdDataPage() {
     redirect("/api/auth/login");
   }
 
-  if (!canAccessScreen("/cold-data", session.roles)) {
+  if (!canAccessScreen("/workspace/cold-data", session.roles)) {
     return (
       <AccessDenied
         roles={session.roles}

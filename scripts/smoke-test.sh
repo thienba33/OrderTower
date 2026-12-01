@@ -3,10 +3,12 @@
 # Smoke test sau khi `docker compose up`: kiểm tra API, gateway, Keycloak,
 # web và các route công khai/protected quan trọng. Không cần token.
 # Dùng: ./scripts/smoke-test.sh
-# Env: API_DIRECT, GATEWAY, WEB, WAIT_SECONDS, SMOKE_ORDER_ID, SMOKE_PHONE.
+# Env: API_DIRECT, OMS_DIRECT, GATEWAY, WEB, WAIT_SECONDS,
+#      SMOKE_ORDER_ID, SMOKE_PHONE.
 set -euo pipefail
 
 API_DIRECT="${API_DIRECT:-http://127.0.0.1:3001}"
+OMS_DIRECT="${OMS_DIRECT:-http://127.0.0.1:3003}"
 GATEWAY="${GATEWAY:-http://127.0.0.1:9080}"
 WEB="${WEB:-http://127.0.0.1:3000}"
 WAIT_SECONDS="${WAIT_SECONDS:-90}"
@@ -45,17 +47,23 @@ wait_for_status() {
 }
 
 printf 'OrderTower smoke test\n'
-printf '  API direct: %s\n' "$API_DIRECT"
+printf '  Core API:   %s\n' "$API_DIRECT"
+printf '  OMS API:    %s\n' "$OMS_DIRECT"
 printf '  Gateway:    %s\n' "$GATEWAY"
 printf '  Web:        %s\n\n' "$WEB"
 
-wait_for_status "API health trực tiếp" "$API_DIRECT/api/health" 200 || true
-wait_for_status "API health qua APISIX" "$GATEWAY/api/health" 200 || true
-wait_for_status "OpenAPI công khai qua APISIX" "$GATEWAY/api/openapi.json" 200 || true
+wait_for_status "Core API health trực tiếp" "$API_DIRECT/api/health" 200 || true
+wait_for_status "OMS API health trực tiếp" "$OMS_DIRECT/api/health" 200 || true
+wait_for_status "Core API health qua APISIX" "$GATEWAY/api/health" 200 || true
+wait_for_status "Core OpenAPI công khai qua APISIX" "$GATEWAY/api/openapi.json" 200 || true
+wait_for_status "OMS OpenAPI trực tiếp" "$OMS_DIRECT/api/oms/openapi.json" 200 || true
+wait_for_status "OMS OpenAPI qua APISIX" "$GATEWAY/api/oms/openapi.json" 200 || true
 wait_for_status "API bảo vệ trả 401 khi thiếu token" "$GATEWAY/api/orders" 401 || true
 wait_for_status "Keycloak OIDC discovery" "$GATEWAY/realms/ordertower/.well-known/openid-configuration" 200 || true
 wait_for_status "Web tracking" "$WEB/tracking" 200 || true
 wait_for_status "Web workspace chuyển login khi chưa đăng nhập" "$WEB/workspace" 307 || true
+wait_for_status "Web workspace notifications" "$WEB/workspace/notifications" 307 || true
+wait_for_status "Web OMS orders" "$WEB/orders" 307 || true
 
 tracking_body="$(
   curl -sS --max-time 10 \

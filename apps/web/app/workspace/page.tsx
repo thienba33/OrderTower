@@ -38,14 +38,14 @@ const SPACES: WorkspaceSpace[] = [
     icon: Users,
     links: [
       {
-        href: "/notifications",
+        href: "/workspace/notifications",
         label: "Thông báo",
         description: "Hộp thư theo vai, đánh dấu đã đọc.",
       },
       {
         href: "/",
-        label: "Tổng quan điều hành",
-        description: "KPI, luồng đơn và việc của tôi theo vai.",
+        label: "Tổng quan theo vai",
+        description: "KPI, việc của tôi và dữ liệu vận hành theo vai.",
       },
       {
         href: "/tracking",
@@ -62,19 +62,9 @@ const SPACES: WorkspaceSpace[] = [
     icon: Workflow,
     links: [
       {
-        href: "/approval-queue",
+        href: "/workspace/approvals",
         label: "Hàng đợi duyệt",
         description: "Duyệt/từ chối các điểm nhạy cảm trong luồng đơn.",
-      },
-      {
-        href: "/admin/automation",
-        label: "Tự động hóa",
-        description: "Run log, outbox relay, SLA scan và archive.",
-      },
-      {
-        href: "/admin",
-        label: "Quản trị quy trình",
-        description: "Audit hash chain, verify và định nghĩa workflow.",
       },
     ],
   },
@@ -82,23 +72,18 @@ const SPACES: WorkspaceSpace[] = [
     code: "D",
     title: "Dữ liệu số",
     description:
-      "BI, DX-Score, kho dữ liệu lạnh, phả hệ dữ liệu và bản sao số đội xe.",
+      "BI, DX-Score, kho dữ liệu lạnh và phả hệ dữ liệu dùng chung.",
     icon: Database,
     links: [
       {
-        href: "/bi-dx-score",
+        href: "/workspace/analytics",
         label: "BI và DX-Score",
         description: "Dự báo, bất thường, đề xuất và điểm H-P-D-I.",
       },
       {
-        href: "/cold-data",
+        href: "/workspace/cold-data",
         label: "Kho dữ liệu lạnh",
         description: "Parquet trên S3, manifest và truy vấn lịch sử.",
-      },
-      {
-        href: "/fleet-twin",
-        label: "Bản sao số đội xe",
-        description: "Telemetry IT/OT, trạng thái twin và NGSI-LD.",
       },
     ],
   },
@@ -110,7 +95,7 @@ const SPACES: WorkspaceSpace[] = [
     icon: Sparkles,
     links: [
       {
-        href: "/assistant",
+        href: "/workspace/assistant",
         label: "Trợ lý AI",
         description: "Hỏi đáp dữ liệu vận hành, tool catalog và citation.",
       },
@@ -138,6 +123,11 @@ const OMS_LINKS: WorkspaceLink[] = [
     href: "/customer-care",
     label: "Chăm sóc khách hàng",
     description: "Ticket, cuộc gọi, hoàn hàng và hạn chế.",
+  },
+  {
+    href: "/fleet-twin",
+    label: "Giám sát đội xe",
+    description: "Telemetry IT/OT của nghiệp vụ vận tải (Tier 3).",
   },
 ];
 

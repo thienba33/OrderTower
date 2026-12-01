@@ -11,8 +11,8 @@
 //   nhưng chỉ thấy mục việc của mình, không thấy KPI chung, hàng đợi
 //   duyệt hay bảng SLA. Tài xế và Khách hàng mô phỏng vẫn không có
 //   Tổng quan (màn của họ đã là danh sách việc / theo dõi đơn).
-// - Hàng đợi duyệt chỉ dành cho người duyệt (Quản lý/Quản trị viên);
-//   Điều phối viên không duyệt nên không có.
+// - Hàng đợi duyệt: Quản lý/Quản trị viên được duyệt; Điều phối viên chỉ
+//   xem để theo dõi, không có nút duyệt (API approval vẫn chặn quyết định).
 // - Phân tách địa chỉ là việc xác nhận địa chỉ với khách nên chỉ CSKH +
 //   Điều phối viên; Nhân viên kho không sửa địa chỉ.
 // - Danh sách hạn chế do CSKH quản lý và Quản lý duyệt; Điều phối viên
@@ -36,13 +36,13 @@
 export const SCREEN_ORDER: readonly string[] = [
   "/",
   "/workspace",
-  "/notifications",
-  "/assistant",
+  "/workspace/notifications",
+  "/workspace/assistant",
+  "/workspace/approvals",
+  "/workspace/analytics",
+  "/workspace/cold-data",
   "/orders",
-  "/approval-queue",
   "/restricted-list",
-  "/bi-dx-score",
-  "/cold-data",
   "/address-split",
   "/distribution",
   "/warehouse",
@@ -59,22 +59,23 @@ export const ROLE_SCREENS: Record<string, readonly string[]> = {
   "Quản lý": [
     "/",
     "/workspace",
-    "/notifications",
-    "/assistant",
+    "/workspace/notifications",
+    "/workspace/assistant",
+    "/workspace/approvals",
+    "/workspace/analytics",
+    "/workspace/cold-data",
     "/orders",
-    "/approval-queue",
     "/warehouse",
     "/fleet-twin",
     "/restricted-list",
-    "/bi-dx-score",
-    "/cold-data",
     "/tracking",
   ],
   "Điều phối viên": [
     "/",
     "/workspace",
-    "/notifications",
-    "/assistant",
+    "/workspace/notifications",
+    "/workspace/assistant",
+    "/workspace/approvals",
     "/orders",
     "/warehouse",
     "/fleet-twin",
@@ -86,8 +87,8 @@ export const ROLE_SCREENS: Record<string, readonly string[]> = {
   "Nhân viên kho": [
     "/",
     "/workspace",
-    "/notifications",
-    "/assistant",
+    "/workspace/notifications",
+    "/workspace/assistant",
     "/orders",
     "/warehouse",
     "/fleet-twin",
@@ -96,15 +97,15 @@ export const ROLE_SCREENS: Record<string, readonly string[]> = {
   "Nhân viên chăm sóc khách hàng": [
     "/",
     "/workspace",
-    "/notifications",
-    "/assistant",
+    "/workspace/notifications",
+    "/workspace/assistant",
     "/orders",
     "/customer-care",
     "/address-split",
     "/restricted-list",
     "/tracking",
   ],
-  "Tài xế": ["/notifications", "/driver", "/tracking"],
+  "Tài xế": ["/workspace/notifications", "/driver", "/tracking"],
   "Khách hàng mô phỏng": ["/tracking"],
 };
 
@@ -140,8 +141,12 @@ export function canAccessScreen(pathname: string, roles: readonly string[]): boo
 }
 
 // Màn đầu tiên được phép của vai, dùng để chuyển trang chủ về đúng màn.
-// Ưu tiên màn nghiệp vụ chính thay vì /notifications.
+// Ưu tiên màn nghiệp vụ chính thay vì thông báo.
 export function firstAllowedScreen(roles: readonly string[]): string {
   const screens = allowedScreens(roles);
-  return screens.find((screen) => screen !== "/notifications") ?? screens[0];
+  return (
+    screens.find(
+      (screen) => screen !== "/workspace/notifications",
+    ) ?? screens[0]
+  );
 }

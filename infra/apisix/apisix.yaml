@@ -62,7 +62,7 @@ routes:
     upstream:
       type: roundrobin
       nodes:
-        "api:3001": 1
+        "waf:8080": 1
   # Tra cứu đơn công khai: khách chỉ có mã đơn + SĐT, không có token.
   # Rate limit riêng để hạn chế dò mã đơn/SĐT.
   - id: ordertower-public-tracking
@@ -128,6 +128,29 @@ routes:
   # token. Chỉ trả contract, không trả dữ liệu nghiệp vụ.
   - id: ordertower-openapi
     uri: /api/openapi.json
+    methods: ["GET"]
+    priority: 100
+    plugins:
+      request-id:
+        include_in_response: true
+      response-rewrite:
+        headers:
+          set:
+            X-Content-Type-Options: nosniff
+            X-Frame-Options: DENY
+            Referrer-Policy: no-referrer
+            Permissions-Policy: "geolocation=(), camera=(), microphone=()"
+            Cross-Origin-Resource-Policy: same-origin
+            Content-Security-Policy: "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+            Strict-Transport-Security: "max-age=31536000; includeSubDomains"
+    upstream:
+      type: roundrobin
+      nodes:
+        "waf:8080": 1
+
+  # Spec OpenAPI của Tier 3 (OMS), cũng public để tiện đối chiếu contract.
+  - id: ordertower-oms-openapi
+    uri: /api/oms/openapi.json
     methods: ["GET"]
     priority: 100
     plugins:

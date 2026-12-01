@@ -148,7 +148,7 @@ export default function LineageSection({
           Lineage
         </span>
         <Link
-          href="/cold-data"
+          href="/workspace/cold-data"
           className="rounded-md px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-primary"
         >
           Kho dữ liệu lạnh

@@ -5,7 +5,7 @@
 
 `compose.yaml` chạy thêm:
 
-- Prometheus: <http://localhost:9090>, scrape `api:3001/api/metrics` mỗi 15s.
+- Prometheus: <http://localhost:9090>, scrape `core-api:3001/api/metrics` mỗi 15s.
 - Grafana: <http://localhost:3002>, tài khoản lấy từ `GRAFANA_ADMIN_USER` /
   `GRAFANA_ADMIN_PASSWORD` (mặc định `admin`/`admin` cho local).
 

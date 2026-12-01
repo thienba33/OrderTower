@@ -11,7 +11,7 @@ export default async function AssistantPage() {
   if (!session) {
     redirect("/api/auth/login");
   }
-  if (!canAccessScreen("/assistant", session.roles)) {
+  if (!canAccessScreen("/workspace/assistant", session.roles)) {
     return (
       <AccessDenied roles={session.roles} screenLabel="Trợ lý AI" />
     );

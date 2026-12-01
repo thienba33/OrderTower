@@ -16,10 +16,10 @@
 
 | Yêu cầu | Hiện trạng | Trạng thái | Hành động |
 |---|---|---|---|
-| Tier 1 headless, không UI | `services/api` có module lõi (auth, workflow, audit, storage, approvals) nhưng dùng chung process/DB với OMS; không có UI | **Đạt một phần** | Tách `core-api`; schema `core`; OpenAPI core; chặn import OMS |
-| Tier 2 ứng dụng H-P-D-I | `apps/web` có H (dashboard, notification), P (approval, workflow), D (BI, cold, lineage, fleet-twin), I (assistant); nhưng là OMS gắn nhãn | **Đạt một phần** | Tách `apps/workspace`; thêm `/workspace` hub; nhãn H-P-D-I |
-| Tier 3 ứng dụng nghiệp vụ | `services/api` + `apps/web` có orders, inventory, shipments, returns, tickets | **Đạt** | Tách `oms-api`/`apps/oms`; dùng core API |
-| Phân tách 3 tầng rạch ròi | Module logic tách nhưng deployable chung | **Chưa** | Phase 1–2 workplan |
+| Tier 1 headless, không UI | `core-api` (`main.core.ts`) chỉ nạp CoreModule; không có OMS, không UI; OpenAPI core riêng | **Đạt phần lớn** | Còn shared kernel/DB; Phase 2 tách HTTP client + schema `core` |
+| Tier 2 ứng dụng H-P-D-I | `apps/web/app/workspace/*` có H/P/D/I + hub + nhãn sidebar; tách route group khỏi OMS | **Đạt phần lớn** | Tách `apps/workspace` thành app riêng; e-Office flagship |
+| Tier 3 ứng dụng nghiệp vụ | `oms-api` (`main.oms.ts`) + `apps/web` route gốc có orders, inventory, shipments, returns, tickets | **Đạt** | Dần dùng core API qua HTTP/outbox; schema `oms` |
+| Phân tách 3 tầng rạch ròi | 2 backend deployable + UI route group; core-api không có OMS | **Đạt phần lớn** | Shared kernel/DB còn lại; Phase 2 workplan |
 
 ## 3. Bốn dịch vụ lõi bắt buộc
 
@@ -30,7 +30,7 @@
 | Dữ liệu cấu trúc | Postgres 16, 30 migration, transaction, RLS, audit hash chain, outbox | **Đạt** | Auto API/PostgREST, temporal, semantic layer |
 | Dữ liệu phi cấu trúc | SeaweedFS S3, ClamAV INSTREAM, metadata/hash, file API, proof photo | **Đạt** | Versioning, signed URL, full-text, e-Office |
 | Workflow | Engine JSON tự viết, 9 trạng thái/10 chuyển, version pinning, task inbox, SLA, approval, deployment | **Đạt một phần** | BPMN 2.0 + designer, delegation, form |
-| Headless/PaaS | API không UI; core/OMS chung deployable | **Đạt một phần** | Tách deployable, contract test, SDK |
+| Headless/PaaS | `core-api` không UI, chạy độc lập; OpenAPI core chỉ có path lõi; OMS là deployable riêng | **Đạt phần lớn** | Contract test, SDK, tách schema/HTTP client |
 
 **Kết luận:** 4/4 nhóm dịch vụ bắt buộc có chức năng chạy thật. Nếu rubric chỉ
 kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phase 1–2.
@@ -62,7 +62,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Tiêu chí | Hiện trạng | Trạng thái | Hành động |
 |---|---|---|---|
-| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 600/600 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
+| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 610/610 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
 | Bản sao toàn văn license | `LICENSES/Apache-2.0.txt`; `LICENSES.md` liệt kê thành phần | **Đạt một phần** | Thêm bản toàn văn MIT/ISC/OFL/MPL/GPL/PostgreSQL/AGPL; `THIRD_PARTY_NOTICES.md` |
 | Source management public | GitHub public, issues/PR template | **Đạt** | `main` cũ 123 commit; merge/release |
 | Build from source | Dockerfile API/web, compose, Makefile; local build pass; CI typecheck/build/test + docker build | **Đạt phần lớn** | Cần clean-clone test và release artifact trên `main` |
@@ -73,7 +73,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Yêu cầu | Hiện trạng | Trạng thái |
 |---|---|---|
-| Hệ thống chạy thử | Docker Compose 12 service; stack đang chạy; health/public tracking/protected 401 pass | **Đạt** |
+| Hệ thống chạy thử | Docker Compose 13 service; stack đang chạy; health/public tracking/protected 401 pass | **Đạt** |
 | Demo 15 phút | Chưa có runbook final; runbook M2 19/11 lỗi thời | **Chưa** |
 | Slide/sơ đồ | Chưa có trong repo | **Chưa** |
 | Internet demo | Chưa có public URL | **Chưa** (khuyến khích) |
@@ -83,13 +83,17 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Kiểm tra | Kết quả |
 |---|---|
-| `npm test -- --runInBand` (services/api) | 64/64 suite, 736/736 test pass, 307,6s |
+| `npm test -- --runInBand` (services/api) | 64/64 suite, 736/736 test pass, 300,9s |
 | `npm run typecheck` + `build` (API) | Pass |
 | `npm run typecheck` + `lint` + `build` (web) | Pass (1 warning hook deps) |
-| `reuse lint` | 600/600 file compliant |
-| `docker compose config -q` | Pass, 12 service |
+| `reuse lint` | 610/610 file compliant |
+| `docker compose config -q` | Pass, 13 service |
 | `kubectl kustomize infra/gitops/app` | Pass |
-| API health trực tiếp/qua APISIX | 200/200 |
+| Core API health / OMS API health | 200/200 |
+| Core API `/api/orders` | 404 (core không nạp OMS) |
+| Core OpenAPI | Chỉ 19 path lõi (audit/approval/workflow/files/notifications/health) |
+| OMS OpenAPI | 63 path nghiệp vụ |
+| `/workspace/*` | Có route; `/notifications`, `/approval-queue` cũ trả 404 |
 | Public tracking | 200, không lộ SĐT/tên khách; địa chỉ đã mask |
 | API bảo vệ thiếu token | 401 |
 | `origin/main` vs `origin/dev` | `0a636ef` (26/11) vs `450d9ec` (01/12), main lệch 123 commit |
@@ -103,15 +107,17 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
    khi merge.
 2. CI typecheck/build/test + clean clone build (CI đã thêm; cần chạy trên PR).
 3. Runbook demo 15 phút (đã có); slide/video/public URL còn thiếu.
-4. `/workspace` H-P-D-I + nhãn UI (đã thêm hub + nhãn sidebar, cần phát
+4. `/workspace/*` H-P-D-I + nhãn UI (đã tách route group và hub; cần phát
    triển nội dung H/P/D/I tiếp).
 5. Cookie Secure, public OpenAPI, PII public tracking/audit (đã sửa trong
    nhánh này).
 
 ### P1 — kiến trúc/điểm cao
 
-1. Tách `core-api`/`oms-api`; schema `core`/`oms`.
-2. Tách `apps/workspace` khỏi OMS; e-Office flagship.
+1. `core-api`/`oms-api` đã tách deployable; còn shared kernel/DB → Phase 2
+   thay bằng HTTP client/outbox + schema `core`/`oms`.
+2. UI `/workspace/*` đã tách route group; tách `apps/workspace` thành app
+   riêng + e-Office flagship.
 3. BPMN 2.0 + designer; PostgREST; search/vector/OCR.
 4. (iii) catalog/quality; (iv) TLS/mTLS/OpenBao production/Velero.
 5. PoF: third-party notices/full texts; SBOM container/platform; release.

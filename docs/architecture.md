@@ -8,46 +8,55 @@
 
 ## 1. Tóm tắt
 
-OrderTower hiện là **modular monolith**:
+OrderTower hiện có **2 backend deployable + 1 web app chia route group**:
 
-- `services/api` (NestJS) chứa cả module lõi (auth, workflow, audit,
-  storage, approvals, notification, outbox, metrics) và module nghiệp vụ
-  (orders, inventory, shipments, returns, tickets, ...).
-- `apps/web` (Next.js) chứa cả Tier 2 workspace hub (`/workspace`) và
-  Tier 3 OMS (orders, warehouse, distribution, customer care, ...).
-- Hạ tầng Docker Compose 12 service: PostgreSQL, Keycloak, APISIX, WAF,
-  SeaweedFS, ClamAV, OpenBao, API, web, Prometheus, Grafana.
+- `core-api` (`services/api/src/main.core.ts`): Tier 1, chỉ nạp
+  `CoreModule` (auth, workflow, audit, storage, approvals, notification,
+  outbox, metrics); không nạp OMS.
+- `oms-api` (`services/api/src/main.oms.ts`): Tier 3, nạp `CoreModule` +
+  `OmsModule` (orders, inventory, shipments, returns, tickets, ...).
+- `apps/web` (Next.js): Tier 2 dưới `/workspace/*`; Tier 3 OMS ở các route
+  gốc (`/orders`, `/warehouse`, `/distribution`, ...); tài xế `/driver`.
+- Hạ tầng Docker Compose 13 service: PostgreSQL, Keycloak, APISIX, WAF,
+  SeaweedFS, ClamAV, OpenBao, core-api, oms-api, web, Prometheus, Grafana.
 - 30 migration SQL (001–030); 64 suite / 736 test API; web typecheck/lint/
   build pass.
 
-Đây là nền tảng tốt để tách 3 tầng, nhưng **chưa phải 3 deployable tách
-biệt**. Việc tách `core-api`/`oms-api` và `apps/workspace` nằm trong
-Phase 1–4.
+Đây là bước tách 3 tầng: **core-api không còn chứa OMS**, UI Tier 2/3 đã
+tách route group. Giai đoạn chuyển tiếp vẫn dùng **shared kernel + shared
+DB**; Phase 2 của workplan sẽ tách HTTP client/outbox và schema
+`core`/`oms`.
 
 ## 2. Luồng chạy hiện tại
 
 ```text
 Browser
   │
-  ├─▶ Web Next.js :3000 ──▶ APISIX :9080 ──▶ WAF :8080 ──▶ API NestJS :3001
-  │        │                     │                                  │
-  │        │                     ├─▶ Keycloak :8080                 ├─▶ Postgres :5432
-  │        │                     └─▶ (public routes)                ├─▶ SeaweedFS :8333
-  │        └─ PKCE S256 ──▶ Keycloak :9080                          └─▶ ClamAV :3310
+  ├─▶ Web Next.js :3000 ──▶ APISIX :9080 ──▶ WAF :8080
+  │        │                     │              ├─ core routes ─▶ core-api :3001
+  │        │                     │              └─ OMS routes  ─▶ oms-api :3002
+  │        │                     ├─▶ Keycloak :8080
+  │        │                     └─▶ (public routes)
+  │        └─ PKCE S256 ──▶ Keycloak :9080
   │
   └─▶ Keycloak Admin :8081 (loopback)
 ```
 
 - Web gọi API qua APISIX/WAF (`API_BASE_URL=http://apisix:9080/api`).
-- API chỉ publish loopback `127.0.0.1:3001` để debug; traffic thật qua
-  APISIX/WAF.
+- `/api/audit`, `/api/approvals`, `/api/workflow`, `/api/files`,
+  `/api/notifications`, `/api/metrics`, `/api/health` → `core-api`.
+- Các route còn lại (`/api/orders`, `/api/public/tracking`,
+  `/api/telemetry`, ...) → `oms-api`.
+- core-api/oms-api chỉ publish loopback `3001`/`3003` (host) để debug;
+  traffic thật qua APISIX/WAF.
 - Keycloak admin chỉ loopback `127.0.0.1:8081`.
 - Public routes: `/api/health`, `/api/openapi.json`,
-  `/api/public/tracking`, `/api/telemetry/readings` (device key).
+  `/api/oms/openapi.json`, `/api/public/tracking`, `/api/telemetry/readings`
+  (device key).
 
 ## 3. Module API
 
-### 3.1. Module lõi (mục tiêu chuyển sang `core-api`)
+### 3.1. Module lõi — `core-api`
 
 | Module | Trách nhiệm |
 |---|---|
@@ -63,7 +72,7 @@ Browser
 | `openapi` | OpenAPI 3.1 cho API |
 | `db` | Pool, migration, RLS/tenant trigger |
 
-### 3.2. Module nghiệp vụ (mục tiêu chuyển sang `oms-api`)
+### 3.2. Module nghiệp vụ — `oms-api`
 
 `orders`, `inventory`, `shipments`, `vehicles`, `drivers`,
 `delivery-events`, `channels`, `customers`, `returns`, `assignments`,
@@ -109,14 +118,16 @@ Browser
 
 | Nhóm | Màn |
 |---|---|
-| Tier 2 hub | `/workspace` (H/P/D/I), `/notifications`, `/assistant` |
-| H | `/` tổng quan theo vai, `/tracking`, `/driver` |
-| P | `/approval-queue`, `/admin/automation` |
-| D | `/bi-dx-score`, `/cold-data`, `/fleet-twin` |
-| Tier 3 OMS | `/orders`, `/orders/[id]`, `/warehouse`, `/distribution`, `/customer-care`, `/restricted-list`, `/address-split` |
-| Quản trị | `/admin` (audit, workflow) |
+| Tier 2 hub | `/workspace` (H/P/D/I) |
+| H | `/workspace/notifications`, `/` tổng quan theo vai, `/tracking`, `/driver` |
+| P | `/workspace/approvals` |
+| D | `/workspace/analytics`, `/workspace/cold-data` |
+| I | `/workspace/assistant` |
+| Tier 3 OMS | `/orders`, `/orders/[id]`, `/warehouse`, `/distribution`, `/customer-care`, `/restricted-list`, `/address-split`, `/fleet-twin` |
+| Quản trị | `/admin` (audit, workflow), `/admin/automation` |
 
-Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`.
+Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
+`/workspace` có subnav riêng.
 
 ## 7. Bốn nguyên lý — trạng thái hiện tại
 
@@ -132,23 +143,26 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`.
 - `services/api`: 64 suite / 736 test pass (bao gồm persistence, RLS,
   assistant, workflow, archive, telemetry).
 - `apps/web`: typecheck, lint (1 warning hook deps), build pass.
-- `reuse lint`: 600/600 file compliant.
-- `docker compose config -q`: pass; 12 service.
+- `reuse lint`: 610/610 file compliant.
+- `docker compose config -q`: pass; 13 service (core-api + oms-api).
 - `kubectl kustomize infra/gitops/app`: pass.
 - CI: reuse, API typecheck/build/test, web typecheck/lint/build, docker build,
   compose.
 
 ## 9. Giới hạn đã biết
 
-- Core và OMS chung một API/deployable; chưa có schema `core`/`oms` riêng.
-- Workspace H-P-D-I hiện là hub trong `apps/web`; chưa tách `apps/workspace`.
+- Core/OMS đã tách 2 deployable nhưng còn **shared kernel + shared DB**;
+  chưa có schema `core`/`oms` riêng và OMS vẫn gọi core service in-process.
+- Workspace H-P-D-I đã tách route group `/workspace/*` trong `apps/web`;
+  chưa tách thành `apps/workspace` riêng.
 - Workflow là state machine JSON; chưa BPMN 2.0/designer.
 - AI là tool-calling + truy vấn từ khóa + citation + fallback luật; chưa
   vector RAG/OCR.
 - Lakehouse là Parquet + manifest; chưa Iceberg/Trino/DuckDB.
 - Twin là telemetry HTTP mô phỏng; chưa MQTT/Orion/PostGIS.
 - Lineage trong phạm vi DX-Score; chưa catalog/quality toàn hệ.
-- GitOps mới cho app/observability; chưa toàn platform, chưa Velero.
+- GitOps mới cho app/observability; manifest K8s vẫn dùng một `ordertower-api`
+  all-in-one (compose đã tách core/oms), chưa toàn platform, chưa Velero.
 - `apps/driver`, `packages/shared` còn là khung; `seeds/sample-orders.json`
   là dữ liệu cũ không dùng.
 - `main` đang cũ hơn `dev`; release `v0.1.0` chưa chứa các tính năng mới.
@@ -156,8 +170,8 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`.
 ## 10. Hướng chuyển đổi
 
 1. Tách `libs/core`/`libs/oms` + `packages/contracts`; chặn import chéo.
-2. Tách `core-api`/`oms-api`, schema `core`/`oms`, route APISIX.
-3. Tách `apps/workspace` khỏi OMS; dựng H/P/D/I đầy đủ.
+2. Thay shared kernel bằng `CoreClient`/outbox; tách schema `core`/`oms`.
+3. Tách `apps/workspace` thành app riêng; dựng H/P/D/I đầy đủ.
 4. BPMN/PostgREST/search/event bus/WORM.
 5. Archive/purge, telemetry/twin, catalog/quality, TLS/GitOps/DR.
 6. PoF + release + demo 15 phút.

@@ -1,5 +1,58 @@
 # SPDX-License-Identifier: Apache-2.0
 # Hạ tầng của dự án: PostgreSQL, Keycloak, APISIX, SeaweedFS.
+#
+# Tier 1 = core-api (chỉ module lõi, headless)
+# Tier 3 = oms-api (nghiệp vụ OMS; dùng shared kernel trong giai đoạn chuyển tiếp)
+# Hai service dùng chung image build từ services/api, khác entrypoint/port.
+x-api-environment: &api-environment
+  DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
+  KEYCLOAK_URL: ${KEYCLOAK_URL:-http://localhost:9080}
+  KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+  KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ordertower}
+  KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-ordertower-web}
+  KEYCLOAK_PORTAL_CLIENT_ID: ${KEYCLOAK_PORTAL_CLIENT_ID:-ordertower-portal}
+  S3_ENDPOINT: http://seaweedfs:8333
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:?S3_ACCESS_KEY is required}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:?S3_SECRET_KEY is required}
+  S3_BUCKET: ${S3_BUCKET:?S3_BUCKET is required}
+  OPENBAO_ENABLED: ${OPENBAO_ENABLED:-1}
+  OPENBAO_ADDR: http://openbao:8200
+  OPENBAO_TOKEN: ${OPENBAO_ROOT_TOKEN:-dev-root-token}
+  OPENBAO_SECRET_PATH: secret/data/ordertower
+  OPENBAO_REQUIRED: ${OPENBAO_REQUIRED:-0}
+  AUTOMATION_ENABLED: ${AUTOMATION_ENABLED:-1}
+  AUTOMATION_OUTBOX_INTERVAL_MS: ${AUTOMATION_OUTBOX_INTERVAL_MS:-15000}
+  AUTOMATION_SLA_INTERVAL_MS: ${AUTOMATION_SLA_INTERVAL_MS:-60000}
+  AUTOMATION_ARCHIVE_INTERVAL_MS: ${AUTOMATION_ARCHIVE_INTERVAL_MS:-86400000}
+  ARCHIVE_RETENTION_DAYS: ${ARCHIVE_RETENTION_DAYS:-0}
+  ARCHIVE_LIMIT: ${ARCHIVE_LIMIT:-500}
+  CLAMAV_ENABLED: ${CLAMAV_ENABLED:-true}
+  CLAMAV_REQUIRED: ${CLAMAV_REQUIRED:-true}
+  CLAMAV_HOST: clamav
+  CLAMAV_PORT: 3310
+  OLLAMA_HOST: ${OLLAMA_HOST:-http://localhost:11434}
+  OLLAMA_MODEL: ${OLLAMA_MODEL:-}
+  CLOUDFLARE_ACCOUNT_ID: ${CLOUDFLARE_ACCOUNT_ID:-}
+  CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
+  CLOUDFLARE_AI_MODEL: ${CLOUDFLARE_AI_MODEL:-}
+  CLOUDFLARE_CHAT_MODEL: ${CLOUDFLARE_CHAT_MODEL:-}
+  CLOUDFLARE_CHAT_FALLBACK_MODEL: ${CLOUDFLARE_CHAT_FALLBACK_MODEL:-}
+  ASSISTANT_AI_PROVIDER: ${ASSISTANT_AI_PROVIDER:-cloudflare}
+  ASSISTANT_AI_BASE_URL: ${ASSISTANT_AI_BASE_URL:-}
+  ASSISTANT_AI_API_KEY: ${ASSISTANT_AI_API_KEY:-}
+  ASSISTANT_AI_MODEL: ${ASSISTANT_AI_MODEL:-}
+  ASSISTANT_AI_FALLBACK_MODEL: ${ASSISTANT_AI_FALLBACK_MODEL:-}
+  ASSISTANT_AI_FALLBACK_PROVIDER: ${ASSISTANT_AI_FALLBACK_PROVIDER:-}
+  ASSISTANT_AI_TIMEOUT_MS: ${ASSISTANT_AI_TIMEOUT_MS:-25000}
+  ASSISTANT_AI_MAX_TOKENS_FIELD: ${ASSISTANT_AI_MAX_TOKENS_FIELD:-max_tokens}
+  ASSISTANT_AI_SUPPORTS_TEMPERATURE: ${ASSISTANT_AI_SUPPORTS_TEMPERATURE:-true}
+  ASSISTANT_AI_ALLOW_PRIVATE_HOST: ${ASSISTANT_AI_ALLOW_PRIVATE_HOST:-false}
+  ASSISTANT_CONVERSATION_TTL_MINUTES: ${ASSISTANT_CONVERSATION_TTL_MINUTES:-1440}
+  ASSISTANT_LOW_STOCK_THRESHOLD: ${ASSISTANT_LOW_STOCK_THRESHOLD:-10}
+  TELEMETRY_DEVICE_KEY: ${TELEMETRY_DEVICE_KEY:-dev-device-key}
+  TELEMETRY_ONLINE_SECONDS: ${TELEMETRY_ONLINE_SECONDS:-300}
+  TELEMETRY_STALE_SECONDS: ${TELEMETRY_STALE_SECONDS:-1800}
+
 services:
   postgres:
     image: postgres:16
@@ -137,8 +190,9 @@ services:
     entrypoint: ["/bin/sh", "/openbao/init.sh"]
     restart: "no"
 
-  api:
+  core-api:
     build: ./services/api
+    command: ["node", "dist/main.core.js"]
     ports:
       # Chỉ mở trên loopback để debug local; traffic thật phải qua APISIX/WAF.
       - "127.0.0.1:3001:3001"
@@ -149,56 +203,38 @@ services:
       retries: 12
       start_period: 30s
     environment:
-      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
-      KEYCLOAK_URL: ${KEYCLOAK_URL:-http://localhost:9080}
-      # URL nội bộ để API lấy discovery và JWKS của Keycloak (jwks_uri công
-      # khai không tới được từ trong container API).
-      KEYCLOAK_INTERNAL_URL: http://keycloak:8080
-      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ordertower}
-      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-ordertower-web}
-      KEYCLOAK_PORTAL_CLIENT_ID: ${KEYCLOAK_PORTAL_CLIENT_ID:-ordertower-portal}
-      S3_ENDPOINT: http://seaweedfs:8333
-      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?S3_ACCESS_KEY is required}
-      S3_SECRET_KEY: ${S3_SECRET_KEY:?S3_SECRET_KEY is required}
-      S3_BUCKET: ${S3_BUCKET:?S3_BUCKET is required}
-      OPENBAO_ENABLED: ${OPENBAO_ENABLED:-1}
-      OPENBAO_ADDR: http://openbao:8200
-      OPENBAO_TOKEN: ${OPENBAO_ROOT_TOKEN:-dev-root-token}
-      OPENBAO_SECRET_PATH: secret/data/ordertower
-      OPENBAO_REQUIRED: ${OPENBAO_REQUIRED:-0}
-      AUTOMATION_ENABLED: ${AUTOMATION_ENABLED:-1}
-      AUTOMATION_OUTBOX_INTERVAL_MS: ${AUTOMATION_OUTBOX_INTERVAL_MS:-15000}
-      AUTOMATION_SLA_INTERVAL_MS: ${AUTOMATION_SLA_INTERVAL_MS:-60000}
-      AUTOMATION_ARCHIVE_INTERVAL_MS: ${AUTOMATION_ARCHIVE_INTERVAL_MS:-86400000}
-      ARCHIVE_RETENTION_DAYS: ${ARCHIVE_RETENTION_DAYS:-0}
-      ARCHIVE_LIMIT: ${ARCHIVE_LIMIT:-500}
-      CLAMAV_ENABLED: ${CLAMAV_ENABLED:-true}
-      CLAMAV_REQUIRED: ${CLAMAV_REQUIRED:-true}
-      CLAMAV_HOST: clamav
-      CLAMAV_PORT: 3310
-      OLLAMA_HOST: ${OLLAMA_HOST:-http://localhost:11434}
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-}
-      CLOUDFLARE_ACCOUNT_ID: ${CLOUDFLARE_ACCOUNT_ID:-}
-      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
-      CLOUDFLARE_AI_MODEL: ${CLOUDFLARE_AI_MODEL:-}
-      CLOUDFLARE_CHAT_MODEL: ${CLOUDFLARE_CHAT_MODEL:-}
-      CLOUDFLARE_CHAT_FALLBACK_MODEL: ${CLOUDFLARE_CHAT_FALLBACK_MODEL:-}
-      ASSISTANT_AI_PROVIDER: ${ASSISTANT_AI_PROVIDER:-cloudflare}
-      ASSISTANT_AI_BASE_URL: ${ASSISTANT_AI_BASE_URL:-}
-      ASSISTANT_AI_API_KEY: ${ASSISTANT_AI_API_KEY:-}
-      ASSISTANT_AI_MODEL: ${ASSISTANT_AI_MODEL:-}
-      ASSISTANT_AI_FALLBACK_MODEL: ${ASSISTANT_AI_FALLBACK_MODEL:-}
-      ASSISTANT_AI_FALLBACK_PROVIDER: ${ASSISTANT_AI_FALLBACK_PROVIDER:-}
-      ASSISTANT_AI_TIMEOUT_MS: ${ASSISTANT_AI_TIMEOUT_MS:-25000}
-      ASSISTANT_AI_MAX_TOKENS_FIELD: ${ASSISTANT_AI_MAX_TOKENS_FIELD:-max_tokens}
-      ASSISTANT_AI_SUPPORTS_TEMPERATURE: ${ASSISTANT_AI_SUPPORTS_TEMPERATURE:-true}
-      ASSISTANT_AI_ALLOW_PRIVATE_HOST: ${ASSISTANT_AI_ALLOW_PRIVATE_HOST:-false}
-      ASSISTANT_CONVERSATION_TTL_MINUTES: ${ASSISTANT_CONVERSATION_TTL_MINUTES:-1440}
-      ASSISTANT_LOW_STOCK_THRESHOLD: ${ASSISTANT_LOW_STOCK_THRESHOLD:-10}
-      TELEMETRY_DEVICE_KEY: ${TELEMETRY_DEVICE_KEY:-dev-device-key}
-      TELEMETRY_ONLINE_SECONDS: ${TELEMETRY_ONLINE_SECONDS:-300}
-      TELEMETRY_STALE_SECONDS: ${TELEMETRY_STALE_SECONDS:-1800}
+      <<: *api-environment
+      PORT: "3001"
     depends_on:
+      postgres:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_healthy
+      clamav:
+        condition: service_started
+      openbao-init:
+        condition: service_completed_successfully
+
+  oms-api:
+    build: ./services/api
+    command: ["node", "dist/main.oms.js"]
+    ports:
+      # Loopback để debug; traffic thật đi qua APISIX/WAF. Grafana đã dùng
+      # host 3002 nên OMS map ra 3003.
+      - "127.0.0.1:3003:3002"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3002/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    environment:
+      <<: *api-environment
+      PORT: "3002"
+    depends_on:
+      # core-api chạy migration trước; OMS đọc schema_migrations rồi bỏ qua.
+      core-api:
+        condition: service_healthy
       postgres:
         condition: service_healthy
       seaweedfs:
@@ -213,7 +249,9 @@ services:
     ports:
       - "127.0.0.1:8090:8080"
     depends_on:
-      api:
+      core-api:
+        condition: service_healthy
+      oms-api:
         condition: service_healthy
 
   prometheus:
@@ -229,7 +267,7 @@ services:
     ports:
       - "127.0.0.1:9090:9090"
     depends_on:
-      - api
+      - core-api
 
   grafana:
     image: grafana/grafana:11.4.0
@@ -269,7 +307,9 @@ services:
       retries: 12
       start_period: 30s
     depends_on:
-      api:
+      core-api:
+        condition: service_healthy
+      oms-api:
         condition: service_healthy
       keycloak:
         condition: service_healthy

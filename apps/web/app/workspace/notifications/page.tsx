@@ -29,7 +29,7 @@ export default async function NotificationsPage() {
   if (!session) {
     redirect("/api/auth/login");
   }
-  if (!canAccessScreen("/notifications", session.roles)) {
+  if (!canAccessScreen("/workspace/notifications", session.roles)) {
     return <AccessDenied roles={session.roles} screenLabel="Thông báo" />;
   }
 

@@ -24,7 +24,7 @@ export function Shell({
   // Vai có trợ lý AI cần chừa chỗ cuối trang để nút nổi không che dòng
   // cuối của bảng khi cuộn hết.
   const showAssistant =
-    session != null && canAccessScreen("/assistant", session.roles);
+    session != null && canAccessScreen("/workspace/assistant", session.roles);
 
   useEffect(() => {
     try {

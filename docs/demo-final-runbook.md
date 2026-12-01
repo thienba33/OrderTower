@@ -8,7 +8,7 @@
 
 ## 1. Trước khi demo (checklist)
 
-- [ ] Docker Desktop chạy; `docker compose ps` đủ 12 service (openbao-init
+- [ ] Docker Desktop chạy; `docker compose ps` đủ 13 service (openbao-init
       exited là bình thường).
 - [ ] `make smoke` pass.
 - [ ] Đã reset dữ liệu seed: `make reset && make up-build` (xóa volume).
@@ -52,7 +52,7 @@ nằm ở Tier 3 bên dưới.
 
 1. Đăng nhập `demo.dispatcher` qua Keycloak (PKCE).
 2. Mở DevTools → Network: request đi qua `:9080` (APISIX), không gọi thẳng
-   API `:3001`.
+   core-api `:3001`/oms-api `:3003`.
 3. Mở `/admin` (nếu dùng admin) hoặc gọi `GET /api/audit/verify`: chuỗi hash
    hợp lệ, số bản ghi.
 4. Nếu demo upload: mở chi tiết đơn → upload ảnh bằng chứng; nói ClamAV quét
@@ -62,12 +62,12 @@ nằm ở Tier 3 bên dưới.
 
 ### 5:00–9:00 — Tier 2: H-P-D-I workspace
 
-1. **H:** `/notifications` — hộp thư theo vai; `/` — dashboard KPI theo vai.
-2. **P:** `/approval-queue` — duyệt/từ chối; giải thích người xin không tự
+1. **H:** `/workspace/notifications` — hộp thư theo vai; `/` — dashboard KPI theo vai.
+2. **P:** `/workspace/approvals` — duyệt/từ chối; giải thích người xin không tự
    duyệt, từ chối phải có lý do.
-3. **D:** `/bi-dx-score` — dự báo, bất thường, đề xuất, DX-Score; mở panel
-   “Phả hệ dữ liệu”; `/cold-data` — Parquet/S3, manifest, cold query.
-4. **I:** mở widget Trợ lý AI (góc phải) hoặc `/assistant` — hỏi:
+3. **D:** `/workspace/analytics` — dự báo, bất thường, đề xuất, DX-Score; mở panel
+   “Phả hệ dữ liệu”; `/workspace/cold-data` — Parquet/S3, manifest, cold query.
+4. **I:** mở widget Trợ lý AI (góc phải) hoặc `/workspace/assistant` — hỏi:
    - “Có đơn nào quá hạn không?”
    - “Tồn kho nào sắp hết?”
    - “Đơn DH-1001 đang ở trạng thái nào?”
@@ -97,7 +97,7 @@ nằm ở Tier 3 bên dưới.
   twin mô phỏng HTTP (chưa MQTT/Orion); lineage trong phạm vi DX-Score;
   GitOps mới cho app/observability; AI tool-calling + fallback luật (chưa
   vector RAG).
-- Roadmap: tách core-api/oms-api, workspace e-Office, BPMN, vector RAG,
+- Roadmap: thay shared kernel bằng HTTP/outbox, tách app workspace, e-Office, BPMN, vector RAG,
   DR tự động.
 
 ## 4. Phương án dự phòng

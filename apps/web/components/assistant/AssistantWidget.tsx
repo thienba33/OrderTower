@@ -190,8 +190,8 @@ export function AssistantWidget({ session }: { session?: Session | null }) {
 
   if (
     !session ||
-    pathname.startsWith("/assistant") ||
-    !canAccessScreen("/assistant", session.roles)
+    pathname.startsWith("/workspace/assistant") ||
+    !canAccessScreen("/workspace/assistant", session.roles)
   ) {
     return null;
   }
@@ -502,7 +502,7 @@ export function AssistantWidget({ session }: { session?: Session | null }) {
               <MessageSquarePlus size={16} aria-hidden="true" />
             </button>
             <Link
-              href="/assistant"
+              href="/workspace/assistant"
               target="_blank"
               rel="noreferrer"
               aria-label="Mở trang đầy đủ"

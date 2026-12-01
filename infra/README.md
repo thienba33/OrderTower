@@ -159,7 +159,7 @@ backend phải kiểm tra quyền và phạm vi dữ liệu.
 | --- | --- |
 | `/realms/*` | Chuyển tới Keycloak; không yêu cầu token; có `limit-req` và request ID |
 | `/resources/*` | CSS, JavaScript, ảnh của Keycloak; tách khỏi quota xác thực |
-| `/api/*` | Kiểm tra token trước khi chuyển tới backend `api:3001` (API chỉ loopback) |
+| `/api/*` | Kiểm tra token rồi chuyển tới WAF; WAF route core path → `core-api:3001`, còn lại → `oms-api:3002` |
 | `/admin/*`, `/metrics`, `/health` | Không có route public; trả `404` |
 
 Đăng nhập, đăng ký, quên mật khẩu, đổi code lấy token và logout đều dùng
@@ -253,7 +253,7 @@ Compose có thêm Prometheus và Grafana:
 
 | Dịch vụ | Cổng local | Ghi chú |
 | --- | --- | --- |
-| Prometheus | <http://localhost:9090> | scrape `api:3001/api/metrics` mỗi 15s |
+| Prometheus | <http://localhost:9090> | scrape `core-api:3001/api/metrics` mỗi 15s |
 | Grafana | <http://localhost:3002> | admin theo `GRAFANA_ADMIN_USER`/`GRAFANA_ADMIN_PASSWORD`; dashboard `OrderTower API` |
 
 API trả `GET /api/metrics` (Prometheus text) và ghi JSON access log kèm

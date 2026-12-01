@@ -5,13 +5,13 @@ import { getSession } from "@/lib/auth";
 import { canAccessScreen, firstAllowedScreen } from "@/lib/roles";
 import { redirect } from "next/navigation";
 import OverviewClient from "./overview-client";
-import { approvalTypeLabel } from "./approval-queue/approval-queue-types";
-import type { ApiApproval } from "./approval-queue/approval-queue-types";
+import { approvalTypeLabel } from "./workspace/approvals/approval-queue-types";
+import type { ApiApproval } from "./workspace/approvals/approval-queue-types";
 import type {
   ApiAnomaly,
   ApiDxScore,
   ApiRecommendation,
-} from "./bi-dx-score/bi-dx-score-types";
+} from "./workspace/analytics/bi-dx-score-types";
 import type {
   ApiAssignment,
   ApiReturn,

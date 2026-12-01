@@ -5,8 +5,8 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Pagination } from "../../components/ui/Pagination";
-import { Table, type TableColumn } from "../../components/ui/Table";
+import { Pagination } from "../../../components/ui/Pagination";
+import { Table, type TableColumn } from "../../../components/ui/Table";
 import ColdDataSourceSection from "./cold-data-source-section";
 import LineageSection from "./lineage-section";
 import {
@@ -32,7 +32,7 @@ const VN_TIMEZONE = "Asia/Ho_Chi_Minh";
 const BI_TODOS = [
   { rank: 1, text: "Chuẩn bị nhập lô L-118", button: "Xem tồn kho", href: "/warehouse" },
   { rank: 2, text: "Xem đơn hoàn kênh Nhắn tin", button: "Xem đơn hoàn", href: "/customer-care" },
-  { rank: 3, text: "Duyệt đề xuất đổi xe DH-1051", button: "Xem đề xuất", href: "/approval-queue" },
+  { rank: 3, text: "Duyệt đề xuất đổi xe DH-1051", button: "Xem đề xuất", href: "/workspace/approvals" },
 ];
 
 // Thay đổi tuần này so với tuần trước (mốc 7 ngày trước đó). Dự báo 7

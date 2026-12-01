@@ -48,6 +48,11 @@
 
 ## 2. Phases
 
+> **Trạng thái nhánh `feat/dx-os-3tier-foundation`:** Phase 0 đã làm phần
+> lớn (trừ merge `dev` → `main` và release); Phase 1/2 đã tách được
+> `core-api`/`oms-api` + UI `/workspace/*` nhưng còn **shared kernel/DB**;
+> Phase 3–7 còn tiếp.
+
 ### Phase 0 — Baseline và phát hành (1–2 ngày)
 
 - Merge `dev` → `main`; tag/release mới.

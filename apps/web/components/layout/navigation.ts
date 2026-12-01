@@ -46,11 +46,11 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     items: [
       { href: "/workspace", icon: Layers, label: "Không gian H-P-D-I" },
-      { href: "/notifications", icon: Bell, label: "Thông báo [H]" },
-      { href: "/approval-queue", icon: Clock, label: "Hàng đợi duyệt [P]" },
-      { href: "/bi-dx-score", icon: BarChart3, label: "BI và DX-Score [D]" },
-      { href: "/cold-data", icon: Database, label: "Kho dữ liệu lạnh [D]" },
-      { href: "/assistant", icon: Sparkles, label: "Trợ lý AI [I]" },
+      { href: "/workspace/notifications", icon: Bell, label: "Thông báo [H]" },
+      { href: "/workspace/approvals", icon: Clock, label: "Hàng đợi duyệt [P]" },
+      { href: "/workspace/analytics", icon: BarChart3, label: "BI và DX-Score [D]" },
+      { href: "/workspace/cold-data", icon: Database, label: "Kho dữ liệu lạnh [D]" },
+      { href: "/workspace/assistant", icon: Sparkles, label: "Trợ lý AI [I]" },
     ],
     label: "Tier 2 · H-P-D-I",
   },
