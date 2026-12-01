@@ -2,6 +2,8 @@
 import { AddressService } from '../address/address.service';
 import { ApprovalService } from '../approvals/approval.service';
 import { InMemoryApprovalStore } from '../approvals/approval.store';
+import { AssignmentsService } from '../assignments/assignment.service';
+import { InMemoryAssignmentStore } from '../assignments/assignment.store';
 import { AuditService } from '../audit/audit.service';
 import { ChannelsService } from '../channels/channel.service';
 import { InMemoryChannelStore } from '../channels/channel.store';
@@ -109,12 +111,19 @@ async function buildStack() {
     new InMemoryRestrictedFlagStore(),
   );
   await flags.onModuleInit();
+  const assignments = new AssignmentsService(
+    orders,
+    audit,
+    new InMemoryAssignmentStore(),
+  );
+  await assignments.onModuleInit();
   const seed = new HistoricalSeedService(
     orders,
     shipments,
     returns,
     inventory,
     flags,
+    assignments,
   );
   const bi = new BiService(
     new InMemoryBiStore(),
@@ -212,13 +221,16 @@ describe('BiService trên dữ liệu mẫu đóng băng', () => {
     expect(score.h.score).toBe(55);
     expect(score.h.exceptionRatio.value).toBe(0.15);
     expect(score.h.exceptionRatio.n).toBe(120);
-    // Tỷ lệ bước làm tay 148/1120 = 0,13: 148 bản ghi audit do tài xế ghi
+    // Tỷ lệ bước làm tay 148/1138 = 0,13: 148 bản ghi audit do tài xế ghi
     // (xác nhận giao hàng 72, chuyển đơn theo giao hàng 74, báo giao thất
-    // bại 2), còn lại 972 bản ghi do seed ghi (964 ghi đơn lịch sử + 8
+    // bại 2), còn lại 990 bản ghi do seed ghi (964 ghi đơn lịch sử + 8
     // ghi cờ hạn chế: 4 tạo cờ, 2 đề xuất hạn chế, 1 duyệt hạn chế, 1
-    // cho đi đơn).
+    // cho đi đơn + 18 ghi phân công kho: 16 cho 8 đơn lịch sử Đang đóng
+    // gói và 2 cho đơn demo DH-1007, mỗi phân công thêm 2 bản ghi, tạo
+    // phân đơn + bắt đầu phân đơn). Seed ghi thêm 26 bản ghi so với 1112
+    // cũ (8 cờ hạn chế + 18 phân công).
     expect(score.h.manualStepRatio.value).toBe(0.13);
-    expect(score.h.manualStepRatio.n).toBe(1120);
+    expect(score.h.manualStepRatio.n).toBe(1138);
     // Seed không tạo phê duyệt chung nên 2 chỉ số phê duyệt rỗng.
     expect(score.h.avgApprovalWaitMsByType).toEqual([]);
     expect(score.h.decisionsPerPersonPerDayByRole).toEqual([]);

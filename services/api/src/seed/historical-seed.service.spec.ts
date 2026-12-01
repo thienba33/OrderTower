@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { AddressService } from '../address/address.service';
 import { ApprovalService } from '../approvals/approval.service';
 import { InMemoryApprovalStore } from '../approvals/approval.store';
+import { AssignmentsService } from '../assignments/assignment.service';
+import { InMemoryAssignmentStore } from '../assignments/assignment.store';
 import { AuditService } from '../audit/audit.service';
 import type { Caller } from '../auth/auth.types';
 import { ChannelsService } from '../channels/channel.service';
@@ -111,12 +113,19 @@ async function buildStack() {
     new InMemoryRestrictedFlagStore(),
   );
   await flags.onModuleInit();
+  const assignments = new AssignmentsService(
+    orders,
+    audit,
+    new InMemoryAssignmentStore(),
+  );
+  await assignments.onModuleInit();
   const seed = new HistoricalSeedService(
     orders,
     shipments,
     returns,
     inventory,
     flags,
+    assignments,
   );
   return {
     orders,
@@ -128,6 +137,7 @@ async function buildStack() {
     drivers,
     vehicles,
     flags,
+    assignments,
     seed,
   };
 }
@@ -137,6 +147,16 @@ const COORDINATOR: Caller = {
   username: 'son',
   roles: ['Điều phối viên'],
 };
+
+// 5 tài khoản kho demo nhận phân đơn seed, giống danh sách demo ở màn
+// phân phối đơn hàng.
+const WAREHOUSE_ACCOUNTS = [
+  'demo.warehouse-staff',
+  'demo.warehouse-staff-2',
+  'demo.warehouse-staff-3',
+  'demo.warehouse-staff-4',
+  'demo.warehouse-staff-5',
+];
 
 describe('HistoricalSeedService', () => {
   it('nạp 112 đơn lịch sử qua đường dịch vụ thật, tổng 120 đơn', async () => {
@@ -304,6 +324,53 @@ describe('HistoricalSeedService', () => {
     expect(byId.get('HG-1004')?.decidedBy).toBe('seed');
     expect(byId.get('HG-1002')?.decidedBy).toBeNull();
     expect(byId.get('HG-1003')?.decidedBy).toBeNull();
+  });
+
+  it('8 đơn Đang đóng gói đều có 1 phân đơn kho đang xử lý, đơn Chờ kho chưa có phân đơn', async () => {
+    const { orders, seed, assignments } = await buildStack();
+    await seed.onApplicationBootstrap();
+
+    // Đơn chỉ sang Đang đóng gói khi đã có nhân viên kho được giao, nên
+    // mỗi đơn đang đóng gói phải có đúng 1 phân đơn kho Đang xử lý. Tính
+    // 8 đơn lịch sử cộng thêm đơn demo DH-1007 cũng đang đóng gói.
+    const packing = (await orders.list()).filter(
+      (order) =>
+        order.id.startsWith('LS-') && order.state === 'Đang đóng gói',
+    );
+    expect(packing).toHaveLength(8);
+    const assignees = new Set<string>();
+    for (const order of packing) {
+      const found = await assignments.list({
+        orderId: order.id,
+        kind: 'warehouse',
+      });
+      expect(found).toHaveLength(1);
+      expect(found[0].status).toBe('Đang xử lý');
+      expect(WAREHOUSE_ACCOUNTS).toContain(found[0].assignedTo);
+      assignees.add(found[0].assignedTo);
+    }
+    // Chia đều cho 5 tài khoản kho demo: 8 phân đơn nên cả 5 người đều
+    // có đơn, không dồn hết vào 1 người.
+    expect(assignees.size).toBe(5);
+    // Đơn demo DH-1007 cũng đang đóng gói: có đúng 1 phân đơn kho Đang
+    // xử lý, gán cho 1 trong 5 tài khoản kho demo.
+    const demoPacking = await assignments.list({
+      orderId: 'DH-1007',
+      kind: 'warehouse',
+    });
+    expect(demoPacking).toHaveLength(1);
+    expect(demoPacking[0].status).toBe('Đang xử lý');
+    expect(WAREHOUSE_ACCOUNTS).toContain(demoPacking[0].assignedTo);
+    // Đơn Chờ kho vẫn chưa có phân đơn, chờ Điều phối viên chia.
+    const waiting = (await orders.list()).filter(
+      (order) => order.id.startsWith('LS-') && order.state === 'Chờ kho',
+    );
+    expect(waiting).toHaveLength(8);
+    for (const order of waiting) {
+      expect(
+        await assignments.list({ orderId: order.id, kind: 'warehouse' }),
+      ).toHaveLength(0);
+    }
   });
 
   it('đồng bộ logic mới: đơn Mới tạo chưa có tin cậy, đơn Đã kiểm tra trở đi không rủi ro cao', async () => {
