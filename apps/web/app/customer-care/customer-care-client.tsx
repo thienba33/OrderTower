@@ -20,6 +20,8 @@ import {
   type TicketStatus,
   type TicketType,
 } from "../../data/cskh";
+import { trustLevel, trustTextClass } from "../../data/address-split";
+import { formatMoney } from "../../data/orders";
 import { isUrgentEta } from "../../data/telesale";
 import {
   CALL_ORDER_ACTIONS,
@@ -31,6 +33,7 @@ import {
   type ApiTicketKpis,
   type AssignmentStatus,
   type CallOrderAction,
+  type CallOrderInfo,
   type CallResult,
   type CallsError,
   type CreateCallLogResponse,
@@ -49,6 +52,9 @@ interface CskhClientProps {
   pendingReturns: number | null;
   returnsError: ReturnsError | null;
   priorityRows: PriorityRow[];
+  // Thông tin đầy đủ của mọi đơn, tra cứu theo mã đơn để hiện trong
+  // dòng việc và thẻ cuộc gọi tiếp theo.
+  orderInfo: CallOrderInfo[];
   assignments: ApiAssignment[];
   callLogs: ApiCallLog[];
   historyRows: ContactHistoryRow[];
@@ -138,6 +144,7 @@ export default function CskhPage({
   pendingReturns,
   returnsError,
   priorityRows,
+  orderInfo,
   assignments,
   callLogs,
   historyRows,
@@ -492,6 +499,17 @@ export default function CskhPage({
         .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0)),
     [assignments, username],
   );
+
+  // Tra cứu thông tin đầy đủ của đơn theo mã, để hiện trong dòng việc
+  // và thẻ cuộc gọi tiếp theo.
+  const orderInfoById = useMemo(
+    () => new Map(orderInfo.map((info) => [info.id, info])),
+    [orderInfo],
+  );
+  const nextCallInfo =
+    nextCall === null || nextCall.order === null
+      ? undefined
+      : orderInfoById.get(nextCall.order.orderId);
 
   // Form ghi kết quả theo từng phân đơn: kết quả, thời lượng giây, ghi
   // chú không bắt buộc, kèm điều chỉnh đơn theo kết quả gọi (mặc định
@@ -1200,6 +1218,25 @@ export default function CskhPage({
                       {nextCall.order.reason} · Hạn giao {nextCall.order.eta}
                       {nextCall.order.suggestion !== "" ? ` · ${nextCall.order.suggestion}` : ""}
                     </p>
+                    {nextCallInfo !== undefined && (
+                      <>
+                        <p className="text-sm text-gray-700">
+                          Địa chỉ: {nextCallInfo.address} · Tin cậy:{" "}
+                          {nextCallInfo.addressTrust === null ? (
+                            "Chưa tách"
+                          ) : (
+                            <span className={`font-semibold ${trustTextClass(nextCallInfo.addressTrust)}`}>
+                              {nextCallInfo.addressTrust}% ({trustLevel(nextCallInfo.addressTrust)})
+                            </span>
+                          )}
+                        </p>
+                        <p className="text-sm text-gray-700">
+                          Tổng tiền: {formatMoney(nextCallInfo.total)} · Mốc giao: {nextCallInfo.deadline} · {nextCallInfo.channel}
+                          {nextCallInfo.product !== "" ? ` · ${nextCallInfo.product}` : ""}
+                        </p>
+                        <p className="text-sm text-gray-700">Trạng thái đơn: {nextCallInfo.state}</p>
+                      </>
+                    )}
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
@@ -1275,6 +1312,9 @@ export default function CskhPage({
                                 null,
                             )
                           : null;
+                      // Thông tin đầy đủ của đơn để xử lý cuộc gọi: lấy
+                      // theo mã đơn, thiếu thì chỉ hiện dòng tiêu đề.
+                      const info = orderInfoById.get(item.orderId);
                       return (
                         <div
                           key={item.id}
@@ -1289,6 +1329,33 @@ export default function CskhPage({
                             </span>
                             <p className="text-xs text-gray-500">Giao bởi {item.assignedBy}</p>
                           </div>
+                          {info !== undefined && (
+                            <div className="flex flex-col gap-1 border-t border-gray-100 pt-2 text-sm text-gray-700">
+                              <p>
+                                <span className="font-medium text-gray-900">{info.customer}</span>
+                                {info.phone !== null ? ` · ${info.phone}` : ""} · {info.channel}
+                              </p>
+                              <p>
+                                Địa chỉ: {info.address} · Tin cậy:{" "}
+                                {info.addressTrust === null ? (
+                                  "Chưa tách"
+                                ) : (
+                                  <span className={`font-semibold ${trustTextClass(info.addressTrust)}`}>
+                                    {info.addressTrust}% ({trustLevel(info.addressTrust)})
+                                  </span>
+                                )}
+                              </p>
+                              <p>
+                                Tổng tiền: {formatMoney(info.total)} · Mốc giao: {info.deadline} · Hạn giao: {info.eta}
+                              </p>
+                              <p>
+                                Lý do: {info.reason} · Gợi ý: {info.suggestion}
+                              </p>
+                              <p>
+                                Sản phẩm: {info.product === "" ? "-" : info.product} · Trạng thái đơn: {info.state}
+                              </p>
+                            </div>
+                          )}
                           {item.status === "Chờ xử lý" && (
                             <button
                               type="button"

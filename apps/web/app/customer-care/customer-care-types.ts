@@ -93,6 +93,30 @@ export interface PriorityRow {
   reason: string;
 }
 
+// Thông tin đầy đủ của 1 đơn để hiện trong dòng việc của CSKH: nối từ
+// đơn thật (địa chỉ, tin cậy, tổng tiền, trạng thái) với lý do/gợi ý
+// tính theo luật ưu tiên gọi. Đơn vào hàng chờ vì lỗi tách hoặc khách
+// hạn chế thì lý do là lý do vào hàng chờ, không phải lý do ưu tiên.
+export interface CallOrderInfo {
+  id: string;
+  customer: string;
+  phone: string | null;
+  // Địa chỉ nối đủ cấp, thiếu thì chuỗi thô khách ghi, không có thì "-".
+  address: string;
+  addressTrust: number | null;
+  total: number;
+  // Mốc giao hẹn dạng "DD/MM HH:mm" giờ Việt Nam, "-" khi đơn không có.
+  deadline: string;
+  // "Quá hạn" khi mốc giao đã qua, "XhYY" khi còn hạn, "-" khi không có mốc.
+  eta: string;
+  reason: string;
+  suggestion: string;
+  // Sản phẩm dạng "Tên xN" nối nhau, như cột Sản phẩm của bảng ưu tiên.
+  product: string;
+  channel: string;
+  state: string;
+}
+
 export type AssignmentKind = "telesale" | "warehouse";
 
 export type AssignmentStatus =

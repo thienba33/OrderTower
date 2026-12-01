@@ -12,6 +12,7 @@ import type {
   ApiReturn,
   ApiTicket,
   ApiTicketKpis,
+  CallOrderInfo,
   CallsError,
   PriorityRow,
   ReturnChannelStat,
@@ -124,11 +125,136 @@ function formatDeadlineTime(iso: string | null): string {
   return `${get("hour")}:${get("minute")}`;
 }
 
+// Mô tả 1 đơn cho cuộc gọi: lý do, gợi ý, ETA, mốc giao, sản phẩm,
+// kênh. Dùng chung cho bảng đơn ưu tiên và thông tin đầy đủ của dòng
+// việc. Lý do và gợi ý suy ra từ dữ liệu thật, theo thứ tự ưu tiên:
+// tin cậy thấp -> đơn giá trị cao -> sắp/quá SLA -> còn lại.
+function describeOrderForCall(
+  order: ApiOrder,
+  channelName: string,
+  productNameBySku: Map<string, string>,
+  now: number,
+): {
+  reason: string;
+  suggestion: string;
+  eta: string;
+  etaMinutes: number | null;
+  deadline: string;
+  product: string;
+  channel: string;
+  withinSlaWindow: boolean;
+  lowTrust: boolean;
+} {
+  const deadlineMs = order.deadline === null ? null : Date.parse(order.deadline);
+  const validDeadline = deadlineMs !== null && !Number.isNaN(deadlineMs);
+  const overdue = validDeadline && (deadlineMs as number) <= now;
+  const withinSlaWindow =
+    validDeadline && (deadlineMs as number) - now <= SLA_WINDOW_MS;
+  const lowTrust = order.addressTrust !== null && order.addressTrust < LOW_TRUST_THRESHOLD;
+
+  let reason: string;
+  let suggestion: string;
+  if (lowTrust) {
+    reason = "Địa chỉ độ tin cậy thấp";
+    suggestion = "Xác nhận địa chỉ";
+  } else if (order.total >= HIGH_VALUE_TOTAL) {
+    reason = "Đơn giá trị cao";
+    suggestion = "Xác nhận COD";
+  } else if (withinSlaWindow) {
+    reason = overdue ? "Quá SLA giao hẹn" : "Sắp quá SLA giao hẹn";
+    suggestion = `Gọi trước ${formatDeadlineTime(order.deadline)}`;
+  } else {
+    reason = "-";
+    suggestion = "Nhắc nhận hàng";
+  }
+
+  let eta: string;
+  let etaMinutes: number | null;
+  if (!validDeadline) {
+    eta = "-";
+    etaMinutes = null;
+  } else if (overdue) {
+    eta = "Quá hạn";
+    etaMinutes = -1;
+  } else {
+    const minutes = Math.floor(((deadlineMs as number) - now) / 60000);
+    eta = `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, "0")}`;
+    etaMinutes = minutes;
+  }
+
+  return {
+    reason,
+    suggestion,
+    eta,
+    etaMinutes,
+    deadline: formatDeadline(order.deadline),
+    product: order.items
+      .map((item) => `${productNameBySku.get(item.sku) ?? item.sku} x${item.quantity}`)
+      .join(", "),
+    channel: channelName,
+    withinSlaWindow,
+    lowTrust,
+  };
+}
+
+// Địa chỉ nối đủ cấp, thiếu thì chuỗi thô khách ghi, không có thì "-".
+// Cùng luật với joinAddress ở màn phân tách địa chỉ.
+function joinAddressParts(order: ApiOrder): string {
+  const parts = [
+    order.address?.street,
+    order.address?.ward,
+    order.address?.district,
+    order.address?.province,
+  ].filter((part) => part !== undefined && part.trim() !== "");
+  if (parts.length > 0) return parts.join(", ");
+  if (order.address?.raw !== undefined && order.address.raw.trim() !== "") {
+    return order.address.raw;
+  }
+  return "-";
+}
+
+// Thông tin đầy đủ của mọi đơn để hiện trong dòng việc của CSKH: nối
+// từ đơn thật (địa chỉ, tin cậy, tổng tiền, trạng thái) với mô tả cuộc
+// gọi ở trên. Đơn vào hàng chờ vì lỗi tách hoặc khách hạn chế thì lý do
+// là lý do vào hàng chờ (truyền từ routedReasonById), không phải lý do
+// ưu tiên.
+function buildCallOrderInfo(
+  orders: ApiOrder[],
+  channels: ApiChannel[],
+  products: ApiInventoryItem[],
+  routedReasonById: Map<string, string>,
+  now: number,
+): CallOrderInfo[] {
+  const channelNameById = new Map(channels.map((channel) => [channel.id, channel.name]));
+  const productNameBySku = new Map(products.map((product) => [product.sku, product.name]));
+  return orders.map((order) => {
+    const info = describeOrderForCall(
+      order,
+      order.channelId === null ? "-" : (channelNameById.get(order.channelId) ?? "-"),
+      productNameBySku,
+      now,
+    );
+    return {
+      id: order.id,
+      customer: order.customer,
+      phone: order.phone,
+      address: joinAddressParts(order),
+      addressTrust: order.addressTrust,
+      total: order.total,
+      deadline: info.deadline,
+      eta: info.eta,
+      reason: routedReasonById.get(order.id) ?? info.reason,
+      suggestion: info.suggestion,
+      product: info.product,
+      channel: info.channel,
+      state: order.state,
+    };
+  });
+}
+
 // Đơn nên ưu tiên gọi, giống quy tắc bảng SLA ở màn Tổng quan: đơn chưa kết
 // thúc mà mốc giao đã qua hoặc trong 24 giờ tới, hoặc địa chỉ tin cậy thấp.
-// Lý do và gợi ý suy ra từ dữ liệu thật, theo thứ tự ưu tiên: tin cậy thấp
-// -> đơn giá trị cao -> sắp/quá SLA -> còn lại. Chuyển từ màn Telesale cũ
-// sang khi gộp 2 màn thành 1 màn Chăm sóc khách hàng.
+// Chuyển từ màn Telesale cũ sang khi gộp 2 màn thành 1 màn Chăm sóc khách hàng.
 function buildPriorityRows(
   orders: ApiOrder[],
   channels: ApiChannel[],
@@ -141,57 +267,25 @@ function buildPriorityRows(
 
   for (const order of orders) {
     if (TERMINAL_STATES.includes(order.state)) continue;
-    const deadlineMs = order.deadline === null ? null : Date.parse(order.deadline);
-    const validDeadline = deadlineMs !== null && !Number.isNaN(deadlineMs);
-    const overdue = validDeadline && (deadlineMs as number) <= now;
-    const withinSlaWindow =
-      validDeadline && (deadlineMs as number) - now <= SLA_WINDOW_MS;
-    const lowTrust = order.addressTrust !== null && order.addressTrust < LOW_TRUST_THRESHOLD;
-    if (!withinSlaWindow && !lowTrust) continue;
-
-    let reason: string;
-    let suggestion: string;
-    if (lowTrust) {
-      reason = "Địa chỉ độ tin cậy thấp";
-      suggestion = "Xác nhận địa chỉ";
-    } else if (order.total >= HIGH_VALUE_TOTAL) {
-      reason = "Đơn giá trị cao";
-      suggestion = "Xác nhận COD";
-    } else if (withinSlaWindow) {
-      reason = overdue ? "Quá SLA giao hẹn" : "Sắp quá SLA giao hẹn";
-      suggestion = `Gọi trước ${formatDeadlineTime(order.deadline)}`;
-    } else {
-      reason = "-";
-      suggestion = "Nhắc nhận hàng";
-    }
-
-    let eta: string;
-    let etaMinutes: number | null;
-    if (!validDeadline) {
-      eta = "-";
-      etaMinutes = null;
-    } else if (overdue) {
-      eta = "Quá hạn";
-      etaMinutes = -1;
-    } else {
-      const minutes = Math.floor(((deadlineMs as number) - now) / 60000);
-      eta = `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, "0")}`;
-      etaMinutes = minutes;
-    }
+    const info = describeOrderForCall(
+      order,
+      order.channelId === null ? "-" : (channelNameById.get(order.channelId) ?? "-"),
+      productNameBySku,
+      now,
+    );
+    if (!info.withinSlaWindow && !info.lowTrust) continue;
 
     rows.push({
       id: order.id,
-      channel: order.channelId === null ? "-" : (channelNameById.get(order.channelId) ?? "-"),
+      channel: info.channel,
       customer: order.customer,
       phone: order.phone ?? "-",
-      deadline: formatDeadline(order.deadline),
-      product: order.items
-        .map((item) => `${productNameBySku.get(item.sku) ?? item.sku} x${item.quantity}`)
-        .join(", "),
-      eta,
-      etaMinutes,
-      suggestion,
-      reason,
+      deadline: info.deadline,
+      product: info.product,
+      eta: info.eta,
+      etaMinutes: info.etaMinutes,
+      suggestion: info.suggestion,
+      reason: info.reason,
     });
   }
 
@@ -333,6 +427,7 @@ export default async function CskhPage() {
   let callLogs: ApiCallLog[] = [];
   let historyRows: ContactHistoryRow[] = [];
   let routedOrders: RoutedOrder[] = [];
+  let orderInfo: CallOrderInfo[] = [];
   let callsError: CallsError | null = null;
   try {
     const [orders, channels, products, assignments, logs] = await Promise.all([
@@ -378,6 +473,20 @@ export default async function CskhPage() {
         reason:
           restrictionNoteByOrder.get(order.id) ?? "Lỗi phân tách",
       }));
+    // Thông tin đầy đủ của mọi đơn để hiện trong dòng việc của CSKH
+    // (kể cả đơn chia tay không nằm trong danh sách ưu tiên): lý do
+    // vào hàng chờ thắng lý do ưu tiên khi đơn có cả hai.
+    orderInfo = buildCallOrderInfo(
+      orders,
+      channels,
+      products,
+      new Map(
+        routedOrders
+          .filter((row) => row.reason !== null)
+          .map((row) => [row.id, row.reason as string]),
+      ),
+      Date.now(),
+    );
   } catch (error) {
     callsError =
       error instanceof ApiError && error.status === 401
@@ -394,6 +503,7 @@ export default async function CskhPage() {
       pendingReturns={pendingReturns}
       returnsError={returnsError}
       priorityRows={priorityRows}
+      orderInfo={orderInfo}
       assignments={telesaleAssignments}
       callLogs={callLogs}
       historyRows={historyRows}
