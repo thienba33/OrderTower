@@ -374,6 +374,34 @@ describe('AssignmentsService', () => {
     });
   });
 
+  it('nhân viên kho bắt đầu/hoàn thành phiếu kho đồng bộ trạng thái đơn', async () => {
+    const services = await buildServices();
+    const order = await createOrder(services.orders, 'key-sync-warehouse');
+    await services.orders.transition(
+      order.id,
+      { to: 'Đã kiểm tra' },
+      DISPATCHER,
+    );
+    await services.orders.transition(
+      order.id,
+      { to: 'Chờ kho' },
+      DISPATCHER,
+    );
+    const assignment = await services.assignments.create(
+      { orderId: order.id, kind: 'warehouse', assignedTo: 'minh' },
+      DISPATCHER,
+    );
+
+    await services.assignments.start(assignment.id, WAREHOUSE_MINH);
+    expect((await services.orders.findOne(order.id)).state).toBe(
+      'Đang đóng gói',
+    );
+    await services.assignments.complete(assignment.id, WAREHOUSE_MINH);
+    expect((await services.orders.findOne(order.id)).state).toBe(
+      'Chờ điều xe',
+    );
+  });
+
   it('hoàn thành phân đơn gọi điện trực tiếp thì báo 400', async () => {
     const services = await buildServices();
     const order = await createOrder(services.orders);

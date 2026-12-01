@@ -667,6 +667,12 @@ describe('ShipmentsService', () => {
     expect((await services.orders.findOne(order.id)).state).toBe(
       'Chờ điều xe',
     );
+    const failedOrder = await services.orders.findOne(order.id);
+    expect(failedOrder.history.at(-1)).toMatchObject({
+      by: 'nam',
+      role: 'Tài xế',
+      to: 'Chờ điều xe',
+    });
     // Giao thất bại trả xe về Sẵn sàng.
     expect((await services.vehicles.get(vehicle.id)).status).toBe('Sẵn sàng');
     const failedAudit = (await services.audit.getAll()).filter(

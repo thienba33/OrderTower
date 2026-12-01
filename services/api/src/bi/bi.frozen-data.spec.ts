@@ -168,7 +168,7 @@ describe('BiService trên dữ liệu mẫu đóng băng', () => {
       (item) => item.key === 'ty-le-hoan-cao:K-1001',
     );
     expect(chat?.inputs.channelReturnRate).toBe(45);
-    expect(chat?.inputs.overallReturnRate).toBeCloseTo(18.31, 2);
+    expect(chat?.inputs.overallReturnRate).toBeCloseTo(18.06, 2);
     expect(chat?.inputs.channelReturns).toBe(9);
     expect(chat?.inputs.overallReturns).toBe(13);
 
@@ -207,11 +207,11 @@ describe('BiService trên dữ liệu mẫu đóng băng', () => {
     expect(score.h.score).toBe(55);
     expect(score.h.exceptionRatio.value).toBe(0.15);
     expect(score.h.exceptionRatio.n).toBe(120);
-    // Tỷ lệ bước làm tay 146/1110 = 0,13: 146 bản ghi audit do tài xế ghi
-    // (xác nhận giao hàng 71, chuyển đơn theo giao hàng 73, báo giao thất
+    // Tỷ lệ bước làm tay 148/1112 = 0,13: 148 bản ghi audit do tài xế ghi
+    // (xác nhận giao hàng 72, chuyển đơn theo giao hàng 74, báo giao thất
     // bại 2), còn lại 964 bản ghi do seed ghi.
     expect(score.h.manualStepRatio.value).toBe(0.13);
-    expect(score.h.manualStepRatio.n).toBe(1110);
+    expect(score.h.manualStepRatio.n).toBe(1112);
     // Seed không tạo phê duyệt chung nên 2 chỉ số phê duyệt rỗng.
     expect(score.h.avgApprovalWaitMsByType).toEqual([]);
     expect(score.h.decisionsPerPersonPerDayByRole).toEqual([]);

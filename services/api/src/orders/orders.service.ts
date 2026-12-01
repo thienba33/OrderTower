@@ -962,11 +962,20 @@ export class OrdersService implements OnModuleInit {
     const from = order.state;
     order.state = updated.currentState;
     order.updatedAt = updated.updatedAt;
+    // Khi chuyển theo sự kiện shipment (skipRoleCheck), role ghi lịch sử phải
+    // là vai thực tế của caller, không phải requiredRole của workflow. Ví dụ
+    // tài xế báo giao thất bại: transition yêu cầu Điều phối viên nhưng actor
+    // là Tài xế. Seed dùng caller nhiều vai nên vẫn giữ requiredRole.
+    const recordedRole = checkRole
+      ? (check.requiredRole ?? caller.roles[0] ?? '')
+      : caller.roles.length === 1
+        ? (caller.roles[0] ?? '')
+        : (check.requiredRole ?? caller.roles[0] ?? '');
     order.history.push({
       from,
       to: input.to,
       by: caller.username,
-      role: check.requiredRole ?? caller.roles[0] ?? '',
+      role: recordedRole,
       at: updated.updatedAt,
       ...(input.reason ? { reason: input.reason } : {}),
       ...(input.sourceRef ? { sourceRef: input.sourceRef } : {}),
@@ -985,7 +994,7 @@ export class OrdersService implements OnModuleInit {
           from,
           to: input.to,
           by: caller.username,
-          role: check.requiredRole ?? caller.roles[0] ?? '',
+          role: recordedRole,
           ...(input.sourceRef ? { sourceRef: input.sourceRef } : {}),
           workflowInstanceId: order.workflowInstanceId,
           definitionVersion: instance.definitionVersion,

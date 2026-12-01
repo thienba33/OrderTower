@@ -94,6 +94,10 @@ function formatDuration(ms: number): string {
   return `${Math.round(ms / 86_400_000)} ngày`;
 }
 
+function formatVnd(amount: number): string {
+  return `${new Intl.NumberFormat("vi-VN").format(amount)} đ`;
+}
+
 const EVALUATION_COLUMNS: TableColumn<ApiForecastEvaluationRow>[] = [
   { key: "sku", header: "SKU", render: (row) => row.sku, cellClassName: "w-[120px] text-xs font-medium text-gray-900" },
   { key: "actual", header: "Thực tế 7 ngày", render: (row) => String(row.actual7d), align: "right", cellClassName: "w-[130px] tabular-nums" },
@@ -383,6 +387,16 @@ export default function BiDxScorePage({
     { key: "lastWeek", header: "Tuần trước", render: (row) => String(row.salesLast7d), align: "right", cellClassName: "w-[129px] tabular-nums" },
     { key: "forecast", header: "Dự báo", render: (row) => String(row.forecast7d), align: "right", cellClassName: "w-[129px] tabular-nums" },
     {
+      key: "revenue",
+      header: "Doanh thu dự báo",
+      render: (row) =>
+        row.unitPrice === null
+          ? "—"
+          : formatVnd(row.unitPrice * row.forecast7d),
+      align: "right",
+      cellClassName: "w-[159px] tabular-nums",
+    },
+    {
       key: "change",
       header: "Thay đổi",
       render: (row) => {
@@ -405,6 +419,16 @@ export default function BiDxScorePage({
     ...forecastColumns.filter((column) =>
       ["sku", "name", "channel", "lastWeek"].includes(column.key),
     ),
+    {
+      key: "actualRevenue",
+      header: "Doanh thu 7 ngày",
+      render: (row) =>
+        row.unitPrice === null
+          ? "—"
+          : formatVnd(row.unitPrice * row.salesLast7d),
+      align: "right",
+      cellClassName: "w-[159px] tabular-nums",
+    },
     { key: "prevWeek", header: "7 ngày trước đó", render: (row) => String(row.salesPrev7d), cellClassName: "w-[129px]" },
     ...forecastColumns.filter((column) => column.key === "change"),
   ];

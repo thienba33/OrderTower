@@ -13,6 +13,7 @@ import type {
   DriverListView,
   DriverOrderCard,
 } from "./driver-types";
+import { ACTIVE_SHIPMENT_STATUSES } from "./driver-types";
 
 // Gọi API, lỗi mạng thì trả null để trang quyết định hiện báo lỗi.
 async function safeFetch(path: string): Promise<Response | null> {
@@ -87,18 +88,6 @@ export default async function DriverPage() {
     return <DriverClient view={{ kind: "no-driver" }} />;
   }
 
-  // Xe tài xế thường lái, lấy từ bản ghi driver; không gắn xe thì báo rõ.
-  let vehicleLabel = "Chưa gắn xe";
-  if (driver.vehicleId) {
-    const vehicleRaw = await fetchJson(`/vehicles/${encodeURIComponent(driver.vehicleId)}`);
-    if (vehicleRaw !== null && typeof vehicleRaw === "object") {
-      const vehicle = vehicleRaw as ApiVehicle;
-      vehicleLabel = `${vehicle.plate} (${vehicle.type})`;
-    } else {
-      vehicleLabel = driver.vehicleId;
-    }
-  }
-
   // Shipment của tài xế: API /shipments đã scope theo caller (driver-only
   // chỉ thấy shipment của chính mình).
   const shipmentsRaw = await fetchJson("/shipments");
@@ -110,6 +99,28 @@ export default async function DriverPage() {
     );
   }
   const shipments = shipmentsRaw as ApiShipment[];
+
+  // Xe hiển thị: ưu tiên xe gắn với hồ sơ tài xế; nếu hồ sơ chưa gán xe
+  // thì lấy xe của chuyến đang hoạt động để không hiện sai "Chưa gắn xe".
+  const activeVehicleId =
+    shipments.find(
+      (shipment) =>
+        ACTIVE_SHIPMENT_STATUSES.includes(shipment.status) &&
+        shipment.vehicleId !== null,
+    )?.vehicleId ?? null;
+  const vehicleId = driver.vehicleId ?? activeVehicleId;
+  let vehicleLabel = "Chưa gắn xe";
+  if (vehicleId) {
+    const vehicleRaw = await fetchJson(
+      `/vehicles/${encodeURIComponent(vehicleId)}`,
+    );
+    if (vehicleRaw !== null && typeof vehicleRaw === "object") {
+      const vehicle = vehicleRaw as ApiVehicle;
+      vehicleLabel = `${vehicle.plate} (${vehicle.type})`;
+    } else {
+      vehicleLabel = vehicleId;
+    }
+  }
 
   // Thông tin đơn cho từng shipment; đơn nào lỗi tải thì bỏ thẻ đó và báo
   // ghi chú, không lỗi cả danh sách.

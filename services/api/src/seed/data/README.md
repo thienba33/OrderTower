@@ -12,8 +12,8 @@ liệu thì sửa script rồi chạy lại và commit cả script lẫn snapsho
 - Kho: 40 SKU (11 gốc + 29 mới). Đơn: 120 (8 demo DH-1001..DH-1008 +
   112 lịch sử LS-1001..LS-1112). Đơn tạo tay đầu tiên sau seed vẫn là
   DH-1009 vì đơn lịch sử dùng mã LS- riêng.
-- Phân bố 9 trạng thái của 112 đơn lịch sử: Hoàn 63, Đã giao 8, Đang
-  giao 5, Chờ điều xe 8, Đang đóng gói 8, Chờ kho 8, Đã kiểm tra 5,
+- Phân bố 9 trạng thái của 112 đơn lịch sử: Hoàn 63, Đã giao 9, Đang
+  giao 4, Chờ điều xe 8, Đang đóng gói 8, Chờ kho 8, Đã kiểm tra 5,
   Mới tạo 4, Hủy 3.
 - Kênh: Chat (K-1001) 37 đơn, Web (K-1002) 44 đơn, Điện thoại (K-1003)
   31 đơn. Tổng 173 dòng hàng, 260 đơn vị sản phẩm; 61 đơn có 2 dòng.
@@ -44,8 +44,9 @@ thứ tự dòng trong tệp.
 
 Điều xe chọn cặp tài xế và xe còn sẵn sàng đầu tiên (5 tài xế
 TX-1001..TX-1005 và 5 xe XE-1001..XE-1005) nên không giữ trùng tài xế
-hay xe; giao hàng hoặc giao thất bại trả cặp đó về sẵn sàng, 5 đơn còn
-ở Đang giao giữ 5 cặp tới cuối. Ảnh bằng chứng giao hàng theo mẫu
+hay xe; giao hàng hoặc giao thất bại trả cặp đó về sẵn sàng, 4 đơn còn
+ở Đang giao giữ 4 cặp tới cuối. Cặp TX-1001/XE-1001 (demo.driver) được
+để sẵn sàng cho demo thay vì giữ bận. Ảnh bằng chứng giao hàng theo mẫu
 `chung-tu/LS-1001/anh-giao.jpg`. Audit ghi đủ mọi bước với cùng thời
 điểm lùi nên chuỗi băm vẫn kiểm tra được.
 
@@ -78,7 +79,7 @@ CK-03, NM-30, NM-45, MT-12, HS-MUC, CK-07) vẫn giữ giá null, không tự
   NM-CA (2 đơn vị, 4,7 ngày), NM-RUOC (1 đơn vị, 3,5 ngày), HS-MUC-500
   (2 đơn vị, 4,7 ngày).
 - Tỷ lệ hoàn cao bất thường theo kênh: Chat 45,0% (9/20 đơn đã giao)
-  vượt tỷ lệ chung 18,3% (13/71) tới 26,7 điểm phần trăm, kênh có 9 đơn
+  vượt tỷ lệ chung 18,1% (13/72) tới 26,9 điểm phần trăm, kênh có 9 đơn
   hoàn; Web 11,5%, Điện thoại 4,0%.
 - Cầu tăng đột biến: NM-35 bán 17 đơn vị trong 7 ngày cuối, gấp 2,4
   lần mốc 7 đơn vị của 7 ngày trước đó (mốc tối thiểu 5 đơn vị).
