@@ -461,13 +461,14 @@ export default function OrderDetailClient({
         >
           {order.state}
         </span>
-        <button
-          type="button"
-          onClick={() => window.print()}
+        <Link
+          href={`/orders/${order.id}/packing-slip`}
+          target="_blank"
+          rel="noopener noreferrer"
           className="flex h-9 shrink-0 items-center rounded-md border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 hover:bg-gray-100"
         >
           In phiếu
-        </button>
+        </Link>
       </div>
 
       <div className="flex flex-col gap-3 xl:flex-row">
