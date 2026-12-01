@@ -17,6 +17,7 @@ import {
   trustTextClass,
   type AddressTrustLevel,
 } from "@/data/address-split";
+import { ORDER_STATUS_PILL, type OrderStatus } from "@/data/orders";
 import type { ApiOrderDetail } from "../orders/[id]/order-detail-types";
 import type { ApiWorkflowTransition } from "../orders/[id]/order-detail-types";
 import type {
@@ -1304,7 +1305,13 @@ export default function AddressSplitClient({
     {
       key: "status",
       header: "Trạng thái đơn",
-      render: (order) => order.state,
+      render: (order) => (
+        <span
+          className={`inline-flex h-[22px] items-center whitespace-nowrap rounded-full px-2.5 text-xs font-medium ${ORDER_STATUS_PILL[order.state as OrderStatus] ?? "bg-gray-50 text-gray-700"}`}
+        >
+          {order.state}
+        </span>
+      ),
       cellClassName: "text-xs text-gray-700",
       headerClassName: "w-[109px]",
     },
@@ -1511,7 +1518,13 @@ export default function AddressSplitClient({
     {
       key: "orderState",
       header: "Trạng thái đơn",
-      render: (order) => order.state,
+      render: (order) => (
+        <span
+          className={`inline-flex h-[22px] items-center whitespace-nowrap rounded-full px-2.5 text-xs font-medium ${ORDER_STATUS_PILL[order.state as OrderStatus] ?? "bg-gray-50 text-gray-700"}`}
+        >
+          {order.state}
+        </span>
+      ),
       cellClassName: "text-xs text-gray-700",
       headerClassName: "w-[109px]",
     },
@@ -1794,7 +1807,6 @@ export default function AddressSplitClient({
             >
               AI phân tách
             </button>
-            <span className="text-[13px] text-gray-500">Tối đa 20 đơn mỗi lần.</span>
           </div>
           {pendingNote !== null && (
             <p className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{pendingNote}</p>
@@ -1919,11 +1931,11 @@ export default function AddressSplitClient({
               type="button"
               onClick={confirmSelectedOrders}
               disabled={confirmSelected.size === 0 || confirmBusy}
+              title="Chỉ đơn Mới tạo hoặc Đã kiểm tra, đúng vai trò Điều phối viên."
               className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Xác nhận
             </button>
-            <span className="text-[13px] text-gray-500">Chỉ đơn Mới tạo hoặc Đã kiểm tra, đúng vai trò Điều phối viên.</span>
           </div>
           {confirmSelected.size > 0 && (
             <div className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-3">
@@ -1982,13 +1994,6 @@ export default function AddressSplitClient({
             >
               Lỗi phân tách ({splitErrorOrders.length})
             </h2>
-            <p
-              className={`text-xs ${
-                splitErrorOrders.length > 0 ? "text-red-700" : "text-slate-500"
-              }`}
-            >
-              Sửa tay rồi bấm Tách.
-            </p>
           </div>
           <Table
             bare

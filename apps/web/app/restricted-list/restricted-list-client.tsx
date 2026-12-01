@@ -602,10 +602,6 @@ export default function RestrictedListPage({
           {createErrorText !== "" && (
             <p className="text-sm text-red-700">{createErrorText}</p>
           )}
-          <p className="text-xs text-gray-500">
-            Cờ bắt đầu trống, CSKH báo đơn hoàn nhiều lần ở đây để đưa đơn
-            vào danh sách rà soát.
-          </p>
         </div>
       )}
 

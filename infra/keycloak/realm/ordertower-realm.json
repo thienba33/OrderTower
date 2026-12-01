@@ -463,8 +463,112 @@
       "username": "demo.driver",
       "enabled": true,
       "email": "demo.driver@example.test",
-      "firstName": "Demo",
-      "lastName": "driver",
+      "firstName": "An",
+      "lastName": "Nguyễn Văn",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${ORDERTOWER_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "ordertower-web": [
+          "driver"
+        ],
+        "account": [
+          "view-profile",
+          "manage-account"
+        ],
+        "ordertower-portal": [
+          "driver"
+        ]
+      }
+    },
+    {
+      "username": "driver.hoa",
+      "enabled": true,
+      "email": "driver.hoa@example.test",
+      "firstName": "Hoa",
+      "lastName": "Trần Thị",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${ORDERTOWER_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "ordertower-web": [
+          "driver"
+        ],
+        "account": [
+          "view-profile",
+          "manage-account"
+        ],
+        "ordertower-portal": [
+          "driver"
+        ]
+      }
+    },
+    {
+      "username": "driver.phuc",
+      "enabled": true,
+      "email": "driver.phuc@example.test",
+      "firstName": "Phúc",
+      "lastName": "Lê Văn",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${ORDERTOWER_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "ordertower-web": [
+          "driver"
+        ],
+        "account": [
+          "view-profile",
+          "manage-account"
+        ],
+        "ordertower-portal": [
+          "driver"
+        ]
+      }
+    },
+    {
+      "username": "driver.dung",
+      "enabled": true,
+      "email": "driver.dung@example.test",
+      "firstName": "Dũng",
+      "lastName": "Phạm Văn",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${ORDERTOWER_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "ordertower-web": [
+          "driver"
+        ],
+        "account": [
+          "view-profile",
+          "manage-account"
+        ],
+        "ordertower-portal": [
+          "driver"
+        ]
+      }
+    },
+    {
+      "username": "driver.thanh",
+      "enabled": true,
+      "email": "driver.thanh@example.test",
+      "firstName": "Thanh",
+      "lastName": "Đỗ Thị",
       "credentials": [
         {
           "type": "password",

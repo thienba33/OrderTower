@@ -136,9 +136,6 @@ export default function AdminClient({ view }: { view: AdminView }) {
 
       <section className="rounded-lg border bg-white p-4">
         <h2 className="text-sm font-semibold text-gray-900">Người dùng và phân quyền</h2>
-        <p className="mt-2 text-[13px] text-gray-700">
-          Tài khoản và vai trò người dùng được quản lý tập trung trong Keycloak Admin Console.
-        </p>
       </section>
 
       <section className="overflow-x-auto rounded-lg border bg-white">

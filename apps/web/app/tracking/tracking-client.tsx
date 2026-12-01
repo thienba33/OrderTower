@@ -308,9 +308,7 @@ export default function TrackingClient() {
               <p className="mt-2 break-all text-xs text-gray-500">
                 Đã giao kèm ảnh bằng chứng, khóa tệp: {proofKey}.
               </p>
-            ) : (
-              <p className="mt-2 text-xs text-gray-500">Ảnh bằng chứng sẽ hiện ở đây khi giao xong.</p>
-            )}
+            ) : null}
           </section>
 
           <div className="flex items-center">

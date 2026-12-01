@@ -191,10 +191,6 @@ export default function NotificationsClient({
       <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
         <div>
           <h1 className="text-xl font-bold text-slate-900">Thông báo</h1>
-          <p className="mt-1 text-sm text-gray-600">
-            Cảnh báo hạn giao và nhắc vượt cấp do hệ thống tự động tạo. Chỉ hiển
-            thị thông báo gửi cho vai trò hoặc tài khoản của bạn.
-          </p>
         </div>
         <div className="flex items-center justify-end">
           <button

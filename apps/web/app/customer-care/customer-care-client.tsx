@@ -966,7 +966,6 @@ export default function CskhPage({
         <div className="flex items-center gap-3 px-4 py-3">
           <p className="flex-1 text-sm">
             <span className="font-bold text-red-800">CẢNH BÁO: {bannerCounts.late} đơn trễ hạn - {bannerCounts.toCall} đơn chưa gọi lại.</span>
-            <span className="text-gray-500"> Ưu tiên gọi theo mốc giao hẹn, không gọi theo hãng vận chuyển.</span>
           </p>
           <button
             type="button"
@@ -1161,12 +1160,6 @@ export default function CskhPage({
               <div className="mt-6">
                 <p className="mb-2 text-sm font-semibold text-gray-900">
                   CHỜ CHIA ({waitingRouted.length})
-                </p>
-                <p className="mb-2 text-sm text-gray-700">
-                  Đơn lỗi tách đã chuyển sang hàng chờ CSKH, chưa có phân đơn
-                  gọi điện đang hoạt động. Điều phối viên chia tay cho nhân
-                  viên CSKH cụ thể; đơn đã có phân đơn đang hoạt động thì
-                  không hiện ở đây nữa.
                 </p>
                 <div className="overflow-x-auto">
                   <Table
@@ -1629,7 +1622,6 @@ export default function CskhPage({
               className="rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-500"
             />
           </div>
-          <p className="text-xs text-gray-500">Yêu cầu mới tạo có trạng thái &quot;Mới&quot;, chưa gán người xử lý, hiện đầu bảng.</p>
           {ticketFormError !== "" && (
             <p className="text-sm text-red-700">{ticketFormError}</p>
           )}

@@ -21,10 +21,6 @@ export default async function AssistantPage() {
     <div className="flex flex-col gap-4">
       <div>
         <h1 className="text-xl font-semibold text-gray-900">Trợ lý AI</h1>
-        <p className="mt-1 text-sm text-gray-600">
-          Hỏi nhanh về đơn hàng, SLA, duyệt, tồn kho và cold data. Câu trả lời
-          chỉ đọc dữ liệu, có citation và không tự thực hiện hành động.
-        </p>
       </div>
       <AssistantChat
         username={session.username}

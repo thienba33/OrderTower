@@ -551,10 +551,6 @@ export default function WarehouseClient({
             <p className="flex-1 text-sm font-semibold text-gray-900">
               Đơn được phân công - Việc của tôi
             </p>
-            <p className="text-xs text-gray-500">
-              Chuyển trạng thái đóng gói (Chờ kho -&gt; Đang đóng gói -&gt; Chờ
-              điều xe) thực hiện ở chi tiết đơn.
-            </p>
           </div>
           {queueError !== null ? (
             <p className="border-t border-gray-200 px-4 py-6 text-sm text-gray-700">

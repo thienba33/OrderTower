@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Database, RefreshCw, Archive } from "lucide-react";
+import { Database, RefreshCw } from "lucide-react";
 import { Pagination, type PaginationRange } from "@/components/ui/Pagination";
 import { formatMoney } from "@/data/orders";
 import type {
@@ -233,10 +233,6 @@ export default function ColdDataClient({
           <h1 className="text-xl font-bold text-slate-900">
             Kho dữ liệu lạnh
           </h1>
-          <p className="mt-1 max-w-3xl text-sm text-gray-600">
-            Đơn đã đóng được export ra Parquet trên SeaweedFS. Báo cáo lịch sử
-            đọc từ cold data, không truy vấn OLTP.
-          </p>
         </div>
         {canArchive ? (
           <div className="flex flex-wrap items-end gap-2">
@@ -262,9 +258,14 @@ export default function ColdDataClient({
             </button>
           </div>
         ) : (
-          <p className="text-xs text-gray-500">
-            Chỉ quản lý/quản trị viên được chạy archive.
-          </p>
+          <button
+            type="button"
+            disabled
+            title="Chỉ quản lý/quản trị viên được chạy archive."
+            className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            Chạy archive
+          </button>
         )}
       </div>
 
@@ -417,12 +418,6 @@ export default function ColdDataClient({
         />
       </div>
 
-      <p className="flex items-start gap-2 text-xs text-gray-500">
-        <Archive size={14} className="mt-0.5 shrink-0" />
-        Cold data là bản Parquet trên SeaweedFS, tách khỏi OLTP. Archive không
-        xoá đơn gốc để giữ workflow/audit; manifest ngăn export trùng. Dữ liệu
-        Parquet không chứa phone/address/tên khách hàng.
-      </p>
     </div>
   );
 }

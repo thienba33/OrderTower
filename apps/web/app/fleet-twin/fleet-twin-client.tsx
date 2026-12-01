@@ -127,10 +127,6 @@ export default function FleetTwinClient({
           <h1 className="text-xl font-bold text-slate-900">
             Giám sát đội xe
           </h1>
-          <p className="mt-1 max-w-3xl text-sm text-gray-600">
-            Theo dõi vị trí, tài xế phụ trách và trạng thái kết nối của
-            từng xe dựa trên dữ liệu cảm biến gần nhất.
-          </p>
         </div>
         {canSimulate ? (
           <button
@@ -321,12 +317,6 @@ export default function FleetTwinClient({
         </div>
       </div>
 
-      <p className="text-xs text-gray-500">
-        Ngưỡng: online ≤ 5 phút, stale ≤ 30 phút, còn lại offline. Tài xế được
-        lấy từ chuyến đang giao; nếu chưa có, lấy từ gán thường lái trên hồ sơ
-        tài xế. Dữ liệu cảm biến mẫu chỉ dùng cho demo, không phải số liệu vận
-        hành thật.
-      </p>
     </div>
   );
 }
