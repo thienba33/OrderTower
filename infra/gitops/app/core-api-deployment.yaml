@@ -43,6 +43,8 @@ spec:
           env:
             - name: PORT
               value: "3001"
+            - name: DB_SEARCH_PATH
+              value: "core,public"
           readinessProbe:
             httpGet:
               path: /api/health

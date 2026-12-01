@@ -15,7 +15,7 @@ WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'ordertower_app')
 ALTER ROLE ordertower_app WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
   NOREPLICATION NOBYPASSRLS PASSWORD :'app_password';
 REVOKE ALL ON DATABASE ordertower FROM PUBLIC;
-GRANT CONNECT, TEMPORARY ON DATABASE ordertower TO ordertower_app;
+GRANT CONNECT, TEMPORARY, CREATE ON DATABASE ordertower TO ordertower_app;
 REVOKE CONNECT ON DATABASE keycloak FROM PUBLIC;
 GRANT CONNECT ON DATABASE keycloak TO keycloak;
 COMMIT;
@@ -24,5 +24,8 @@ COMMIT;
 BEGIN;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE, CREATE ON SCHEMA public TO ordertower_app;
+-- Tier 1 core schema. App role owns it so migration 031 can move core tables.
+CREATE SCHEMA IF NOT EXISTS core AUTHORIZATION ordertower_app;
+GRANT USAGE, CREATE ON SCHEMA core TO ordertower_app;
 COMMIT;
 SQL

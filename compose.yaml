@@ -205,6 +205,7 @@ services:
     environment:
       <<: *api-environment
       PORT: "3001"
+      DB_SEARCH_PATH: "core,public"
     depends_on:
       postgres:
         condition: service_healthy
@@ -231,6 +232,7 @@ services:
     environment:
       <<: *api-environment
       PORT: "3002"
+      DB_SEARCH_PATH: "public,core"
     depends_on:
       # core-api chạy migration trước; OMS đọc schema_migrations rồi bỏ qua.
       core-api:
@@ -268,6 +270,7 @@ services:
       - "127.0.0.1:9090:9090"
     depends_on:
       - core-api
+      - oms-api
 
   grafana:
     image: grafana/grafana:11.4.0

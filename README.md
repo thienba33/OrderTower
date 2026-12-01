@@ -81,9 +81,11 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 > `docs/olp-2026-workplan.md` (kế hoạch) và
 > `docs/olp-2026-target-architecture.md` (kiến trúc đích 3 tầng).
 > `core-api`/`oms-api` đã tách deployable; UI Tier 2 đã tách `/workspace/*`.
-> Giai đoạn chuyển tiếp còn **shared kernel + shared DB**; việc thay bằng
-> HTTP client/outbox, schema `core`/`oms` và app workspace riêng thuộc
-> Phase 2–4 của workplan.
+> Dữ liệu đã tách schema: bảng lõi ở schema `core`, bảng OMS ở `public`,
+> `DB_SEARCH_PATH` khác nhau cho từng API. Giai đoạn chuyển tiếp vẫn còn
+> **shared kernel gọi in-process** và chung một PostgreSQL; việc thay bằng
+> HTTP client/outbox + DB/role riêng và app workspace riêng thuộc Phase 2b–4
+> của workplan.
 
 ### Điểm nổi bật của giải pháp
 
@@ -138,10 +140,11 @@ Tier 1  DX-OS Open-Core (headless)
         Workflow · Audit · Approvals · Storage · Notification · Metrics
 ```
 
-> `core-api` chỉ nạp module lõi; `oms-api` nạp nghiệp vụ OMS. Giai đoạn
-> chuyển tiếp dùng **shared kernel** (OMS import CoreModule) để giữ
-> transaction; Phase 2 của workplan sẽ tách HTTP client/outbox và schema
-> `core`/`oms`.
+> `core-api` chỉ nạp module lõi; `oms-api` nạp nghiệp vụ OMS. Hai API dùng
+> chung PostgreSQL nhưng khác `search_path`: core đọc/ghi schema `core`
+> trước, OMS đọc/ghi `public` trước. Giai đoạn chuyển tiếp vẫn dùng
+> **shared kernel** (OMS import CoreModule) để giữ transaction; Phase 2b sẽ
+> thay bằng HTTP client/outbox và tách DB/role hoàn toàn.
 
 - **Workflow engine:** Hiện tại dùng mô-đun Workflow trong
   `services/api/src/workflow/`, đọc tệp JSON có phiên bản để kiểm soát
@@ -226,7 +229,7 @@ OrderTower/
 │   ├── web/                       # Next.js 14: Tier 2 (/workspace) + Tier 3 OMS + tài xế (/driver)
 │   └── driver/                    # Khung mở rộng ứng dụng tài xế riêng (chưa tách ở bản 0.1.0)
 ├── services/
-│   └── api/                       # NestJS: core-api + oms-api, dùng shared kernel
+│   └── api/                       # NestJS: core-api + oms-api, shared kernel, schema core/public
 │       └── src/
 │           ├── core/              # CoreModule + CoreAppModule (Tier 1, không OMS)
 │           ├── oms/               # OmsModule + OmsAppModule (Tier 3)
@@ -246,7 +249,7 @@ OrderTower/
 │           ├── assistant/         # Trợ lý AI RAG nhẹ, citation, fallback luật
 │           ├── notifications/     # Hộp thư theo vai + đánh dấu đã đọc
 │           ├── seed/              # Nạp dữ liệu lịch sử 112 đơn
-│           └── db/                # Kết nối Postgres + 30 SQL migrations (001..030)
+│           └── db/                # Kết nối Postgres + 31 SQL migrations (001..031)
 ├── packages/
 │   └── shared/                    # Khung kiểu dùng chung (chưa tách ở bản 0.1.0)
 ├── infra/                         # Keycloak realm, APISIX standalone, Postgres init, GitOps
@@ -309,6 +312,8 @@ Mở `.env` và điền các biến bắt buộc trước khi khởi động:
 - `KEYCLOAK_ADMIN_USERNAME`, `KEYCLOAK_ADMIN_PASSWORD`
 - `ORDERTOWER_DEMO_PASSWORD` (mật khẩu cho 14 tài khoản demo `demo.*`)
 - Cập nhật mật khẩu tương ứng trong `DATABASE_URL`
+- `DB_SEARCH_PATH` chỉ cần khi chạy API ngoài compose (`core,public` cho
+  core-api, `public,core` cho oms-api)
 
 Khởi động toàn bộ 13 dịch vụ (`postgres`, `keycloak`, `apisix`, `seaweedfs`, `clamav`, `openbao`, `openbao-init`, `core-api`, `oms-api`, `waf`, `prometheus`, `grafana`, `web`):
 

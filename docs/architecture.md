@@ -17,15 +17,19 @@ OrderTower hiện có **2 backend deployable + 1 web app chia route group**:
   `OmsModule` (orders, inventory, shipments, returns, tickets, ...).
 - `apps/web` (Next.js): Tier 2 dưới `/workspace/*`; Tier 3 OMS ở các route
   gốc (`/orders`, `/warehouse`, `/distribution`, ...); tài xế `/driver`.
+- Dữ liệu tách schema: bảng lõi ở `core`, bảng OMS ở `public`;
+  `core-api` dùng `DB_SEARCH_PATH=core,public`, `oms-api` dùng
+  `public,core`, migration luôn chạy với `public`.
 - Hạ tầng Docker Compose 13 service: PostgreSQL, Keycloak, APISIX, WAF,
   SeaweedFS, ClamAV, OpenBao, core-api, oms-api, web, Prometheus, Grafana.
-- 30 migration SQL (001–030); 65 suite / 739 test API; web typecheck/lint/
+- 31 migration SQL (001–031); 65 suite / 739 test API; web typecheck/lint/
   build pass.
 
 Đây là bước tách 3 tầng: **core-api không còn chứa OMS**, UI Tier 2/3 đã
-tách route group. Giai đoạn chuyển tiếp vẫn dùng **shared kernel + shared
-DB**; Phase 2 của workplan sẽ tách HTTP client/outbox và schema
-`core`/`oms`.
+tách route group, và dữ liệu đã tách schema (`core` cho bảng lõi, `public`
+cho OMS). Giai đoạn chuyển tiếp vẫn dùng **shared kernel + chung
+PostgreSQL**; Phase 2b của workplan sẽ thay bằng HTTP client/outbox và tách
+DB/role hoàn toàn.
 
 ## 2. Luồng chạy hiện tại
 
@@ -86,7 +90,7 @@ Browser
 ## 4. Dữ liệu và migration
 
 - PostgreSQL 16; migration viết tay trong `services/api/src/db/migrations/`.
-- 30 file: 001 init → 030 order_history_source_ref.
+- 31 file: 001 init → 031 schema_split.
 - Các nhóm chính:
   - 001–014: đơn, workflow, audit, shipment, vehicle, driver, event,
     channel, return, customer, assignment, flag, BI, ticket, file.
@@ -94,9 +98,15 @@ Browser
   - 018–022: telemetry/twin, address proposal, lakehouse, automation.
   - 023–030: AI assignment, assistant conversation/rate limit/draft,
     call-log action, route CSKH, cancel approval, source ref.
+  - 031: tách schema — chuyển bảng lõi sang schema `core`; bảng OMS ở
+    `public`.
 - `schema_migrations` ghi version; không đổi tên migration đã phát hành.
   Volume cũ có thể còn version cũ (`019_lakehouse_archive`,
-  `027_order_history_source_ref`); fresh clone chạy 30 file.
+  `027_order_history_source_ref`); fresh clone chạy 31 file.
+- `DB_SEARCH_PATH`: `core-api` = `core,public`, `oms-api` = `public,core`.
+  Migration luôn chạy với `public` để không tạo nhầm bảng OMS vào `core`;
+  `schema_migrations` giữ ở `public`.
+  Test pg-mem bỏ qua 031 vì không hỗ trợ `ALTER TABLE ... SET SCHEMA`.
 - RLS: `tenant_id` + trigger + `FORCE ROW LEVEL SECURITY`; audit giữ chuỗi
   hash toàn cục.
 - Outbox: `outbox_events`; relay 15s; retry/dead-letter.
@@ -144,7 +154,7 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 - `services/api`: 65 suite / 739 test pass (bao gồm persistence, RLS,
   assistant, workflow, archive, telemetry).
 - `apps/web`: typecheck, lint (1 warning hook deps), build pass.
-- `reuse lint`: 622/622 file compliant.
+- `reuse lint`: 623/623 file compliant.
 - `docker compose config -q`: pass; 13 service (core-api + oms-api).
 - `kubectl kustomize infra/gitops/app`: pass.
 - CI: reuse, API typecheck/build/test, web typecheck/lint/build, docker build,
@@ -152,8 +162,10 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 
 ## 9. Giới hạn đã biết
 
-- Core/OMS đã tách 2 deployable nhưng còn **shared kernel + shared DB**;
-  chưa có schema `core`/`oms` riêng và OMS vẫn gọi core service in-process.
+- Core/OMS đã tách 2 deployable và tách schema (`core` vs `public`),
+  nhưng còn **shared kernel + chung PostgreSQL**; OMS vẫn gọi core service
+  in-process và core/oms dùng chung role DB. Phase 2b sẽ thay bằng
+  HTTP client/outbox + DB/role riêng.
 - Workspace H-P-D-I đã tách route group `/workspace/*` trong `apps/web`;
   chưa tách thành `apps/workspace` riêng.
 - Workflow là state machine JSON; chưa BPMN 2.0/designer.
@@ -171,7 +183,8 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 ## 10. Hướng chuyển đổi
 
 1. Tách `libs/core`/`libs/oms` + `packages/contracts`; chặn import chéo.
-2. Thay shared kernel bằng `CoreClient`/outbox; tách schema `core`/`oms`.
+2. Thay shared kernel bằng `CoreClient`/outbox; tách DB/role core/oms hoàn
+   toàn (schema split đã xong ở 031).
 3. Tách `apps/workspace` thành app riêng; dựng H/P/D/I đầy đủ.
 4. BPMN/PostgREST/search/event bus/WORM.
 5. Archive/purge, telemetry/twin, catalog/quality, TLS/GitOps/DR.

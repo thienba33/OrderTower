@@ -14,6 +14,13 @@
 - Tách backend thành `core-api` (Tier 1, `main.core.ts`, port 3001) và
   `oms-api` (Tier 3, `main.oms.ts`, port 3002 trong container/3003 host);
   WAF route core/OMS theo path; Core OpenAPI chỉ còn path lõi.
+- Migration `031_schema_split.sql`: chuyển bảng lõi (workflow, approval,
+  audit, files, notification, outbox, id_counters) sang schema `core`;
+  bảng OMS vẫn ở `public`. `core-api` dùng `DB_SEARCH_PATH=core,public`,
+  `oms-api` dùng `public,core`; migration luôn chạy với `public`.
+  Đây là Phase 2a; shared kernel in-process và DB/role riêng còn ở Phase 2b.
+- Catalog/quality API (`/api/catalog/tables`, `/api/catalog/quality`) và
+  UI `/workspace/catalog`; 3 test catalog.
 - Bộ tài liệu OLP 2026: `docs/olp-2026-target-architecture.md`,
   `docs/olp-2026-workplan.md`, `docs/olp-2026-mapping.md`,
   `docs/demo-final-runbook.md`; viết lại `docs/architecture.md` theo hiện trạng.
@@ -27,13 +34,15 @@
   và audit đổi địa chỉ.
 - `LICENSES.md` bổ sung thành phần hạ tầng/observability còn thiếu;
   `THIRD_PARTY_NOTICES.md` cho license third-party.
-- Bộ test API tăng lên 64 suite / 736 test (thêm PII helper test).
+- Bộ test API tăng lên 65 suite / 739 test (thêm PII helper + catalog).
 
 ### Changed
 
 - README định vị **3 tầng** (Tier 1 core, Tier 2 workspace H-P-D-I, Tier 3
-  OMS), cập nhật 30 migration/732 test/12 service.
+  OMS), cập nhật 31 migration/739 test/13 service.
 - `make down` không còn xóa volume; dùng `make reset` khi muốn seed lại.
+- Prometheus scrape cả `core-api:3001` và `oms-api:3002`; K8s tách target
+  `ordertower-core-api`/`ordertower-oms-api`.
 - APISIX public `/api/openapi.json`; OpenAPI vẫn public ở API.
 
 ### Fixed

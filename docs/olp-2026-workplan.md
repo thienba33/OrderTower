@@ -49,8 +49,9 @@
 ## 2. Phases
 
 > **Trạng thái nhánh `feat/dx-os-3tier-foundation`:** Phase 0 đã làm phần
-> lớn (trừ merge `dev` → `main` và release); Phase 1/2 đã tách được
-> `core-api`/`oms-api` + UI `/workspace/*` nhưng còn **shared kernel/DB**;
+> lớn (trừ merge `dev` → `main` và release); Phase 1/2a đã tách được
+> `core-api`/`oms-api` + UI `/workspace/*` + schema `core`/`public`; còn
+> **shared kernel in-process + chung PostgreSQL/role** (Phase 2b);
 > Phase 3 đã có My Work + e-Office documents + catalog/quality; BPMN/designer,
 > drive/wiki, vector RAG và Phase 4–7 còn tiếp.
 
@@ -71,16 +72,26 @@
   notification, outbox, search) và `libs/oms` (orders/inventory/...).
 - `dependency-cruiser` chặn import core → OMS.
 - Tạo `CoreAppModule`/`OmsAppModule`; `APP_MODE=all|core|oms`.
-- Tách schema `core`/`oms`; role DB riêng; migration per schema.
+- Tách schema `core`/`oms` (**đã làm phần lớn**: 031, core ở `core`, OMS ở
+  `public`); role DB riêng + migration per schema còn lại.
 - **Exit:** cùng codebase chạy được `APP_MODE=core` (không OMS) và
   `APP_MODE=oms`; test cũ pass.
 
-### Phase 2 — Tách deployable (1–2 tuần)
+### Phase 2a — Tách schema dữ liệu (đã xong)
+
+- Migration 031 chuyển bảng lõi sang schema `core`.
+- `core-api` chạy `DB_SEARCH_PATH=core,public`; `oms-api` chạy
+  `public,core`; migration luôn chạy với `public`.
+- **Exit:** tạo đơn thật ghi `public.orders` + `core.audit_log` +
+  `core.workflow_instances`; smoke/API test pass.
+
+### Phase 2b — Tách deployable và dữ liệu hoàn toàn
 
 - `services/core-api`, `services/oms-api`; Dockerfile/compose riêng.
 - APISIX route `/api/core/*`, `/api/oms/*`.
 - OMS gọi core qua HTTP/outbox; idempotency; retry/dead-letter.
 - Contract test; OpenAPI core public/OMS protected.
+- Tách DB/role core/oms; core không chạy migration OMS.
 - **Exit:** dừng OMS, core vẫn chạy; workspace vẫn đọc core; OMS không truy
   cập DB core.
 

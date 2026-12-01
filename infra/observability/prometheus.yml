@@ -6,7 +6,11 @@ rule_files:
   - /etc/prometheus/assistant-alerts.yml
 
 scrape_configs:
-  - job_name: ordertower-api
+  - job_name: ordertower-core-api
     metrics_path: /api/metrics
     static_configs:
       - targets: ["core-api:3001"]
+  - job_name: ordertower-oms-api
+    metrics_path: /api/metrics
+    static_configs:
+      - targets: ["oms-api:3002"]

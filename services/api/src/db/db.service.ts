@@ -7,6 +7,16 @@ import { TenantContextService } from '../tenant/tenant-context.service';
 import type { Queryable, QueryResultLike, Transactional } from './db.types';
 import { buildTenancyRlsSql } from './tenancy-rls';
 
+function normalizeSearchPath(value: string | undefined): string {
+  const raw = (value ?? 'public').trim();
+  if (!/^[a-zA-Z0-9_]+(,[a-zA-Z0-9_]+)*$/.test(raw)) {
+    throw new Error(
+      `DB_SEARCH_PATH không hợp lệ: "${raw}". Chỉ cho phép schema cách nhau bởi dấu phẩy.`,
+    );
+  }
+  return raw;
+}
+
 // Kết nối Postgres và chạy migration có phiên bản. Pool lấy từ DATABASE_URL;
 // thiếu biến thì chặn khởi động với lỗi rõ ràng. Migration chạy 1 lần lúc
 // khởi động, mỗi tệp trong 1 giao dịch riêng, phiên bản đã áp dụng ghi vào
@@ -18,6 +28,9 @@ export class DbService implements Transactional, OnModuleInit, OnModuleDestroy {
   // Khi nhận pool từ ngoài (pg-mem trong test), bỏ RLS/tenant trigger vì
   // pg-mem không hỗ trợ. Khi tự tạo pool từ DATABASE_URL (runtime), bật.
   private readonly useTenantRls: boolean;
+  // Tier 1 dùng core,public; Tier 3 dùng public,core. Migration luôn chạy
+  // với public để không tạo nhầm bảng OMS vào schema core trên DB mới.
+  private readonly searchPath: string;
 
   // pool chỉ dùng cho kiểm thử: truyền pool của pg-mem để chạy trên DB ảo
   // mà không cần máy chủ Postgres. Khi không truyền, đọc DATABASE_URL.
@@ -30,6 +43,7 @@ export class DbService implements Transactional, OnModuleInit, OnModuleDestroy {
     @Optional() private readonly tenantContext?: TenantContextService,
   ) {
     this.useTenantRls = pool === undefined;
+    this.searchPath = normalizeSearchPath(process.env.DB_SEARCH_PATH);
     if (pool) {
       this.pool = pool;
       return;
@@ -56,6 +70,9 @@ export class DbService implements Transactional, OnModuleInit, OnModuleDestroy {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
+      await client.query("SELECT set_config('search_path', $1, true)", [
+        this.searchPath,
+      ]);
       await client.query("SELECT set_config('app.tenant_id', $1, true)", [
         this.tenantId(),
       ]);
@@ -70,11 +87,17 @@ export class DbService implements Transactional, OnModuleInit, OnModuleDestroy {
     }
   }
 
-  async withTransaction<T>(fn: (client: Queryable) => Promise<T>): Promise<T> {
+  async withTransaction<T>(
+    fn: (client: Queryable) => Promise<T>,
+    searchPath: string = this.searchPath,
+  ): Promise<T> {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
       if (this.useTenantRls) {
+        await client.query("SELECT set_config('search_path', $1, true)", [
+          normalizeSearchPath(searchPath),
+        ]);
         await client.query("SELECT set_config('app.tenant_id', $1, true)", [
           this.tenantId(),
         ]);
@@ -123,6 +146,11 @@ export class DbService implements Transactional, OnModuleInit, OnModuleDestroy {
       if (appliedSet.has(version)) {
         continue;
       }
+      // pg-mem không hỗ trợ ALTER TABLE ... SET SCHEMA; test vẫn dùng public.
+      if (!this.useTenantRls && version === '031_schema_split') {
+        this.logger.warn('Bỏ qua 031_schema_split trên pg-mem.');
+        continue;
+      }
       const sql = readFileSync(join(dir, file), 'utf-8');
       await this.withTransaction(async (client) => {
         await client.query(sql);
@@ -130,7 +158,7 @@ export class DbService implements Transactional, OnModuleInit, OnModuleDestroy {
           'INSERT INTO schema_migrations (version) VALUES ($1)',
           [version],
         );
-      });
+      }, 'public');
       this.logger.log(`Đã áp dụng migration ${version}.`);
     }
   }

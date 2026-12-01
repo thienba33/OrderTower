@@ -103,10 +103,12 @@ docker compose down
 PostgreSQL chỉ mở `127.0.0.1:5432` trên máy host. User `ordertower` giữ
 vai trò quản trị; backend dùng `ordertower_app`, không có quyền superuser,
 tạo database, tạo role hoặc vượt RLS. User ứng dụng được kết nối, tạo bảng
-trong schema `public` của database `ordertower` để chạy migration, nhưng
-không được kết nối database `keycloak`. Keycloak giữ user riêng `keycloak`.
-Schema và bảng nghiệp vụ vẫn do migration backend quản lý; lộ trình tách
-schema `core`/`oms` nằm trong `docs/olp-2026-workplan.md`.
+trong schema `public` và schema `core` của database `ordertower` để chạy
+migration, nhưng không được kết nối database `keycloak`. Keycloak giữ user
+riêng `keycloak`. Bảng lõi Tier 1 nằm ở schema `core`, bảng OMS ở `public`;
+`core-api` dùng `DB_SEARCH_PATH=core,public`, `oms-api` dùng
+`public,core`. Lộ trình tách DB/role hoàn toàn nằm trong
+`docs/olp-2026-workplan.md` (Phase 2b).
 
 Volume mới tự chạy `01-keycloak.sh` rồi `02-ordertower.sh`. Với volume đã
 có dữ liệu, điền mật khẩu mới và cập nhật `DATABASE_URL` trong `.env`, sau
@@ -253,7 +255,7 @@ Compose có thêm Prometheus và Grafana:
 
 | Dịch vụ | Cổng local | Ghi chú |
 | --- | --- | --- |
-| Prometheus | <http://localhost:9090> | scrape `core-api:3001/api/metrics` mỗi 15s |
+| Prometheus | <http://localhost:9090> | scrape `core-api:3001` và `oms-api:3002` (`/api/metrics`) mỗi 15s |
 | Grafana | <http://localhost:3002> | admin theo `GRAFANA_ADMIN_USER`/`GRAFANA_ADMIN_PASSWORD`; dashboard `OrderTower API` |
 
 API trả `GET /api/metrics` (Prometheus text) và ghi JSON access log kèm

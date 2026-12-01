@@ -16,10 +16,10 @@
 
 | Yêu cầu | Hiện trạng | Trạng thái | Hành động |
 |---|---|---|---|
-| Tier 1 headless, không UI | `core-api` (`main.core.ts`) chỉ nạp CoreModule; không có OMS, không UI; OpenAPI core riêng | **Đạt phần lớn** | Còn shared kernel/DB; Phase 2 tách HTTP client + schema `core` |
+| Tier 1 headless, không UI | `core-api` (`main.core.ts`) chỉ nạp CoreModule; không có OMS, không UI; OpenAPI core riêng; schema lõi `core` | **Đạt phần lớn** | Còn shared kernel in-process + chung PostgreSQL; Phase 2b tách HTTP client + DB/role |
 | Tier 2 ứng dụng H-P-D-I | `apps/web/app/workspace/*` có H (my-work, notification), P (e-Office documents, approval), D (BI/cold/catalog + quality), I (assistant); tách route group khỏi OMS | **Đạt phần lớn** | Tách `apps/workspace` thành app riêng; thêm drive/wiki/BPMN designer/vector RAG |
 | Tier 3 ứng dụng nghiệp vụ | `oms-api` (`main.oms.ts`) + `apps/web` route gốc có orders, inventory, shipments, returns, tickets | **Đạt** | Dần dùng core API qua HTTP/outbox; schema `oms` |
-| Phân tách 3 tầng rạch ròi | 2 backend deployable + UI route group; core-api không có OMS | **Đạt phần lớn** | Shared kernel/DB còn lại; Phase 2 workplan |
+| Phân tách 3 tầng rạch ròi | 2 backend deployable + UI route group; core-api không có OMS; schema dữ liệu tách `core`/`public` (031) | **Đạt phần lớn** | Shared kernel in-process + chung PostgreSQL/role; Phase 2b workplan |
 
 ## 3. Bốn dịch vụ lõi bắt buộc
 
@@ -27,13 +27,13 @@
 |---|---|---|---|
 | Identity/SSO | Keycloak 26.8.1, PKCE S256, JWT JWKS, RBAC 7 vai, MFA TOTP admin/manager, tenant claim | **Đạt** | Service account, token exchange, user admin API |
 | API Gateway | APISIX 3.19 standalone, OIDC, rate limit, security headers; WAF Coraza/CRS | **Đạt** | TLS/mTLS nội bộ, route theo tầng, public OpenAPI |
-| Dữ liệu cấu trúc | Postgres 16, 30 migration, transaction, RLS, audit hash chain, outbox | **Đạt** | Auto API/PostgREST, temporal, semantic layer |
+| Dữ liệu cấu trúc | Postgres 16, 31 migration, schema `core`/`public`, transaction, RLS, audit hash chain, outbox | **Đạt** | Auto API/PostgREST, temporal, semantic layer |
 | Dữ liệu phi cấu trúc | SeaweedFS S3, ClamAV INSTREAM, metadata/hash, file API, proof photo | **Đạt** | Versioning, signed URL, full-text, e-Office |
 | Workflow | Engine JSON tự viết, 9 trạng thái/10 chuyển, version pinning, task inbox, SLA, approval, deployment | **Đạt một phần** | BPMN 2.0 + designer, delegation, form |
-| Headless/PaaS | `core-api` không UI, chạy độc lập; OpenAPI core chỉ có path lõi; OMS là deployable riêng | **Đạt phần lớn** | Contract test, SDK, tách schema/HTTP client |
+| Headless/PaaS | `core-api` không UI, chạy độc lập; OpenAPI core chỉ có path lõi; OMS là deployable riêng; schema tách `core`/`public` | **Đạt phần lớn** | Contract test, SDK, HTTP client/outbox, DB/role riêng |
 
 **Kết luận:** 4/4 nhóm dịch vụ bắt buộc có chức năng chạy thật. Nếu rubric chỉ
-kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phase 1–2.
+kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phase 1–2b.
 
 ## 4. Bốn nguyên lý thiết kế
 
@@ -41,7 +41,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 |---|---|---|---|
 | (i) Hot/cold + lakehouse | Archive đơn đóng → Parquet/S3, manifest, cold analytics, scheduler 24h, `ARCHIVE_RETENTION_DAYS` | **Đạt lite** | Chưa purge OLTP; chưa DuckDB/Trino; retention chưa là vòng đời đầy đủ |
 | (ii) IT/OT + twin | Telemetry HTTP, device key, twin online/stale/offline, NGSI-LD tối giản, UI `/fleet-twin` | **Đạt lite** | Chưa MQTT/Orion/PostGIS/thiết bị thật; mô phỏng |
-| (iii) Governance + lineage | Lineage snapshot → P/D/I/H → recommendation → order/audit/archive; DX-Score; feedback | **Đạt lite** | Chỉ trong phạm vi DX-Score; chưa catalog/quality toàn hệ |
+| (iii) Governance + lineage | Lineage snapshot → P/D/I/H → recommendation → order/audit/archive; DX-Score; catalog bảng + quality checks (`/workspace/catalog`); feedback | **Đạt lite** | Chưa OpenMetadata/DataHub; quality mới 8 check |
 | (iv) Zero-Trust + GitOps + recovery | WAF, ClamAV, OpenBao, RLS, SSO, rate limit, NetworkPolicy, ArgoCD core/oms/web, TLS ingress, backup/restore | **Đạt một phần** | Compose HTTP; OpenBao dev; telemetry key tĩnh; chưa Velero/DR tự động |
 
 ## 5. Bảy lớp tham chiếu
@@ -62,7 +62,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Tiêu chí | Hiện trạng | Trạng thái | Hành động |
 |---|---|---|---|
-| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 622/622 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
+| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 623/623 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
 | Bản sao toàn văn license | `LICENSES/Apache-2.0.txt`; `LICENSES.md` liệt kê thành phần | **Đạt một phần** | Thêm bản toàn văn MIT/ISC/OFL/MPL/GPL/PostgreSQL/AGPL; `THIRD_PARTY_NOTICES.md` |
 | Source management public | GitHub public, issues/PR template | **Đạt** | `main` cũ 123 commit; merge/release |
 | Build from source | Dockerfile API/web, compose, Makefile; local build pass; CI typecheck/build/test + docker build | **Đạt phần lớn** | Cần clean-clone test và release artifact trên `main` |
@@ -83,10 +83,10 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Kiểm tra | Kết quả |
 |---|---|
-| `npm test -- --runInBand` (services/api) | 65/65 suite, 739/739 test pass, 291,4s |
+| `npm test -- --runInBand` (services/api) | 65/65 suite, 739/739 test pass, 310,1s |
 | `npm run typecheck` + `build` (API) | Pass |
 | `npm run typecheck` + `lint` + `build` (web) | Pass (1 warning hook deps) |
-| `reuse lint` | 622/622 file compliant |
+| `reuse lint` | 623/623 file compliant |
 | `docker compose config -q` | Pass, 13 service |
 | `kubectl kustomize infra/gitops/app` | Pass |
 | Core API health / OMS API health | 200/200 |
@@ -96,8 +96,11 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 | `/workspace/*` | Có route; `/notifications`, `/approval-queue` cũ trả 404 |
 | Public tracking | 200, không lộ SĐT/tên khách; địa chỉ đã mask |
 | API bảo vệ thiếu token | 401 |
+| Tách schema dữ liệu | Bảng lõi ở `core` (`audit_log`, `workflow_instances`, `approvals`, `files`, ...); bảng OMS ở `public` (`orders`, `inventory`, ...); `DB_SEARCH_PATH` core=`core,public`, oms=`public,core` |
+| DB trống chạy migration | 31/31 migration áp dụng; bảng lõi vào `core`, OMS ở `public`, RLS tenant bật sau migration |
+| Luồng thật sau tách schema | Tạo đơn `DH-1021` → `public.orders` + `core.audit_log` + `core.workflow_instances` trong cùng transaction |
 | `origin/main` vs `origin/dev` | `0a636ef` (26/11) vs `450d9ec` (01/12), main lệch 123 commit |
-| Migration | 30 file SQL |
+| Migration | 31 file SQL |
 
 ## 9. Tóm tắt khoảng trống ưu tiên
 
@@ -114,12 +117,14 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 ### P1 — kiến trúc/điểm cao
 
-1. `core-api`/`oms-api` đã tách deployable; còn shared kernel/DB → Phase 2
-   thay bằng HTTP client/outbox + schema `core`/`oms`.
+1. `core-api`/`oms-api` đã tách deployable + schema `core`/`public`; còn
+   shared kernel in-process → Phase 2b thay bằng HTTP client/outbox + DB/role
+   riêng.
 2. UI `/workspace/*` đã tách route group; e-Office documents đã có; còn tách
    `apps/workspace` thành app riêng + BPMN/form designer + drive/wiki.
 3. BPMN 2.0 + designer; PostgREST; search/vector/OCR.
-4. (iii) catalog/quality; (iv) TLS/mTLS/OpenBao production/Velero.
+4. (iii) catalog/quality đã có bản custom; (iv) TLS/mTLS/OpenBao
+   production/Velero.
 5. PoF: third-party notices/full texts; SBOM container/platform; release.
 
 ### P2 — mở rộng
