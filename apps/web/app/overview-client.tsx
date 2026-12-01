@@ -112,7 +112,7 @@ export default function OverviewClient({ view }: { view: OverviewView }) {
           tasks.push({ count: view.lowStock.total, title: "SKU sắp hết hàng", detail: "Tồn kho dưới 7 ngày bán", href: "/warehouse", tone: "amber" });
         }
         if (view.myWork !== null && view.myWork.waiting > 0) {
-          tasks.push({ count: view.myWork.waiting, title: "Việc của tôi đang chờ", detail: "Đơn được giao cho bạn, chưa đóng gói", href: "/warehouse", tone: "dark" });
+          tasks.push({ count: view.myWork.waiting, title: "Việc của tôi đang chờ", detail: "Đơn được giao cho bạn, chưa đóng gói", href: "/warehouse/my-work", tone: "dark" });
         }
         if (view.myCalls !== null && view.myCalls.waiting > 0) {
           tasks.push({ count: view.myCalls.waiting, title: "Cuộc gọi chờ xử lý", detail: "Cuộc gọi telesale được giao cho bạn", href: "/customer-care", tone: "dark" });
@@ -380,7 +380,7 @@ export default function OverviewClient({ view }: { view: OverviewView }) {
         <section aria-label="Việc của tôi" className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-gray-900">Việc của tôi - đang chờ ({view.myWork.waiting}), đang đóng gói ({view.myWork.packing})</h2>
-            <Link href="/warehouse" className="whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-primary">
+            <Link href="/warehouse/my-work" className="whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-primary">
               Xem hàng đợi kho
             </Link>
           </div>

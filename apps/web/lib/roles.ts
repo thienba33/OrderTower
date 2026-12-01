@@ -21,6 +21,9 @@
 //   là việc của CSKH; Điều phối viên cũng xem màn CSKH để chia đơn gọi
 //   cho CSKH, và xem mức khẩn qua bảng SLA ở Tổng quan.
 // - Kho thêm Quản lý để giám sát tồn.
+// - Nhân viên kho chỉ đóng gói: chỉ thấy màn Việc của tôi
+//   (/warehouse/my-work), không thấy Kho và tồn kho; nhập thêm hàng,
+//   thêm sản phẩm và sửa giá chỉ Quản lý/Admin làm.
 // - Màn CSKH chỉ CSKH và Điều phối viên (chia đơn); Quản lý xem hiệu
 //   suất CSKH qua Tổng quan/BI, không xem ticket.
 // - Quản trị viên xem tất cả màn.
@@ -45,6 +48,7 @@ export const SCREEN_ORDER: readonly string[] = [
   "/address-split",
   "/distribution",
   "/warehouse",
+  "/warehouse/my-work",
   "/fleet-twin",
   "/customer-care",
   "/admin",
@@ -85,7 +89,7 @@ export const ROLE_SCREENS: Record<string, readonly string[]> = {
     "/notifications",
     "/assistant",
     "/orders",
-    "/warehouse",
+    "/warehouse/my-work",
     "/fleet-twin",
     "/tracking",
   ],

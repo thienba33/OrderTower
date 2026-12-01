@@ -29,7 +29,6 @@ import type {
   DxSummary,
   FleetDriverRow,
   FleetVehicleRow,
-  LowStockSection,
   LowTrustRow,
   MyCallsSection,
   MyWorkSection,
@@ -38,8 +37,6 @@ import type {
   SlaRiskRow,
   TicketSection,
 } from "./overview-types";
-import type { ApiInventoryItem } from "./warehouse/warehouse-types";
-import { inventoryStatus } from "./warehouse/warehouse-types";
 
 const VN_TIMEZONE = "Asia/Ho_Chi_Minh";
 const TERMINAL_STATES = ["Hoàn", "Hủy"];
@@ -541,17 +538,15 @@ export default async function OverviewPage({
     }))
     .sort((a, b) => a.trust - b.trust);
 
-  // Việc của tôi + SKU sắp hết (Nhân viên kho).
+  // Việc của tôi (Nhân viên kho). Mục SKU sắp hết không hiện cho nhân
+  // viên kho nữa: quản lý tồn kho (nhập thêm, thêm sản phẩm, sửa giá) đã
+  // chuyển sang chỉ Quản lý/Admin làm, nhân viên kho chỉ đóng gói.
   let myWork: MyWorkSection | null = null;
-  let lowStock: LowStockSection | null = null;
   if (isWarehouse) {
     try {
-      const [assignments, inventory] = await Promise.all([
-        fetchList<ApiAssignment>(
-          `/assignments?kind=warehouse&assignedTo=${encodeURIComponent(session.username)}`,
-        ),
-        fetchList<ApiInventoryItem>("/inventory"),
-      ]);
+      const assignments = await fetchList<ApiAssignment>(
+        `/assignments?kind=warehouse&assignedTo=${encodeURIComponent(session.username)}`,
+      );
       const orderById = new Map(orders.map((order) => [order.id, order]));
       const active = assignments
         .filter(
@@ -576,26 +571,8 @@ export default async function OverviewPage({
           };
         }),
       };
-      // SKU sắp hết theo đúng quy ước hiển thị của màn Kho (tồn 0 là
-      // Hết hàng, tồn <= 100 là Sắp hết). Dữ liệu mẫu có tới 33/40 SKU
-      // ở ngưỡng này nên chỉ hiện 5 SKU tồn thấp nhất.
-      const low = inventory
-        .map((item) => ({ ...item, status: inventoryStatus(item) }))
-        .filter((row) => row.status !== "Đủ hàng")
-        .sort((a, b) => a.stock - b.stock);
-      lowStock = {
-        total: low.length,
-        rows: low.slice(0, 5).map((row) => ({
-          sku: row.sku,
-          name: row.name,
-          stock: row.stock,
-          unit: row.unit,
-          // Filter ở trên đã loại "Đủ hàng" nên chỉ còn 2 trạng thái này.
-          status: row.status as "Hết hàng" | "Sắp hết",
-        })),
-      };
     } catch {
-      loadWarnings.push("Việc của tôi và tồn kho");
+      loadWarnings.push("Việc của tôi");
     }
   }
 
@@ -681,7 +658,6 @@ export default async function OverviewPage({
   view.fleetVehicles = fleetVehicles;
   view.fleetDrivers = fleetDrivers;
   view.myWork = myWork;
-  view.lowStock = lowStock;
   view.myCalls = myCalls;
   view.myTickets = myTickets;
   view.pendingReturns = pendingReturns;
