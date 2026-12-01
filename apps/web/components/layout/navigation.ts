@@ -13,6 +13,7 @@ import {
   LocateFixed,
   MapPin,
   Package,
+  PackageCheck,
   Settings,
   User,
   Zap,
@@ -53,6 +54,7 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { href: "/distribution", icon: Package, label: "Phân phối đơn" },
       { href: "/warehouse", icon: Archive, label: "Kho và tồn kho" },
+      { href: "/warehouse/my-work", icon: PackageCheck, label: "Việc của tôi" },
       { href: "/fleet-twin", icon: Activity, label: "Giám sát đội xe" },
       { href: "/customer-care", icon: Headset, label: "Chăm sóc khách hàng" },
     ],
