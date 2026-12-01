@@ -40,7 +40,7 @@
         "ward": "Phường Cửa Nam",
         "street": "Số 5 phố Trần Hưng Đạo"
       },
-      "channelId": "K-1003",
+      "channelId": "K-1001",
       "customer": "Cửa hàng hải sản E",
       "deadline": "2026-11-20T14:00:00.000Z",
       "idempotencyKey": "seed-order-3",
@@ -101,7 +101,7 @@
         "ward": "Phường Hai Bà Trưng",
         "street": "Số 8 phố Hàng Bè"
       },
-      "channelId": "K-1003",
+      "channelId": "K-1001",
       "customer": "Nhà hàng H",
       "deadline": "2026-11-22T10:00:00.000Z",
       "idempotencyKey": "seed-order-6",

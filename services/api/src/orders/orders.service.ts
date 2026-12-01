@@ -190,7 +190,7 @@ export class OrdersService implements OnModuleInit {
   // nhau; bảng đã có dữ liệu thì giữ nguyên, khởi động lại không nạp lại.
   // Thứ tự khởi động của NestJS bảo đảm các mô-đun phụ thuộc đã nạp
   // trước: Workflow (định nghĩa luồng), Inventory (tồn kho cho rào chắn),
-  // Channels (kênh K-1001..K-1003), Address (danh mục chấm tin cậy).
+  // Channels (kênh K-1001, K-1002, K-1004), Address (danh mục chấm tin cậy).
   async onModuleInit(): Promise<void> {
     // Đọc và kiểm tra seed trước: tệp seed sai vẫn chặn khởi động, dù kho
     // đã có dữ liệu.
@@ -208,9 +208,7 @@ export class OrdersService implements OnModuleInit {
             customer: item.customer,
             ...(item.phone !== undefined ? { phone: item.phone } : {}),
             items: item.items,
-            ...(item.channelId !== undefined
-              ? { channelId: item.channelId }
-              : {}),
+            channelId: item.channelId,
             ...(item.address !== undefined
               ? { address: item.address }
               : {}),
@@ -425,10 +423,10 @@ export class OrdersService implements OnModuleInit {
         throw new Error(`Tệp seed đơn tại ${path} không hợp lệ: phone của ${String(entry.idempotencyKey)} phải là dạng chuỗi khi có.`);
       }
       if (
-        entry.channelId !== undefined &&
-        typeof entry.channelId !== 'string'
+        typeof entry.channelId !== 'string' ||
+        entry.channelId.trim() === ''
       ) {
-        throw new Error(`Tệp seed đơn tại ${path} không hợp lệ: channelId của ${String(entry.idempotencyKey)} phải là dạng chuỗi khi có.`);
+        throw new Error(`Tệp seed đơn tại ${path} không hợp lệ: channelId của ${String(entry.idempotencyKey)} bắt buộc, phải là chuỗi không rỗng.`);
       }
       if (
         entry.deadline !== undefined &&
@@ -531,21 +529,23 @@ export class OrdersService implements OnModuleInit {
     // idempotencyKey, giống kiểm tra kênh/khách bên dưới.
     const phone = normalizePhone(input.phone);
     const deadline = parseDeadline(input.deadline);
-    // Kênh nguồn đơn (nếu có): phải là kênh thật và đang hoạt động. Kênh
-    // không có thì 404, kênh tạm dừng thì 409, cả 2 đều không ghi audit vì
-    // đây là lỗi lúc tạo, giống đơn trùng idempotencyKey.
-    let channelId: string | null = null;
-    if (input.channelId !== undefined && input.channelId !== null) {
-      if (
-        typeof input.channelId !== 'string' ||
-        input.channelId.trim() === ''
-      ) {
-        throw new BadRequestException(
-          'channelId phải là chuỗi không rỗng khi có.',
-        );
-      }
-      channelId = await this.requireActiveChannel(input.channelId.trim());
+    // Kênh nguồn đơn bắt buộc: đơn mới luôn phải có kênh, không còn đơn
+    // không có nguồn. Thiếu/rỗng thì 400; kênh không có thì 404, kênh tạm
+    // dừng thì 409, cả 2 đều không ghi audit vì đây là lỗi lúc tạo, giống
+    // đơn trùng idempotencyKey.
+    if (
+      input.channelId === undefined ||
+      input.channelId === null ||
+      typeof input.channelId !== 'string' ||
+      input.channelId.trim() === ''
+    ) {
+      throw new BadRequestException(
+        'Tạo đơn cần có kênh nguồn đơn (channelId).',
+      );
     }
+    const channelId: string = await this.requireActiveChannel(
+      input.channelId.trim(),
+    );
     // Khách hàng nhận đơn (nếu có): phải là khách thật. Khách không có
     // thì 404, không ghi audit vì đây là lỗi lúc tạo, giống kênh nguồn.
     let customerId: string | null = null;
@@ -1175,19 +1175,21 @@ export class OrdersService implements OnModuleInit {
     if (input.address !== undefined) {
       validateAddress(input.address);
     }
-    // Đổi kênh (nếu có): null thì gỡ kênh khỏi đơn, chuỗi thì phải là kênh
-    // thật và đang hoạt động. Kiểm tra trước khi sửa để đơn sai không tiêu
-    // phê duyệt của đơn đã đóng.
-    let newChannelId: string | null | undefined;
+    // Đổi kênh (nếu có): phải là kênh thật và đang hoạt động; gửi null
+    // thì 400 vì không được gỡ kênh khỏi đơn. Kiểm tra trước khi sửa để
+    // đơn sai không tiêu phê duyệt của đơn đã đóng.
+    let newChannelId: string | undefined;
     if (input.channelId !== undefined) {
       if (input.channelId === null) {
-        newChannelId = null;
+        throw new BadRequestException(
+          'Sửa đơn không được gỡ kênh nguồn đơn (channelId null).',
+        );
       } else if (
         typeof input.channelId !== 'string' ||
         input.channelId.trim() === ''
       ) {
         throw new BadRequestException(
-          'channelId phải là chuỗi không rỗng hoặc null khi có.',
+          'channelId phải là chuỗi không rỗng khi có.',
         );
       } else {
         newChannelId = await this.requireActiveChannel(

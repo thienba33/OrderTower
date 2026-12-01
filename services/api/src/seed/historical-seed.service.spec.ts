@@ -158,6 +158,7 @@ describe('HistoricalSeedService', () => {
       {
         idempotencyKey: 'manual-sau-seed',
         customer: 'Hộ nước mắm A',
+        channelId: 'K-1001',
         items: [{ sku: 'NM-40', quantity: 1 }],
       },
       COORDINATOR,
@@ -290,6 +291,7 @@ describe('HistoricalSeedService', () => {
             {
               idempotencyKey: 'hist-thieu-sku',
               customer: 'Hộ nước mắm A',
+              channelId: 'K-1001',
               items: [{ sku: 'SKU-KHONG-CO', quantity: 1 }],
               createdAt: '2026-11-20T02:00:00.000Z',
               targetState: 'Mới tạo',

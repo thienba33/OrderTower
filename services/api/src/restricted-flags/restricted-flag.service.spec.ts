@@ -4,6 +4,8 @@ import { ApprovalService } from '../approvals/approval.service';
 import { InMemoryApprovalStore } from '../approvals/approval.store';
 import { AuditService } from '../audit/audit.service';
 import type { Caller } from '../auth/auth.types';
+import { ChannelsService } from '../channels/channel.service';
+import { InMemoryChannelStore } from '../channels/channel.store';
 import { DriversService } from '../drivers/driver.service';
 import { InMemoryDriverStore } from '../drivers/driver.store';
 import type { Driver } from '../drivers/driver.types';
@@ -52,6 +54,8 @@ async function buildServices(): Promise<{
     new InMemoryWorkflowInstanceStore(),
   );
   const approvals = new ApprovalService(audit, new InMemoryApprovalStore());
+  const channels = new ChannelsService(audit, new InMemoryChannelStore());
+  await channels.onModuleInit();
   // Cổng đọc shipment dùng chung kho với ShipmentsService, để rào chắn
   // bằng chứng shipment ở chuyển đơn thấy đúng trạng thái vừa lưu.
   const shipmentStore = new InMemoryShipmentStore();
@@ -66,6 +70,7 @@ async function buildServices(): Promise<{
     approvals,
     orderStore,
     gate,
+    channels,
   );
   const vehicles = new VehiclesService(audit, new InMemoryVehicleStore());
   await vehicles.onModuleInit();
@@ -174,6 +179,7 @@ async function createOrderReady(
       idempotencyKey: key,
       customer: 'Hộ nước mắm A',
       phone,
+      channelId: 'K-1001',
       items: [{ sku: 'NM-40', quantity: 1 }],
       address: ORDER_ADDRESS,
     },

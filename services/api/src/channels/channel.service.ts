@@ -77,8 +77,10 @@ export class ChannelsService implements OnModuleInit {
   ) {}
 
   // Nạp seed trước rồi mới tính số thứ tự: kho trống thì 3 kênh mẫu nhận
-  // K-1001, K-1002, K-1003 theo thứ tự trong tệp seed, kênh tạo tay tiếp
-  // theo là K-1004; kho đã có dữ liệu thì giữ nguyên, không nạp lại.
+  // đúng mã ghi trong tệp seed (K-1001, K-1002, K-1004), kênh tạo tay tiếp
+  // theo là K-1005; kho đã có dữ liệu thì giữ nguyên, không nạp lại. Mã
+  // không đánh theo thứ tự để K-1003 trống sau khi gộp kênh Gọi điện
+  // thoại vào Nhắn tin.
   async onModuleInit(): Promise<void> {
     // Đọc và kiểm tra seed trước: tệp seed sai vẫn chặn khởi động, dù kho
     // đã có dữ liệu.
@@ -90,10 +92,9 @@ export class ChannelsService implements OnModuleInit {
       );
     } else {
       const now = new Date().toISOString();
-      for (let index = 0; index < seed.length; index++) {
-        const item = seed[index];
+      for (const item of seed) {
         const channel: Channel = {
-          id: `K-${String(1001 + index).padStart(4, '0')}`,
+          id: item.id,
           name: item.name,
           description: item.description,
           status: 'Hoạt động',
@@ -276,11 +277,19 @@ export class ChannelsService implements OnModuleInit {
       throw new Error(`Tệp seed kênh tại ${path} không hợp lệ: items phải là mảng không rỗng.`);
     }
     const seen = new Set<string>();
+    const seenIds = new Set<string>();
     for (const item of items as unknown[]) {
       if (typeof item !== 'object' || item === null) {
         throw new Error(`Tệp seed kênh tại ${path} không hợp lệ: mỗi item phải là 1 object.`);
       }
       const entry = item as Record<string, unknown>;
+      if (typeof entry.id !== 'string' || !/^K-\d{4}$/.test(entry.id)) {
+        throw new Error(`Tệp seed kênh tại ${path} không hợp lệ: mỗi item cần id dạng K-1001.`);
+      }
+      if (seenIds.has(entry.id)) {
+        throw new Error(`Tệp seed kênh tại ${path} không hợp lệ: mã kênh ${String(entry.id)} bị trùng.`);
+      }
+      seenIds.add(entry.id);
       if (!isNonEmptyString(entry.name)) {
         throw new Error(`Tệp seed kênh tại ${path} không hợp lệ: mỗi item cần name dạng chuỗi.`);
       }

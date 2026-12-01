@@ -286,7 +286,7 @@ describe('PostgresWorkflowInstanceStore', () => {
     const store = new PostgresWorkflowInstanceStore(db);
     const instances = new WorkflowInstanceService(workflow, audit, store);
     const started = await instances.start(
-      { definitionId: 'order-flow', businessKey: 'DH-1001', context: { kenh: 'Web' } },
+      { definitionId: 'order-flow', businessKey: 'DH-1001', context: { kenh: 'Tự đặt trên website' } },
       COORDINATOR,
     );
     expect(started.id).toBe('WF-1001');
@@ -298,7 +298,7 @@ describe('PostgresWorkflowInstanceStore', () => {
     expect(moved.history).toHaveLength(2);
     const loaded = await store.findById(started.id);
     expect(loaded).toEqual(moved);
-    expect(loaded?.context).toEqual({ kenh: 'Web' });
+    expect(loaded?.context).toEqual({ kenh: 'Tự đặt trên website' });
     expect(await store.findByBusinessKey('order-flow', 'DH-1001')).toEqual(
       moved,
     );

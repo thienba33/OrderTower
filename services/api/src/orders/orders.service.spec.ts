@@ -194,6 +194,7 @@ function createInput(key: string) {
   return {
     idempotencyKey: key,
     customer: 'Hộ nước mắm A',
+    channelId: 'K-1001',
     items: [{ sku: 'NM-40', quantity: 2 }],
     address: {
       province: 'Hà Nội',
@@ -1247,7 +1248,7 @@ describe('OrdersService', () => {
     ).rejects.toThrow('số nguyên dương');
   });
 
-  it('tạo đơn kèm kênh Chat thì lưu channelId, không ghi thêm audit', async () => {
+  it('tạo đơn kèm kênh Nhắn tin thì lưu channelId, không ghi thêm audit', async () => {
     const { orders, audit } = await buildServices();
     const order = await orders.create(
       { ...createInput('key-1'), channelId: 'K-1001' },
@@ -1261,10 +1262,19 @@ describe('OrdersService', () => {
     ]);
   });
 
-  it('tạo đơn không kèm kênh thì channelId null', async () => {
+  it('tạo đơn thiếu kênh thì 400', async () => {
     const { orders } = await buildServices();
-    const order = await orders.create(createInput('key-1'), COORDINATOR);
-    expect(order.channelId).toBeNull();
+    const { channelId: _removed, ...noChannel } = createInput('key-1');
+    await expect(
+      orders.create(noChannel as never, COORDINATOR),
+    ).rejects.toThrow('Tạo đơn cần có kênh nguồn đơn');
+    await expect(
+      orders.create(
+        { ...createInput('key-1'), channelId: '   ' },
+        COORDINATOR,
+      ),
+    ).rejects.toThrow('Tạo đơn cần có kênh nguồn đơn');
+    expect(await orders.list()).toHaveLength(0);
   });
 
   it('tạo đơn kèm kênh không có thì 404', async () => {
@@ -1316,22 +1326,19 @@ describe('OrdersService', () => {
     ).rejects.toThrow('mô-đun kênh chưa được nối');
   });
 
-  it('PATCH đổi kênh ở đơn mở, gỡ kênh bằng null, kênh sai thì chặn', async () => {
+  it('PATCH đổi kênh ở đơn mở, gỡ kênh bằng null thì 400, kênh sai thì chặn', async () => {
     const { orders, channels } = await buildServices();
     const order = await orders.create(createInput('key-1'), COORDINATOR);
-    expect(order.channelId).toBeNull();
+    expect(order.channelId).toBe('K-1001');
     const withChannel = await orders.update(
       order.id,
-      { channelId: 'K-1001' },
+      { channelId: 'K-1002' },
       COORDINATOR,
     );
-    expect(withChannel.channelId).toBe('K-1001');
-    const cleared = await orders.update(
-      order.id,
-      { channelId: null },
-      COORDINATOR,
-    );
-    expect(cleared.channelId).toBeNull();
+    expect(withChannel.channelId).toBe('K-1002');
+    await expect(
+      orders.update(order.id, { channelId: null } as never, COORDINATOR),
+    ).rejects.toThrow('không được gỡ kênh nguồn đơn');
     await expect(
       orders.update(order.id, { channelId: 'K-9999' }, COORDINATOR),
     ).rejects.toThrow('Không tìm thấy kênh K-9999');
@@ -1339,7 +1346,7 @@ describe('OrdersService', () => {
     await expect(
       orders.update(order.id, { channelId: 'K-1002' }, COORDINATOR),
     ).rejects.toThrow('chỉ nhận đơn khi kênh đang hoạt động');
-    expect((await orders.findOne(order.id)).channelId).toBeNull();
+    expect((await orders.findOne(order.id)).channelId).toBe('K-1002');
   });
 
   it('list lọc theo channelId', async () => {
@@ -1352,7 +1359,10 @@ describe('OrdersService', () => {
       { ...createInput('key-2'), channelId: 'K-1002' },
       COORDINATOR,
     );
-    await orders.create(createInput('key-3'), COORDINATOR);
+    await orders.create(
+      { ...createInput('key-3'), channelId: 'K-1004' },
+      COORDINATOR,
+    );
     expect(await orders.list()).toHaveLength(3);
     expect(
       (await orders.list({ channelId: 'K-1001' })).map(
@@ -1364,6 +1374,11 @@ describe('OrdersService', () => {
         (order) => order.id,
       ),
     ).toEqual(['DH-1002']);
+    expect(
+      (await orders.list({ channelId: 'K-1004' })).map(
+        (order) => order.id,
+      ),
+    ).toEqual(['DH-1003']);
     expect(await orders.list({ channelId: 'K-9999' })).toHaveLength(0);
   });
 
@@ -1537,6 +1552,7 @@ describe('OrdersService.routeToCskh', () => {
       {
         idempotencyKey: key,
         customer: 'Hộ nước mắm A',
+        channelId: 'K-1001',
         items: [{ sku: 'NM-40', quantity: 1 }],
         address: { raw: 'Số 12 ngõ không tên, chỗ nào không rõ' },
       },
@@ -1940,13 +1956,13 @@ describe('PostgresOrderStore', () => {
     // Kênh mẫu vẫn còn sau khi khởi động lại, không nạp seed lại.
     expect(
       (await second.channels.list()).map((channel) => channel.id),
-    ).toEqual(['K-1001', 'K-1002', 'K-1003']);
-    // Kênh tạo tay tiếp theo nối số thứ tự K-1004.
+    ).toEqual(['K-1001', 'K-1002', 'K-1004']);
+    // Kênh tạo tay tiếp theo nối số thứ tự K-1005.
     const next = await second.channels.create(
       { name: 'Sàn thương mại' },
       COORDINATOR,
     );
-    expect(next.id).toBe('K-1004');
+    expect(next.id).toBe('K-1005');
   });
 
   it('tạo đơn kèm khách hàng rồi đọc lại, customerId lưu bền qua khởi động lại', async () => {

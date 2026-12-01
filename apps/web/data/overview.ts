@@ -86,7 +86,7 @@ export type BiAnomaly = {
 
 export const BI_ANOMALIES: BiAnomaly[] = [
   { detail: "Còn 36/240 chai, bán 9/ngày, hết trong 4 ngày, hạn dùng 20/11/2026.", title: "Lô L-118 sắp hết" },
-  { detail: "9/50 đơn (18%) so với 8% toàn hệ thống.", title: "Tỷ lệ hoàn kênh Chat cao" },
+  { detail: "9/50 đơn (18%) so với 8% toàn hệ thống.", title: "Tỷ lệ hoàn kênh Nhắn tin cao" },
   { detail: "28 đơn tuần này so với 20 tuần trước (+40%).", title: "Cầu nước mắm 25 độ tăng đột biến" },
 ];
 

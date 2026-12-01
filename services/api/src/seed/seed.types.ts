@@ -11,7 +11,9 @@ export interface HistoricalOrderSeedItem {
   customer: string;
   phone?: string;
   items: OrderItem[];
-  channelId?: string;
+  // Kênh bắt buộc: đơn tạo qua API cũng bắt buộc channelId nên seed
+  // không có đơn chưa có kênh.
+  channelId: string;
   address?: AddressInput;
   deadline?: string;
   // Thời điểm tạo đơn (ISO). Mọi bước sau lệch theo giờ cố định từ mốc

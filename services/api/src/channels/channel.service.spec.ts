@@ -34,25 +34,27 @@ async function actionCount(
 }
 
 describe('ChannelsService', () => {
-  it('nạp seed 3 kênh mẫu K-1001..K-1003, không ghi audit', async () => {
+  it('nạp seed 3 kênh mẫu K-1001, K-1002, K-1004, không ghi audit', async () => {
     const { audit, channels } = await buildServices();
     const list = await channels.list();
     expect(list.map((channel) => channel.id)).toEqual([
       'K-1001',
       'K-1002',
-      'K-1003',
+      'K-1004',
     ]);
     expect(list.map((channel) => channel.name)).toEqual([
-      'Chat',
-      'Web',
-      'Điện thoại',
+      'Nhắn tin',
+      'Tự đặt trên website',
+      'Trực tiếp tại cửa hàng',
     ]);
     expect(list.map((channel) => channel.status)).toEqual([
       'Hoạt động',
       'Hoạt động',
       'Hoạt động',
     ]);
-    expect(list[0].description).toBe('Đơn về qua tin nhắn chat với khách.');
+    expect(list[0].description).toBe(
+      'Khách liên hệ với nhân viên qua tin nhắn (Zalo, Facebook Messenger, SMS) hoặc gọi điện thoại, nhân viên ghi đơn.',
+    );
     expect(await audit.getAll()).toHaveLength(0);
   });
 
@@ -63,7 +65,7 @@ describe('ChannelsService', () => {
     expect((await channels.list()).map((channel) => channel.id)).toEqual([
       'K-1001',
       'K-1002',
-      'K-1003',
+      'K-1004',
     ]);
   });
 
@@ -73,7 +75,7 @@ describe('ChannelsService', () => {
       { name: 'Sàn thương mại', description: 'Đơn về qua sàn.' },
       COORDINATOR,
     );
-    expect(channel.id).toBe('K-1004');
+    expect(channel.id).toBe('K-1005');
     expect(channel.name).toBe('Sàn thương mại');
     expect(channel.description).toBe('Đơn về qua sàn.');
     expect(channel.status).toBe('Hoạt động');
@@ -83,7 +85,7 @@ describe('ChannelsService', () => {
     );
     expect(created).toMatchObject({
       actor: 'son',
-      orderId: 'K-1004',
+      orderId: 'K-1005',
       from: null,
       to: 'Hoạt động',
     });
@@ -92,7 +94,7 @@ describe('ChannelsService', () => {
   it('tạo kênh không mô tả thì description null', async () => {
     const { channels } = await buildServices();
     const channel = await channels.create({ name: 'Sàn thương mại' }, COORDINATOR);
-    expect(channel.id).toBe('K-1004');
+    expect(channel.id).toBe('K-1005');
     expect(channel.description).toBeNull();
   });
 
@@ -107,8 +109,8 @@ describe('ChannelsService', () => {
   it('tạo kênh trùng tên thì báo 409, không ghi audit', async () => {
     const { audit, channels } = await buildServices();
     await expect(
-      channels.create({ name: 'Chat' }, COORDINATOR),
-    ).rejects.toThrow('Tên kênh Chat đã có kênh K-1001');
+      channels.create({ name: 'Nhắn tin' }, COORDINATOR),
+    ).rejects.toThrow('Tên kênh Nhắn tin đã có kênh K-1001');
     expect(await channels.list()).toHaveLength(3);
     expect(await actionCount(audit, 'channel.created')).toBe(0);
   });
@@ -127,7 +129,7 @@ describe('ChannelsService', () => {
       'Không tìm thấy kênh K-9999',
     );
     expect(await channels.findById('K-9999')).toBeNull();
-    expect(await channels.findByName('Web')).toMatchObject({ id: 'K-1002' });
+    expect(await channels.findByName('Tự đặt trên website')).toMatchObject({ id: 'K-1002' });
     expect(await channels.findByName('Không có')).toBeNull();
     expect(await channels.list()).toHaveLength(3);
     expect(

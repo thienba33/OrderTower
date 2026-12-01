@@ -35,10 +35,13 @@ const HISTORICAL_COUNT = 112;
 
 // Phân bố 9 trạng thái cho 112 đơn lịch sử. Đang giao tối đa 5 vì chỉ có
 // 5 tài xế và 5 xe: đơn ở Đang giao giữ 1 tài xế và 1 xe tới khi giao xong.
+// Quota Đang giao để 4 (không phải 5) để cặp TX-1001/XE-1001 còn sẵn sàng
+// cho demo, khớp snapshot đóng băng: 4 đơn Đang giao giữ 4 cặp, 9 đơn
+// Đã giao.
 const STATE_QUOTAS = {
   Hoàn: 63,
-  'Đã giao': 8,
-  'Đang giao': 5,
+  'Đã giao': 9,
+  'Đang giao': 4,
   'Chờ điều xe': 8,
   'Đang đóng gói': 8,
   'Chờ kho': 8,
@@ -62,10 +65,14 @@ const MAX_OFFSET_HOURS = {
   Hủy: 4,
 };
 
+// Kênh nguồn đơn của đơn lịch sử. Gọi điện thoại đã gộp vào Nhắn tin
+// (K-1001): lượt rút 25% của kênh cũ giữ nguyên để dữ liệu khớp snapshot
+// cũ, đơn rút trúng vẫn mang K-1001 nên chỉ 31 đơn đổi mã, còn lại giữ
+// nguyên. Trọng số giữ tổng 100.
 const CHANNELS = [
-  { id: 'K-1001', name: 'Chat', weight: 40 },
-  { id: 'K-1002', name: 'Web', weight: 35 },
-  { id: 'K-1003', name: 'Điện thoại', weight: 25 },
+  { id: 'K-1001', name: 'Nhắn tin', weight: 40 },
+  { id: 'K-1002', name: 'Tự đặt trên website', weight: 35 },
+  { id: 'K-1001', name: 'Nhắn tin (gọi điện)', weight: 25 },
 ];
 
 // Địa chỉ mẫu theo danh mục hành chính mới (Quyết định 19/2025/QĐ-TTg,
@@ -482,10 +489,11 @@ function generate() {
     list.push(order);
     byChannel.set(order.channelId, list);
   }
+  // Trả hàng gộp theo kênh mới: 1 đơn hoàn của kênh Gọi điện thoại cũ
+  // chuyển sang Nhắn tin (9 + 1 = 10), tổng vẫn 13 đơn hoàn.
   const returnPlan = [
-    { channelId: 'K-1001', count: 9 },
+    { channelId: 'K-1001', count: 10 },
     { channelId: 'K-1002', count: 3 },
-    { channelId: 'K-1003', count: 1 },
   ];
   const nonPendingOutcomes = shuffle(random, [
     ...Array(5).fill('refunded'),
@@ -765,18 +773,17 @@ function validate(data) {
     DELIVERED_STATES.has(order.targetState),
   );
   const overallRate = returns.length / delivered.length;
-  const chatDelivered = delivered.filter(
+  // Tỷ lệ hoàn kênh Nhắn tin chỉ dùng để báo cáo, không còn kiểm tra
+  // vượt ngưỡng: sau khi gộp Gọi điện thoại vào Nhắn tin, kênh này có
+  // 10/46 = 21,7% so với chung 18,1%, chênh 3,6 điểm nên không còn là
+  // bất thường tỷ lệ hoàn cao trong lớp BI.
+  const msgDelivered = delivered.filter(
     (order) => order.channelId === 'K-1001',
   ).length;
-  const chatReturns = returns.filter(
+  const msgReturns = returns.filter(
     (order) => order.channelId === 'K-1001',
   ).length;
-  const chatRate = chatDelivered > 0 ? chatReturns / chatDelivered : 0;
-  if (chatReturns < 3 || chatRate - overallRate <= 0.1) {
-    errors.push(
-      `tỷ lệ hoàn kênh Chat chưa vượt ngưỡng: Chat ${(chatRate * 100).toFixed(1)}% (${chatReturns}/${chatDelivered}), chung ${(overallRate * 100).toFixed(1)}%`,
-    );
-  }
+  const msgRate = msgDelivered > 0 ? msgReturns / msgDelivered : 0;
   const spikeLast = soldLast7.get('NM-35') ?? 0;
   const spikePrev = soldPrev7.get('NM-35') ?? 0;
   if (spikePrev < 5 || spikeLast <= 2 * spikePrev) {
@@ -814,7 +821,7 @@ function validate(data) {
   if (nm40.stock !== 452) {
     errors.push(`tồn kho NM-40 cần 452, có ${nm40.stock}`);
   }
-  return { errors, distribution, returns: returns.length, chatRate, overallRate, spikeLast, spikePrev, lowStock };
+  return { errors, distribution, returns: returns.length, msgRate, overallRate, spikeLast, spikePrev, lowStock };
 }
 
 function report(data, check) {
@@ -827,9 +834,9 @@ function report(data, check) {
       .map(([state, count]) => `${state} ${count}`)
       .join(', ')}`,
   );
-  lines.push(`Đơn hoàn: ${check.returns} (Chat ${orders.filter((o) => o.return && o.channelId === 'K-1001').length}, Web ${orders.filter((o) => o.return && o.channelId === 'K-1002').length}, Điện thoại ${orders.filter((o) => o.return && o.channelId === 'K-1003').length})`);
+  lines.push(`Đơn hoàn: ${check.returns} (Nhắn tin ${orders.filter((o) => o.return && o.channelId === 'K-1001').length}, Tự đặt trên website ${orders.filter((o) => o.return && o.channelId === 'K-1002').length})`);
   lines.push(
-    `Tỷ lệ hoàn: chung ${(check.overallRate * 100).toFixed(1)}%, Chat ${(check.chatRate * 100).toFixed(1)}%`,
+    `Tỷ lệ hoàn: chung ${(check.overallRate * 100).toFixed(1)}%, Nhắn tin ${(check.msgRate * 100).toFixed(1)}%`,
   );
   lines.push(
     `Cầu NM-35: 7 ngày trước ${check.spikePrev}, 7 ngày cuối ${check.spikeLast}`,

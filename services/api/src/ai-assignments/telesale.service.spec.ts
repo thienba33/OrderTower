@@ -4,6 +4,8 @@ import { ApprovalService } from '../approvals/approval.service';
 import { InMemoryApprovalStore } from '../approvals/approval.store';
 import { AuditService } from '../audit/audit.service';
 import type { Caller } from '../auth/auth.types';
+import { ChannelsService } from '../channels/channel.service';
+import { InMemoryChannelStore } from '../channels/channel.store';
 import { InventoryService } from '../inventory/inventory.service';
 import { OrdersService } from '../orders/orders.service';
 import type { Order } from '../orders/orders.types';
@@ -61,6 +63,8 @@ async function buildServices(): Promise<{
     new InMemoryWorkflowInstanceStore(),
   );
   const approvals = new ApprovalService(audit, new InMemoryApprovalStore());
+  const channels = new ChannelsService(audit, new InMemoryChannelStore());
+  await channels.onModuleInit();
   const orders = new OrdersService(
     workflow,
     audit,
@@ -68,6 +72,9 @@ async function buildServices(): Promise<{
     address,
     instances,
     approvals,
+    undefined,
+    undefined,
+    channels,
   );
   const assignmentStore = new InMemoryAssignmentStore();
   const assignments = new AssignmentsService(orders, audit, assignmentStore);
@@ -93,6 +100,7 @@ async function createOrder(
     {
       idempotencyKey: key,
       customer: 'Hộ nước mắm A',
+      channelId: 'K-1001',
       items: [{ sku: 'NM-40', quantity: 1 }],
       address: ORDER_ADDRESS,
       ...(deadline === null ? {} : { deadline }),

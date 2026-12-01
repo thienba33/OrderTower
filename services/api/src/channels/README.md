@@ -2,8 +2,11 @@
 # Mô-đun channel
 
 Channel là 1 kênh nguồn đơn: nơi đơn hàng đi vào hệ thống. 3 kênh mẫu
-đóng băng theo dữ liệu mẫu (Chat, Web, Điện thoại) được nạp từ tệp seed
+mặc định cho hộ kinh doanh nhỏ (Nhắn tin, Tự đặt trên website, Trực
+tiếp tại cửa hàng) được nạp từ tệp seed
 lúc khởi động khi kho còn trống; kênh tạo tay tiếp theo nối số thứ tự.
+Mã kênh ghi rõ trong tệp seed, không đánh theo thứ tự: kênh Gọi điện
+thoại (K-1003) đã gộp vào Nhắn tin (K-1001) nên mã K-1003 trống.
 Tên kênh duy nhất, so sánh chính xác cả hoa thường, giống biển số xe và
 tên đăng nhập tài xế. Kênh là chiều dữ liệu của lớp BI: dự báo nhu cầu và
 tỷ lệ hoàn tính theo từng kênh.
@@ -36,14 +39,14 @@ tỷ lệ hoàn tính theo từng kênh.
 
 ## Nối vào đơn hàng
 
-Từ khi có mô đun này, đơn có thêm `channelId` (nullable, không bắt buộc):
+Từ khi có mô đun này, đơn có thêm `channelId` (bắt buộc):
 
 - Tạo đơn kèm `channelId`: kênh phải có thật (không có thì 404) và đang
-  "Hoạt động" (tạm dừng thì 409, không ghi audit). Không kèm `channelId`
-  thì đơn vẫn tạo bình thường.
+  "Hoạt động" (tạm dừng thì 409, không ghi audit). Thiếu `channelId`
+  thì báo 400, không tạo đơn.
 - Sửa đơn (PATCH) được đổi `channelId` ở đơn mở với cùng kiểm tra; đơn đã
   đóng vẫn đi qua phê duyệt như các trường khác. Gửi `channelId: null`
-  thì gỡ kênh khỏi đơn.
+  thì báo 400, không được gỡ kênh khỏi đơn.
 - GET /api/orders lọc được theo `?channelId=`.
 
 ## Hạn chế đã biết
@@ -52,7 +55,8 @@ Từ khi có mô đun này, đơn có thêm `channelId` (nullable, không bắt 
   loại hạn chế với commit lưu bền Postgres): sự cố giữa các bước có thể
   để đơn đã lưu mà kênh chưa kịp đổi trạng thái, nhưng kênh chỉ đổi trạng
   thái qua endpoint riêng nên không lệch theo đơn.
-- 3 kênh mẫu (Chat, Web, Điện thoại) khớp dữ liệu mẫu đóng băng
+- 3 kênh mẫu (Nhắn tin, Tự đặt trên website, Trực tiếp tại cửa hàng)
+  khớp dữ liệu mẫu đóng băng
   02/11/2026 trong apps/web/data/orders.ts (ORDER_CHANNELS).
 - Chưa kiểm chứng với Postgres thật và chưa gọi qua HTTP thật, chỉ mới
   trên pg-mem.
