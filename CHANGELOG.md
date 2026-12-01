@@ -9,7 +9,8 @@
   `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; các màn Tier 2 chuyển vào
   `/workspace/notifications`, `/workspace/approvals`, `/workspace/analytics`,
   `/workspace/cold-data`, `/workspace/assistant`; thêm `/workspace/my-work`
-  (H) và `/workspace/documents` (e-Office: upload → ClamAV → approval).
+  (H), `/workspace/documents` (e-Office: upload → ClamAV → approval) và
+  `/workspace/catalog` (catalog bảng + quality checks).
 - Tách backend thành `core-api` (Tier 1, `main.core.ts`, port 3001) và
   `oms-api` (Tier 3, `main.oms.ts`, port 3002 trong container/3003 host);
   WAF route core/OMS theo path; Core OpenAPI chỉ còn path lõi.

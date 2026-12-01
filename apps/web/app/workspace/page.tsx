@@ -91,6 +91,11 @@ const SPACES: WorkspaceSpace[] = [
         description: "Dự báo, bất thường, đề xuất và điểm H-P-D-I.",
       },
       {
+        href: "/workspace/catalog",
+        label: "Catalog và chất lượng",
+        description: "Danh mục bảng, kiểm tra PII, tồn kho, audit, workflow.",
+      },
+      {
         href: "/workspace/cold-data",
         label: "Kho dữ liệu lạnh",
         description: "Parquet trên S3, manifest và truy vấn lịch sử.",

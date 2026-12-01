@@ -65,7 +65,7 @@ metadata:
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/name: ordertower-api
+      app.kubernetes.io/component: backend
   policyTypes:
     - Ingress
   ingress:
@@ -79,6 +79,8 @@ spec:
       ports:
         - protocol: TCP
           port: 3001
+        - protocol: TCP
+          port: 3002
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -123,7 +125,7 @@ spec:
               app.kubernetes.io/name: ordertower-web
         - podSelector:
             matchLabels:
-              app.kubernetes.io/name: ordertower-api
+              app.kubernetes.io/component: backend
       ports:
         - protocol: TCP
           port: 8080
@@ -165,7 +167,7 @@ metadata:
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/name: ordertower-api
+      app.kubernetes.io/component: backend
   policyTypes:
     - Egress
   egress:
@@ -249,10 +251,12 @@ spec:
     - to:
         - podSelector:
             matchLabels:
-              app.kubernetes.io/name: ordertower-api
+              app.kubernetes.io/component: backend
       ports:
         - protocol: TCP
           port: 3001
+        - protocol: TCP
+          port: 3002
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -270,7 +274,7 @@ spec:
     - from:
         - podSelector:
             matchLabels:
-              app.kubernetes.io/name: ordertower-api
+              app.kubernetes.io/component: backend
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: keycloak
@@ -294,7 +298,7 @@ spec:
     - from:
         - podSelector:
             matchLabels:
-              app.kubernetes.io/name: ordertower-api
+              app.kubernetes.io/component: backend
       ports:
         - protocol: TCP
           port: 8333
@@ -315,7 +319,7 @@ spec:
     - from:
         - podSelector:
             matchLabels:
-              app.kubernetes.io/name: ordertower-api
+              app.kubernetes.io/component: backend
       ports:
         - protocol: TCP
           port: 8200
@@ -336,7 +340,7 @@ spec:
     - from:
         - podSelector:
             matchLabels:
-              app.kubernetes.io/name: ordertower-api
+              app.kubernetes.io/component: backend
       ports:
         - protocol: TCP
           port: 3310

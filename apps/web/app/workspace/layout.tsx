@@ -12,6 +12,7 @@ const WORKSPACE_NAV = [
   { href: "/workspace/approvals", label: "[P] Phê duyệt" },
   { href: "/workspace/assistant", label: "[I] Trợ lý AI" },
   { href: "/workspace/analytics", label: "[D] Phân tích" },
+  { href: "/workspace/catalog", label: "[D] Catalog/Chất lượng" },
   { href: "/workspace/cold-data", label: "[D] Dữ liệu lạnh" },
 ];
 

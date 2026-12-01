@@ -66,8 +66,9 @@ nằm ở Tier 3 bên dưới.
    `/workspace/notifications` — hộp thư theo vai.
 2. **P:** `/workspace/documents` — tải tài liệu, ClamAV quét, gửi duyệt;
    `/workspace/approvals` — duyệt/từ chối, người xin không tự duyệt.
-3. **D:** `/workspace/analytics` — dự báo, bất thường, đề xuất, DX-Score; mở panel
-   “Phả hệ dữ liệu”; `/workspace/cold-data` — Parquet/S3, manifest, cold query.
+3. **D:** `/workspace/analytics` — dự báo, bất thường, đề xuất, DX-Score;
+   mở panel “Phả hệ dữ liệu”; `/workspace/catalog` — catalog bảng + quality
+   checks; `/workspace/cold-data` — Parquet/S3, manifest, cold query.
 4. **I:** mở widget Trợ lý AI (góc phải) hoặc `/workspace/assistant` — hỏi:
    - “Có đơn nào quá hạn không?”
    - “Tồn kho nào sắp hết?”

@@ -16,7 +16,7 @@ npm run dev
 
 - `app/`: layout khung (sidebar + header) và các màn hình.
 - `app/workspace/`: Tier 2 H-P-D-I (hub + my-work/notifications/documents/
-  approvals/analytics/cold-data/assistant), có subnav riêng.
+  approvals/analytics/catalog/cold-data/assistant), có subnav riêng.
 - Các route gốc còn lại (`orders`, `warehouse`, `distribution`, ...): Tier 3 OMS.
 - `data/`: dữ liệu mẫu đóng băng cho một số màn cũ.
 - `components/layout/`: Shell, Sidebar, Header.

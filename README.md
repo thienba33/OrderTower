@@ -74,7 +74,7 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 **OrderTower** được thiết kế cho cuộc thi **Olympic Tin học Sinh viên Việt Nam 2026 — Khối Phần mềm nguồn mở** (chủ đề **DX-OS Open-Core**), định vị theo **3 tầng** của đề:
 
 - **Tầng 1 — DX-OS Open-Core (Platform Layer):** Lõi nền tảng chạy ngầm, không UI, cung cấp định danh/SSO/RBAC (Keycloak + `AuthGuard`/`RolesGuard`), API Gateway (Apache APISIX + WAF), cơ sở dữ liệu quan hệ (PostgreSQL 16), Workflow engine đọc định nghĩa JSON có phiên bản, Audit log nối chuỗi SHA-256, Phê duyệt dùng chung và Dịch vụ dữ liệu phi cấu trúc (SeaweedFS S3 + ClamAV). Tầng 1 không chứa nghiệp vụ logistics.
-- **Tầng 2 — DX-OS Workspace (H-P-D-I):** Lớp đệm năng lực số với 4 không gian **H → P → D → I** (*Human – Process – Data – Intelligence*), là ứng dụng minh họa của đề. Điểm vào `/workspace`; H (`/workspace/my-work`, `/workspace/notifications`), P (`/workspace/documents` e-Office, `/workspace/approvals`), D (`/workspace/analytics`, `/workspace/cold-data`), I (`/workspace/assistant`) dùng API thật của Tầng 1. `fleet-twin` là nghiệp vụ vận tải thuộc Tier 3.
+- **Tầng 2 — DX-OS Workspace (H-P-D-I):** Lớp đệm năng lực số với 4 không gian **H → P → D → I** (*Human – Process – Data – Intelligence*), là ứng dụng minh họa của đề. Điểm vào `/workspace`; H (`/workspace/my-work`, `/workspace/notifications`), P (`/workspace/documents` e-Office, `/workspace/approvals`), D (`/workspace/analytics`, `/workspace/catalog`, `/workspace/cold-data`), I (`/workspace/assistant`) dùng API thật của Tầng 1. `fleet-twin` là nghiệp vụ vận tải thuộc Tier 3.
 - **Tầng 3 — OrderTower OMS:** Ứng dụng nghiệp vụ đơn hàng/logistics cắm-rút: đơn 9 trạng thái, tồn kho, giao nhận, hoàn hàng, CSKH. Đây là ứng dụng Tier 3 tiêu thụ dịch vụ lõi, không phải nền tảng.
 
 > **Trạng thái OLP 2026:** xem `docs/olp-2026-mapping.md` (đối chiếu đề),
@@ -89,7 +89,7 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 
 | Đặc điểm | Mô tả |
 |----------|-------|
-| **Workspace H-P-D-I** | `/workspace` là điểm vào Tier 2; `/workspace/my-work` (H), `/workspace/documents` (P, e-Office), `/workspace/approvals`, `/workspace/notifications`, `/workspace/analytics`, `/workspace/cold-data`, `/workspace/assistant`; menu tách khỏi nghiệp vụ OMS |
+| **Workspace H-P-D-I** | `/workspace` là điểm vào Tier 2; `/workspace/my-work` (H), `/workspace/documents` (P, e-Office), `/workspace/approvals`, `/workspace/notifications`, `/workspace/analytics`, `/workspace/catalog`, `/workspace/cold-data`, `/workspace/assistant`; menu tách khỏi nghiệp vụ OMS |
 | **Tách Tier 1 / Tier 3** | `core-api` (Tier 1) chỉ nạp CoreModule, không có OMS; `oms-api` (Tier 3) nạp nghiệp vụ; WAF route theo path; Core OpenAPI chỉ có path lõi |
 | **Workflow định nghĩa bằng tệp** | Engine riêng trong `services/api/src/workflow/` đọc `order-flow.v1.json` (9 trạng thái, 10 chuyển trạng thái), tách khỏi code nghiệp vụ; BPMN 2.0 là mục tiêu Phase 3 |
 | **5 rào chắn & 5 điểm duyệt** | Rào chắn backend kiểm tra trùng mã, tồn kho, độ tin cậy địa chỉ, hướng đóng đơn, phê duyệt sửa đơn đã đóng |
@@ -99,11 +99,11 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 | **Observability** | JSON access log kèm `requestId`/`tenantId`, `/api/metrics`, Prometheus + Grafana, backup/restore PostgreSQL và GitOps manifest |
 | **OpenBao dev** | KV v2 `secret/ordertower` cho DB/S3/Keycloak/demo (MPL 2.0); API đọc secret qua entrypoint, fallback env; tài liệu rotate/AppRole/HSM |
 | **Automation nội bộ** | Scheduler 15s/60s/24h: outbox relay có retry/dead-letter, SLA scan tạo notification/escalation, lakehouse archive theo retention; run log + console admin |
-| **Zero-Trust/GitOps** | core-api/oms-api chỉ loopback ở compose; K8s manifest API/web (all-in-one, tách core/oms ở Phase 2) + TLS ingress + NetworkPolicy default-deny; ArgoCD Application; cookie `Secure` theo env |
+| **Zero-Trust/GitOps** | core-api/oms-api chỉ loopback ở compose; K8s manifest core-api/oms-api/web + TLS ingress + NetworkPolicy default-deny; ArgoCD Application; cookie `Secure` theo env |
 | **Trợ lý AI** | Agent hội thoại: OpenAPI tool catalog, lịch sử server-side, tìm/chi tiết đơn, đội xe, timeline, shipment, SLA, duyệt, tồn kho, cold data; **draft nhập kho + confirmation gate**; citation, redaction PII, metrics/alert, fallback luật, Qwen 27B |
 | **Lưu trữ file kiểm dịch** | Ảnh bằng chứng giao hàng và chứng từ tải qua API lưu trên SeaweedFS S3, quét ClamAV qua giao thức `INSTREAM` |
 | **Nguồn mở chuẩn PoF** | Giấy phép Apache 2.0, kiểm tra REUSE/SPDX trong CI, đầy đủ `CHANGELOG.md`, `LICENSES.md` và SBOM CycloneDX 1.7 |
-| **Kiểm thử & CI** | 64 suite / 736 test API (gồm persistence, RLS, assistant), typecheck/build/lint web; CI chạy reuse, API, web, docker build và compose |
+| **Kiểm thử & CI** | 65 suite / 739 test API (gồm persistence, RLS, assistant), typecheck/build/lint web; CI chạy reuse, API, web, docker build và compose |
 
 ---
 
@@ -169,7 +169,8 @@ Xem phân tích chi tiết các mô-đun, migration và giới hạn đã biết
 - **P — e-Office:** `/workspace/documents` upload tài liệu → ClamAV →
   SeaweedFS → tạo approval `document.publish`; người duyệt xử lý ở
   `/workspace/approvals`.
-- **D — Phân tích:** `/workspace/analytics` (BI/DX-Score) và
+- **D — Phân tích và quản trị:** `/workspace/analytics` (BI/DX-Score),
+  `/workspace/catalog` (catalog bảng + quality checks) và
   `/workspace/cold-data` (Parquet/S3, cold query).
 - **I — Trợ lý AI:** `/workspace/assistant` hoặc widget nổi, có citation,
   guardrail và fallback luật.

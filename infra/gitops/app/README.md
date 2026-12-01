@@ -1,23 +1,26 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-# GitOps app API + web
+# GitOps core-api + oms-api + web
 
-Kustomize desired state cho Tier 3 OrderTower trên Kubernetes, phục vụ nguyên
-lý (iv) Zero-Trust + GitOps. Thư mục này chỉ deploy API và web; các dịch vụ
-nền (APISIX, WAF, Keycloak, PostgreSQL, SeaweedFS, OpenBao, ClamAV) do hạ tầng
+Kustomize desired state cho Tier 1 `core-api`, Tier 3 `oms-api` và web trên
+Kubernetes, phục vụ nguyên lý (iv) Zero-Trust + GitOps. Thư mục này chỉ deploy
+hai API và web; các dịch vụ nền (APISIX, WAF, Keycloak, PostgreSQL, SeaweedFS,
+OpenBao, ClamAV) do hạ tầng
 hoặc compose/Helm khác quản lý.
 
 ## Luồng
 
 ```text
 Browser ──TLS──▶ Ingress
-                  ├── /api, /realms, /resources ──▶ APISIX ──▶ WAF ──▶ API
+                  ├── /api, /realms, /resources ──▶ APISIX ──▶ WAF
+                  │                                      ├─ core routes ─▶ core-api
+                  │                                      └─ còn lại     ─▶ oms-api
                   └── /                          ──▶ ordertower-web
 ```
 
-- API chỉ có `ClusterIP`, không có Ingress riêng.
+- `core-api` và `oms-api` chỉ có `ClusterIP`, không có Ingress riêng.
 - NetworkPolicy mặc định chặn toàn bộ ingress/egress trong namespace, chỉ mở
-  đúng luồng web → APISIX/Keycloak, APISIX → WAF/Keycloak, WAF → API, API →
-  PostgreSQL/SeaweedFS/OpenBao/ClamAV/Keycloak.
+  đúng luồng web → APISIX/Keycloak, APISIX → WAF/Keycloak, WAF → core/oms,
+  core/oms → PostgreSQL/SeaweedFS/OpenBao/ClamAV/Keycloak.
 - Cookie web đặt `COOKIE_SECURE=true` sau TLS ingress.
 
 ## Điều kiện trước khi sync
@@ -39,14 +42,16 @@ Browser ──TLS──▶ Ingress
 4. Keycloak client `ordertower-web` có redirect URI
    `https://ordertower.local/auth/callback` và web origin
    `https://ordertower.local`; `KC_HOSTNAME` trỏ cùng host.
-5. Image API/web đã push:
+5. Image core/oms (cùng image, khác entrypoint) và web đã push:
    ```bash
    docker build -t ghcr.io/thienba33/ordertower-api:0.1.0 services/api
    docker build -t ghcr.io/thienba33/ordertower-web:0.1.0 apps/web
    docker push ghcr.io/thienba33/ordertower-api:0.1.0
    docker push ghcr.io/thienba33/ordertower-web:0.1.0
    ```
-   Nếu dùng registry khác, sửa `images` trong `kustomization.yaml`.
+   `core-api` chạy `node dist/main.core.js`; `oms-api` chạy
+   `node dist/main.oms.js`. Nếu dùng registry khác, sửa `images` trong
+   `kustomization.yaml`.
 
 ## Kiểm tra và sync
 
@@ -60,21 +65,20 @@ ArgoCD Application `ordertower-app` trỏ path `infra/gitops/app`, target
 
 ## Bằng chứng Zero-Trust
 
-- `docker compose port api 3001` chỉ trả `127.0.0.1:3001`; client LAN không
-  gọi thẳng API được.
+- `docker compose port core-api 3001` / `oms-api 3002` chỉ trả loopback;
+  client LAN không gọi thẳng API được.
 - Ingress chỉ route `/api`, `/realms`, `/resources` qua APISIX; không có
-  backend trực tiếp tới API.
-- `kubectl get networkpolicy -n ordertower` thấy default-deny + các allow.
+  backend trực tiếp tới core/oms.
+- `kubectl get networkpolicy -n ordertower` thấy default-deny + các allow;
+  backend chọn theo label `app.kubernetes.io/component=backend`.
 - Web config `COOKIE_SECURE=true`, `APP_ORIGIN=https://ordertower.local`.
-- API/web chạy non-root, read-only root filesystem, drop ALL capabilities,
+- core/oms/web chạy non-root, read-only root filesystem, drop ALL capabilities,
   seccomp RuntimeDefault.
 
 ## Giới hạn
 
 - Compose local vẫn HTTP; TLS chỉ ở ingress/K8s.
 - Kustomize không tạo secret thật và không deploy APISIX/WAF/Keycloak/OpenBao.
-- Manifest K8s vẫn dùng một `ordertower-api` all-in-one; compose đã tách
-  `core-api`/`oms-api`, cập nhật K8s trong Phase 2.
 - MFA TOTP admin/manager và mask PII public tracking/audit đã có; engine PII
   toàn hệ và WebAuthn thuộc workplan Phase 3/5.
 - ClamAV cần egress riêng nếu bật freshclam; policy hiện chỉ mở ingress.

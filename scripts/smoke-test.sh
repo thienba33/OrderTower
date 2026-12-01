@@ -64,6 +64,7 @@ wait_for_status "Web tracking" "$WEB/tracking" 200 || true
 wait_for_status "Web workspace chuyển login khi chưa đăng nhập" "$WEB/workspace" 307 || true
 wait_for_status "Web workspace my-work" "$WEB/workspace/my-work" 307 || true
 wait_for_status "Web workspace documents" "$WEB/workspace/documents" 307 || true
+wait_for_status "Web workspace catalog" "$WEB/workspace/catalog" 307 || true
 wait_for_status "Web workspace notifications" "$WEB/workspace/notifications" 307 || true
 wait_for_status "Web OMS orders" "$WEB/orders" 307 || true
 

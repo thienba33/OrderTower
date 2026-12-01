@@ -7,6 +7,7 @@ import { AssignmentModule } from '../assignments/assignment.module';
 import { AssistantModule } from '../assistant/assistant.module';
 import { AutomationModule } from '../automation/automation.module';
 import { BiModule } from '../bi/bi.module';
+import { CatalogModule } from '../catalog/catalog.module';
 import { ChannelsModule } from '../channels/channel.module';
 import { CustomersModule } from '../customers/customer.module';
 import { DeliveryEventsModule } from '../delivery-events/delivery-event.module';
@@ -34,6 +35,7 @@ import { VehiclesModule } from '../vehicles/vehicle.module';
     AssistantModule,
     AutomationModule,
     BiModule,
+    CatalogModule,
     ChannelsModule,
     CustomersModule,
     DeliveryEventsModule,

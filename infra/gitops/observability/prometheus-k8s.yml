@@ -7,4 +7,4 @@ scrape_configs:
     metrics_path: /api/metrics
     static_configs:
       # Service API trong namespace ứng dụng. Chỉnh lại nếu tên service khác.
-      - targets: ["ordertower-api.ordertower.svc.cluster.local:3001"]
+      - targets: ["ordertower-core-api.ordertower.svc.cluster.local:3001"]

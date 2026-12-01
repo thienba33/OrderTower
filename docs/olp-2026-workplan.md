@@ -51,8 +51,8 @@
 > **Trạng thái nhánh `feat/dx-os-3tier-foundation`:** Phase 0 đã làm phần
 > lớn (trừ merge `dev` → `main` và release); Phase 1/2 đã tách được
 > `core-api`/`oms-api` + UI `/workspace/*` nhưng còn **shared kernel/DB**;
-> Phase 3 đã có My Work + e-Office documents; BPMN/designer, drive/wiki,
-> vector RAG và Phase 4–7 còn tiếp.
+> Phase 3 đã có My Work + e-Office documents + catalog/quality; BPMN/designer,
+> drive/wiki, vector RAG và Phase 4–7 còn tiếp.
 
 ### Phase 0 — Baseline và phát hành (1–2 ngày)
 

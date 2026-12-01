@@ -17,7 +17,7 @@
 | Yêu cầu | Hiện trạng | Trạng thái | Hành động |
 |---|---|---|---|
 | Tier 1 headless, không UI | `core-api` (`main.core.ts`) chỉ nạp CoreModule; không có OMS, không UI; OpenAPI core riêng | **Đạt phần lớn** | Còn shared kernel/DB; Phase 2 tách HTTP client + schema `core` |
-| Tier 2 ứng dụng H-P-D-I | `apps/web/app/workspace/*` có H (my-work, notification), P (e-Office documents, approval), D (BI/cold), I (assistant); tách route group khỏi OMS | **Đạt phần lớn** | Tách `apps/workspace` thành app riêng; thêm drive/wiki/BPMN designer/vector RAG |
+| Tier 2 ứng dụng H-P-D-I | `apps/web/app/workspace/*` có H (my-work, notification), P (e-Office documents, approval), D (BI/cold/catalog + quality), I (assistant); tách route group khỏi OMS | **Đạt phần lớn** | Tách `apps/workspace` thành app riêng; thêm drive/wiki/BPMN designer/vector RAG |
 | Tier 3 ứng dụng nghiệp vụ | `oms-api` (`main.oms.ts`) + `apps/web` route gốc có orders, inventory, shipments, returns, tickets | **Đạt** | Dần dùng core API qua HTTP/outbox; schema `oms` |
 | Phân tách 3 tầng rạch ròi | 2 backend deployable + UI route group; core-api không có OMS | **Đạt phần lớn** | Shared kernel/DB còn lại; Phase 2 workplan |
 
@@ -42,7 +42,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 | (i) Hot/cold + lakehouse | Archive đơn đóng → Parquet/S3, manifest, cold analytics, scheduler 24h, `ARCHIVE_RETENTION_DAYS` | **Đạt lite** | Chưa purge OLTP; chưa DuckDB/Trino; retention chưa là vòng đời đầy đủ |
 | (ii) IT/OT + twin | Telemetry HTTP, device key, twin online/stale/offline, NGSI-LD tối giản, UI `/fleet-twin` | **Đạt lite** | Chưa MQTT/Orion/PostGIS/thiết bị thật; mô phỏng |
 | (iii) Governance + lineage | Lineage snapshot → P/D/I/H → recommendation → order/audit/archive; DX-Score; feedback | **Đạt lite** | Chỉ trong phạm vi DX-Score; chưa catalog/quality toàn hệ |
-| (iv) Zero-Trust + GitOps + recovery | WAF, ClamAV, OpenBao, RLS, SSO, rate limit, NetworkPolicy, ArgoCD, TLS ingress, backup/restore | **Đạt một phần** | Compose HTTP; cookie bug; OpenBao dev; telemetry key tĩnh; chưa Velero/DR tự động |
+| (iv) Zero-Trust + GitOps + recovery | WAF, ClamAV, OpenBao, RLS, SSO, rate limit, NetworkPolicy, ArgoCD core/oms/web, TLS ingress, backup/restore | **Đạt một phần** | Compose HTTP; OpenBao dev; telemetry key tĩnh; chưa Velero/DR tự động |
 
 ## 5. Bảy lớp tham chiếu
 
@@ -62,7 +62,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Tiêu chí | Hiện trạng | Trạng thái | Hành động |
 |---|---|---|---|
-| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 614/614 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
+| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 622/622 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
 | Bản sao toàn văn license | `LICENSES/Apache-2.0.txt`; `LICENSES.md` liệt kê thành phần | **Đạt một phần** | Thêm bản toàn văn MIT/ISC/OFL/MPL/GPL/PostgreSQL/AGPL; `THIRD_PARTY_NOTICES.md` |
 | Source management public | GitHub public, issues/PR template | **Đạt** | `main` cũ 123 commit; merge/release |
 | Build from source | Dockerfile API/web, compose, Makefile; local build pass; CI typecheck/build/test + docker build | **Đạt phần lớn** | Cần clean-clone test và release artifact trên `main` |
@@ -83,16 +83,16 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Kiểm tra | Kết quả |
 |---|---|
-| `npm test -- --runInBand` (services/api) | 64/64 suite, 736/736 test pass, 300,9s |
+| `npm test -- --runInBand` (services/api) | 65/65 suite, 739/739 test pass, 291,4s |
 | `npm run typecheck` + `build` (API) | Pass |
 | `npm run typecheck` + `lint` + `build` (web) | Pass (1 warning hook deps) |
-| `reuse lint` | 614/614 file compliant |
+| `reuse lint` | 622/622 file compliant |
 | `docker compose config -q` | Pass, 13 service |
 | `kubectl kustomize infra/gitops/app` | Pass |
 | Core API health / OMS API health | 200/200 |
 | Core API `/api/orders` | 404 (core không nạp OMS) |
 | Core OpenAPI | Chỉ 19 path lõi (audit/approval/workflow/files/notifications/health) |
-| OMS OpenAPI | 63 path nghiệp vụ |
+| OMS OpenAPI | 65 path nghiệp vụ |
 | `/workspace/*` | Có route; `/notifications`, `/approval-queue` cũ trả 404 |
 | Public tracking | 200, không lộ SĐT/tên khách; địa chỉ đã mask |
 | API bảo vệ thiếu token | 401 |

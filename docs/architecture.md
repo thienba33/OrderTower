@@ -19,7 +19,7 @@ OrderTower hiện có **2 backend deployable + 1 web app chia route group**:
   gốc (`/orders`, `/warehouse`, `/distribution`, ...); tài xế `/driver`.
 - Hạ tầng Docker Compose 13 service: PostgreSQL, Keycloak, APISIX, WAF,
   SeaweedFS, ClamAV, OpenBao, core-api, oms-api, web, Prometheus, Grafana.
-- 30 migration SQL (001–030); 64 suite / 736 test API; web typecheck/lint/
+- 30 migration SQL (001–030); 65 suite / 739 test API; web typecheck/lint/
   build pass.
 
 Đây là bước tách 3 tầng: **core-api không còn chứa OMS**, UI Tier 2/3 đã
@@ -76,8 +76,9 @@ Browser
 
 `orders`, `inventory`, `shipments`, `vehicles`, `drivers`,
 `delivery-events`, `channels`, `customers`, `returns`, `assignments`,
-`restricted-flags`, `public-tracking`, `tickets`, `bi`, `ai-assignments`,
-`assistant`, `address`, `archive`, `automation`, `telemetry`.
+`restricted-flags`, `public-tracking`, `tickets`, `bi`, `catalog`,
+`ai-assignments`, `assistant`, `address`, `archive`, `automation`,
+`telemetry`.
 
 > `bi`, `assistant`, `archive`, `telemetry` có thể chuyển thành module
 > Tier 2/analytics thay vì OMS thuần.
@@ -121,7 +122,7 @@ Browser
 | Tier 2 hub | `/workspace` (H/P/D/I) |
 | H | `/workspace/my-work`, `/workspace/notifications`, `/` tổng quan theo vai, `/tracking`, `/driver` |
 | P | `/workspace/documents` (e-Office), `/workspace/approvals` |
-| D | `/workspace/analytics`, `/workspace/cold-data` |
+| D | `/workspace/analytics`, `/workspace/catalog`, `/workspace/cold-data` |
 | I | `/workspace/assistant` |
 | Tier 3 OMS | `/orders`, `/orders/[id]`, `/warehouse`, `/distribution`, `/customer-care`, `/restricted-list`, `/address-split`, `/fleet-twin` |
 | Quản trị | `/admin` (audit, workflow), `/admin/automation` |
@@ -140,10 +141,10 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 
 ## 8. Kiểm thử và build
 
-- `services/api`: 64 suite / 736 test pass (bao gồm persistence, RLS,
+- `services/api`: 65 suite / 739 test pass (bao gồm persistence, RLS,
   assistant, workflow, archive, telemetry).
 - `apps/web`: typecheck, lint (1 warning hook deps), build pass.
-- `reuse lint`: 614/614 file compliant.
+- `reuse lint`: 622/622 file compliant.
 - `docker compose config -q`: pass; 13 service (core-api + oms-api).
 - `kubectl kustomize infra/gitops/app`: pass.
 - CI: reuse, API typecheck/build/test, web typecheck/lint/build, docker build,
@@ -161,8 +162,8 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 - Lakehouse là Parquet + manifest; chưa Iceberg/Trino/DuckDB.
 - Twin là telemetry HTTP mô phỏng; chưa MQTT/Orion/PostGIS.
 - Lineage trong phạm vi DX-Score; chưa catalog/quality toàn hệ.
-- GitOps mới cho app/observability; manifest K8s vẫn dùng một `ordertower-api`
-  all-in-one (compose đã tách core/oms), chưa toàn platform, chưa Velero.
+- GitOps đã tách `core-api`/`oms-api`/web; APISIX/WAF/Keycloak/Postgres/
+  observability vẫn ngoài scope manifest app, chưa có Velero/DR tự động.
 - `apps/driver`, `packages/shared` còn là khung; `seeds/sample-orders.json`
   là dữ liệu cũ không dùng.
 - `main` đang cũ hơn `dev`; release `v0.1.0` chưa chứa các tính năng mới.
