@@ -26,6 +26,7 @@ import { WorkflowInstanceService } from '../workflow/instance.service';
 import { InMemoryWorkflowInstanceStore } from '../workflow/instance.store';
 import { WorkflowService } from '../workflow/workflow.service';
 import { RestrictedFlagsService } from './restricted-flag.service';
+import { computeStats } from './restricted-flag.stats';
 import { InMemoryRestrictedFlagStore } from './restricted-flag.store';
 
 async function buildServices(): Promise<{
@@ -675,7 +676,20 @@ describe('RestrictedFlagsService', () => {
     expect(detail.order.id).toBe(orderA.id);
     expect(detail.order.phone).toBe(PHONE_A);
     // 30 ngày: 2 đơn, 1 trả -> 50%. 90 ngày: 3 đơn, 2 trả -> 67%.
-    expect(detail.stats).toEqual({ return1m: 50, return3m: 67, orders3m: 3 });
+    // Toàn thời gian: 4 đơn, 3 trả -> 75% nhưng chưa đủ 5 đơn nên chưa
+    // đạt ngưỡng hạn chế.
+    expect(detail.stats).toEqual({
+      return1m: 50,
+      return3m: 67,
+      orders3m: 3,
+      ordersTotal: 4,
+      returnCount: 3,
+      returnTotal: 75,
+      notReceivedCount: 0,
+      notReceivedTotal: 0,
+      meetsThreshold: false,
+      thresholdMet: [],
+    });
   });
 
   it('stats bằng 0 khi khách chưa trả đơn nào', async () => {
@@ -683,7 +697,18 @@ describe('RestrictedFlagsService', () => {
     const order = await createDeliveredOrder(services, 'key-1', PHONE_B);
     const flag = await services.flags.create({ orderId: order.id }, CSKH);
     const detail = await services.flags.get(flag.id);
-    expect(detail.stats).toEqual({ return1m: 0, return3m: 0, orders3m: 1 });
+    expect(detail.stats).toEqual({
+      return1m: 0,
+      return3m: 0,
+      orders3m: 1,
+      ordersTotal: 1,
+      returnCount: 0,
+      returnTotal: 0,
+      notReceivedCount: 0,
+      notReceivedTotal: 0,
+      meetsThreshold: false,
+      thresholdMet: [],
+    });
   });
 
   it('stats toàn 0 khi đơn không có SĐT', async () => {
@@ -693,6 +718,154 @@ describe('RestrictedFlagsService', () => {
     const flag = await services.flags.create({ orderId: order.id }, CSKH);
     expect(flag.customerPhone).toBeNull();
     const detail = await services.flags.get(flag.id);
-    expect(detail.stats).toEqual({ return1m: 0, return3m: 0, orders3m: 0 });
+    expect(detail.stats).toEqual({
+      return1m: 0,
+      return3m: 0,
+      orders3m: 0,
+      ordersTotal: 0,
+      returnCount: 0,
+      returnTotal: 0,
+      notReceivedCount: 0,
+      notReceivedTotal: 0,
+      meetsThreshold: false,
+      thresholdMet: [],
+    });
+  });
+
+  it('ngưỡng hạn chế: 5 đơn hoàn 4 lần thì đạt (80% > 70%)', async () => {
+    const services = await buildServices();
+    const orders = [];
+    for (let i = 1; i <= 5; i += 1) {
+      orders.push(
+        await createDeliveredOrder(services, `key-${i}`, PHONE_A),
+      );
+    }
+    for (let i = 0; i < 4; i += 1) {
+      await createReturn(services, orders[i].id);
+    }
+    const flag = await services.flags.create(
+      { orderId: orders[0].id },
+      CSKH,
+    );
+    const detail = await services.flags.get(flag.id);
+    expect(detail.stats.ordersTotal).toBe(5);
+    expect(detail.stats.returnTotal).toBe(80);
+    expect(detail.stats.meetsThreshold).toBe(true);
+    expect(detail.stats.thresholdMet).toEqual(['return']);
+  });
+});
+
+describe('computeStats (hàm thuần, kiểm tra ngưỡng và cửa sổ)', () => {
+  const PHONE = '0903333333';
+  // Mốc neo cuối ngày 22/11/2026, giống ngày tham chiếu đóng băng của BI.
+  const NOW = Date.parse('2026-11-23T00:00:00.000Z');
+
+  function fakeOrder(
+    id: string,
+    createdAt: string,
+    failedDeliveries = 0,
+  ): Order {
+    const history = [];
+    for (let i = 0; i < failedDeliveries; i += 1) {
+      history.push({
+        from: 'Đang giao',
+        to: 'Chờ điều xe',
+        by: 'nam',
+        role: 'Tài xế',
+        at: createdAt,
+        reason: 'Khách không nghe máy, hẹn giao lại.',
+      });
+    }
+    return {
+      id,
+      phone: PHONE,
+      createdAt,
+      history,
+    } as unknown as Order;
+  }
+
+  function fakeReturn(id: string, orderId: string, createdAt: string): Return {
+    return { id, orderId, createdAt } as unknown as Return;
+  }
+
+  it('1 đơn hoàn 1 lần = 100% nhưng chưa đủ 5 đơn nên không đạt ngưỡng', () => {
+    const orders = [fakeOrder('DH-1', '2026-11-20T10:00:00.000Z')];
+    const returns = [
+      fakeReturn('TH-1', 'DH-1', '2026-11-20T12:00:00.000Z'),
+    ];
+    const stats = computeStats(PHONE, orders, returns, NOW);
+    expect(stats.ordersTotal).toBe(1);
+    expect(stats.returnTotal).toBe(100);
+    expect(stats.meetsThreshold).toBe(false);
+    expect(stats.thresholdMet).toEqual([]);
+  });
+
+  it('5 đơn hoàn 4 lần = 80% thì đạt ngưỡng qua hoàn', () => {
+    const orders = [1, 2, 3, 4, 5].map((i) =>
+      fakeOrder(`DH-${i}`, '2026-11-20T10:00:00.000Z'),
+    );
+    const returns = [1, 2, 3, 4].map((i) =>
+      fakeReturn(`TH-${i}`, `DH-${i}`, '2026-11-20T12:00:00.000Z'),
+    );
+    const stats = computeStats(PHONE, orders, returns, NOW);
+    expect(stats.ordersTotal).toBe(5);
+    expect(stats.returnCount).toBe(4);
+    expect(stats.returnTotal).toBe(80);
+    expect(stats.meetsThreshold).toBe(true);
+    expect(stats.thresholdMet).toEqual(['return']);
+  });
+
+  it('5 đơn không nhận 3 lần = 60% thì đạt ngưỡng qua bôm hàng', () => {
+    const orders = [1, 2, 3, 4, 5].map((i) =>
+      fakeOrder(`DH-${i}`, '2026-11-20T10:00:00.000Z', i <= 3 ? 1 : 0),
+    );
+    const stats = computeStats(PHONE, orders, [], NOW);
+    expect(stats.ordersTotal).toBe(5);
+    expect(stats.notReceivedCount).toBe(3);
+    expect(stats.notReceivedTotal).toBe(60);
+    expect(stats.meetsThreshold).toBe(true);
+    expect(stats.thresholdMet).toEqual(['notReceived']);
+  });
+
+  it('1 đơn giao thất bại 2 lần thì đếm 2 lần không nhận', () => {
+    const orders = [fakeOrder('DH-1', '2026-11-20T10:00:00.000Z', 2)];
+    const stats = computeStats(PHONE, orders, [], NOW);
+    expect(stats.notReceivedCount).toBe(2);
+    // 1 đơn thì tỷ lệ 200% nhưng chưa đủ 5 đơn nên không đạt ngưỡng.
+    expect(stats.notReceivedTotal).toBe(200);
+    expect(stats.meetsThreshold).toBe(false);
+  });
+
+  it('cửa sổ neo mốc 22/11: đơn 27 ngày trước trong cửa sổ 30 ngày, đơn 33 ngày trước thì ngoài', () => {
+    const orders = [
+      fakeOrder('DH-1', '2026-10-26T10:00:00.000Z'),
+      fakeOrder('DH-2', '2026-10-20T10:00:00.000Z'),
+    ];
+    const returns = [
+      fakeReturn('TH-1', 'DH-1', '2026-10-26T12:00:00.000Z'),
+      fakeReturn('TH-2', 'DH-2', '2026-10-20T12:00:00.000Z'),
+    ];
+    const stats = computeStats(PHONE, orders, returns, NOW);
+    // 30 ngày: 1 đơn, 1 trả -> 100%. 90 ngày: 2 đơn, 2 trả -> 100%.
+    expect(stats.return1m).toBe(100);
+    expect(stats.return3m).toBe(100);
+    expect(stats.orders3m).toBe(2);
+    expect(stats.ordersTotal).toBe(2);
+  });
+
+  it('SĐT null thì toàn 0', () => {
+    const stats = computeStats(null, [], [], NOW);
+    expect(stats).toEqual({
+      return1m: 0,
+      return3m: 0,
+      orders3m: 0,
+      ordersTotal: 0,
+      returnCount: 0,
+      returnTotal: 0,
+      notReceivedCount: 0,
+      notReceivedTotal: 0,
+      meetsThreshold: false,
+      thresholdMet: [],
+    });
   });
 });

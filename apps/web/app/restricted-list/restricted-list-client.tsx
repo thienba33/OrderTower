@@ -909,6 +909,22 @@ export default function RestrictedListPage({
             <div className="flex flex-col gap-2 rounded-lg border border-gray-200 bg-gray-50 p-3">
               <p className="text-sm font-semibold text-gray-900">Căn cứ quyết định</p>
               <div className="flex items-center gap-2 text-[13px]">
+                <p className="flex-1 text-gray-500">Tổng số đơn</p>
+                <p className="font-semibold text-gray-900">{dialogFlag.stats.ordersTotal} đơn</p>
+              </div>
+              <div className="flex items-center gap-2 text-[13px]">
+                <p className="flex-1 text-gray-500">Tỷ lệ hoàn trên tổng số đơn</p>
+                <p className={`font-semibold ${restrictedBasisRateClass(dialogFlag.stats.returnTotal)}`}>
+                  {dialogFlag.stats.returnTotal}% ({dialogFlag.stats.returnCount} lần hoàn)
+                </p>
+              </div>
+              <div className="flex items-center gap-2 text-[13px]">
+                <p className="flex-1 text-gray-500">Tỷ lệ không nhận hàng trên tổng số đơn</p>
+                <p className={`font-semibold ${restrictedBasisRateClass(dialogFlag.stats.notReceivedTotal)}`}>
+                  {dialogFlag.stats.notReceivedTotal}% ({dialogFlag.stats.notReceivedCount} lần giao thất bại)
+                </p>
+              </div>
+              <div className="flex items-center gap-2 text-[13px]">
                 <p className="flex-1 text-gray-500">Số đơn trong 3 tháng</p>
                 <p className="font-semibold text-gray-900">{dialogFlag.stats.orders3m} đơn</p>
               </div>
@@ -925,6 +941,18 @@ export default function RestrictedListPage({
                 </p>
               </div>
             </div>
+            {(dialogFlag.status === "Hoàn nhiều lần" || dialogFlag.status === "Chờ duyệt thêm") &&
+              !dialogFlag.stats.meetsThreshold && (
+                <div className="rounded-lg border border-amber-300 bg-amber-50 p-3">
+                  <p className="text-sm font-semibold text-amber-800">Chưa đủ ngưỡng hạn chế</p>
+                  <p className="mt-1 text-[13px] text-amber-700">
+                    Khách cần từ 5 đơn trở lên và tỷ lệ hoàn trên tổng số đơn trên 70% hoặc tỷ lệ không nhận hàng từ 60%
+                    mới đủ ngưỡng. Hiện khách có {dialogFlag.stats.ordersTotal} đơn, hoàn {dialogFlag.stats.returnTotal}%,
+                    không nhận {dialogFlag.stats.notReceivedTotal}%. Đây chỉ là cảnh báo, vẫn duyệt được nếu có căn cứ khác
+                    (lý do vẫn bắt buộc).
+                  </p>
+                </div>
+              )}
             {dialogAction !== null && dialogReasonRequired && (
               <div className="flex flex-col gap-1.5">
                 <label

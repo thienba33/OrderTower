@@ -56,6 +56,24 @@ export interface RestrictedFlagStats {
   return3m: number;
   // Số đơn của khách tạo trong 90 ngày qua.
   orders3m: number;
+  // Tổng số đơn của khách (mọi trạng thái, mọi thời gian).
+  ordersTotal: number;
+  // Số trả hàng của khách (mọi thời gian).
+  returnCount: number;
+  // Tỷ lệ hoàn trên tổng số đơn, làm tròn. 0 khi khách chưa có đơn nào.
+  returnTotal: number;
+  // Số lần giao thất bại của khách (mọi thời gian): mỗi lần đơn đi từ
+  // "Đang giao" về "Chờ điều xe" trong lịch sử đơn.
+  notReceivedCount: number;
+  // Tỷ lệ không nhận hàng trên tổng số đơn, làm tròn. 0 khi khách chưa
+  // có đơn nào.
+  notReceivedTotal: number;
+  // Khách có đạt ngưỡng hạn chế không: từ 5 đơn trở lên và tỷ lệ hoàn
+  // trên tổng số đơn trên 70%, hoặc tỷ lệ không nhận hàng từ 60%.
+  meetsThreshold: boolean;
+  // Ngưỡng nào đạt: 'return' (hoàn trên 70%), 'notReceived' (không nhận
+  // từ 60%). Rỗng khi chưa đạt ngưỡng hoặc chưa đủ 5 đơn.
+  thresholdMet: Array<'return' | 'notReceived'>;
 }
 
 // Cờ kèm đơn đầy đủ và tỷ lệ hoàn của khách: dạng trả về của list/get.

@@ -34,7 +34,7 @@ rồi chuyển trạng thái hợp lệ theo bảng lệch giờ sau thời đi�
 Đã kiểm tra +1 giờ, Chờ kho +3 giờ, Đang đóng gói +5 giờ, Chờ điều xe
 +7 giờ, tạo shipment +7,5 giờ, điều xe +26 giờ, giao hàng +31 giờ,
 đóng đơn +33 giờ. Đơn giao thất bại 1 lần: báo thất bại +30 giờ rồi
-quay lại Chờ điều xe (2 đơn). Đơn hoàn: tạo trả hàng +49 giờ, quyết
+quay lại Chờ điều xe (3 đơn). Đơn hoàn: tạo trả hàng +49 giờ, quyết
 định +52 giờ, hoàn tiền +56 giờ (nếu có), đóng đơn +54 giờ (đã duyệt
 hoặc đã từ chối) hoặc +58 giờ (đã hoàn tiền). Đơn hủy: hủy từ Mới tạo
 +2 giờ (1 đơn) hoặc từ Đã kiểm tra +4 giờ (2 đơn). Đơn đích là Đang

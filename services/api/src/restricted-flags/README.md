@@ -51,7 +51,7 @@ endpoint xóa: cờ đã tạo còn lại làm dữ liệu lịch sử, dù đã
   theo tiền lệ các mô đun khác dùng chung trường này cho mã thực thể
   nghiệp vụ.
 
-## Tỷ lệ hoàn (stats)
+## Tỷ lệ hoàn và ngưỡng hạn chế (stats)
 
 `stats` tính trực tiếp lúc đọc từ đơn và trả hàng, không lưu bền:
 
@@ -60,6 +60,28 @@ endpoint xóa: cờ đã tạo còn lại làm dữ liệu lịch sử, dù đã
   có đơn nào trong 30 ngày qua.
 - `return3m`: cùng cách tính với cửa sổ 90 ngày.
 - `orders3m`: số đơn của khách tạo trong 90 ngày qua.
+- `ordersTotal`: tổng số đơn của khách (mọi trạng thái, mọi thời gian).
+- `returnCount`: số trả hàng của khách (mọi thời gian).
+- `returnTotal`: tỷ lệ hoàn trên tổng số đơn, làm tròn.
+- `notReceivedCount`: số lần giao thất bại của khách (mọi thời gian):
+  mỗi lần đơn đi từ "Đang giao" về "Chờ điều xe" trong lịch sử đơn.
+  Dữ liệu không phân biệt khách từ chối nhận với lỗi giao khác (lý do là
+  chuỗi tự gõ) nên đếm mọi lần giao thất bại và gọi chung là "không nhận
+  hàng".
+- `notReceivedTotal`: tỷ lệ không nhận hàng trên tổng số đơn, làm tròn.
+- `meetsThreshold` / `thresholdMet`: khách có đạt ngưỡng hạn chế không
+  và ngưỡng nào đạt. Quy tắc (Sơn chốt 01/12/2026): khách phải có từ 5
+  đơn trở lên (`RESTRICTED_MIN_ORDERS`) và 1 trong 2 điều đúng, tính trên
+  tổng số đơn: tỷ lệ hoàn trên 70% (`RESTRICTED_RETURN_RATE_THRESHOLD`)
+  hoặc tỷ lệ không nhận hàng từ 60%
+  (`RESTRICTED_NOT_RECEIVED_RATE_THRESHOLD`). Ngưỡng xét trên tỷ lệ đã
+  làm tròn, khớp số hiện ở màn hình. Chưa đủ ngưỡng chỉ hiện cảnh báo ở
+  màn hình, người duyệt vẫn duyệt được nếu có căn cứ khác.
+
+Cửa sổ 1 tháng/3 tháng neo theo ngày tham chiếu đóng băng của bộ dữ liệu
+(hàm `referenceDateOf` của BI: ngày tạo đơn mới nhất trong số đơn đã vào
+luồng, 22/11/2026 với dữ liệu mẫu), không dùng ngày thật, để số demo
+không trôi theo thời gian.
 
 Khóa nối là SĐT, không phải mã khách: đơn mẫu không mang customerId
 (đơn tạo từ seed chỉ có tên khách dạng chuỗi và SĐT), nên SĐT là liên kết
@@ -90,10 +112,12 @@ hiểu nhầm.
 - Seed cờ mẫu: `src/seed/data/restricted-flags.seed.json` nạp 4 cờ lúc
   API khởi động, sau khi nạp xong 112 đơn lịch sử, qua đúng luồng thật
   (tạo cờ rồi đề xuất/duyệt/cho đi đơn theo trạng thái đích): HG-1001
-  "Hạn chế" cho đơn của Siêu thị Minh (SĐT 0901234511, hoàn 2 lần),
-  HG-1002 "Chờ duyệt thêm" cho đơn của Nhà hàng Tuấn, HG-1003 "Hoàn
-  nhiều lần" cho đơn của Cửa hàng tạp hóa Hà, HG-1004 "Đã kiểm tra"
-  cho đơn của Siêu thị mini Thảo. Mỗi cờ tham chiếu đơn bằng
+  "Hạn chế" cho đơn của Cửa hàng tạp hóa Lâm (5 đơn, hoàn 4 lần, 80%,
+  vượt ngưỡng 70%), HG-1002 "Chờ duyệt thêm" cho đơn của Quán ăn Hùng
+  (5 đơn, không nhận 3 lần, 60%, đạt ngưỡng 60%), HG-1003 "Hoàn nhiều
+  lần" cho đơn của Cửa hàng tạp hóa Vân (5 đơn, hoàn 2 lần, 40%, chưa
+  tới ngưỡng nên chỉ theo dõi), HG-1004 "Đã kiểm tra" cho đơn của Siêu
+  thị mini Thảo (5 đơn, hoàn 1 lần, 20%). Mỗi cờ tham chiếu đơn bằng
   idempotencyKey trong tệp đơn lịch sử, không ghi mã LS trực tiếp vì mã
   LS theo thứ tự nạp. Cờ chỉ nạp trên DB mới (chưa có đơn LS-): DB cũ
   đã có đơn LS- nhưng chưa có cờ thì cờ không xuất hiện cho tới khi

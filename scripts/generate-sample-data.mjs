@@ -179,6 +179,28 @@ const CUSTOMERS = [
   'Cửa hàng tạp hóa Tâm',
 ];
 
+// SĐT cố định theo tên khách: mỗi khách đúng 1 SĐT trong toàn bộ dữ liệu
+// mẫu, để thống kê hạn chế nối đúng khách theo SĐT (trước đây SĐT sinh
+// ngẫu nhiên theo từng đơn nên 112 đơn chỉ dùng 62 số, 1 số gắn cho 5
+// khách khác nhau). Đơn demo dùng số 01-08 riêng (xem
+// services/api/src/orders/data/orders.seed.json) nên số lịch sử bắt đầu
+// từ 10. 2 khách lạm dụng cho cờ hạn chế mẫu ở cuối (xem phần gán khách
+// lạm dụng trong generate()).
+const PHONE_BY_CUSTOMER = Object.fromEntries([
+  ...CUSTOMERS.map((name, index) => [
+    name,
+    `09012345${String(10 + index).padStart(2, '0')}`,
+  ]),
+  ['Cửa hàng tạp hóa Lâm', '0901234540'],
+  ['Quán ăn Hùng', '0901234541'],
+]);
+
+// 2 khách lạm dụng cho cờ hạn chế mẫu (không nằm trong CUSTOMERS để lượt
+// chọn khách ngẫu nhiên không gán thêm đơn cho họ): Lâm hoàn nhiều lần,
+// Hùng bôm hàng. Gán đơn cho họ ở phần cuối generate(), xem đó.
+const ABUSE_RETURN_CUSTOMER = 'Cửa hàng tạp hóa Lâm';
+const ABUSE_NOT_RECEIVED_CUSTOMER = 'Quán ăn Hùng';
+
 const RETURN_REASONS = [
   'Hàng bị vỡ khi vận chuyển',
   'Giao sai sản phẩm',
@@ -341,13 +363,14 @@ function generate() {
     lowTrustIndexes.add(index);
   }
 
-  // 2 đơn Chờ điều xe từng giao thất bại 1 lần rồi quay lại.
+  // 3 đơn Chờ điều xe từng giao thất bại 1 lần rồi quay lại (2 đơn cũ
+  // cộng 1 đơn cho khách bôm hàng mẫu ở phần gán khách lạm dụng).
   const failedIndexes = new Set();
   const dispatchable = shuffledStates
     .map((state, index) => ({ state, index }))
     .filter((entry) => entry.state === 'Chờ điều xe')
     .map((entry) => entry.index);
-  for (const index of shuffle(random, dispatchable).slice(0, 2)) {
+  for (const index of shuffle(random, dispatchable).slice(0, 3)) {
     failedIndexes.add(index);
   }
 
@@ -363,11 +386,11 @@ function generate() {
     const createdMs = Math.floor(createdAt / 60000) * 60000;
     const channel = pickWeighted(random, CHANNELS);
     const customer = CUSTOMERS[Math.floor(random() * CUSTOMERS.length)];
-    let phoneNumber = 10 + Math.floor(random() * 90);
-    if (phoneNumber === 67 || phoneNumber === 68 || phoneNumber === 69) {
-      phoneNumber = 70;
-    }
-    const phone = `09012345${String(phoneNumber).padStart(2, '0')}`;
+    // SĐT cố định theo tên khách (xem PHONE_BY_CUSTOMER). Vẫn rút 1 lượt
+    // ngẫu nhiên rồi bỏ để dãy số phía sau không đổi (xem ghi chú PRNG
+    // đầu tệp).
+    void random();
+    const phone = PHONE_BY_CUSTOMER[customer];
     const idempotencyKey = `hist-order-${index + 1}`;
     // Đơn tin cậy thấp ở Mới tạo giữ địa chỉ xấu (sau đó đổi thành chuỗi
     // thô xấu ở dưới); đơn Đã kiểm tra trong nhóm này dùng phường thật
@@ -704,6 +727,52 @@ function generate() {
       unitPrice: item.unitPrice,
     };
   });
+
+  // Gán khách lạm dụng cho cờ hạn chế mẫu (xem
+  // src/seed/data/restricted-flags.seed.json): chỉ đổi tên khách và SĐT
+  // của đơn có sẵn, không đổi trạng thái, mặt hàng hay trả hàng nên không
+  // lệch phân bố trạng thái, số đơn hoàn hay số liệu BI. Chọn theo
+  // idempotencyKey đã sắp xếp để xác định qua các lần chạy.
+  // - Lâm: 5 đơn đã giao, 4 đơn hoàn (80% > ngưỡng 70%).
+  // - Hùng: 5 đơn, 3 đơn giao thất bại 1 lần (60% >= ngưỡng 60%).
+  const orderByKey = new Map(
+    orders.map((order) => [order.idempotencyKey, order]),
+  );
+  const sortedKeys = [...orderByKey.keys()].sort();
+  const returnKeys = sortedKeys.filter((key) => {
+    const order = orderByKey.get(key);
+    return (
+      order.return !== undefined &&
+      DELIVERED_STATES.has(order.targetState)
+    );
+  });
+  const lamKeys = [
+    ...returnKeys.slice(0, 4),
+    sortedKeys.find(
+      (key) =>
+        !returnKeys.includes(key) &&
+        DELIVERED_STATES.has(orderByKey.get(key).targetState),
+    ),
+  ];
+  const failedKeys = sortedKeys.filter(
+    (key) => orderByKey.get(key).failOnce === true,
+  );
+  const hungKeys = [
+    ...failedKeys,
+    ...sortedKeys
+      .filter((key) => !lamKeys.includes(key) && !failedKeys.includes(key))
+      .slice(0, 2),
+  ];
+  for (const key of lamKeys) {
+    const order = orderByKey.get(key);
+    order.customer = ABUSE_RETURN_CUSTOMER;
+    order.phone = PHONE_BY_CUSTOMER[ABUSE_RETURN_CUSTOMER];
+  }
+  for (const key of hungKeys) {
+    const order = orderByKey.get(key);
+    order.customer = ABUSE_NOT_RECEIVED_CUSTOMER;
+    order.phone = PHONE_BY_CUSTOMER[ABUSE_NOT_RECEIVED_CUSTOMER];
+  }
 
   return { orders, inventory, reserved, soldLast7, soldPrev7 };
 }

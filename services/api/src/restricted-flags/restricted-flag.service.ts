@@ -20,13 +20,16 @@ import {
   InMemoryRestrictedFlagStore,
   RESTRICTED_FLAG_STORE,
 } from './restricted-flag.store';
+import {
+  computeStats,
+  statsReferenceNowMs,
+} from './restricted-flag.stats';
 import type {
   CreateRestrictedFlagInput,
   ReasonInput,
   RestrictedFlag,
   RestrictedFlagDetail,
   RestrictedFlagSource,
-  RestrictedFlagStats,
   RestrictedFlagStatus,
   RestrictedFlagStore,
 } from './restricted-flag.types';
@@ -42,8 +45,6 @@ const ACTIVE_STATUSES: RestrictedFlagStatus[] = [
   'Chờ duyệt thêm',
   'Hạn chế',
 ];
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 function copyFlag(flag: RestrictedFlag): RestrictedFlag {
   return JSON.parse(JSON.stringify(flag)) as RestrictedFlag;
@@ -67,53 +68,6 @@ function optionalText(value: unknown, message: string): string | null {
   }
   const trimmed = value.trim();
   return trimmed === '' ? null : trimmed;
-}
-
-// Tỷ lệ hoàn của khách gắn với cờ, tính trực tiếp lúc đọc từ đơn và trả
-// hàng, không lưu bền. Khóa nối là SĐT (đơn mẫu không mang customerId, xem
-// README). Tử số đếm trả hàng tạo trong cửa sổ của khách (trả hàng gắn với
-// khách qua đơn của khách, kể cả đơn tạo trước cửa sổ); mẫu số đếm đơn tạo
-// trong cửa sổ của khách. 0 khi khách không có đơn nào trong cửa sổ.
-function computeStats(
-  phone: string | null,
-  allOrders: Order[],
-  allReturns: Return[],
-  now: number = Date.now(),
-): RestrictedFlagStats {
-  if (phone === null) {
-    return { return1m: 0, return3m: 0, orders3m: 0 };
-  }
-  const customerOrders = allOrders.filter(
-    (order) => order.phone === phone,
-  );
-  const orderIds = new Set(customerOrders.map((order) => order.id));
-  const orders30 = customerOrders.filter(
-    (order) => now - Date.parse(order.createdAt) <= 30 * DAY_MS,
-  );
-  const orders90 = customerOrders.filter(
-    (order) => now - Date.parse(order.createdAt) <= 90 * DAY_MS,
-  );
-  const returns30 = allReturns.filter(
-    (ret) =>
-      orderIds.has(ret.orderId) &&
-      now - Date.parse(ret.createdAt) <= 30 * DAY_MS,
-  );
-  const returns90 = allReturns.filter(
-    (ret) =>
-      orderIds.has(ret.orderId) &&
-      now - Date.parse(ret.createdAt) <= 90 * DAY_MS,
-  );
-  return {
-    return1m:
-      orders30.length === 0
-        ? 0
-        : Math.round((returns30.length / orders30.length) * 100),
-    return3m:
-      orders90.length === 0
-        ? 0
-        : Math.round((returns90.length / orders90.length) * 100),
-    orders3m: orders90.length,
-  };
 }
 
 // Quản lý cờ hạn chế: CSKH báo đơn hoàn nhiều lần để rà soát, CSKH rà
@@ -377,7 +331,15 @@ export class RestrictedFlagsService implements OnModuleInit {
     return {
       ...copyFlag(flag),
       order,
-      stats: computeStats(flag.customerPhone, allOrders, allReturns),
+      // Cửa sổ neo theo ngày tham chiếu đóng băng của bộ dữ liệu (xem
+      // restricted-flag.stats.ts), không dùng ngày thật, để số demo
+      // không trôi theo thời gian.
+      stats: computeStats(
+        flag.customerPhone,
+        allOrders,
+        allReturns,
+        statsReferenceNowMs(allOrders),
+      ),
     };
   }
 
