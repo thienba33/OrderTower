@@ -1501,7 +1501,6 @@ export default function DistributionClient({
               );
               if (groupItems.length === 0) return null;
               const active = activeCounts.get(assignee) ?? 0;
-              const first = groupItems[0];
               return (
                 <div
                   key={assignee}
@@ -1511,18 +1510,13 @@ export default function DistributionClient({
                     <p className="text-sm font-semibold text-gray-900">{assignee}</p>
                     <p className="text-xs text-gray-500">
                       Đang làm {active} · Nhận thêm {groupItems.length} · Tổng{" "}
-                      {active + groupItems.length} · Đã hoàn thành{" "}
-                      {first.inputs.completed} ·{" "}
-                      {first.inputs.avgMinutes === null
-                        ? "Chưa đo tốc độ"
-                        : `Trung bình ${first.inputs.avgMinutes} phút/đơn`}
+                      {active + groupItems.length}
                     </p>
                   </div>
                   <table className="w-full text-left text-sm">
                     <thead>
                       <tr className="border-b border-gray-200 text-xs text-gray-500">
                         <th className="py-1 pr-2 font-medium">Đơn</th>
-                        <th className="py-1 pr-2 text-right font-medium">Điểm</th>
                         <th className="py-1 pr-2 font-medium">Người nhận</th>
                         {proposal.status === "Chờ duyệt" && (
                           <th className="w-10 py-1 font-medium" aria-label="Bỏ đơn" />
@@ -1551,9 +1545,9 @@ export default function DistributionClient({
                                   Chia lại
                                 </span>
                               )}
-                            </td>
-                            <td className="py-2 pr-2 text-right tabular-nums text-gray-700">
-                              {item.inputs.score}
+                              <span className="block text-xs text-gray-500">
+                                {item.reason}
+                              </span>
                             </td>
                             <td className="py-2 pr-2">
                               {proposal.status === "Chờ duyệt" ? (

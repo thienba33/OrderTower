@@ -14,18 +14,12 @@ export type ProposalStatus =
   | 'Đã từ chối'
   | 'Chờ duyệt vượt tải';
 
-// 1 mục đề xuất: 1 đơn giao cho 1 nhân viên, kèm lý do + số đầu vào để
+// 1 mục đề xuất: 1 đơn giao cho 1 nhân viên, kèm lý do dạng đợt mới để
 // người duyệt kiểm tra lại được (kiểu giải thích của lớp BI).
 export interface ProposalItem {
   orderId: string;
   assignedTo: string;
   reason: string;
-  inputs: {
-    active: number;
-    completed: number;
-    avgMinutes: number | null;
-    score: number;
-  };
   // Chỉ có giá trị ở luồng chia lại khi nghỉ đột xuất: mã phân đơn cũ cần
   // hủy trước khi tạo phân đơn mới.
   originalAssignmentId: string | null;
