@@ -1,7 +1,13 @@
 "use client";
 
 // SPDX-License-Identifier: Apache-2.0
-import { useEffect, useRef, useState } from "react";
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 import Link from "next/link";
 import {
   BarChart3,
@@ -217,15 +223,19 @@ function OrderCancelDraftCard({
   );
 }
 
-export default function AssistantChat({
-  username,
-  roles,
-  compact = false,
-}: {
-  username: string;
-  roles: string[];
-  compact?: boolean;
-}) {
+export type AssistantChatHandle = {
+  reset: () => void;
+  focusInput: () => void;
+};
+
+const AssistantChat = forwardRef<
+  AssistantChatHandle,
+  {
+    username: string;
+    roles: string[];
+    compact?: boolean;
+  }
+>(function AssistantChat({ username, roles, compact = false }, ref) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -236,6 +246,7 @@ export default function AssistantChat({
   const [draftBusy, setDraftBusy] = useState<string | null>(null);
   const nextId = useRef(1);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -314,6 +325,11 @@ export default function AssistantChat({
     setInput("");
     window.localStorage.removeItem(CONVERSATION_KEY);
   }
+
+  useImperativeHandle(ref, () => ({
+    reset: resetConversation,
+    focusInput: () => inputRef.current?.focus(),
+  }));
 
   async function decideDraft(
     turnId: number,
@@ -464,34 +480,39 @@ export default function AssistantChat({
           : "flex flex-col gap-4"
       }
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-[11px] text-gray-500">
-        <span className="inline-flex items-center gap-1.5">
-          <ShieldCheck size={13} className="text-emerald-600" />
-          Chỉ đọc dữ liệu · không tự duyệt/giao hàng
-        </span>
-        <div className="flex flex-wrap items-center gap-2">
-          {restoring ? (
-            <span className="text-gray-400">Đang khôi phục...</span>
-          ) : null}
-          {turns.length > 0 ? (
-            <button
-              type="button"
-              onClick={resetConversation}
-              className="rounded-md border border-gray-200 bg-gray-50 px-2 py-0.5 text-[10px] font-medium text-gray-700 hover:border-red-200 hover:bg-red-50 hover:text-red-800"
-            >
-              Hội thoại mới
-            </button>
-          ) : null}
-          {compact ? null : (
+      {compact ? null : (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-[11px] text-gray-500">
+          <span className="inline-flex items-center gap-1.5">
+            <ShieldCheck size={13} className="text-emerald-600" />
+            Chỉ đọc dữ liệu · không tự duyệt/giao hàng
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {restoring ? (
+              <span className="text-gray-400">Đang khôi phục...</span>
+            ) : null}
+            {turns.length > 0 ? (
+              <button
+                type="button"
+                onClick={resetConversation}
+                className="rounded-md border border-gray-200 bg-gray-50 px-2 py-0.5 text-[10px] font-medium text-gray-700 hover:border-red-200 hover:bg-red-50 hover:text-red-800"
+              >
+                Hội thoại mới
+              </button>
+            ) : null}
             <span>
               {username} · {roles.join(" · ")}
             </span>
-          )}
+          </div>
         </div>
-      </div>
+      )}
 
       <div className={compact ? "min-h-0 flex-1 overflow-y-auto pr-1" : ""}>
         <div className="flex flex-col gap-3">
+          {compact && restoring ? (
+            <p className="px-1 text-[11px] text-gray-400">
+              Đang khôi phục hội thoại...
+            </p>
+          ) : null}
           {turns.length === 0 ? (
             <div
               className={
@@ -675,6 +696,7 @@ export default function AssistantChat({
         className="flex items-end gap-2 rounded-lg border border-gray-200 bg-white p-2"
       >
         <textarea
+          ref={inputRef}
           value={input}
           onChange={(event) => setInput(event.target.value)}
           onKeyDown={(event) => {
@@ -704,4 +726,6 @@ export default function AssistantChat({
       </form>
     </div>
   );
-}
+});
+
+export default AssistantChat;
