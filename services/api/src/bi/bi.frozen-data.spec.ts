@@ -20,6 +20,8 @@ import { ReturnGateAdapter } from '../returns/return-gate.adapter';
 import { ReturnsService } from '../returns/return.service';
 import { InMemoryReturnStore } from '../returns/return.store';
 import type { ReturnStore } from '../returns/return.types';
+import { RestrictedFlagsService } from '../restricted-flags/restricted-flag.service';
+import { InMemoryRestrictedFlagStore } from '../restricted-flags/restricted-flag.store';
 import { HistoricalSeedService } from '../seed/historical-seed.service';
 import { ShipmentGateAdapter } from '../shipments/shipment-gate.adapter';
 import { ShipmentsService } from '../shipments/shipment.service';
@@ -100,11 +102,19 @@ async function buildStack() {
     deliveryEvents,
   );
   await shipments.onModuleInit();
+  const flags = new RestrictedFlagsService(
+    orders,
+    returns,
+    audit,
+    new InMemoryRestrictedFlagStore(),
+  );
+  await flags.onModuleInit();
   const seed = new HistoricalSeedService(
     orders,
     shipments,
     returns,
     inventory,
+    flags,
   );
   const bi = new BiService(
     new InMemoryBiStore(),
@@ -207,11 +217,13 @@ describe('BiService trên dữ liệu mẫu đóng băng', () => {
     expect(score.h.score).toBe(55);
     expect(score.h.exceptionRatio.value).toBe(0.15);
     expect(score.h.exceptionRatio.n).toBe(120);
-    // Tỷ lệ bước làm tay 148/1112 = 0,13: 148 bản ghi audit do tài xế ghi
+    // Tỷ lệ bước làm tay 148/1120 = 0,13: 148 bản ghi audit do tài xế ghi
     // (xác nhận giao hàng 72, chuyển đơn theo giao hàng 74, báo giao thất
-    // bại 2), còn lại 964 bản ghi do seed ghi.
+    // bại 2), còn lại 972 bản ghi do seed ghi (964 ghi đơn lịch sử + 8
+    // ghi cờ hạn chế: 4 tạo cờ, 2 đề xuất hạn chế, 1 duyệt hạn chế, 1
+    // cho đi đơn).
     expect(score.h.manualStepRatio.value).toBe(0.13);
-    expect(score.h.manualStepRatio.n).toBe(1112);
+    expect(score.h.manualStepRatio.n).toBe(1120);
     // Seed không tạo phê duyệt chung nên 2 chỉ số phê duyệt rỗng.
     expect(score.h.avgApprovalWaitMsByType).toEqual([]);
     expect(score.h.decisionsPerPersonPerDayByRole).toEqual([]);

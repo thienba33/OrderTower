@@ -6,12 +6,19 @@ import type { Caller } from '../auth/auth.types';
 import { InventoryService } from '../inventory/inventory.service';
 import { OrdersService } from '../orders/orders.service';
 import { ReturnsService } from '../returns/return.service';
+import type { RestrictedFlagStatus } from '../restricted-flags/restricted-flag.types';
+import { RestrictedFlagsService } from '../restricted-flags/restricted-flag.service';
 import { ShipmentsService } from '../shipments/shipment.service';
-import type { HistoricalOrderSeedItem } from './seed.types';
+import type {
+  HistoricalOrderSeedItem,
+  RestrictedFlagSeedItem,
+} from './seed.types';
 
 // Tên tệp seed mặc định. Đổi tệp seed rồi khởi động lại thì đơn lịch sử
 // mới có hiệu lực.
 const DEFAULT_SEED_FILE = 'historical-orders.seed.json';
+// Tên tệp seed cờ hạn chế mặc định, nạp sau khi nạp xong đơn lịch sử.
+const DEFAULT_FLAG_SEED_FILE = 'restricted-flags.seed.json';
 
 // Người gọi lúc nạp seed lịch sử: tài khoản hệ thống "seed", giống seed
 // demo. Chuyển đơn cần cả Điều phối viên và Nhân viên kho vì chuyển trạng
@@ -115,12 +122,14 @@ export class HistoricalSeedService implements OnApplicationBootstrap {
     private readonly shipments: ShipmentsService,
     private readonly returns: ReturnsService,
     private readonly inventory: InventoryService,
+    private readonly flags: RestrictedFlagsService,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
     // Đọc và kiểm tra seed trước: tệp seed sai vẫn chặn khởi động, dù đã
     // nạp rồi.
     const seed = this.loadSeed();
+    const flagSeed = this.loadFlagSeed();
     const existing = await this.orders.list();
     if (existing.some((order) => order.id.startsWith('LS-'))) {
       this.logger.log(
@@ -160,9 +169,14 @@ export class HistoricalSeedService implements OnApplicationBootstrap {
       ...seed.filter((item) => item.targetState !== 'Đang giao'),
       ...seed.filter((item) => item.targetState === 'Đang giao'),
     ];
+    // Mã LS- theo thứ tự nạp nên dựng map idempotencyKey -> mã LS vừa
+    // tạo để seed cờ hạn chế tham chiếu đúng đơn.
+    const orderIds = new Map<string, string>();
     for (const item of ordered) {
-      await this.seedOrder(item);
+      const orderId = await this.seedOrder(item);
+      orderIds.set(item.idempotencyKey, orderId);
     }
+    await this.seedRestrictedFlags(flagSeed, orderIds);
     this.logger.log(`Đã nạp ${seed.length} đơn lịch sử từ tệp seed.`);
   }
 
@@ -362,7 +376,163 @@ export class HistoricalSeedService implements OnApplicationBootstrap {
     return items as HistoricalOrderSeedItem[];
   }
 
-  private async seedOrder(item: HistoricalOrderSeedItem): Promise<void> {
+  resolveFlagSeedPath(): string {
+    if (process.env.RESTRICTED_FLAGS_SEED_PATH) {
+      return process.env.RESTRICTED_FLAGS_SEED_PATH;
+    }
+    return join(__dirname, 'data', DEFAULT_FLAG_SEED_FILE);
+  }
+
+  private loadFlagSeed(): RestrictedFlagSeedItem[] {
+    const path = this.resolveFlagSeedPath();
+    let raw: string;
+    try {
+      raw = readFileSync(path, 'utf-8');
+    } catch (error) {
+      throw new Error(
+        `Không đọc được tệp seed cờ hạn chế tại ${path}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw) as unknown;
+    } catch {
+      throw new Error(
+        `Tệp seed cờ hạn chế tại ${path} không phải JSON hợp lệ.`,
+      );
+    }
+    if (typeof parsed !== 'object' || parsed === null) {
+      throw new Error(
+        `Tệp seed cờ hạn chế tại ${path} không hợp lệ: nội dung phải là 1 object JSON.`,
+      );
+    }
+    const items = (parsed as { items?: unknown }).items;
+    if (!Array.isArray(items) || items.length === 0) {
+      throw new Error(
+        `Tệp seed cờ hạn chế tại ${path} không hợp lệ: items phải là mảng không rỗng.`,
+      );
+    }
+    const targetStates = new Set<RestrictedFlagStatus>([
+      'Hoàn nhiều lần',
+      'Chờ duyệt thêm',
+      'Hạn chế',
+      'Đã kiểm tra',
+    ]);
+    const seenKeys = new Set<string>();
+    for (const entry of items) {
+      if (typeof entry !== 'object' || entry === null) {
+        throw new Error(
+          `Tệp seed cờ hạn chế tại ${path} không hợp lệ: mỗi item phải là 1 object.`,
+        );
+      }
+      const item = entry as Record<string, unknown>;
+      if (!isNonEmptyString(item.orderKey)) {
+        throw new Error(
+          `Tệp seed cờ hạn chế tại ${path} không hợp lệ: mỗi item cần orderKey dạng chuỗi (idempotencyKey của đơn lịch sử).`,
+        );
+      }
+      if (
+        item.reason !== undefined &&
+        typeof item.reason !== 'string'
+      ) {
+        throw new Error(
+          `Tệp seed cờ hạn chế tại ${path} không hợp lệ: reason của ${String(item.orderKey)} phải là dạng chuỗi khi có.`,
+        );
+      }
+      if (
+        !isNonEmptyString(item.targetState) ||
+        !targetStates.has(item.targetState as RestrictedFlagStatus)
+      ) {
+        throw new Error(
+          `Tệp seed cờ hạn chế tại ${path} không hợp lệ: targetState của ${String(item.orderKey)} phải là "Hoàn nhiều lần", "Chờ duyệt thêm", "Hạn chế" hoặc "Đã kiểm tra".`,
+        );
+      }
+      if (
+        (item.targetState === 'Chờ duyệt thêm' ||
+          item.targetState === 'Hạn chế') &&
+        !isNonEmptyString(item.proposeReason)
+      ) {
+        throw new Error(
+          `Tệp seed cờ hạn chế tại ${path} không hợp lệ: ${String(item.orderKey)} đích là "${String(item.targetState)}" thì cần proposeReason.`,
+        );
+      }
+      if (
+        item.proposeReason !== undefined &&
+        typeof item.proposeReason !== 'string'
+      ) {
+        throw new Error(
+          `Tệp seed cờ hạn chế tại ${path} không hợp lệ: proposeReason của ${String(item.orderKey)} phải là dạng chuỗi khi có.`,
+        );
+      }
+      if (seenKeys.has(item.orderKey as string)) {
+        throw new Error(
+          `Tệp seed cờ hạn chế tại ${path} không hợp lệ: orderKey ${String(item.orderKey)} bị trùng.`,
+        );
+      }
+      seenKeys.add(item.orderKey as string);
+    }
+    return items as RestrictedFlagSeedItem[];
+  }
+
+  // Nạp cờ hạn chế mẫu qua đúng luồng thật của mô-đun restricted-flags:
+  // CSKH tạo cờ rồi đề xuất/duyệt/cho đi đơn theo trạng thái đích. Bỏ qua
+  // khi kho đã có cờ để không nạp trùng lúc khởi động lại. Chỉ chạy trên
+  // DB mới vừa nạp đơn lịch sử: DB cũ đã có đơn LS- nhưng chưa có cờ thì
+  // cờ không xuất hiện cho tới khi reset DB.
+  private async seedRestrictedFlags(
+    items: RestrictedFlagSeedItem[],
+    orderIds: Map<string, string>,
+  ): Promise<void> {
+    const existing = await this.flags.list();
+    if (existing.length > 0) {
+      this.logger.log(
+        `Đã có ${existing.length} cờ hạn chế trong DB, bỏ qua seed cờ hạn chế.`,
+      );
+      return;
+    }
+    for (const item of items) {
+      const orderId = orderIds.get(item.orderKey);
+      if (orderId === undefined) {
+        throw new Error(
+          `Tệp seed cờ hạn chế nhắc đơn lịch sử không có trong tệp seed đơn: ${item.orderKey}.`,
+        );
+      }
+      const flag = await this.flags.create(
+        {
+          orderId,
+          ...(item.reason !== undefined ? { reason: item.reason } : {}),
+        },
+        CSKH_CALLER,
+      );
+      switch (item.targetState) {
+        case 'Hoàn nhiều lần':
+          break;
+        case 'Chờ duyệt thêm':
+          await this.flags.proposeRestrict(
+            flag.id,
+            { reason: item.proposeReason as string },
+            CSKH_CALLER,
+          );
+          break;
+        case 'Hạn chế':
+          await this.flags.proposeRestrict(
+            flag.id,
+            { reason: item.proposeReason as string },
+            CSKH_CALLER,
+          );
+          // SEED_CALLER có vai Quản trị viên nên duyệt được đề xuất
+          // hạn chế, giống quản trị viên duyệt tay trong demo.
+          await this.flags.approveRestrict(flag.id, SEED_CALLER);
+          break;
+        case 'Đã kiểm tra':
+          await this.flags.release(flag.id, CSKH_CALLER);
+          break;
+      }
+    }
+    this.logger.log(`Đã nạp ${items.length} cờ hạn chế từ tệp seed.`);
+  }
+
+  private async seedOrder(item: HistoricalOrderSeedItem): Promise<string> {
     const created = await this.orders.create(
       {
         idempotencyKey: item.idempotencyKey,
@@ -489,6 +659,7 @@ export class HistoricalSeedService implements OnApplicationBootstrap {
         break;
       }
     }
+    return orderId;
   }
 
   // Điều xe 1 đơn: tạo shipment lúc +7,5 giờ rồi điều xe lúc +26 giờ,
