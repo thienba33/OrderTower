@@ -4,6 +4,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Sidebar } from "./Sidebar";
 import { Header } from "./Header";
+import { AssistantWidget } from "@/components/assistant/AssistantWidget";
+import { canAccessScreen } from "@/lib/roles";
 import type { Session } from "@/lib/auth";
 
 const COLLAPSED_KEY = "ot-sidebar-collapsed";
@@ -19,6 +21,10 @@ export function Shell({
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  // Vai có trợ lý AI cần chừa chỗ cuối trang để nút nổi không che dòng
+  // cuối của bảng khi cuộn hết.
+  const showAssistant =
+    session != null && canAccessScreen("/assistant", session.roles);
 
   useEffect(() => {
     try {
@@ -55,8 +61,17 @@ export function Shell({
           session={session}
           unreadCount={unreadCount}
         />
-        <main className="p-4 md:p-6">{children}</main>
+        <main
+          className={
+            showAssistant
+              ? "p-4 pb-24 md:p-6 md:pb-24"
+              : "p-4 md:p-6"
+          }
+        >
+          {children}
+        </main>
       </div>
+      <AssistantWidget session={session} />
     </div>
   );
 }

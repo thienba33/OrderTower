@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { canAccessScreen } from "@/lib/roles";
 import { AccessDenied } from "@/components/layout/AccessDenied";
-import AssistantClient from "./assistant-client";
+import AssistantChat from "@/components/assistant/AssistantChat";
 
 export default async function AssistantPage() {
   const session = await getSession();
@@ -26,7 +26,7 @@ export default async function AssistantPage() {
           chỉ đọc dữ liệu, có citation và không tự thực hiện hành động.
         </p>
       </div>
-      <AssistantClient
+      <AssistantChat
         username={session.username}
         roles={session.roles}
       />
