@@ -3,6 +3,7 @@ import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Caller } from '../auth/auth.types';
+import { AssignmentsService } from '../assignments/assignment.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { OrdersService } from '../orders/orders.service';
 import { ReturnsService } from '../returns/return.service';
@@ -63,6 +64,16 @@ const DRIVERS = [
 ];
 const VEHICLES = ['XE-1001', 'XE-1002', 'XE-1003', 'XE-1004', 'XE-1005'];
 
+// 5 tài khoản kho demo nhận phân đơn cho 8 đơn đích là Đang đóng gói,
+// chia đều round-robin theo thứ tự nạp để không dồn hết vào 1 người.
+const WAREHOUSE_STAFF = [
+  'demo.warehouse-staff',
+  'demo.warehouse-staff-2',
+  'demo.warehouse-staff-3',
+  'demo.warehouse-staff-4',
+  'demo.warehouse-staff-5',
+];
+
 // Lý do giao thất bại và lý do từ chối trả hàng dùng cho seed lịch sử.
 const FAIL_REASON = 'Khách không nghe máy, hẹn giao lại.';
 const REJECT_REASON = 'Không đủ điều kiện trả hàng.';
@@ -116,6 +127,8 @@ export class HistoricalSeedService implements OnApplicationBootstrap {
   private busyDriverIndexes = new Set<number>();
   private nextDriverProbe = 0;
   private cancelFromNewUsed = false;
+  // Vị trí round-robin trong danh sách tài khoản kho demo.
+  private nextWarehouseIndex = 0;
 
   constructor(
     private readonly orders: OrdersService,
@@ -123,6 +136,7 @@ export class HistoricalSeedService implements OnApplicationBootstrap {
     private readonly returns: ReturnsService,
     private readonly inventory: InventoryService,
     private readonly flags: RestrictedFlagsService,
+    private readonly assignments: AssignmentsService,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -161,6 +175,7 @@ export class HistoricalSeedService implements OnApplicationBootstrap {
     this.busyDriverIndexes = new Set<number>();
     this.nextDriverProbe = 0;
     this.cancelFromNewUsed = false;
+    this.nextWarehouseIndex = 0;
     // Đơn đích là Đang giao nạp sau cùng (giữ nguyên thứ tự trong từng
     // nhóm): đơn đang giao giữ tài xế và xe tới cuối, nếu nạp xen giữa
     // thì 5 đơn này giữ hết 5 tài xế trước khi các đơn đã giao xong kịp
@@ -566,11 +581,28 @@ export class HistoricalSeedService implements OnApplicationBootstrap {
         await move('Đã kiểm tra', HOURS.checked);
         await move('Chờ kho', HOURS.warehouse);
         break;
-      case 'Đang đóng gói':
+      case 'Đang đóng gói': {
         await move('Đã kiểm tra', HOURS.checked);
         await move('Chờ kho', HOURS.warehouse);
-        await move('Đang đóng gói', HOURS.packing);
+        // Đơn chỉ sang Đang đóng gói khi đã có nhân viên kho được giao:
+        // tạo phân đơn kho rồi bắt đầu ngay, đơn chuyển trạng thái nhờ
+        // syncWarehouseOrder; thời điểm lùi theo giờ lệch đóng gói để
+        // lịch sử đơn và audit vẫn nằm trong cửa sổ đóng băng.
+        const packingAt = at(item.createdAt, HOURS.packing);
+        const assignment = await this.assignments.create(
+          {
+            orderId,
+            kind: 'warehouse',
+            assignedTo: this.nextWarehouseStaff(),
+          },
+          SEED_CALLER,
+          { at: packingAt },
+        );
+        await this.assignments.start(assignment.id, SEED_CALLER, {
+          at: packingAt,
+        });
         break;
+      }
       case 'Chờ điều xe': {
         await move('Đã kiểm tra', HOURS.checked);
         await move('Chờ kho', HOURS.warehouse);
@@ -655,6 +687,16 @@ export class HistoricalSeedService implements OnApplicationBootstrap {
       }
     }
     return orderId;
+  }
+
+  // Tài khoản kho demo tiếp theo theo vòng round-robin, để 8 đơn Đang
+  // đóng gói chia đều cho 5 nhân viên kho thay vì dồn vào 1 người.
+  private nextWarehouseStaff(): string {
+    const staff =
+      WAREHOUSE_STAFF[this.nextWarehouseIndex % WAREHOUSE_STAFF.length] ??
+      '';
+    this.nextWarehouseIndex += 1;
+    return staff;
   }
 
   // Điều xe 1 đơn: tạo shipment lúc +7,5 giờ rồi điều xe lúc +26 giờ,

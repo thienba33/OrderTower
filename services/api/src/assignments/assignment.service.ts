@@ -146,6 +146,9 @@ export class AssignmentsService implements OnModuleInit {
   async create(
     input: CreateAssignmentInput,
     caller: Caller,
+    // Thời điểm ghi cho bản ghi: chỉ đường seed lịch sử dùng để lùi
+    // thời gian, vắng thì lấy thời điểm hiện tại.
+    opts?: { at?: string },
   ): Promise<Assignment> {
     const orderId = requireNonEmpty(
       input.orderId,
@@ -167,7 +170,13 @@ export class AssignmentsService implements OnModuleInit {
         `Tạo phân đơn cần vai ${DISPATCHER_ROLE}.`,
       );
     }
-    return this.insertAssignment(orderId, input.kind, assignedTo, caller);
+    return this.insertAssignment(
+      orderId,
+      input.kind,
+      assignedTo,
+      caller,
+      opts?.at,
+    );
   }
 
   // CSKH tự nhận cuộc gọi tiếp theo cho chính mình (AI chia cuộc gọi):
@@ -197,6 +206,7 @@ export class AssignmentsService implements OnModuleInit {
     kind: AssignmentKind,
     assignedTo: string,
     caller: Caller,
+    at?: string,
   ): Promise<Assignment> {
     // Đơn không tồn tại thì báo 404, không ghi audit, giống đơn không tồn
     // tại lúc tạo trả hàng.
@@ -210,7 +220,7 @@ export class AssignmentsService implements OnModuleInit {
         `Đơn ${orderId} đã có phân đơn ${kind === 'telesale' ? 'gọi điện' : 'kho'} đang xử lý (${active.id}, trạng thái "${active.status}").`,
       );
     }
-    const now = new Date().toISOString();
+    const now = at ?? new Date().toISOString();
     const assignment: Assignment = {
       id: `PC-${String(this.nextNumber++).padStart(4, '0')}`,
       orderId,
@@ -232,6 +242,7 @@ export class AssignmentsService implements OnModuleInit {
       from: null,
       to: 'Chờ xử lý',
       detail: `Phân đơn ${kind === 'telesale' ? 'gọi điện' : 'kho'} ${assignment.id} cho ${assignedTo}.`,
+      at: now,
     });
     return copyAssignment(assignment);
   }
@@ -264,7 +275,13 @@ export class AssignmentsService implements OnModuleInit {
     );
   }
 
-  async start(id: string, caller: Caller): Promise<Assignment> {
+  async start(
+    id: string,
+    caller: Caller,
+    // Thời điểm ghi cho bản ghi: chỉ đường seed lịch sử dùng để lùi
+    // thời gian, vắng thì lấy thời điểm hiện tại.
+    opts?: { at?: string },
+  ): Promise<Assignment> {
     const assignment = await this.get(id);
     // Tính lý do từ chối vào biến trước rồi mới từ chối 1 lần: TypeScript
     // không thu hẹp kiểu sau khi gọi hàm mũi tên gắn nhãn : never, nên
@@ -281,8 +298,8 @@ export class AssignmentsService implements OnModuleInit {
     if (denyMessage) {
       await this.denyTransition(assignment, 'Đang xử lý', caller, denyMessage);
     }
-    const now = new Date().toISOString();
-    await this.syncWarehouseOrder(assignment, 'Đang đóng gói', caller);
+    const now = opts?.at ?? new Date().toISOString();
+    await this.syncWarehouseOrder(assignment, 'Đang đóng gói', caller, now);
     assignment.status = 'Đang xử lý';
     assignment.updatedAt = now;
     await this.store.save(assignment);
@@ -294,6 +311,7 @@ export class AssignmentsService implements OnModuleInit {
       from: 'Chờ xử lý',
       to: 'Đang xử lý',
       detail: `Phân đơn ${id} cho đơn ${assignment.orderId} bắt đầu xử lý.`,
+      at: now,
     });
     return copyAssignment(assignment);
   }
@@ -378,6 +396,7 @@ export class AssignmentsService implements OnModuleInit {
     assignment: Assignment,
     to: 'Đang đóng gói' | 'Chờ điều xe',
     caller: Caller,
+    at?: string,
   ): Promise<void> {
     if (assignment.kind !== 'warehouse') {
       return;
@@ -398,7 +417,12 @@ export class AssignmentsService implements OnModuleInit {
     if (order.state !== from) {
       return;
     }
-    await this.orders.transition(assignment.orderId, { to }, caller);
+    await this.orders.transition(
+      assignment.orderId,
+      { to },
+      caller,
+      at === undefined ? undefined : { at },
+    );
   }
 
   private async denyTransition(

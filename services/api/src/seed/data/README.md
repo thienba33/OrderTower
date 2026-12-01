@@ -42,6 +42,15 @@ giao được nạp sau cùng để không giữ hết tài xế trước khi c�
 giao xong kịp điều xe, nên mã LS- theo thứ tự nạp chứ không theo đúng
 thứ tự dòng trong tệp.
 
+8 đơn đích là Đang đóng gói đều có phân đơn kho ở trạng thái Đang xử
+lý, gán đều cho 5 tài khoản kho demo (demo.warehouse-staff,
+demo.warehouse-staff-2..-5): đơn chỉ sang Đang đóng gói khi Điều phối
+viên đã giao cho nhân viên kho rồi nhân viên bắt đầu đóng gói, nên
+không còn đơn đang đóng gói mà chưa có người làm. Thời điểm tạo và bắt
+đầu phân đơn lùi theo giờ lệch đóng gói (+5 giờ) như bước chuyển đơn,
+nên mỗi đơn Đang đóng gói ghi thêm 2 bản ghi audit (tạo phân đơn +
+bắt đầu phân đơn) so với cách chuyển thẳng trước đây.
+
 Điều xe chọn cặp tài xế và xe còn sẵn sàng đầu tiên (5 tài xế
 TX-1001..TX-1005 và 5 xe XE-1001..XE-1005) nên không giữ trùng tài xế
 hay xe; giao hàng hoặc giao thất bại trả cặp đó về sẵn sàng, 4 đơn còn
