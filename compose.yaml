@@ -43,6 +43,14 @@ services:
       - "127.0.0.1:8081:8080"
     volumes:
       - ./infra/keycloak/realm:/opt/keycloak/data/import:ro
+    healthcheck:
+      # Chỉ kiểm tra cổng HTTP đã mở; realm import vẫn có thể đang chạy,
+      # nên web có start_period riêng và smoke test retry.
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
     depends_on:
       postgres:
         condition: service_healthy
@@ -87,6 +95,12 @@ services:
       - "127.0.0.1:3310:3310"
     volumes:
       - clamdb:/var/lib/clamav
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 120s
 
   openbao:
     image: openbao/openbao:2.7.3
@@ -128,6 +142,12 @@ services:
     ports:
       # Chỉ mở trên loopback để debug local; traffic thật phải qua APISIX/WAF.
       - "127.0.0.1:3001:3001"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3001/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
     environment:
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
       KEYCLOAK_URL: ${KEYCLOAK_URL:-http://localhost:9080}
@@ -183,6 +203,8 @@ services:
         condition: service_healthy
       seaweedfs:
         condition: service_healthy
+      clamav:
+        condition: service_started
       openbao-init:
         condition: service_completed_successfully
 
@@ -191,7 +213,8 @@ services:
     ports:
       - "127.0.0.1:8090:8080"
     depends_on:
-      - api
+      api:
+        condition: service_healthy
 
   prometheus:
     image: prom/prometheus:v3.1.0
@@ -239,8 +262,17 @@ services:
       # Production sau TLS ingress đặt APP_ORIGIN=https://... và COOKIE_SECURE=true.
       APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/tracking"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
     depends_on:
-      - api
+      api:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
 
 volumes:
   pgdata:

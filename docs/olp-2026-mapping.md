@@ -1,0 +1,129 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+# Đối chiếu đề OLP PMNM 2026 — OrderTower
+
+> Cập nhật: 01/12/2026. Đối chiếu theo đề `de-thi-phan-mem-nguon-mo-olp-2026.txt`.
+> Đây là đánh giá kỹ thuật nội bộ, không phải điểm chính thức của BTC.
+> Kiến trúc đích: `docs/olp-2026-target-architecture.md`.
+> Kế hoạch: `docs/olp-2026-workplan.md`.
+
+## 1. Cách đọc trạng thái
+
+- **Đạt**: có code + demo + test, đúng yêu cầu.
+- **Đạt một phần**: có code nhưng thiếu ranh giới/độ sâu/bằng chứng.
+- **Chưa**: chưa có hoặc chỉ là tài liệu/placeholder.
+
+## 2. Ba tầng kiến trúc
+
+| Yêu cầu | Hiện trạng | Trạng thái | Hành động |
+|---|---|---|---|
+| Tier 1 headless, không UI | `services/api` có module lõi (auth, workflow, audit, storage, approvals) nhưng dùng chung process/DB với OMS; không có UI | **Đạt một phần** | Tách `core-api`; schema `core`; OpenAPI core; chặn import OMS |
+| Tier 2 ứng dụng H-P-D-I | `apps/web` có H (dashboard, notification), P (approval, workflow), D (BI, cold, lineage, fleet-twin), I (assistant); nhưng là OMS gắn nhãn | **Đạt một phần** | Tách `apps/workspace`; thêm `/workspace` hub; nhãn H-P-D-I |
+| Tier 3 ứng dụng nghiệp vụ | `services/api` + `apps/web` có orders, inventory, shipments, returns, tickets | **Đạt** | Tách `oms-api`/`apps/oms`; dùng core API |
+| Phân tách 3 tầng rạch ròi | Module logic tách nhưng deployable chung | **Chưa** | Phase 1–2 workplan |
+
+## 3. Bốn dịch vụ lõi bắt buộc
+
+| Dịch vụ | Bằng chứng hiện có | Trạng thái | Khoảng trống |
+|---|---|---|---|
+| Identity/SSO | Keycloak 26.8.1, PKCE S256, JWT JWKS, RBAC 7 vai, MFA TOTP admin/manager, tenant claim | **Đạt** | Service account, token exchange, user admin API |
+| API Gateway | APISIX 3.19 standalone, OIDC, rate limit, security headers; WAF Coraza/CRS | **Đạt** | TLS/mTLS nội bộ, route theo tầng, public OpenAPI |
+| Dữ liệu cấu trúc | Postgres 16, 30 migration, transaction, RLS, audit hash chain, outbox | **Đạt** | Auto API/PostgREST, temporal, semantic layer |
+| Dữ liệu phi cấu trúc | SeaweedFS S3, ClamAV INSTREAM, metadata/hash, file API, proof photo | **Đạt** | Versioning, signed URL, full-text, e-Office |
+| Workflow | Engine JSON tự viết, 9 trạng thái/10 chuyển, version pinning, task inbox, SLA, approval, deployment | **Đạt một phần** | BPMN 2.0 + designer, delegation, form |
+| Headless/PaaS | API không UI; core/OMS chung deployable | **Đạt một phần** | Tách deployable, contract test, SDK |
+
+**Kết luận:** 4/4 nhóm dịch vụ bắt buộc có chức năng chạy thật. Nếu rubric chỉ
+kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phase 1–2.
+
+## 4. Bốn nguyên lý thiết kế
+
+| Nguyên lý | Bằng chứng hiện có | Trạng thái | Khoảng trống |
+|---|---|---|---|
+| (i) Hot/cold + lakehouse | Archive đơn đóng → Parquet/S3, manifest, cold analytics, scheduler 24h, `ARCHIVE_RETENTION_DAYS` | **Đạt lite** | Chưa purge OLTP; chưa DuckDB/Trino; retention chưa là vòng đời đầy đủ |
+| (ii) IT/OT + twin | Telemetry HTTP, device key, twin online/stale/offline, NGSI-LD tối giản, UI `/fleet-twin` | **Đạt lite** | Chưa MQTT/Orion/PostGIS/thiết bị thật; mô phỏng |
+| (iii) Governance + lineage | Lineage snapshot → P/D/I/H → recommendation → order/audit/archive; DX-Score; feedback | **Đạt lite** | Chỉ trong phạm vi DX-Score; chưa catalog/quality toàn hệ |
+| (iv) Zero-Trust + GitOps + recovery | WAF, ClamAV, OpenBao, RLS, SSO, rate limit, NetworkPolicy, ArgoCD, TLS ingress, backup/restore | **Đạt một phần** | Compose HTTP; cookie bug; OpenBao dev; telemetry key tĩnh; chưa Velero/DR tự động |
+
+## 5. Bảy lớp tham chiếu
+
+Đề nêu 7 lớp là **ví dụ tham khảo**, không bắt buộc phủ hết.
+
+| Lớp | Có | Thiếu | Trạng thái |
+|---|---|---|---|
+| L1 Giao diện | Next.js, Tailwind, web theo vai | WebSocket, mobile native | Một phần |
+| L2 Biên mạng | APISIX, Keycloak, OpenBao, ClamAV, Coraza | MFA toàn bộ, PKI/HSM thật, mTLS | Mạnh một phần |
+| L3 Tác nghiệp | Postgres, workflow, lakehouse-lite, lineage | PostGIS, Orion/NGSI-LD đầy đủ, auto API | Một phần |
+| L4 Tự động hóa | GitHub Actions, ArgoCD app/observability | Flowable/n8n/Kestra, Velero, GitOps full | Yếu |
+| L5 Dữ liệu lớn | SeaweedFS, Parquet cold, audit hash chain | Kafka/NATS, Iceberg, ImmuDB/WORM | Một phần |
+| L6 Phân tích/AI | BI rule-based, DX-Score, assistant tool-calling | Trino/DuckDB, GIS, vector RAG, OCR | Một phần |
+| L7 Quản trị/tìm kiếm | Prometheus/Grafana, lineage custom | OpenMetadata, Meilisearch/Qdrant, log tập trung | Một phần |
+
+## 6. PoF — 50 điểm
+
+| Tiêu chí | Hiện trạng | Trạng thái | Hành động |
+|---|---|---|---|
+| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 600/600 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
+| Bản sao toàn văn license | `LICENSES/Apache-2.0.txt`; `LICENSES.md` liệt kê thành phần | **Đạt một phần** | Thêm bản toàn văn MIT/ISC/OFL/MPL/GPL/PostgreSQL/AGPL; `THIRD_PARTY_NOTICES.md` |
+| Source management public | GitHub public, issues/PR template | **Đạt** | `main` cũ 123 commit; merge/release |
+| Build from source | Dockerfile API/web, compose, Makefile; local build pass; CI typecheck/build/test + docker build | **Đạt phần lớn** | Cần clean-clone test và release artifact trên `main` |
+| README/CHANGELOG/bug tracker | README 3 tầng, CHANGELOG có Unreleased, GitHub Issues | **Đạt phần lớn** | Còn release/tag mới và rà số liệu sau full test |
+| Không dùng công cụ đóng | Stack chủ yếu Apache/MIT/MPL | **Đạt** | Kiểm tra image mới; tránh BSL/SSPL/RSAL |
+
+## 7. Demo và trình bày
+
+| Yêu cầu | Hiện trạng | Trạng thái |
+|---|---|---|
+| Hệ thống chạy thử | Docker Compose 12 service; stack đang chạy; health/public tracking/protected 401 pass | **Đạt** |
+| Demo 15 phút | Chưa có runbook final; runbook M2 19/11 lỗi thời | **Chưa** |
+| Slide/sơ đồ | Chưa có trong repo | **Chưa** |
+| Internet demo | Chưa có public URL | **Chưa** (khuyến khích) |
+| Kể chuyện H-P-D-I | Có tính năng nhưng UI chưa nhãn H-P-D-I; `/workspace` mới thêm hub | **Đạt một phần** |
+
+## 8. Bằng chứng kiểm chứng (01/12/2026)
+
+| Kiểm tra | Kết quả |
+|---|---|
+| `npm test -- --runInBand` (services/api) | 64/64 suite, 736/736 test pass, 307,6s |
+| `npm run typecheck` + `build` (API) | Pass |
+| `npm run typecheck` + `lint` + `build` (web) | Pass (1 warning hook deps) |
+| `reuse lint` | 600/600 file compliant |
+| `docker compose config -q` | Pass, 12 service |
+| `kubectl kustomize infra/gitops/app` | Pass |
+| API health trực tiếp/qua APISIX | 200/200 |
+| Public tracking | 200, không lộ SĐT/tên khách; địa chỉ đã mask |
+| API bảo vệ thiếu token | 401 |
+| `origin/main` vs `origin/dev` | `0a636ef` (26/11) vs `450d9ec` (01/12), main lệch 123 commit |
+| Migration | 30 file SQL |
+
+## 9. Tóm tắt khoảng trống ưu tiên
+
+### P0 — nộp bài
+
+1. Merge `dev` → `main`; tag/release mới; rà lại README/architecture sau
+   khi merge.
+2. CI typecheck/build/test + clean clone build (CI đã thêm; cần chạy trên PR).
+3. Runbook demo 15 phút (đã có); slide/video/public URL còn thiếu.
+4. `/workspace` H-P-D-I + nhãn UI (đã thêm hub + nhãn sidebar, cần phát
+   triển nội dung H/P/D/I tiếp).
+5. Cookie Secure, public OpenAPI, PII public tracking/audit (đã sửa trong
+   nhánh này).
+
+### P1 — kiến trúc/điểm cao
+
+1. Tách `core-api`/`oms-api`; schema `core`/`oms`.
+2. Tách `apps/workspace` khỏi OMS; e-Office flagship.
+3. BPMN 2.0 + designer; PostgREST; search/vector/OCR.
+4. (iii) catalog/quality; (iv) TLS/mTLS/OpenBao production/Velero.
+5. PoF: third-party notices/full texts; SBOM container/platform; release.
+
+### P2 — mở rộng
+
+- NATS/WebSocket, PostGIS/WebGIS, NGSI-LD/Orion, WORM/ImmuDB,
+  OpenMetadata, Superset, PWA tài xế.
+
+## 10. Kết luận
+
+OrderTower **đạt yêu cầu kỹ thuật tối thiểu** (4/4 dịch vụ lõi, có ứng dụng
+H-P-D-I, 4 nguyên lý có bằng chứng lite), nhưng **chưa đạt trạng thái nộp bài
+an toàn** vì `main`/release/docs/CI/runbook còn cũ. Cần hoàn thành Phase 0
+trước, sau đó Phase 1–7 để đạt kiến trúc 3 tầng đầy đủ và điểm cao.

@@ -1,7 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Web điều hành
 
-Giao diện điều hành OrderTower: Next.js + Tailwind CSS, dữ liệu mẫu đóng băng, chưa nối API thật.
+Giao diện OrderTower: Next.js + Tailwind CSS. Các màn chính đã nối API thật
+qua APISIX; `/workspace` là điểm vào Tier 2 H-P-D-I, các màn OMS là Tier 3.
+Một số file `data/` còn là dữ liệu mẫu cũ, không dùng cho màn đã nối API.
 
 ## Chạy
 

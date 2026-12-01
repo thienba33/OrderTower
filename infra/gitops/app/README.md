@@ -56,7 +56,7 @@ kubectl apply -f infra/gitops/argocd/application-app.yaml
 ```
 
 ArgoCD Application `ordertower-app` trỏ path `infra/gitops/app`, target
-`dev`, tự sync/prune/self-heal.
+`dev` (đổi sang `main` sau khi release), tự sync/prune/self-heal.
 
 ## Bằng chứng Zero-Trust
 
@@ -73,5 +73,6 @@ ArgoCD Application `ordertower-app` trỏ path `infra/gitops/app`, target
 
 - Compose local vẫn HTTP; TLS chỉ ở ingress/K8s.
 - Kustomize không tạo secret thật và không deploy APISIX/WAF/Keycloak/OpenBao.
-- PII masking và MFA TOTP thuộc branch `feat/tier1-pii-mfa`.
+- MFA TOTP admin/manager và mask PII public tracking/audit đã có; engine PII
+  toàn hệ và WebAuthn thuộc workplan Phase 3/5.
 - ClamAV cần egress riêng nếu bật freshclam; policy hiện chỉ mở ingress.

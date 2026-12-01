@@ -35,6 +35,7 @@
 // Thứ tự chuẩn của các màn, theo đúng thứ tự menu trong Sidebar.
 export const SCREEN_ORDER: readonly string[] = [
   "/",
+  "/workspace",
   "/notifications",
   "/assistant",
   "/orders",
@@ -57,6 +58,7 @@ export const ROLE_SCREENS: Record<string, readonly string[]> = {
   "Quản trị viên": SCREEN_ORDER,
   "Quản lý": [
     "/",
+    "/workspace",
     "/notifications",
     "/assistant",
     "/orders",
@@ -70,6 +72,7 @@ export const ROLE_SCREENS: Record<string, readonly string[]> = {
   ],
   "Điều phối viên": [
     "/",
+    "/workspace",
     "/notifications",
     "/assistant",
     "/orders",
@@ -82,6 +85,7 @@ export const ROLE_SCREENS: Record<string, readonly string[]> = {
   ],
   "Nhân viên kho": [
     "/",
+    "/workspace",
     "/notifications",
     "/assistant",
     "/orders",
@@ -91,6 +95,7 @@ export const ROLE_SCREENS: Record<string, readonly string[]> = {
   ],
   "Nhân viên chăm sóc khách hàng": [
     "/",
+    "/workspace",
     "/notifications",
     "/assistant",
     "/orders",

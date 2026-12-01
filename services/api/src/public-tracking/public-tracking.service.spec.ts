@@ -508,8 +508,9 @@ describe('PublicTrackingService', () => {
       deadline: '2026-11-20T10:00:00.000Z',
       createdAt: '2026-11-18T01:00:00.000Z',
       channelId: 'K-1001',
+      // Số nhà/tên đường bị ẩn khỏi endpoint công khai; chỉ giữ phần
+      // hành chính để khách nhận diện khu vực giao.
       address: {
-        street: '12 Ngõ 34 Đường Lê Lợi',
         ward: 'Phường Hàng Bài',
         district: 'Quận Hoàn Kiếm',
         province: 'Hà Nội',
@@ -547,6 +548,9 @@ describe('PublicTrackingService', () => {
     expect(body).not.toContain(ORDER_PHONE);
     expect(body).not.toContain(DRIVER_PHONE);
     expect(body).not.toContain('Nguyễn Văn A');
+    // Không lộ số nhà/tên đường qua endpoint công khai.
+    expect(body).not.toContain('12 Ngõ 34');
+    expect(body).not.toContain('Đường Lê Lợi');
   });
 
   it('đơn chưa có shipment thì shipment null, sự kiện rỗng, không có ảnh', async () => {

@@ -12,6 +12,7 @@ import { ApprovalService } from '../approvals/approval.service';
 import type { Approval } from '../approvals/approval.types';
 import { AuditService } from '../audit/audit.service';
 import type { Caller } from '../auth/auth.types';
+import { maskAddressText } from '../common/pii';
 import { computeNextNumber } from '../db/id-counter';
 import { OrdersService } from '../orders/orders.service';
 import type { Order } from '../orders/orders.types';
@@ -665,8 +666,11 @@ export class CallLogsService implements OnModuleInit {
     // tiếp được): null khi hủy trực tiếp hoặc action khác.
     let cancelApproval: Approval | null = null;
     if (adjustment.action === 'update-address') {
-      const oldAddress = formatOrderAddress(order);
       const newRaw = adjustment.detail as string;
+      // Audit không lưu số nhà/tên đường đầy đủ; chỉ giữ phần địa chỉ đã
+      // ẩn để vẫn đối soát được mà không làm lộ PII trong nhật ký.
+      const oldAddress = maskAddressText(formatOrderAddress(order));
+      const newAddress = maskAddressText(newRaw);
       await this.orders.update(
         order.id,
         { address: { raw: newRaw } },
@@ -675,8 +679,8 @@ export class CallLogsService implements OnModuleInit {
       adjustmentAudit = {
         action: 'call-log.order-address-updated',
         from: oldAddress,
-        to: newRaw,
-        detail: `Địa chỉ đổi qua cuộc gọi: "${oldAddress}" -> "${newRaw}"; đơn về tab Chờ tách để tách lại.`,
+        to: newAddress,
+        detail: `Địa chỉ đổi qua cuộc gọi: "${oldAddress}" -> "${newAddress}"; đơn về tab Chờ tách để tách lại.`,
       };
     } else if (adjustment.action === 'cancel-order') {
       const fromState = order.state;

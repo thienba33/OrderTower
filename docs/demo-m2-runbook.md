@@ -1,5 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-# Kịch bản demo Mốc 2 (15 phút)
+# Kịch bản demo Mốc 2 (15 phút) — LỊCH SỬ
+
+> **Đã lỗi thời.** Dùng [demo-final-runbook.md](demo-final-runbook.md) cho
+> vòng chung kết. Tài liệu này giữ lại để đối chiếu lịch sử Mốc 2.
 
 Demo trên máy Sơn, cho Mốc 2 ngày Thứ Năm 19/11/2026. Kịch bản này dựa
 trên mục 10 của plan, nhưng CHỈ ghi những gì demo được hôm nay. Đoạn

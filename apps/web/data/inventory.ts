@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Dữ liệu mẫu đóng băng ngày 02/11/2026 cho màn Kho và tồn kho.
 // Mỗi dòng là một lô hàng của một SKU. Trạng thái tồn được tính từ số ngày
 // đủ dùng và hạn dùng, theo quy tắc đã kiểm chứng khớp cả 6 dòng mẫu:

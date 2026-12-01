@@ -5,15 +5,18 @@ import {
   Archive,
   Ban,
   BarChart3,
+  Bell,
   ClipboardList,
   Clock,
   Database,
   Headset,
+  Layers,
   LayoutGrid,
   LocateFixed,
   MapPin,
   Package,
   Settings,
+  Sparkles,
   User,
   Zap,
 } from "lucide-react";
@@ -30,33 +33,38 @@ export type NavSection = {
   label: string;
 };
 
-// Muc tren cung, dung rieng ngoai cac nhom.
+// Mục trên cùng, dùng riêng ngoài các nhóm.
 export const NAV_TOP: NavLeaf = {
   href: "/",
   icon: LayoutGrid,
   label: "Tổng quan",
 };
 
+// Nhóm theo đúng không gian năng lực H-P-D-I của đề OLP 2026, tách khỏi
+// nghiệp vụ OMS (Tier 3) để người xem thấy rõ ranh giới 3 tầng.
 export const NAV_SECTIONS: NavSection[] = [
   {
     items: [
-      { href: "/orders", icon: ClipboardList, label: "Đơn hàng" },
-      { href: "/approval-queue", icon: Clock, label: "Hàng đợi duyệt" },
-      { href: "/restricted-list", icon: Ban, label: "Danh sách hạn chế" },
-      { href: "/bi-dx-score", icon: BarChart3, label: "BI và DX-Score" },
-      { href: "/cold-data", icon: Database, label: "Kho dữ liệu lạnh" },
-      { href: "/address-split", icon: MapPin, label: "Phân tách địa chỉ" },
+      { href: "/workspace", icon: Layers, label: "Không gian H-P-D-I" },
+      { href: "/notifications", icon: Bell, label: "Thông báo [H]" },
+      { href: "/approval-queue", icon: Clock, label: "Hàng đợi duyệt [P]" },
+      { href: "/bi-dx-score", icon: BarChart3, label: "BI và DX-Score [D]" },
+      { href: "/cold-data", icon: Database, label: "Kho dữ liệu lạnh [D]" },
+      { href: "/assistant", icon: Sparkles, label: "Trợ lý AI [I]" },
     ],
-    label: "Điều hành",
+    label: "Tier 2 · H-P-D-I",
   },
   {
     items: [
+      { href: "/orders", icon: ClipboardList, label: "Đơn hàng" },
+      { href: "/restricted-list", icon: Ban, label: "Danh sách hạn chế" },
+      { href: "/address-split", icon: MapPin, label: "Phân tích địa chỉ" },
       { href: "/distribution", icon: Package, label: "Phân phối đơn" },
       { href: "/warehouse", icon: Archive, label: "Kho và tồn kho" },
       { href: "/fleet-twin", icon: Activity, label: "Giám sát đội xe" },
       { href: "/customer-care", icon: Headset, label: "Chăm sóc khách hàng" },
     ],
-    label: "Vận hành",
+    label: "Tier 3 · Nghiệp vụ OMS",
   },
   {
     items: [

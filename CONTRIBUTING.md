@@ -3,13 +3,13 @@
 
 Cảm ơn bạn đã quan tâm và đóng góp cho **OrderTower** — nền tảng nguồn mở điều hành đơn hàng và logistics 
 
-Quy trình trong tài liệu này là bắt buộc: lịch sử phát triển và tính minh bạch mã nguồn là một phần của tiêu chí đánh giá Proof of Freedom (PoF), mọi thay đổi phải truy vết được từ Issue đến Pull Request và commit.
+Quy trình trong tài liệu này là bắt buộc: lịch sử phát triển và tính minh bạch mã nguồn là một phần của tiêu chí đánh giá **PoF — Point of Failure** (50 điểm trong đề OLP PMNM 2026, không phải “Proof of Freedom”), mọi thay đổi phải truy vết được từ Issue đến Pull Request và commit.
 
 ## Mục lục
 
 - [Nguyên tắc chung và chuẩn PoF](#nguyên-tắc-chung-và-chuẩn-pof)
 - [Bắt đầu](#bắt-đầu)
-- [Ranh giới kiến trúc Tầng 1 và Tầng 2](#ranh-giới-kiến-trúc-tầng-1-và-tầng-2)
+- [Ranh giới kiến trúc 3 tầng](#ranh-giới-kiến-trúc-3-tầng)
 - [Quy trình phát triển](#quy-trình-phát-triển)
 - [Chuẩn code và Header giấy phép](#chuẩn-code-và-header-giấy-phép)
 - [Quy tắc commit](#quy-tắc-commit)
@@ -75,14 +75,28 @@ Quy trình trong tài liệu này là bắt buộc: lịch sử phát triển v�
    npm run dev
    ```
 
-## Ranh giới kiến trúc Tầng 1 và Tầng 2
+## Ranh giới kiến trúc 3 tầng
 
-Khi thêm tính năng hoặc refactor, cần giữ đúng phân tách 2 tầng:
+Khi thêm tính năng hoặc refactor, cần giữ đúng phân tách 3 tầng:
 
-- **Tầng 1 — DX-OS Open-Core (Platform Layer):** định danh/SSO/RBAC (Keycloak + `auth`), cổng API (APISIX), cơ sở dữ liệu & migration (`db`), workflow engine đọc định nghĩa JSON có phiên bản (`workflow`), audit log nối chuỗi hash SHA-256 (`audit`), phê duyệt dùng chung (`approvals`), lưu trữ dữ liệu phi cấu trúc (`storage` qua SeaweedFS S3 và ClamAV). **Không đặt nghiệp vụ đơn hàng, tồn kho hay logistics vào Tầng 1.**
-- **Tầng 2 — OrderTower Application:** ứng dụng nghiệp vụ trên web (`apps/web`) và các mô-đun nghiệp vụ (`orders`, `inventory`, `shipments`, `vehicles`, `drivers`, `delivery-events`, `channels`, `customers`, `returns`, `assignments`, `restricted-flags`, `public-tracking`, `tickets`, `bi`).
+- **Tầng 1 — DX-OS Open-Core (Platform Layer):** định danh/SSO/RBAC
+  (Keycloak + `auth`), cổng API (APISIX/WAF), cơ sở dữ liệu & migration
+  (`db`), workflow engine (`workflow`), audit hash chain (`audit`), phê duyệt
+  dùng chung (`approvals`), notification/outbox, lưu trữ phi cấu trúc
+  (`storage` qua SeaweedFS S3 + ClamAV). **Không đặt nghiệp vụ đơn hàng,
+  tồn kho hay logistics vào Tầng 1.**
+- **Tầng 2 — DX-OS Workspace H-P-D-I:** `apps/web/app/workspace` và các màn
+  H/P/D/I (thông báo, approval/workflow, BI/DX-Score/cold/lineage,
+  assistant). Đây là ứng dụng minh họa của đề.
+- **Tầng 3 — OrderTower OMS:** nghiệp vụ đơn hàng/logistics (`orders`,
+  `inventory`, `shipments`, `vehicles`, `drivers`, `delivery-events`,
+  `channels`, `customers`, `returns`, `assignments`, `restricted-flags`,
+  `public-tracking`, `tickets`). OMS tiêu thụ dịch vụ lõi, không kéo nghiệp
+  vụ vào Tier 1.
 
-Xem thêm trong [docs/architecture.md](docs/architecture.md).
+Mục tiêu dài hạn là tách `core-api`/`oms-api` và `apps/workspace`; xem
+[docs/olp-2026-target-architecture.md](docs/olp-2026-target-architecture.md)
+và [docs/olp-2026-workplan.md](docs/olp-2026-workplan.md).
 
 ## Quy trình phát triển
 

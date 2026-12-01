@@ -1,12 +1,31 @@
 # SPDX-License-Identifier: Apache-2.0
 # Các lệnh vận hành dự án.
-.PHONY: up down lint release backup restore
+.PHONY: up up-build down reset build logs smoke lint release backup restore
 
 up:
 	docker compose up -d
 
+# Dùng khi vừa đổi Dockerfile/mã nguồn; khác `up` ở chỗ build lại image.
+up-build:
+	docker compose up -d --build
+
+# Không xóa volume: giữ dữ liệu demo/audit.
 down:
+	docker compose down
+
+# Xóa toàn bộ volume (Postgres, SeaweedFS, ClamAV, Prometheus, Grafana).
+# Chỉ dùng khi muốn seed lại từ đầu; không dùng trong vận hành thường.
+reset:
 	docker compose down -v
+
+build:
+	docker compose build
+
+logs:
+	docker compose logs -f --tail=100
+
+smoke:
+	bash ./scripts/smoke-test.sh
 
 lint:
 	reuse lint

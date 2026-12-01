@@ -71,16 +71,24 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 
 ### Tổng quan giải pháp
 
-**OrderTower** được thiết kế cho cuộc thi **Olympic Tin học Sinh viên Việt Nam 2026 — Khối Phần mềm nguồn mở** (chủ đề **DX-OS Open-Core**), gồm 2 tầng tách biệt rõ ràng:
+**OrderTower** được thiết kế cho cuộc thi **Olympic Tin học Sinh viên Việt Nam 2026 — Khối Phần mềm nguồn mở** (chủ đề **DX-OS Open-Core**), định vị theo **3 tầng** của đề:
 
-- **Tầng 1 — DX-OS Open-Core (Platform Layer):** Lõi nền tảng chạy ngầm cung cấp định danh/SSO/RBAC (Keycloak + `AuthGuard`/`RolesGuard`), API Gateway (Apache APISIX), cơ sở dữ liệu quan hệ (PostgreSQL 16), Workflow engine đọc định nghĩa JSON có phiên bản, Audit log nối chuỗi SHA-256, Phê duyệt dùng chung và Dịch vụ dữ liệu phi cấu trúc (SeaweedFS S3 + quét mã độc ClamAV). Tầng 1 không chứa nghiệp vụ logistics.
-- **Tầng 2 — OrderTower Application:** Ứng dụng điều hành đơn hàng theo tiến trình **H → P → D → I** (*Human – Process – Data – Intelligence*): giao diện vận hành theo vai trò, quy trình chuẩn hóa có rào chắn backend, dữ liệu truy vết từ gốc và lớp BI pilot hỗ trợ ra quyết định có con người phê duyệt.
+- **Tầng 1 — DX-OS Open-Core (Platform Layer):** Lõi nền tảng chạy ngầm, không UI, cung cấp định danh/SSO/RBAC (Keycloak + `AuthGuard`/`RolesGuard`), API Gateway (Apache APISIX + WAF), cơ sở dữ liệu quan hệ (PostgreSQL 16), Workflow engine đọc định nghĩa JSON có phiên bản, Audit log nối chuỗi SHA-256, Phê duyệt dùng chung và Dịch vụ dữ liệu phi cấu trúc (SeaweedFS S3 + ClamAV). Tầng 1 không chứa nghiệp vụ logistics.
+- **Tầng 2 — DX-OS Workspace (H-P-D-I):** Lớp đệm năng lực số với 4 không gian **H → P → D → I** (*Human – Process – Data – Intelligence*), là ứng dụng minh họa của đề. Điểm vào `/workspace`; các cổng H (thông báo, tổng quan), P (hàng đợi duyệt, workflow), D (BI/DX-Score, cold data, lineage, fleet-twin), I (trợ lý AI) dùng API thật của Tầng 1.
+- **Tầng 3 — OrderTower OMS:** Ứng dụng nghiệp vụ đơn hàng/logistics cắm-rút: đơn 9 trạng thái, tồn kho, giao nhận, hoàn hàng, CSKH. Đây là ứng dụng Tier 3 tiêu thụ dịch vụ lõi, không phải nền tảng.
+
+> **Trạng thái OLP 2026:** xem `docs/olp-2026-mapping.md` (đối chiếu đề),
+> `docs/olp-2026-workplan.md` (kế hoạch) và
+> `docs/olp-2026-target-architecture.md` (kiến trúc đích 3 tầng).
+> Bản hiện tại vẫn là **modular monolith**; việc tách `core-api`/`oms-api`
+> và `apps/workspace` nằm trong Phase 1–4 của workplan.
 
 ### Điểm nổi bật của giải pháp
 
 | Đặc điểm | Mô tả |
 |----------|-------|
-| **Workflow định nghĩa bằng tệp** | Engine riêng trong `services/api/src/workflow/` đọc `order-flow.v1.json` (9 trạng thái, 10 chuyển trạng thái), tách khỏi code nghiệp vụ |
+| **Workspace H-P-D-I** | `/workspace` là điểm vào Tier 2, gom H (thông báo, tổng quan), P (duyệt, workflow), D (BI/DX-Score, cold data, lineage, fleet-twin), I (trợ lý AI); menu tách khỏi nghiệp vụ OMS |
+| **Workflow định nghĩa bằng tệp** | Engine riêng trong `services/api/src/workflow/` đọc `order-flow.v1.json` (9 trạng thái, 10 chuyển trạng thái), tách khỏi code nghiệp vụ; BPMN 2.0 là mục tiêu Phase 3 |
 | **5 rào chắn & 5 điểm duyệt** | Rào chắn backend kiểm tra trùng mã, tồn kho, độ tin cậy địa chỉ, hướng đóng đơn, phê duyệt sửa đơn đã đóng |
 | **Audit log bất biến** | Mọi thao tác quan trọng ghi vào `audit_log` nối chuỗi hash SHA-256 kèm endpoint `/api/audit/verify` kiểm chứng toàn chuỗi |
 | **Bảo mật đa lớp** | Đăng nhập PKCE S256 qua Keycloak (token trong cookie `httpOnly`), MFA TOTP cho admin/manager, APISIX gateway và kiểm tra vai trò `@Roles` (`RolesGuard`) ở API |
@@ -92,6 +100,7 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 | **Trợ lý AI** | Agent hội thoại: OpenAPI tool catalog, lịch sử server-side, tìm/chi tiết đơn, đội xe, timeline, shipment, SLA, duyệt, tồn kho, cold data; **draft nhập kho + confirmation gate**; citation, redaction PII, metrics/alert, fallback luật, Qwen 27B |
 | **Lưu trữ file kiểm dịch** | Ảnh bằng chứng giao hàng và chứng từ tải qua API lưu trên SeaweedFS S3, quét ClamAV qua giao thức `INSTREAM` |
 | **Nguồn mở chuẩn PoF** | Giấy phép Apache 2.0, kiểm tra REUSE/SPDX trong CI, đầy đủ `CHANGELOG.md`, `LICENSES.md` và SBOM CycloneDX 1.7 |
+| **Kiểm thử & CI** | 64 suite / 736 test API (gồm persistence, RLS, assistant), typecheck/build/lint web; CI chạy reuse, API, web, docker build và compose |
 
 ---
 
@@ -100,17 +109,33 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 ### Luồng vận hành giữa các thành phần
 
 ```text
-Trình duyệt ──▶ Apache APISIX (:9080) ──▶ API NestJS (:3001) ──▶ PostgreSQL 16 (:5432)
-                     │                         │   │
-                     ▼                         │   ├──▶ SeaweedFS S3 (:8333)
-               Keycloak (:8080) ◀── JWKS ──────┘   └──▶ ClamAV (:3310, INSTREAM)
-                     ▲
-                     │ PKCE S256
-             Web Next.js (:3000)
+Tier 3  OMS / Driver
+        apps/web (Next.js) ──▶ API NestJS (:3001) ──▶ PostgreSQL 16 (:5432)
+             │                    │   │
+             │                    │   ├──▶ SeaweedFS S3 (:8333)
+             │                    │   └──▶ ClamAV (:3310, INSTREAM)
+             │
+Tier 2  Workspace H-P-D-I
+        /workspace (apps/web) ──▶ API thật của Tier 1
+
+Tier 1  DX-OS Open-Core (headless)
+        Apache APISIX (:9080) + WAF ──▶ API NestJS (:3001)
+        Keycloak (:8080) ◀── JWKS ───┘
+        Workflow · Audit · Approvals · Storage · Notification · Metrics
 ```
 
-- **Workflow engine:** Thay vì phụ thuộc Flowable nặng nề, dự án triển khai mô-đun Workflow riêng trong `services/api/src/workflow/`, đọc tệp JSON có phiên bản để kiểm soát chuyển trạng thái hợp lệ và ghi nhận lịch sử/người duyệt; đổi tệp định nghĩa và khởi động lại API là áp dụng luồng mới mà không sửa code nghiệp vụ.
-- **Phạm vi bản `v0.1.0`:** Lớp BI (`services/api/src/bi/`) chạy ở mức pilot bằng quy tắc xác định; chuẩn hóa địa chỉ dùng bảng địa danh 3 tỉnh (`address`); các tính năng AI 1/AI 2 dùng mô hình LLM/Ollama và việc tách riêng `apps/driver`, `packages/shared` thuộc giai đoạn phát triển tiếp theo (màn hình tài xế hiện nằm tại `apps/web/app/driver`).
+- **Workflow engine:** Hiện tại dùng mô-đun Workflow trong
+  `services/api/src/workflow/`, đọc tệp JSON có phiên bản để kiểm soát
+  chuyển trạng thái hợp lệ và ghi nhận lịch sử/người duyệt. Đây là
+  **domain state machine** đủ cho đề; Phase 3 nâng lên **BPMN 2.0 +
+  designer** cho workflow dùng chung.
+- **Phạm vi hiện tại:** Lớp BI (`services/api/src/bi/`) chạy ở mức pilot
+  bằng quy tắc xác định; chuẩn hóa địa chỉ dùng bảng địa danh 3 tỉnh
+  (`address`); assistant dùng tool-calling + fallback luật, có thể cấu hình
+  Cloudflare/OpenAI-compatible/Ollama. Việc tách riêng `apps/driver`,
+  `packages/shared` và `apps/workspace` thuộc Phase 1–4; màn hình tài xế
+  hiện nằm tại `apps/web/app/driver`, workspace hub tại
+  `apps/web/app/workspace`.
 
 Xem phân tích chi tiết các mô-đun, migration và giới hạn đã biết tại [docs/architecture.md](docs/architecture.md).
 
@@ -151,11 +176,13 @@ API tự động kiểm tra và nạp dữ liệu mẫu khi bảng còn trống 
 | Giao nhận & hoàn | 5 xe, 5 tài xế, 3 kênh | Kèm 78 shipment, 151 sự kiện giao hàng và 13 đơn trả hàng lịch sử |
 | Ticket CSKH | 14 ticket | Mẫu đóng băng (`YC-018`..`YC-031`) phục vụ màn Chăm sóc khách hàng |
 
-### Hồ sơ Proof of Freedom (PoF)
+### Hồ sơ PoF (Point of Failure)
 
-- **Giấy phép:** Apache License 2.0 toàn văn tại [LICENSE](LICENSE), bản quyền tại [NOTICE](NOTICE), khai báo SPDX trong mọi tệp mã và kiểm tra bằng `reuse lint` trong CI.
+- **Giấy phép:** Apache License 2.0 toàn văn tại [LICENSE](LICENSE), bản quyền tại [NOTICE](NOTICE), khai báo SPDX trong tệp mã và kiểm tra bằng `reuse lint` trong CI. Đề gọi **PoF = Point of Failure** (50 điểm), không phải “Proof of Freedom”.
 - **SBOM & Phụ thuộc:** Bảng kê khai giấy phép tại [LICENSES.md](LICENSES.md) cùng 2 tệp SBOM CycloneDX 1.7 sinh từ lockfile bằng `@cyclonedx/cyclonedx-npm`: [sbom/api.cyclonedx.json](sbom/api.cyclonedx.json) (493 thành phần) và [sbom/web.cyclonedx.json](sbom/web.cyclonedx.json) (361 thành phần).
 - **Phát hành mở:** Theo SemVer, định dạng `.tar.gz` kèm checksum `SHA256SUMS` qua [scripts/make-release.sh](scripts/make-release.sh).
+- **Third-party:** Notice giấy phép tại [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md); GPL/AGPL/MPL chạy service/tool riêng, không link vào mã Apache-2.0.
+- **Đối chiếu đề:** [docs/olp-2026-mapping.md](docs/olp-2026-mapping.md) · [docs/olp-2026-workplan.md](docs/olp-2026-workplan.md) · [docs/demo-final-runbook.md](docs/demo-final-runbook.md).
 
 ---
 
@@ -164,10 +191,10 @@ API tự động kiểm tra và nạp dữ liệu mẫu khi bảng còn trống 
 ```text
 OrderTower/
 ├── apps/
-│   ├── web/                       # Next.js 14: điều hành, kho, CSKH, BI/DX-Score, màn tài xế (/driver)
+│   ├── web/                       # Next.js 14: Tier 2 (/workspace) + Tier 3 OMS + tài xế (/driver)
 │   └── driver/                    # Khung mở rộng ứng dụng tài xế riêng (chưa tách ở bản 0.1.0)
 ├── services/
-│   └── api/                       # NestJS REST API + Workflow engine
+│   └── api/                       # NestJS REST API: core + OMS (đang là modular monolith)
 │       └── src/
 │           ├── auth/              # Xác thực JWT Keycloak (JWKS) + phân quyền RBAC (RolesGuard)
 │           ├── workflow/          # Engine riêng + định nghĩa luồng JSON có phiên bản
@@ -183,16 +210,16 @@ OrderTower/
 │           ├── assistant/         # Trợ lý AI RAG nhẹ, citation, fallback luật
 │           ├── notifications/     # Hộp thư theo vai + đánh dấu đã đọc
 │           ├── seed/              # Nạp dữ liệu lịch sử 112 đơn
-│           └── db/                # Kết nối Postgres + 22 SQL migrations (001..022)
+│           └── db/                # Kết nối Postgres + 30 SQL migrations (001..030)
 ├── packages/
 │   └── shared/                    # Khung kiểu dùng chung (chưa tách ở bản 0.1.0)
-├── infra/                         # Cấu hình Keycloak realm, APISIX standalone, Postgres init
+├── infra/                         # Keycloak realm, APISIX standalone, Postgres init, GitOps
 ├── sbom/                          # CycloneDX SBOM cho API và Web
 ├── seeds/                         # Dữ liệu mẫu minh họa cũ (API tự seed từ src/**/data/)
-├── docs/                          # Kiến trúc (architecture.md), ADR, runbook demo
-├── scripts/                       # generate-sample-data.mjs, make-release.sh
+├── docs/                          # architecture, ADR, OLP 2026 mapping/workplan, demo runbook
+├── scripts/                       # generate-sample-data, make-release, smoke-test, backup/restore
 ├── compose.yaml                   # Hạ tầng 12 dịch vụ Docker Compose
-├── Makefile                       # Lệnh vận hành nhanh (up, down, lint, release)
+├── Makefile                       # up/up-build/down/reset/build/smoke/lint/release
 ├── CHANGELOG.md                   # Lịch sử phiên bản
 ├── CONTRIBUTING.md                # Hướng dẫn đóng góp và chuẩn PoF
 └── LICENSES.md                    # Bảng kê khai giấy phép thành phần
@@ -214,7 +241,7 @@ OrderTower/
 | **Antivirus Scan** | ClamAV (`INSTREAM` TCP :3310) | `stable` |
 | **Testing** | Jest (`--experimental-vm-modules`) + `pg-mem` | 30.5.2 |
 
-### Frontend Web (Tầng 2)
+### Frontend Web (Tầng 2 Workspace + Tầng 3 OMS)
 
 | Thành phần | Công nghệ | Phiên bản |
 |------------|-----------|-----------|
@@ -250,8 +277,9 @@ Mở `.env` và điền các biến bắt buộc trước khi khởi động:
 Khởi động toàn bộ 12 dịch vụ (`postgres`, `keycloak`, `apisix`, `seaweedfs`, `clamav`, `openbao`, `openbao-init`, `api`, `waf`, `prometheus`, `grafana`, `web`):
 
 ```bash
-make up
-# hoặc: docker compose up -d
+make up-build
+# hoặc: docker compose up -d --build
+make smoke
 ```
 
 > **Lưu ý khi khởi động lần đầu:**
@@ -264,9 +292,11 @@ make up
 | Dịch vụ | Địa chỉ | Ghi chú |
 |---------|---------|---------|
 | **Web điều hành** | http://localhost:3000 | Chuyển hướng đăng nhập Keycloak |
+| **Workspace H-P-D-I** | http://localhost:3000/workspace | Tier 2; cần đăng nhập |
 | **Tra cứu đơn công khai** | http://localhost:3000/tracking | Không cần đăng nhập (ví dụ `DH-1001` / `0901234501`) |
 | **API Health (trực tiếp)** | http://localhost:3001/api/health | Chỉ loopback để debug; traffic thật đi qua APISIX/WAF |
 | **API Health (qua APISIX)** | http://localhost:9080/api/health | Kiểm tra routing qua Gateway |
+| **OpenAPI công khai** | http://localhost:9080/api/openapi.json | Không cần token |
 | **Keycloak Admin Console** | http://localhost:8081/admin/ | Chỉ mở trên `127.0.0.1` |
 
 ### 3. Chạy phát triển và kiểm thử cục bộ
@@ -292,22 +322,28 @@ npm run build
 **Hạ tầng & Giấy phép (tại gốc repo):**
 ```bash
 docker compose config -q
-make lint   # yêu cầu đã cài reuse CLI
+make smoke   # health, gateway, OpenAPI, public tracking, protected 401
+make lint    # yêu cầu đã cài reuse CLI
 ```
 
 ---
 
 ## Tài liệu
 
-- [docs/architecture.md](docs/architecture.md) — Kiến trúc chi tiết, danh sách mô-đun, migration và các màn đã nối API
+- [docs/olp-2026-mapping.md](docs/olp-2026-mapping.md) — Đối chiếu đề OLP 2026: yêu cầu → bằng chứng → khoảng trống
+- [docs/olp-2026-target-architecture.md](docs/olp-2026-target-architecture.md) — Kiến trúc đích 3 tầng DX-OS Open-Core
+- [docs/olp-2026-workplan.md](docs/olp-2026-workplan.md) — Work package, phase, acceptance criteria
+- [docs/demo-final-runbook.md](docs/demo-final-runbook.md) — Kịch bản demo 15 phút + fallback
+- [docs/architecture.md](docs/architecture.md) — Kiến trúc hiện tại, danh sách mô-đun, migration và các màn đã nối API
 - [docs/assistant-providers.md](docs/assistant-providers.md) — Cấu hình provider AI cho Trợ lý (Cloudflare, DeepSeek, OpenAI, self-host)
 - [infra/README.md](infra/README.md) — Hướng dẫn chi tiết PostgreSQL, Keycloak và Apache APISIX
 - [docs/adr/0001-workflow-engine.md](docs/adr/0001-workflow-engine.md) — Quyết định kiến trúc Workflow engine
-- [docs/demo-m2-runbook.md](docs/demo-m2-runbook.md) — Kịch bản chạy thử và tài khoản demo
+- [docs/demo-m2-runbook.md](docs/demo-m2-runbook.md) — Kịch bản Mốc 2 (lịch sử, không dùng cho demo cuối)
 - [CHANGELOG.md](CHANGELOG.md) — Lịch sử thay đổi phiên bản
 - [CONTRIBUTING.md](CONTRIBUTING.md) — Hướng dẫn đóng góp và chuẩn PoF
 - [SECURITY.md](SECURITY.md) — Chính sách báo cáo lỗ hổng bảo mật
 - [LICENSES.md](LICENSES.md) — Bảng kê khai giấy phép thành phần
+- [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) — Notice các thành phần third-party
 
 ---
 

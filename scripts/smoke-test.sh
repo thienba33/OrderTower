@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Smoke test sau khi `docker compose up`: kiểm tra API, gateway, Keycloak,
+# web và các route công khai/protected quan trọng. Không cần token.
+# Dùng: ./scripts/smoke-test.sh
+# Env: API_DIRECT, GATEWAY, WEB, WAIT_SECONDS, SMOKE_ORDER_ID, SMOKE_PHONE.
+set -euo pipefail
+
+API_DIRECT="${API_DIRECT:-http://127.0.0.1:3001}"
+GATEWAY="${GATEWAY:-http://127.0.0.1:9080}"
+WEB="${WEB:-http://127.0.0.1:3000}"
+WAIT_SECONDS="${WAIT_SECONDS:-90}"
+SMOKE_ORDER_ID="${SMOKE_ORDER_ID:-DH-1001}"
+SMOKE_PHONE="${SMOKE_PHONE:-0901234501}"
+
+failures=0
+
+pass() {
+  printf '  OK   %s\n' "$1"
+}
+
+fail() {
+  printf '  FAIL %s\n' "$1" >&2
+  failures=$((failures + 1))
+}
+
+wait_for_status() {
+  local name="$1"
+  local url="$2"
+  local expected="$3"
+  local deadline=$((SECONDS + WAIT_SECONDS))
+  local code=""
+  while :; do
+    code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 "$url" 2>/dev/null || true)"
+    if [ "$code" = "$expected" ]; then
+      pass "$name ($code)"
+      return 0
+    fi
+    if [ "$SECONDS" -ge "$deadline" ]; then
+      fail "$name: mong đợi $expected, nhận ${code:-lỗi kết nối}"
+      return 1
+    fi
+    sleep 2
+  done
+}
+
+printf 'OrderTower smoke test\n'
+printf '  API direct: %s\n' "$API_DIRECT"
+printf '  Gateway:    %s\n' "$GATEWAY"
+printf '  Web:        %s\n\n' "$WEB"
+
+wait_for_status "API health trực tiếp" "$API_DIRECT/api/health" 200 || true
+wait_for_status "API health qua APISIX" "$GATEWAY/api/health" 200 || true
+wait_for_status "OpenAPI công khai qua APISIX" "$GATEWAY/api/openapi.json" 200 || true
+wait_for_status "API bảo vệ trả 401 khi thiếu token" "$GATEWAY/api/orders" 401 || true
+wait_for_status "Keycloak OIDC discovery" "$GATEWAY/realms/ordertower/.well-known/openid-configuration" 200 || true
+wait_for_status "Web tracking" "$WEB/tracking" 200 || true
+wait_for_status "Web workspace chuyển login khi chưa đăng nhập" "$WEB/workspace" 307 || true
+
+tracking_body="$(
+  curl -sS --max-time 10 \
+    "$GATEWAY/api/public/tracking?orderId=${SMOKE_ORDER_ID}&phone=${SMOKE_PHONE}" \
+    2>/dev/null || true
+)"
+if printf '%s' "$tracking_body" | grep -q '"order"'; then
+  pass "Public tracking trả đơn mẫu ${SMOKE_ORDER_ID}"
+else
+  fail "Public tracking không trả đơn mẫu ${SMOKE_ORDER_ID}"
+fi
+if printf '%s' "$tracking_body" | grep -q '"street"'; then
+  fail "Public tracking còn trả street (PII)"
+else
+  pass "Public tracking không trả street"
+fi
+if printf '%s' "$tracking_body" | grep -q '"raw"'; then
+  fail "Public tracking còn trả raw (PII)"
+else
+  pass "Public tracking không trả raw"
+fi
+
+openapi_body="$(
+  curl -sS --max-time 10 "$GATEWAY/api/openapi.json" 2>/dev/null || true
+)"
+if printf '%s' "$openapi_body" | grep -q '"openapi"'; then
+  pass "OpenAPI có trường openapi"
+else
+  fail "OpenAPI không đúng định dạng"
+fi
+
+printf '\n'
+if [ "$failures" -ne 0 ]; then
+  printf 'KẾT QUẢ: %s kiểm tra lỗi.\n' "$failures" >&2
+  exit 1
+fi
+printf 'KẾT QUẢ: tất cả kiểm tra smoke đều đạt.\n'

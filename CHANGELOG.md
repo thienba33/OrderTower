@@ -3,6 +3,49 @@
 
 ## [Unreleased]
 
+### Added
+
+- Workspace Tier 2 `/workspace` gom 4 không gian H-P-D-I, menu sidebar tách
+  `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`.
+- Bộ tài liệu OLP 2026: `docs/olp-2026-target-architecture.md`,
+  `docs/olp-2026-workplan.md`, `docs/olp-2026-mapping.md`,
+  `docs/demo-final-runbook.md`; viết lại `docs/architecture.md` theo hiện trạng.
+- `scripts/smoke-test.sh` + `make smoke` kiểm tra health, gateway, OpenAPI,
+  public tracking và protected 401.
+- CI jobs: reuse, API typecheck/build/test, web typecheck/lint/build,
+  docker build, compose config.
+- Healthcheck cho API, Keycloak, web, ClamAV; Makefile `up-build`, `reset`,
+  `build`, `logs`, `smoke`.
+- PII helper `services/api/src/common/pii.ts`: mask địa chỉ public tracking
+  và audit đổi địa chỉ.
+- `LICENSES.md` bổ sung thành phần hạ tầng/observability còn thiếu;
+  `THIRD_PARTY_NOTICES.md` cho license third-party.
+- Bộ test API tăng lên 64 suite / 736 test (thêm PII helper test).
+
+### Changed
+
+- README định vị **3 tầng** (Tier 1 core, Tier 2 workspace H-P-D-I, Tier 3
+  OMS), cập nhật 30 migration/732 test/12 service.
+- `make down` không còn xóa volume; dùng `make reset` khi muốn seed lại.
+- APISIX public `/api/openapi.json`; OpenAPI vẫn public ở API.
+
+### Fixed
+
+- Cookie refresh dùng `COOKIE_SECURE` thay vì hardcode `secure: false`.
+- Public tracking không trả số nhà/tên đường/chuỗi địa chỉ thô.
+- Audit đổi địa chỉ không lưu số nhà đầy đủ.
+- Tài liệu/CHANGELOG hết mô tả “2 tầng”, “14/22 migration”, “7 dịch vụ”,
+  “AI/BI chưa có”.
+
+### Ghi nhận các thay đổi đã có trên `dev` sau `0.1.0`
+
+- Keycloak MFA TOTP cho admin/manager; OpenBao dev; APISIX/WAF/rate limit;
+  RLS tenant; outbox/automation.
+- Telemetry IT/OT + twin + NGSI-LD; lakehouse-lite Parquet; lineage DX-Score;
+  BI/DX-Score/cold data.
+- Trợ lý AI tool-calling + citation + guardrail + draft confirmation gate;
+  AI phân công; assistant widget.
+
 ## [0.1.0] - 2026-11-26
 
 ### Added

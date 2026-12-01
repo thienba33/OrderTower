@@ -180,8 +180,9 @@ function cookieOptions(maxAge: number): {
     httpOnly: true,
     path: '/',
     sameSite: 'lax',
-    // Dev chạy HTTP nên Secure=false; production bật HTTPS phải đổi true.
-    secure: false,
+    // Dev chạy HTTP nên mặc định false; production HTTPS đặt
+    // COOKIE_SECURE=true (giống COOKIE_BASE trong lib/auth.ts).
+    secure: process.env.COOKIE_SECURE === 'true',
     maxAge,
   };
 }

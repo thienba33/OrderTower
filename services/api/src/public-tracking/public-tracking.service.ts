@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { maskAddressParts } from '../common/pii';
 import { DeliveryEventsService } from '../delivery-events/delivery-event.service';
 import { DriversService } from '../drivers/driver.service';
 import { InventoryService } from '../inventory/inventory.service';
@@ -95,10 +96,10 @@ export class PublicTrackingService {
         deadline: order.deadline,
         createdAt: order.createdAt,
         channelId: order.channelId,
-        // Địa chỉ giao hàng nguyên các phần như đơn đã lưu, đúng dạng
-        // màn Theo dõi của web nối lại thành chuỗi; đơn không ghi địa
-        // chỉ thì null. Mức tin cậy địa chỉ không trả ra ngoài.
-        address: order.address ?? null,
+        // Chỉ trả phần hành chính (tỉnh/quận/phường) để khách nhận diện
+        // khu vực giao; số nhà, tên đường và chuỗi thô bị ẩn. Đơn không
+        // ghi địa chỉ thì null. Mức tin cậy địa chỉ không trả ra ngoài.
+        address: maskAddressParts(order.address),
       },
       // Lịch sử trạng thái đơn đã lưu trên đơn (mốc tạo + từng lần
       // chuyển, cùng các chuyển mà audit log ghi lại): chỉ lấy trạng

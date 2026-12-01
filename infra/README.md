@@ -93,8 +93,8 @@ Người tự đăng ký không tự được gán role nghiệp vụ.
 docker compose down
 ```
 
-Không dùng `docker compose down -v` hoặc `make down` nếu muốn giữ dữ liệu;
-`make down` hiện có tùy chọn xóa volume.
+`make down` giữ volume; chỉ dùng `make reset` hoặc
+`docker compose down -v` khi muốn xóa dữ liệu và seed lại từ đầu.
 
 ## Các file cấu hình
 
@@ -105,7 +105,8 @@ vai trò quản trị; backend dùng `ordertower_app`, không có quyền superu
 tạo database, tạo role hoặc vượt RLS. User ứng dụng được kết nối, tạo bảng
 trong schema `public` của database `ordertower` để chạy migration, nhưng
 không được kết nối database `keycloak`. Keycloak giữ user riêng `keycloak`.
-Schema và bảng nghiệp vụ vẫn do migration backend Tầng 2 quản lý.
+Schema và bảng nghiệp vụ vẫn do migration backend quản lý; lộ trình tách
+schema `core`/`oms` nằm trong `docs/olp-2026-workplan.md`.
 
 Volume mới tự chạy `01-keycloak.sh` rồi `02-ordertower.sh`. Với volume đã
 có dữ liệu, điền mật khẩu mới và cập nhật `DATABASE_URL` trong `.env`, sau

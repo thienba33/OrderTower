@@ -1,0 +1,195 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+# Workplan OLP PMNM 2026 — OrderTower DX-OS Open-Core
+
+> Kế hoạch triển khai để đạt yêu cầu đề OLP PMNM 2026. Không giới hạn thời
+> gian; thứ tự ưu tiên theo rủi ro và giá trị chấm điểm.
+> Kiến trúc đích: `docs/olp-2026-target-architecture.md`.
+> Đối chiếu hiện trạng: `docs/olp-2026-mapping.md`.
+
+## 1. Phân loại công việc
+
+### Bắt buộc để đạt (Must)
+
+| ID | Work package | Đầu ra | Điều kiện đạt |
+|---|---|---|---|
+| M1 | Tách 3 tầng | `services/core-api`, `services/oms-api`, `apps/workspace`, `apps/oms` | Core chạy độc lập, không UI; workspace/OMS chỉ gọi API |
+| M2 | Identity/SSO | Keycloak realm/client, PKCE, MFA, RBAC, tenant | Login SSO; MFA admin/manager; 403 đúng vai |
+| M3 | API Gateway/WAF | APISIX route theo tầng, OIDC, rate limit, WAF, TLS | Public/protected route đúng; WAF chặn injection |
+| M4 | Dữ liệu cấu trúc | Postgres schema core/oms, migration, RLS, audit, outbox | RLS 2 tenant; audit verify; transaction |
+| M5 | Dữ liệu phi cấu trúc | SeaweedFS + ClamAV + metadata/version | File sạch tải được; EICAR bị chặn |
+| M6 | Workflow | BPMN 2.0 engine + task/SLA/approval | Deploy process, claim task, complete, audit |
+| M7 | Tier 2 H-P-D-I | `apps/workspace` 4 không gian + luồng flagship | Upload → duyệt → notify → audit → AI → lineage |
+| M8 | Bốn nguyên lý | Archive/purge; telemetry/twin; catalog/quality; zero-trust/GitOps/DR | Mỗi nguyên lý có demo + test |
+| M9 | PoF | License/SPDX/SBOM, public repo, CI build, docs, bug tracker | Hồ sơ PoF đầy đủ; `reuse lint` pass |
+| M10 | Demo | Runbook 15 phút, slide, video, public URL, fallback | Dry run 3 lần không lỗi |
+
+### Nên có để điểm cao (Should)
+
+| ID | Work package | Giá trị |
+|---|---|---|
+| S1 | BPMN designer (`bpmn-js`) + form designer | Trình diễn workflow trực quan |
+| S2 | PostgREST auto API | Đúng năng lực “API từ DB + RLS” |
+| S3 | Full-text + vector search | H/I space mạnh |
+| S4 | RAG + OCR + agent portal | I space thực chất |
+| S5 | NATS/WebSocket realtime | Thông báo/twin thời gian thực |
+| S6 | PostGIS/WebGIS + NGSI-LD đầy đủ | D space, digital twin |
+| S7 | Data catalog/quality dashboard | (iii) governance |
+| S8 | Velero/pgBackRest + restore drill | (iv) recovery |
+| S9 | e-Office/e-signature | P space flagship |
+| S10 | PWA tài xế | H space mobile |
+
+### Không cần làm (Out of scope)
+
+- Full POS/WMS/TMS, LMS/EMR/CRM/BMS/SCADA.
+- Phủ hết 7 lớp công nghệ.
+- Blockchain, HSM phần cứng thật, multi-cloud.
+- Native mobile (PWA đủ).
+- Microservice hóa mọi module (3 deployable là đủ).
+
+## 2. Phases
+
+### Phase 0 — Baseline và phát hành (1–2 ngày)
+
+- Merge `dev` → `main`; tag/release mới.
+- Sửa README/architecture/CHANGELOG/LICENSES theo số liệu thực tế.
+- CI chạy typecheck/build/test/compose.
+- Fix cookie Secure, public OpenAPI, PII public tracking/audit.
+- Thêm `/workspace` hub + nhãn H-P-D-I.
+- Thêm smoke test, healthcheck, Makefile an toàn.
+- **Exit:** clone `main` thấy bản mới; CI xanh; `make smoke` pass.
+
+### Phase 1 — Modular hóa và contract (3–5 ngày)
+
+- Tạo `packages/contracts` (OpenAPI/JSON Schema).
+- Tách `libs/core` (auth, tenant, workflow, approvals, audit, storage,
+  notification, outbox, search) và `libs/oms` (orders/inventory/...).
+- `dependency-cruiser` chặn import core → OMS.
+- Tạo `CoreAppModule`/`OmsAppModule`; `APP_MODE=all|core|oms`.
+- Tách schema `core`/`oms`; role DB riêng; migration per schema.
+- **Exit:** cùng codebase chạy được `APP_MODE=core` (không OMS) và
+  `APP_MODE=oms`; test cũ pass.
+
+### Phase 2 — Tách deployable (1–2 tuần)
+
+- `services/core-api`, `services/oms-api`; Dockerfile/compose riêng.
+- APISIX route `/api/core/*`, `/api/oms/*`.
+- OMS gọi core qua HTTP/outbox; idempotency; retry/dead-letter.
+- Contract test; OpenAPI core public/OMS protected.
+- **Exit:** dừng OMS, core vẫn chạy; workspace vẫn đọc core; OMS không truy
+  cập DB core.
+
+### Phase 3 — Hoàn thiện Tier 1 (2–3 tuần)
+
+- Keycloak client/service account/MFA/tenant.
+- APISIX/WAF/TLS/mTLS/rate limit/health.
+- PostgREST read-only views + RLS + OpenAPI.
+- SeaweedFS/ClamAV metadata/version/signed URL/retention.
+- BPMN engine + task/SLA/approval/delegation; designer.
+- Audit/WORM, notification, outbox, search, metrics, OpenBao.
+- **Exit:** 4 dịch vụ lõi demo được; test bảo mật/PII pass.
+
+### Phase 4 — Tier 2 Workspace (2–3 tuần)
+
+- `apps/workspace` shell + SSO + role menu.
+- H: My Work, notification, drive, wiki, calendar.
+- P: approval center, BPMN task, e-Office, form designer.
+- D: BI, DX-Score, cold data, lineage, quality, catalog, map.
+- I: assistant, search, OCR, agent portal.
+- Flagship: e-Office + notification + audit + AI + lineage.
+- **Exit:** workspace chạy độc lập với OMS; luồng flagship pass.
+
+### Phase 5 — Bốn nguyên lý (2–3 tuần)
+
+- (i) Archive/purge/retention + DuckDB cold query + lineage.
+- (ii) MQTT/HTTP telemetry, twin, NGSI-LD, PostGIS/WebGIS.
+- (iii) Catalog, quality rules, data contract, lineage toàn BI.
+- (iv) TLS/mTLS, OpenBao production, NetworkPolicy, PII, GitOps full,
+  Velero/pgBackRest, restore drill.
+- **Exit:** mỗi nguyên lý có demo script + test + số liệu.
+
+### Phase 6 — PoF và release (1 tuần)
+
+- License/SPDX/third-party notices/full texts; SBOM npm+container+platform.
+- CI build/test/scan; release SemVer, tag, artifact, checksum, image digest.
+- README/architecture/ADR/CHANGELOG/API docs/runbook/bug tracker.
+- **Exit:** `docs/pof.md` map từng tiêu chí → bằng chứng; release `v1.0.0`.
+
+### Phase 7 — Demo và hardening (1 tuần)
+
+- Runbook 15 phút; slide; video; public URL; fallback.
+- E2E, security, performance, accessibility; dry run 3 lần.
+- **Exit:** demo không lỗi; Q&A chuẩn bị.
+
+## 3. Parallel workstreams
+
+| Workstream | Phụ trách | Deliverable |
+|---|---|---|
+| Platform/core | Backend | core-api, identity, gateway, data, workflow |
+| OMS | Backend | oms-api, schema oms, integration |
+| Workspace | Frontend | H/P/D/I, e-Office, BI, assistant |
+| Data/AI | Data/AI | archive, lineage, catalog, RAG, OCR |
+| Security/GitOps | DevOps | TLS, OpenBao, NetworkPolicy, ArgoCD, DR |
+| Docs/Demo | PO/QA | PoF, runbook, slide, video, release |
+
+## 4. Test strategy
+
+- **Unit**: service/store/hash/guard; chạy nhanh mỗi PR.
+- **Integration**: app + Postgres (pg-mem hoặc testcontainers); outbox,
+  workflow, RLS.
+- **Contract**: OpenAPI core/oms; consumer test.
+- **E2E**: Playwright cho login, workspace flagship, OMS end-to-end.
+- **Security**: RLS 2 tenant, 401/403, WAF SQLi/XSS, EICAR, rate limit,
+  secret scan, dependency scan.
+- **Performance**: smoke load 100/500 req; p95; DB index.
+- **Accessibility**: axe cho workspace/OMS.
+- **PoF**: `reuse lint`, license scan, SBOM, clean clone build.
+
+## 5. CI/CD
+
+- PR: reuse, API typecheck/build/unit, web typecheck/lint/build, compose,
+  contract test.
+- Nightly: full integration/E2E, security scan, SBOM diff.
+- Release: build images, sign/scan, push, update GitOps, tag, artifact.
+- Branch protection: main requires PR + CI + review.
+
+## 6. PoF checklist
+
+- [ ] LICENSE/NOTICE/THIRD_PARTY_NOTICES; SPDX từng file.
+- [ ] `LICENSES/` đủ bản toàn văn; `reuse lint` pass.
+- [ ] SBOM CycloneDX cho npm, container, platform.
+- [ ] GitHub public; `main` mới nhất; issue/PR template; SECURITY.
+- [ ] Dockerfile/Makefile/compose; CI build; clean clone test.
+- [ ] README 3 tầng; architecture; ADR; CHANGELOG; API docs; runbook.
+- [ ] Release SemVer + checksum + image digest.
+- [ ] Không dùng BSL/SSPL/RSAL; copyleft chạy service riêng, có notice.
+
+## 7. Demo checklist
+
+- [ ] Reset seed; `make smoke` pass.
+- [ ] Keycloak/ClamAV pre-warm.
+- [ ] MFA account sẵn sàng hoặc dùng tài khoản không MFA cho luồng chính.
+- [ ] AI provider hoạt động; fallback luật đã thử.
+- [ ] Public URL hoặc video; tài khoản demo.
+- [ ] Slide + sơ đồ + screenshot.
+- [ ] Dry run 3 lần, bấm giờ 15 phút.
+- [ ] Q&A: 3 tầng, 4 dịch vụ, 4 nguyên lý, PoF, giới hạn.
+
+## 8. Rủi ro và giảm thiểu
+
+| Rủi ro | Mức | Giảm thiểu |
+|---|---|---|
+| Tách DB gây lỗi giao dịch | Cao | Outbox/saga; giữ order flow trong OMS; test hồi quy |
+| BPMN migration phá luồng | Cao | Chạy song song; adapter; feature flag |
+| Thiếu license third-party | Trung bình | SBOM/scan; danh sách image; review trước khi thêm |
+| Demo quá tải | Trung bình | Reset/pre-warm/video; fallback luật |
+| Scope creep | Cao | Bám M1–M10; S1–S10 chỉ sau Must |
+| Overclaim | Trung bình | Ghi rõ “lite”; slide có mục Giới hạn |
+
+## 9. Definition of Done toàn dự án
+
+- 3 tầng chạy độc lập; core headless; workspace H-P-D-I thực chất.
+- 4 dịch vụ lõi + 4 nguyên lý có demo/test.
+- PoF đầy đủ; release `v1.0.0`.
+- Demo 15 phút + slide + video + public URL.
+- `docker compose up -d --build` từ clone sạch; `make smoke` pass.
+- Không còn tài liệu nói “2 tầng”, “14 migration”, “7 dịch vụ”, “AI chưa có”.
