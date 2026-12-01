@@ -135,7 +135,7 @@ quy tắc, duyệt thay đổi định nghĩa luồng.
 - Tài khoản demo trong realm `ordertower`: `demo.admin`,
   `demo.dispatcher`, `demo.warehouse-staff` (+`-2`..`-5`),
   `demo.customer-service` (+`demo.cskh-2`..`demo.cskh-4`),
-  `demo.driver`, `demo.manager`, `demo.customer`; mật khẩu demo đặt
+  `demo.driver` (+`driver.hoa/phuc/dung/thanh`), `demo.manager`, `demo.customer`; mật khẩu demo đặt
   qua biến môi trường, không ghi trong repo.
 
 ## Web (apps/web)
