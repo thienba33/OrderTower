@@ -314,6 +314,10 @@ export default function CskhPage({
   const [nextCall, setNextCall] = useState<ApiNextCall | null>(null);
   const [nextCallBusy, setNextCallBusy] = useState(false);
   const [nextCallDone, setNextCallDone] = useState("");
+  // Tạm dừng nhận cuộc gọi: chỉ dừng việc tự nhảy cuộc tiếp theo sau
+  // khi ghi kết quả (và ẩn thẻ gợi ý), không hủy phân đơn đang cầm
+  // trên tay. Chỉ sống trong phiên làm việc, không lưu server.
+  const [pausedCalls, setPausedCalls] = useState(false);
 
   // Gửi thao tác cuộc gọi (chia đơn, bắt đầu gọi, ghi kết quả) qua route
   // nội bộ; lỗi hiện message của API, xong thì tải lại dữ liệu server.
@@ -1212,14 +1216,25 @@ export default function CskhPage({
                 <div className="mb-3 flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    disabled={nextCallBusy || busyCall !== null}
+                    disabled={pausedCalls || nextCallBusy || busyCall !== null}
                     onClick={() => fetchNextCall()}
                     className="flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white disabled:opacity-50"
                   >
                     {nextCallBusy ? "Đang lấy..." : "Lấy cuộc gọi tiếp theo"}
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setPausedCalls((prev) => !prev)}
+                    className={`flex h-9 items-center justify-center rounded-md border px-3 text-sm font-medium ${
+                      pausedCalls
+                        ? "border-primary bg-primary text-white"
+                        : "border-gray-300 bg-white text-gray-700 hover:bg-gray-100"
+                    }`}
+                  >
+                    {pausedCalls ? "Nhận cuộc gọi lại" : "Dừng nhận cuộc gọi"}
+                  </button>
                 </div>
-                {nextCall !== null && nextCall.assignment !== null && nextCall.order !== null && (
+                {!pausedCalls && nextCall !== null && nextCall.assignment !== null && nextCall.order !== null && (
                   <div className="mb-3 flex flex-col gap-2 rounded-lg border border-red-200 bg-red-50 p-3">
                     <p className="text-sm font-semibold text-gray-900">
                       Cuộc gọi tiếp theo (AI gợi ý)
@@ -1279,7 +1294,7 @@ export default function CskhPage({
                     </div>
                   </div>
                 )}
-                {nextCallDone !== "" && (
+                {!pausedCalls && nextCallDone !== "" && (
                   <p className="mb-3 text-sm text-gray-700">{nextCallDone}</p>
                 )}
                 {myAssignments.length === 0 ? (
@@ -1503,7 +1518,8 @@ export default function CskhPage({
                                     `log-${item.id}`,
                                   )) as CreateCallLogResponse | null;
                                   // Ghi kết quả xong thì AI tự nhảy cuộc
-                                  // tiếp theo cho chính người vừa gọi xong.
+                                  // tiếp theo cho chính người vừa gọi xong,
+                                  // trừ khi đang tạm dừng nhận cuộc gọi.
                                   if (data !== null) {
                                     if (data.orderAdjustment !== null) {
                                       setLoggedAdjustments((prev) => ({
@@ -1522,7 +1538,9 @@ export default function CskhPage({
                                         [item.id]: approvalId,
                                       }));
                                     }
-                                    await fetchNextCall();
+                                    if (!pausedCalls) {
+                                      await fetchNextCall();
+                                    }
                                   }
                                 }}
                                 className="flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white disabled:opacity-50"
