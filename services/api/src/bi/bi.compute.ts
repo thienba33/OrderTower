@@ -11,6 +11,7 @@ import type {
   DxRatio,
   DxScore,
   ForecastRow,
+  ForecastEvaluation,
   Recommendation,
 } from './bi.types';
 
@@ -149,8 +150,7 @@ export function computeForecast(
   orders: Order[],
   inventory: InventoryItem[],
   referenceDate: string | null,
-): ForecastRow[] {
-  if (referenceDate === null) {
+): ForecastRow[] {  if (referenceDate === null) {
     return [];
   }
   const bounds = windowBounds(referenceDate);
@@ -201,6 +201,75 @@ export function computeForecast(
     }
   }
   return rows;
+}
+
+// Backtest naive forecast: dự báo 7 ngày gần nhất bằng số bán 7 ngày trước
+// đó, so với thực tế. Đây là đánh giá rule-based minh bạch, không phải ML.
+export function computeForecastEvaluation(
+  orders: Order[],
+  inventory: InventoryItem[],
+  referenceDate: string | null,
+): ForecastEvaluation | null {
+  if (referenceDate === null) {
+    return null;
+  }
+  const bounds = windowBounds(referenceDate);
+  const actual = salesInWindow(orders, bounds.lastStartMs, bounds.lastEndMs);
+  const predicted = salesInWindow(orders, bounds.prevStartMs, bounds.prevEndMs);
+  const dateOf = (ms: number): string =>
+    new Date(ms).toISOString().slice(0, 10);
+
+  let absErrorSum = 0;
+  let errorSum = 0;
+  let apeSum = 0;
+  let apeCount = 0;
+  let evaluated = 0;
+  const rows = [...inventory]
+    .sort((a, b) => a.sku.localeCompare(b.sku))
+    .map((item) => {
+      const actual7d = actual.get(item.sku)?.total ?? 0;
+      const predicted7d = predicted.get(item.sku)?.total ?? 0;
+      const error = actual7d - predicted7d;
+      const absError = Math.abs(error);
+      const ape = actual7d > 0 ? absError / actual7d : null;
+      if (actual7d > 0 || predicted7d > 0) {
+        evaluated += 1;
+        absErrorSum += absError;
+        errorSum += error;
+        if (ape !== null) {
+          apeSum += ape;
+          apeCount += 1;
+        }
+      }
+      return {
+        sku: item.sku,
+        name: item.name,
+        actual7d,
+        predicted7d,
+        error,
+        absError,
+        ape,
+      };
+    })
+    .sort((a, b) => b.absError - a.absError || a.sku.localeCompare(b.sku));
+
+  return {
+    formulaVersion: 'naive-v1',
+    referenceDate,
+    window: {
+      actualFrom: dateOf(bounds.lastStartMs),
+      actualTo: dateOf(bounds.lastEndMs - DAY_MS),
+      predictedFrom: dateOf(bounds.prevStartMs),
+      predictedTo: dateOf(bounds.prevEndMs - DAY_MS),
+    },
+    overall: {
+      evaluatedSkus: evaluated,
+      mae: evaluated === 0 ? 0 : round2(absErrorSum / evaluated),
+      mape: apeCount === 0 ? null : round2(apeSum / apeCount),
+      bias: evaluated === 0 ? 0 : round2(errorSum / evaluated),
+    },
+    rows,
+  };
 }
 
 function hasRepeatedState(order: Order): boolean {

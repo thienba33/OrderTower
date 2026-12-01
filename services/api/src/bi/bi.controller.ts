@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { Body, Controller, Get, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, Req } from '@nestjs/common';
 import type { AuthenticatedRequest } from '../auth/auth.types';
 import { BI_READ_ROLES } from '../auth/permissions';
 import { Roles } from '../auth/roles.decorator';
@@ -69,5 +69,15 @@ export class BiController {
   @Get('dx-score/latest')
   latestDxScore() {
     return this.biService.latestDxScoreSnapshot();
+  }
+
+  @Get('dx-score/history')
+  dxScoreHistory(@Query('limit') limit?: string) {
+    return this.biService.dxScoreHistory(limit);
+  }
+
+  @Get('evaluation')
+  evaluation() {
+    return this.biService.evaluation();
   }
 }

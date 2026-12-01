@@ -41,6 +41,12 @@ export class DriversController {
     );
   }
 
+  @Get('me')
+  @Roles(...DRIVER_READ_ROLES)
+  getMe(@Req() req: AuthenticatedRequest): Promise<Driver> {
+    return this.drivers.getOwn(req.user);
+  }
+
   @Get(':id')
   @Roles(...DRIVER_READ_ROLES)
   getOne(

@@ -13,7 +13,10 @@ import {
   BI_TABS,
   type ApiDxRatio,
   type ApiDxScore,
+  type ApiDxScoreSnapshot,
   type ApiFeedback,
+  type ApiForecastEvaluation,
+  type ApiForecastEvaluationRow,
   type ApiForecastRow,
   type ApiRecommendation,
   type BiDxScoreClientProps,
@@ -91,6 +94,25 @@ function formatDuration(ms: number): string {
   return `${Math.round(ms / 86_400_000)} ngày`;
 }
 
+const EVALUATION_COLUMNS: TableColumn<ApiForecastEvaluationRow>[] = [
+  { key: "sku", header: "SKU", render: (row) => row.sku, cellClassName: "w-[120px] text-xs font-medium text-gray-900" },
+  { key: "actual", header: "Thực tế 7 ngày", render: (row) => String(row.actual7d), align: "right", cellClassName: "w-[130px] tabular-nums" },
+  { key: "predicted", header: "Dự báo 7 ngày", render: (row) => String(row.predicted7d), align: "right", cellClassName: "w-[130px] tabular-nums" },
+  { key: "error", header: "Lệch", render: (row) => `${row.error > 0 ? "+" : ""}${row.error}`, align: "right", cellClassName: "w-[90px] tabular-nums" },
+  { key: "ape", header: "APE", render: (row) => (row.ape === null ? "—" : `${Math.round(row.ape * 100)}%`), align: "right", cellClassName: "w-[90px] tabular-nums" },
+];
+
+const DX_HISTORY_COLUMNS: TableColumn<ApiDxScoreSnapshot>[] = [
+  { key: "id", header: "Mã", render: (row) => row.id, cellClassName: "w-[90px] text-xs font-medium text-gray-900" },
+  { key: "reference", header: "Ngày dữ liệu", render: (row) => formatDate(row.referenceDate), cellClassName: "w-[130px]" },
+  { key: "total", header: "Tổng", render: (row) => `${row.total}/100`, cellClassName: "w-[90px] tabular-nums font-semibold" },
+  { key: "p", header: "P", render: (row) => String(row.p.score), cellClassName: "w-[60px] tabular-nums" },
+  { key: "d", header: "D", render: (row) => String(row.d.score), cellClassName: "w-[60px] tabular-nums" },
+  { key: "i", header: "I", render: (row) => String(row.i.score), cellClassName: "w-[60px] tabular-nums" },
+  { key: "h", header: "H", render: (row) => String(row.h.score), cellClassName: "w-[60px] tabular-nums" },
+  { key: "computed", header: "Tính lúc", render: (row) => formatDateTime(row.computedAt), cellClassName: "w-[140px]" },
+];
+
 // Giá trị 1 tỷ lệ thành phần của DX-Score: phần trăm kèm cỡ mẫu, hoặc
 // "Chưa đo" khi chưa đo được.
 function ratioValue(ratio: ApiDxRatio): string {
@@ -162,9 +184,13 @@ export default function BiDxScorePage({
   feedback,
   dxScore,
   latestSnapshot,
+  evaluation,
+  dxHistory,
   forecastError,
   biError,
   dxError,
+  evaluationError,
+  dxHistoryError,
   archiveSummary,
   coldAnalytics,
   coldError,
@@ -803,6 +829,68 @@ export default function BiDxScorePage({
         </section>
       )}
 
+      {activeTab === "Đánh giá" && (
+        <section className="flex flex-col gap-3 rounded-lg border bg-white p-4">
+          <h2 className="text-sm font-semibold text-gray-900">
+            Backtest dự báo naive 7 ngày
+          </h2>
+          {evaluationError !== null ? (
+            <SectionError error={evaluationError} />
+          ) : evaluation === null ? (
+            <p className="text-sm text-gray-700">
+              Chưa đủ dữ liệu để đánh giá dự báo.
+            </p>
+          ) : (
+            <>
+              <p className="text-xs text-gray-500">
+                Dự báo từ {formatDate(evaluation.window.predictedFrom)} đến{" "}
+                {formatDate(evaluation.window.predictedTo)}, so với thực tế{" "}
+                {formatDate(evaluation.window.actualFrom)} đến{" "}
+                {formatDate(evaluation.window.actualTo)}. Đây là backtest
+                rule-based (dự báo = số bán 7 ngày trước), không phải ML.
+              </p>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="rounded-lg border bg-slate-50 p-3">
+                  <p className="text-xs text-gray-500">SKU được đánh giá</p>
+                  <p className="mt-1 text-lg font-bold text-slate-900 tabular-nums">
+                    {evaluation.overall.evaluatedSkus}
+                  </p>
+                </div>
+                <div className="rounded-lg border bg-slate-50 p-3">
+                  <p className="text-xs text-gray-500">MAE (đơn vị)</p>
+                  <p className="mt-1 text-lg font-bold text-slate-900 tabular-nums">
+                    {evaluation.overall.mae}
+                  </p>
+                </div>
+                <div className="rounded-lg border bg-slate-50 p-3">
+                  <p className="text-xs text-gray-500">MAPE</p>
+                  <p className="mt-1 text-lg font-bold text-slate-900 tabular-nums">
+                    {evaluation.overall.mape === null
+                      ? "—"
+                      : `${Math.round(evaluation.overall.mape * 100)}%`}
+                  </p>
+                </div>
+                <div className="rounded-lg border bg-slate-50 p-3">
+                  <p className="text-xs text-gray-500">Bias</p>
+                  <p className="mt-1 text-lg font-bold text-slate-900 tabular-nums">
+                    {evaluation.overall.bias}
+                  </p>
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <Table
+                  columns={EVALUATION_COLUMNS}
+                  rows={evaluation.rows.slice(0, 10)}
+                  rowKey={(row) => row.sku}
+                  bare
+                  emptyText="Không có SKU nào có bán trong cửa sổ đánh giá."
+                />
+              </div>
+            </>
+          )}
+        </section>
+      )}
+
       {activeTab === "Cảnh báo" && (
         <section className="overflow-x-auto rounded-lg border bg-white">
           <div className="flex h-11 items-center px-4">
@@ -873,6 +961,25 @@ export default function BiDxScorePage({
                   </ul>
                 )}
               </>
+            )}
+          </section>
+
+          <section className="overflow-x-auto rounded-lg border bg-white">
+            <div className="flex h-11 items-center px-4">
+              <h2 className="text-sm font-semibold text-gray-900">
+                Lịch sử DX-Score (mới nhất trước)
+              </h2>
+            </div>
+            {dxHistoryError !== null ? (
+              <SectionError error={dxHistoryError} />
+            ) : (
+              <Table
+                columns={DX_HISTORY_COLUMNS}
+                rows={dxHistory}
+                rowKey={(row) => row.id}
+                bare
+                emptyText="Chưa có snapshot DX-Score."
+              />
             )}
           </section>
 

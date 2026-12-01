@@ -10,6 +10,7 @@ import type {
   ApiDxScore,
   ApiDxScoreSnapshot,
   ApiFeedback,
+  ApiForecastEvaluation,
   ApiForecastRow,
   ApiRecommendation,
   BiSectionError,
@@ -101,6 +102,15 @@ export default async function BiDxScorePage() {
     forecastError = toSectionError(error);
   }
 
+  // Backtest dự báo naive: lỗi/không có dữ liệu thì chỉ ẩn tab đánh giá.
+  let evaluation: ApiForecastEvaluation | null = null;
+  let evaluationError: BiSectionError | null = null;
+  try {
+    evaluation = await fetchObject<ApiForecastEvaluation>("/bi/evaluation");
+  } catch (error) {
+    evaluationError = toSectionError(error);
+  }
+
   // Bất thường + đề xuất + phản hồi: gọi GET anomalies trước vì nó có
   // tác dụng phụ tạo đề xuất cho bất thường mới; gọi recommendations
   // trước khi đó thì đề xuất mới chưa có. Lỗi thì chỉ hỏng khối này.
@@ -137,6 +147,17 @@ export default async function BiDxScorePage() {
     latestSnapshot = latest;
   } catch (error) {
     dxError = toSectionError(error);
+  }
+
+  // Lịch sử DX-Score để thấy xu hướng giữa các lần tính.
+  let dxHistory: ApiDxScoreSnapshot[] = [];
+  let dxHistoryError: BiSectionError | null = null;
+  try {
+    dxHistory = await fetchList<ApiDxScoreSnapshot>(
+      "/bi/dx-score/history?limit=10",
+    );
+  } catch (error) {
+    dxHistoryError = toSectionError(error);
   }
 
   // Cold data: nguồn lịch sử từ Parquet. Lỗi thì chỉ ẩn khối này, không
@@ -179,9 +200,13 @@ export default async function BiDxScorePage() {
       feedback={feedback}
       dxScore={dxScore}
       latestSnapshot={latestSnapshot}
+      evaluation={evaluation}
+      dxHistory={dxHistory}
       forecastError={forecastError}
       biError={biError}
       dxError={dxError}
+      evaluationError={evaluationError}
+      dxHistoryError={dxHistoryError}
       archiveSummary={archiveSummary}
       coldAnalytics={coldAnalytics}
       coldError={coldError}

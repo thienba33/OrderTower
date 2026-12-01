@@ -225,6 +225,67 @@ describe('BiService forecast', () => {
   });
 });
 
+describe('BiService evaluation', () => {
+  it('backtest naive forecast trả MAE/MAPE/bias và top lệch', async () => {
+    const service = buildService({
+      orders: [
+        makeOrder({
+          id: 'LS-A-actual',
+          items: [{ sku: 'NM-35', quantity: 17 }],
+          createdAt: '2026-11-20T10:00:00.000Z',
+          state: 'Hoàn',
+        }),
+        makeOrder({
+          id: 'LS-A-predicted',
+          items: [{ sku: 'NM-35', quantity: 7 }],
+          createdAt: '2026-11-12T10:00:00.000Z',
+          state: 'Hoàn',
+        }),
+        makeOrder({
+          id: 'LS-B-predicted',
+          items: [{ sku: 'NM-40', quantity: 5 }],
+          createdAt: '2026-11-12T10:00:00.000Z',
+          state: 'Hoàn',
+        }),
+      ],
+      inventory: [
+        makeInventory({ sku: 'NM-35', stock: 100 }),
+        makeInventory({ sku: 'NM-40', stock: 100 }),
+      ],
+    });
+
+    const evaluation = await service.evaluation();
+    expect(evaluation?.formulaVersion).toBe('naive-v1');
+    expect(evaluation?.referenceDate).toBe('2026-11-20');
+    expect(evaluation?.overall).toEqual({
+      evaluatedSkus: 2,
+      mae: 7.5,
+      mape: 0.59,
+      bias: 2.5,
+    });
+    expect(evaluation?.rows[0]).toMatchObject({
+      sku: 'NM-35',
+      actual7d: 17,
+      predicted7d: 7,
+      error: 10,
+      absError: 10,
+    });
+    expect(evaluation?.rows[1]).toMatchObject({
+      sku: 'NM-40',
+      actual7d: 0,
+      predicted7d: 5,
+      error: -5,
+      absError: 5,
+      ape: null,
+    });
+  });
+
+  it('trả null khi chưa có ngày tham chiếu', async () => {
+    const service = buildService({ orders: [], inventory: [] });
+    expect(await service.evaluation()).toBeNull();
+  });
+});
+
 describe('BiService anomalies', () => {
   it('phát hiện tồn kho sắp hết khi số ngày còn lại dưới 7 và có đơn bán', async () => {
     const service = buildService({

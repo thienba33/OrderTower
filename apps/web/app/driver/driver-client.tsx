@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { DriverPhone, type DriverTab } from "@/components/driver/DriverPhone";
 import { Pagination } from "@/components/ui/Pagination";
@@ -152,14 +152,36 @@ function DriverListOk({ view }: { view: Extract<DriverListView, { kind: "ok" }> 
   const [tab, setTab] = useState<DriverTab>("orders");
   const [activePage, setActivePage] = useState(1);
   const [historyPage, setHistoryPage] = useState(1);
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "Đang giao" | "Chờ điều xe"
+  >("all");
+  const [query, setQuery] = useState("");
   const { driver, vehicleLabel, dateLabel, cards, loadNote } = view;
-  const activeCards = cards.filter((card) => ACTIVE_SHIPMENT_STATUSES.includes(card.shipmentStatus));
-  const finishedCards = cards.filter((card) => FINISHED_SHIPMENT_STATUSES.includes(card.shipmentStatus));
+  const activeCards = useMemo(
+    () => cards.filter((card) => ACTIVE_SHIPMENT_STATUSES.includes(card.shipmentStatus)),
+    [cards],
+  );
+  const finishedCards = useMemo(
+    () => cards.filter((card) => FINISHED_SHIPMENT_STATUSES.includes(card.shipmentStatus)),
+    [cards],
+  );
+  const filteredActiveCards = useMemo(() => {
+    const keyword = query.trim().toLowerCase();
+    return activeCards.filter((card) => {
+      if (statusFilter !== "all" && card.shipmentStatus !== statusFilter) {
+        return false;
+      }
+      return keyword === "" || card.orderId.toLowerCase().includes(keyword);
+    });
+  }, [activeCards, query, statusFilter]);
+  useEffect(() => {
+    setActivePage(1);
+  }, [query, statusFilter]);
   // Đơn của 1 tài xế tích lũy theo ngày nên phân trang 5 thẻ/trang cho cả
   // tab đơn đang giao và tab lịch sử; mỗi tab giữ trang riêng.
-  const activeTotalPages = Math.max(1, Math.ceil(activeCards.length / PAGE_SIZE));
+  const activeTotalPages = Math.max(1, Math.ceil(filteredActiveCards.length / PAGE_SIZE));
   const activeSafePage = Math.min(activePage, activeTotalPages);
-  const activePaged = activeCards.slice((activeSafePage - 1) * PAGE_SIZE, activeSafePage * PAGE_SIZE);
+  const activePaged = filteredActiveCards.slice((activeSafePage - 1) * PAGE_SIZE, activeSafePage * PAGE_SIZE);
   const historyTotalPages = Math.max(1, Math.ceil(finishedCards.length / PAGE_SIZE));
   const historySafePage = Math.min(historyPage, historyTotalPages);
   const historyPaged = finishedCards.slice((historySafePage - 1) * PAGE_SIZE, historySafePage * PAGE_SIZE);
@@ -185,11 +207,44 @@ function DriverListOk({ view }: { view: Extract<DriverListView, { kind: "ok" }> 
               {driver.name} - {dateLabel}
             </p>
             <ProgressCard cards={cards} />
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-wrap gap-1.5">
+                {([
+                  ["all", "Tất cả"],
+                  ["Đang giao", "Đang giao"],
+                  ["Chờ điều xe", "Chờ điều xe"],
+                ] as const).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={statusFilter === value}
+                    onClick={() => setStatusFilter(value)}
+                    className={`h-8 rounded-full border px-3 text-xs font-medium ${
+                      statusFilter === value
+                        ? "border-slate-900 bg-slate-900 text-white"
+                        : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Tìm mã đơn..."
+                className="h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-700 outline-none placeholder:text-slate-400 focus:border-slate-500"
+              />
+            </div>
             {loadNote !== null && (
               <p className="text-xs text-gray-500">{loadNote}</p>
             )}
-            {activeCards.length === 0 ? (
-              <p className="text-sm text-gray-500">Chưa có đơn đang giao.</p>
+            {filteredActiveCards.length === 0 ? (
+              <p className="text-sm text-gray-500">
+                {activeCards.length === 0
+                  ? "Chưa có đơn đang giao."
+                  : "Không có đơn phù hợp bộ lọc."}
+              </p>
             ) : (
               <>
                 {activePaged.map((card) => (
