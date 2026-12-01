@@ -9,6 +9,8 @@ import { OrdersModule } from '../orders/orders.module';
 import {
   PROPOSAL_STORE,
   PostgresProposalStore,
+  PostgresWaveRequestStore,
+  WAVE_REQUEST_STORE,
 } from './assignment.store';
 import { TelesaleController } from './telesale.controller';
 import { TelesaleService } from './telesale.service';
@@ -24,6 +26,11 @@ import { WarehouseAssignmentService } from './warehouse.service';
     {
       provide: PROPOSAL_STORE,
       useFactory: (db: DbService) => new PostgresProposalStore(db),
+      inject: [DbService],
+    },
+    {
+      provide: WAVE_REQUEST_STORE,
+      useFactory: (db: DbService) => new PostgresWaveRequestStore(db),
       inject: [DbService],
     },
   ],

@@ -16,16 +16,21 @@ import { OrdersService } from '../orders/orders.service';
 import type { Order } from '../orders/orders.types';
 import {
   InMemoryProposalStore,
+  InMemoryWaveRequestStore,
   PROPOSAL_STORE,
+  WAVE_REQUEST_STORE,
 } from './assignment.store';
 import type {
   AiAssignmentProposal,
   ProposalItem,
   ProposalSkipped,
   ProposalStore,
+  WaveRequest,
+  WaveRequestStore,
 } from './assignment.types';
 
 const DISPATCHER_ROLE = 'Điều phối viên';
+const WAREHOUSE_ROLE = 'Nhân viên kho';
 
 // Tài khoản nhân viên kho demo để xét chia, cùng danh sách với web
 // (distribution-types.ts). Tài khoản khác từng nhận phân đơn kho cũng
@@ -122,6 +127,7 @@ function assignRoundRobin(
 @Injectable()
 export class WarehouseAssignmentService implements OnModuleInit {
   private nextNumber = 1001;
+  private nextWaveRequestNumber = 1001;
 
   constructor(
     private readonly orders: OrdersService,
@@ -131,6 +137,10 @@ export class WarehouseAssignmentService implements OnModuleInit {
     @Optional()
     @Inject(PROPOSAL_STORE)
     private readonly store: ProposalStore = new InMemoryProposalStore(),
+    @Optional()
+    @Inject(WAVE_REQUEST_STORE)
+    private readonly waveRequests: WaveRequestStore =
+      new InMemoryWaveRequestStore(),
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -141,10 +151,21 @@ export class WarehouseAssignmentService implements OnModuleInit {
     if (numbers.length > 0) {
       this.nextNumber = Math.max(...numbers) + 1;
     }
+    const waveRequests = await this.waveRequests.list();
+    const waveNumbers = waveRequests
+      .map((item) => Number(item.id.replace(/^WR-/, '')))
+      .filter((n) => Number.isFinite(n));
+    if (waveNumbers.length > 0) {
+      this.nextWaveRequestNumber = Math.max(...waveNumbers) + 1;
+    }
   }
 
   private nextId(): string {
     return `AD-${String(this.nextNumber++).padStart(4, '0')}`;
+  }
+
+  private nextWaveRequestId(): string {
+    return `WR-${String(this.nextWaveRequestNumber++).padStart(4, '0')}`;
   }
 
   private requireDispatcher(caller: Caller): void {
@@ -337,6 +358,66 @@ export class WarehouseAssignmentService implements OnModuleInit {
     return proposals
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .map((proposal) => JSON.parse(JSON.stringify(proposal)));
+  }
+
+  // Nhân viên kho đóng xong đợt thì gửi yêu cầu nhận đợt mới để Điều phối
+  // viên biết mà chia đợt tiếp. Chỉ gửi được khi không còn phân đơn kho
+  // đang hoạt động; mỗi người tối đa 1 yêu cầu đang chờ.
+  async requestWave(caller: Caller): Promise<WaveRequest> {
+    if (!caller.roles.includes(WAREHOUSE_ROLE)) {
+      throw new ConflictException(
+        `Yêu cầu nhận đợt mới chỉ dành cho vai ${WAREHOUSE_ROLE}.`,
+      );
+    }
+    const mine = await this.assignments.list({
+      kind: 'warehouse',
+      assignedTo: caller.username,
+    });
+    const hasActive = mine.some((item) =>
+      ACTIVE_ASSIGNMENT_STATUSES.includes(item.status),
+    );
+    if (hasActive) {
+      throw new ConflictException(
+        'Bạn còn phân đơn đang hoạt động, đóng xong đợt mới yêu cầu nhận đợt mới được.',
+      );
+    }
+    const existing =
+      await this.waveRequests.findPendingByUsername(caller.username);
+    if (existing !== null) {
+      throw new ConflictException(
+        'Bạn đã gửi yêu cầu nhận đợt mới, đang chờ Điều phối viên chia đợt.',
+      );
+    }
+    const now = new Date().toISOString();
+    const request: WaveRequest = {
+      id: this.nextWaveRequestId(),
+      username: caller.username,
+      status: 'Chờ chia',
+      requestedAt: now,
+      resolvedAt: null,
+      resolvedProposalId: null,
+    };
+    await this.waveRequests.save(request);
+    await this.audit.append({
+      actor: caller.username,
+      role: caller.roles[0] ?? '',
+      action: 'wave-request.created',
+      orderId: '',
+      from: null,
+      to: 'Chờ chia',
+      detail: `${caller.username} yêu cầu nhận đợt mới (${request.id}).`,
+    });
+    return JSON.parse(JSON.stringify(request));
+  }
+
+  // Yêu cầu nhận đợt mới đang chờ, mới nhất trước. Điều phối viên thấy
+  // tất cả; nhân viên kho chỉ thấy yêu cầu của mình.
+  async listWaveRequests(caller: Caller): Promise<WaveRequest[]> {
+    const pending = await this.waveRequests.listPending();
+    if (caller.roles.includes(DISPATCHER_ROLE)) {
+      return pending;
+    }
+    return pending.filter((item) => item.username === caller.username);
   }
 
   async decide(
@@ -547,6 +628,30 @@ export class WarehouseAssignmentService implements OnModuleInit {
         to: 'Đã áp dụng',
         detail: `Áp dụng đề xuất ${proposal.id}: ${applied.length} phân đơn tạo thành công${failed.length > 0 ? `, ${failed.length} mục lỗi` : ''}.`,
       });
+      // Đợt chia áp dụng xong thì yêu cầu nhận đợt mới của những người
+      // được gồm trong đợt tự chuyển thành đã xử lý.
+      const appliedOrderIds = new Set(
+        applied.map((item) => item.orderId),
+      );
+      const resolvedStaff = [
+        ...new Set(
+          toApply
+            .filter((item) => appliedOrderIds.has(item.orderId))
+            .map((item) => item.assignedTo),
+        ),
+      ];
+      for (const username of resolvedStaff) {
+        const pending =
+          await this.waveRequests.findPendingByUsername(username);
+        if (pending !== null) {
+          await this.waveRequests.save({
+            ...pending,
+            status: 'Đã xử lý',
+            resolvedAt: now,
+            resolvedProposalId: proposal.id,
+          });
+        }
+      }
     }
     return {
       proposal: JSON.parse(JSON.stringify(proposal)),

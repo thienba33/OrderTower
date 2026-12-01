@@ -3,7 +3,7 @@ import { Body, Controller, Get, Param, Post, Req } from '@nestjs/common';
 import type { AuthenticatedRequest } from '../auth/auth.types';
 import { BUSINESS_ROLE } from '../auth/permissions';
 import { Roles } from '../auth/roles.decorator';
-import type { AiAssignmentProposal } from './assignment.types';
+import type { AiAssignmentProposal, WaveRequest } from './assignment.types';
 import {
   WarehouseAssignmentService,
   type DecideProposalInput,
@@ -17,6 +17,24 @@ export class WarehouseAssignmentController {
   constructor(
     private readonly warehouse: WarehouseAssignmentService,
   ) {}
+
+  // Yêu cầu nhận đợt mới: nhân viên kho đóng xong đợt thì gửi để Điều
+  // phối viên biết mà chia đợt tiếp. Chỉ vai Nhân viên kho.
+  @Post('wave-requests')
+  @Roles(BUSINESS_ROLE.WAREHOUSE)
+  requestWave(@Req() req: AuthenticatedRequest): Promise<WaveRequest> {
+    return this.warehouse.requestWave(req.user);
+  }
+
+  // Yêu cầu nhận đợt mới đang chờ: Điều phối viên thấy tất cả, nhân viên
+  // kho chỉ thấy yêu cầu của mình.
+  @Get('wave-requests')
+  @Roles(BUSINESS_ROLE.DISPATCHER, BUSINESS_ROLE.WAREHOUSE)
+  listWaveRequests(
+    @Req() req: AuthenticatedRequest,
+  ): Promise<WaveRequest[]> {
+    return this.warehouse.listWaveRequests(req.user);
+  }
 
   // Đề xuất chia đơn kho theo đợt: chỉ vai Điều phối viên. Bỏ trống
   // orderIds = toàn bộ đơn ở Chờ kho hoặc Đang đóng gói mà chưa có phân
