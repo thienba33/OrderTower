@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   BadRequestException,
+  ConflictException,
   Inject,
   Injectable,
   Logger,
@@ -11,6 +12,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import type {
+  CreateInventoryInput,
   InventoryItem,
   InventorySeedItem,
   RestockInput,
@@ -130,6 +132,69 @@ export class InventoryService implements OnModuleInit {
       held.reserved += item.quantity;
       await this.store.save(held, client);
     }
+  }
+
+  // Tạo sản phẩm mới trong kho: mã SKU chưa tồn tại, tên và đơn vị bắt
+  // buộc, tồn đầu kỳ là số nguyên không âm, đơn giá vắng hoặc null nghĩa
+  // là chưa biết giá (giống seed). Sản phẩm mới chưa giữ hàng cho đơn nào
+  // nên reserved = 0. Mã trùng thì 409; mỗi lần tạo đều ghi audit
+  // (inventory.created) để truy vết ai tạo, tạo SKU nào, tồn đầu kỳ bao nhiêu.
+  async create(
+    input: CreateInventoryInput,
+    caller: Caller,
+  ): Promise<InventoryItem> {
+    if (!input || !isNonEmptyString(input.sku)) {
+      throw new BadRequestException('Mã SKU không được để trống.');
+    }
+    if (!isNonEmptyString(input.name)) {
+      throw new BadRequestException('Tên sản phẩm không được để trống.');
+    }
+    if (!isNonEmptyString(input.unit)) {
+      throw new BadRequestException('Đơn vị không được để trống.');
+    }
+    if (!Number.isInteger(input.stock) || input.stock < 0) {
+      throw new BadRequestException(
+        'Tồn kho đầu kỳ phải là số nguyên không âm.',
+      );
+    }
+    if (
+      input.unitPrice !== undefined &&
+      input.unitPrice !== null &&
+      (!Number.isInteger(input.unitPrice) || input.unitPrice < 0)
+    ) {
+      throw new BadRequestException(
+        'Đơn giá phải là số nguyên không âm hoặc để trống.',
+      );
+    }
+    const sku = input.sku.trim();
+    const existing = await this.store.get(sku);
+    if (existing) {
+      throw new ConflictException(`SKU ${sku} đã tồn tại trong kho.`);
+    }
+    const item: InventoryItem = {
+      sku,
+      name: input.name.trim(),
+      unit: input.unit.trim(),
+      unitPrice: input.unitPrice ?? null,
+      stock: input.stock,
+      reserved: 0,
+    };
+    await this.store.save(item);
+    if (this.audit) {
+      await this.audit.append({
+        actor: caller.username,
+        role: caller.roles[0] ?? '',
+        action: 'inventory.created',
+        orderId: '',
+        detail:
+          `Tạo sản phẩm mới SKU ${item.sku} (${item.name})` +
+          ` - tồn đầu kỳ ${item.stock} ${item.unit}` +
+          (item.unitPrice === null
+            ? ', chưa có đơn giá.'
+            : `, đơn giá ${item.unitPrice} đồng.`),
+      });
+    }
+    return item;
   }
 
   // Nhập thêm hàng vào kho: tăng tồn kho khả dụng của 1 SKU. Đây là đầu

@@ -12,7 +12,11 @@ import type { AuthenticatedRequest } from '../auth/auth.types';
 import { INVENTORY_READ_ROLES, INVENTORY_WRITE_ROLES } from '../auth/permissions';
 import { Roles } from '../auth/roles.decorator';
 import { InventoryService } from './inventory.service';
-import type { InventoryItem, RestockInput } from './inventory.types';
+import type {
+  CreateInventoryInput,
+  InventoryItem,
+  RestockInput,
+} from './inventory.types';
 
 @Controller('inventory')
 @Roles(...INVENTORY_READ_ROLES)
@@ -31,6 +35,17 @@ export class InventoryController {
       throw new NotFoundException(`Không tìm thấy SKU ${sku} trong kho.`);
     }
     return item;
+  }
+
+  // Tạo sản phẩm mới: chỉ nhân viên kho, quản lý và quản trị viên, cùng
+  // vai được nhập hàng. POST mặc định trả 201; mã SKU trùng thì 409.
+  @Post()
+  @Roles(...INVENTORY_WRITE_ROLES)
+  create(
+    @Body() body: CreateInventoryInput,
+    @Req() req: AuthenticatedRequest,
+  ): Promise<InventoryItem> {
+    return this.inventory.create(body, req.user);
   }
 
   // Nhập thêm hàng: chỉ nhân viên kho, quản lý và quản trị viên. Vai trò

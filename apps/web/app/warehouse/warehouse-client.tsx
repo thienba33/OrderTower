@@ -98,6 +98,33 @@ export default function WarehouseClient({
   const [restockBusy, setRestockBusy] = useState(false);
   const [restockError, setRestockError] = useState("");
   const [restockDone, setRestockDone] = useState("");
+  const [addOpen, setAddOpen] = useState(false);
+  const [addSku, setAddSku] = useState("");
+  const [addName, setAddName] = useState("");
+  const [addUnit, setAddUnit] = useState("");
+  const [addUnitPrice, setAddUnitPrice] = useState("");
+  const [addStock, setAddStock] = useState("");
+  const [addBusy, setAddBusy] = useState(false);
+  const [addError, setAddError] = useState("");
+  const [addDone, setAddDone] = useState("");
+
+  // Mở modal thêm sản phẩm mới: form về trạng thái trống để không hiện
+  // lại thông báo của lần thêm trước.
+  const openAddProduct = () => {
+    setAddSku("");
+    setAddName("");
+    setAddUnit("");
+    setAddUnitPrice("");
+    setAddStock("");
+    setAddError("");
+    setAddDone("");
+    setAddOpen(true);
+  };
+  const closeAddProduct = () => {
+    setAddOpen(false);
+    setAddError("");
+    setAddDone("");
+  };
 
   // Mở modal chi tiết 1 SKU: form nhập kho về trạng thái trống để không
   // hiện lại thông báo của SKU trước.
@@ -233,6 +260,81 @@ export default function WarehouseClient({
       setRestockError("Không gọi được máy chủ, thử lại sau.");
     } finally {
       setRestockBusy(false);
+    }
+  };
+
+  // Tạo sản phẩm mới trong kho: mã SKU, tên, đơn vị bắt buộc; tồn đầu kỳ
+  // là số nguyên không âm; đơn giá để trống nghĩa là chưa biết giá (API
+  // cũng chặn). Xong thì tải lại dữ liệu server để SKU mới hiện trong bảng.
+  const submitAddProduct = async () => {
+    const sku = addSku.trim();
+    const name = addName.trim();
+    const unit = addUnit.trim();
+    if (sku === "") {
+      setAddError("Mã SKU không được để trống.");
+      setAddDone("");
+      return;
+    }
+    if (name === "") {
+      setAddError("Tên sản phẩm không được để trống.");
+      setAddDone("");
+      return;
+    }
+    if (unit === "") {
+      setAddError("Đơn vị không được để trống.");
+      setAddDone("");
+      return;
+    }
+    if (addStock.trim() === "") {
+      setAddError("Tồn đầu kỳ phải là số nguyên không âm.");
+      setAddDone("");
+      return;
+    }
+    const stock = Number(addStock);
+    if (!Number.isInteger(stock) || stock < 0) {
+      setAddError("Tồn đầu kỳ phải là số nguyên không âm.");
+      setAddDone("");
+      return;
+    }
+    let unitPrice: number | null = null;
+    if (addUnitPrice.trim() !== "") {
+      unitPrice = Number(addUnitPrice);
+      if (!Number.isInteger(unitPrice) || unitPrice < 0) {
+        setAddError("Đơn giá phải là số nguyên không âm hoặc để trống.");
+        setAddDone("");
+        return;
+      }
+    }
+    setAddBusy(true);
+    setAddError("");
+    setAddDone("");
+    try {
+      const response = await fetch("/api/inventory", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ sku, name, unit, unitPrice, stock }),
+      });
+      if (!response.ok) {
+        const data: unknown = await response.json().catch(() => null);
+        const message = (data as { message?: unknown } | null)?.message;
+        setAddError(
+          typeof message === "string" && message !== ""
+            ? message
+            : `Thao tác lỗi (${response.status}).`,
+        );
+        return;
+      }
+      setAddSku("");
+      setAddName("");
+      setAddUnit("");
+      setAddUnitPrice("");
+      setAddStock("");
+      setAddDone(`Đã thêm sản phẩm ${sku} - ${name} vào kho.`);
+      router.refresh();
+    } catch {
+      setAddError("Không gọi được máy chủ, thử lại sau.");
+    } finally {
+      setAddBusy(false);
     }
   };
 
@@ -473,8 +575,17 @@ export default function WarehouseClient({
       </div>
 
       <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
-        <div className="flex h-11 items-center px-4">
-          <p className="text-sm font-semibold text-gray-900">Danh sách tồn kho theo SKU</p>
+        <div className="flex h-11 items-center gap-2 px-4">
+          <p className="flex-1 text-sm font-semibold text-gray-900">Danh sách tồn kho theo SKU</p>
+          {canRestock && (
+            <button
+              type="button"
+              onClick={openAddProduct}
+              className="inline-flex h-8 items-center rounded-md bg-primary px-3 text-xs font-medium text-white hover:bg-slate-800"
+            >
+              Thêm sản phẩm
+            </button>
+          )}
         </div>
         <Table
           columns={[
@@ -583,6 +694,108 @@ export default function WarehouseClient({
             )}
           </div>
         )}
+      </Modal>
+
+      <Modal
+        open={addOpen}
+        onClose={closeAddProduct}
+        title="Thêm sản phẩm mới vào kho"
+        footer={
+          <button
+            type="button"
+            onClick={closeAddProduct}
+            className="flex h-9 items-center justify-center rounded-md border border-gray-300 px-3 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          >
+            Đóng
+          </button>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1">
+            <label htmlFor="add-sku" className="text-sm font-medium text-gray-700">Mã SKU</label>
+            <input
+              id="add-sku"
+              type="text"
+              value={addSku}
+              onChange={(e) => setAddSku(e.target.value)}
+              placeholder="Ví dụ: NM-99"
+              aria-label="Mã SKU"
+              className="h-10 rounded-md border border-gray-300 px-3 text-sm text-gray-900 placeholder:text-gray-500"
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="add-name" className="text-sm font-medium text-gray-700">Tên sản phẩm</label>
+            <input
+              id="add-name"
+              type="text"
+              value={addName}
+              onChange={(e) => setAddName(e.target.value)}
+              placeholder="Ví dụ: Nước mắm 99 độ 500ml"
+              aria-label="Tên sản phẩm"
+              className="h-10 rounded-md border border-gray-300 px-3 text-sm text-gray-900 placeholder:text-gray-500"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="flex flex-col gap-1">
+              <label htmlFor="add-unit" className="text-sm font-medium text-gray-700">Đơn vị</label>
+              <input
+                id="add-unit"
+                type="text"
+                value={addUnit}
+                onChange={(e) => setAddUnit(e.target.value)}
+                placeholder="Ví dụ: chai"
+                aria-label="Đơn vị"
+                className="h-10 rounded-md border border-gray-300 px-3 text-sm text-gray-900 placeholder:text-gray-500"
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="add-stock" className="text-sm font-medium text-gray-700">Tồn đầu kỳ</label>
+              <input
+                id="add-stock"
+                type="number"
+                min={0}
+                step={1}
+                inputMode="numeric"
+                value={addStock}
+                onChange={(e) => setAddStock(e.target.value)}
+                placeholder="Ví dụ: 10"
+                aria-label="Tồn đầu kỳ"
+                className="h-10 rounded-md border border-gray-300 px-3 text-sm text-gray-900 placeholder:text-gray-500"
+              />
+            </div>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="add-unit-price" className="text-sm font-medium text-gray-700">Đơn giá (đồng, không bắt buộc)</label>
+            <input
+              id="add-unit-price"
+              type="number"
+              min={0}
+              step={1}
+              inputMode="numeric"
+              value={addUnitPrice}
+              onChange={(e) => setAddUnitPrice(e.target.value)}
+              placeholder="Để trống nếu chưa biết giá"
+              aria-label="Đơn giá"
+              className="h-10 rounded-md border border-gray-300 px-3 text-sm text-gray-900 placeholder:text-gray-500"
+            />
+          </div>
+          <div>
+            <button
+              type="button"
+              onClick={() => void submitAddProduct()}
+              disabled={addBusy}
+              className="h-10 rounded-md bg-primary px-4 text-sm font-medium text-white disabled:opacity-50"
+            >
+              {addBusy ? "Đang thêm..." : "Thêm sản phẩm"}
+            </button>
+          </div>
+          {addError !== "" && (
+            <p className="text-sm text-red-700">{addError}</p>
+          )}
+          {addDone !== "" && (
+            <p className="text-sm text-green-700">{addDone}</p>
+          )}
+        </div>
       </Modal>
     </div>
   );
