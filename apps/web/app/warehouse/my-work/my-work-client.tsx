@@ -70,6 +70,12 @@ export default function MyWorkClient({
   const [queuePage, setQueuePage] = useState(1);
   const [queueBusyId, setQueueBusyId] = useState<string | null>(null);
   const [queueErrorText, setQueueErrorText] = useState("");
+  // Đang chạy thao tác lô nào (null là không chạy); trong lúc chạy thì
+  // khóa cả nút từng dòng lẫn checkbox để lựa chọn không đổi giữa chừng.
+  const [batchBusyAction, setBatchBusyAction] = useState<"start" | "complete" | null>(null);
+  const [batchResultText, setBatchResultText] = useState("");
+  const [batchResultOk, setBatchResultOk] = useState(true);
+  const anyBusy = queueBusyId !== null || batchBusyAction !== null;
 
   // Tick chọn theo lô: giữ theo mã phân đơn, chọn được cả dòng ở trang
   // khác (chọn tất cả là chọn toàn bộ hàng đợi, không chỉ trang hiện
@@ -188,6 +194,69 @@ export default function MyWorkClient({
     }
   };
 
+  // Bắt đầu hoặc hoàn thành cả lô đã tick: gọi lặp endpoint từng phân
+  // đơn hiện có, không thêm endpoint lô mới (mỗi lần gọi đã có sẵn rào
+  // trạng thái, ghi audit và đồng bộ trạng thái đơn riêng). Chỉ gọi các
+  // dòng đúng trạng thái (Bắt đầu chỉ dòng "Chờ xử lý", Hoàn thành chỉ
+  // dòng "Đang xử lý"); dòng sai trạng thái thì bỏ qua và báo rõ. Đơn
+  // nào lỗi thì ghi lại và gọi tiếp các đơn còn lại, không dừng cả lô.
+  // Lựa chọn giữ nguyên sau khi chạy để nhân viên đóng xong lô thì bấm
+  // Hoàn thành luôn không cần tick lại.
+  const submitBatchAction = async (action: "start" | "complete") => {
+    const expectedStatus: AssignmentStatus =
+      action === "start" ? "Chờ xử lý" : "Đang xử lý";
+    const targets = selectedRows.filter(
+      (row) => row.assignment.status === expectedStatus,
+    );
+    const skipped = selectedRows.length - targets.length;
+    const actionLabel = action === "start" ? "bắt đầu" : "hoàn thành";
+    setBatchBusyAction(action);
+    setBatchResultText("");
+    const failed: string[] = [];
+    let succeeded = 0;
+    for (const row of targets) {
+      try {
+        const response = await fetch(`/api/assignments/${row.assignment.id}/${action}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({}),
+        });
+        if (!response.ok) {
+          const data: unknown = await response.json().catch(() => null);
+          const message = (data as { message?: unknown } | null)?.message;
+          failed.push(
+            `${row.assignment.orderId}: ${typeof message === "string" && message !== "" ? message : `lỗi (${response.status})`}`,
+          );
+        } else {
+          succeeded += 1;
+        }
+      } catch {
+        failed.push(`${row.assignment.orderId}: không gọi được máy chủ`);
+      }
+    }
+    const parts: string[] = [];
+    if (succeeded > 0) {
+      parts.push(`Đã ${actionLabel} ${succeeded} đơn.`);
+    }
+    if (skipped > 0) {
+      parts.push(
+        `${skipped} đơn đã bỏ qua vì không ở trạng thái "${expectedStatus}".`,
+      );
+    }
+    if (failed.length > 0) {
+      parts.push(`${failed.length} đơn lỗi: ${failed.join("; ")}.`);
+    }
+    if (parts.length === 0) {
+      parts.push(
+        `Không có đơn nào ở trạng thái "${expectedStatus}" để ${actionLabel}.`,
+      );
+    }
+    setBatchResultOk(failed.length === 0);
+    setBatchResultText(parts.join(" "));
+    setBatchBusyAction(null);
+    router.refresh();
+  };
+
   const queueColumns: TableColumn<PackingQueueRow>[] = [
     {
       key: "select",
@@ -196,6 +265,7 @@ export default function MyWorkClient({
           type="checkbox"
           aria-label="Chọn tất cả đơn được phân công"
           checked={allSelected}
+          disabled={anyBusy}
           ref={(element) => {
             if (element) {
               element.indeterminate = someSelected;
@@ -210,6 +280,7 @@ export default function MyWorkClient({
           type="checkbox"
           aria-label={`Chọn đơn ${row.assignment.orderId}`}
           checked={selectedIds.has(row.assignment.id)}
+          disabled={anyBusy}
           onChange={() => toggleSelected(row.assignment.id)}
           className="h-4 w-4 align-middle accent-slate-900"
         />
@@ -274,7 +345,7 @@ export default function MyWorkClient({
           {row.assignment.status === "Chờ xử lý" && (
             <button
               type="button"
-              disabled={queueBusyId !== null}
+              disabled={anyBusy}
               onClick={() => void submitQueueAction(row.assignment.id, "start")}
               className="flex h-8 items-center rounded-md bg-primary px-2.5 text-[13px] font-medium text-white hover:bg-slate-800 disabled:opacity-50"
             >
@@ -284,7 +355,7 @@ export default function MyWorkClient({
           {row.assignment.status === "Đang xử lý" && (
             <button
               type="button"
-              disabled={queueBusyId !== null}
+              disabled={anyBusy}
               onClick={() => void submitQueueAction(row.assignment.id, "complete")}
               className="flex h-8 items-center rounded-md bg-primary px-2.5 text-[13px] font-medium text-white hover:bg-slate-800 disabled:opacity-50"
             >
@@ -376,6 +447,22 @@ export default function MyWorkClient({
                   In phiếu đã chọn
                 </span>
               )}
+              <button
+                type="button"
+                disabled={selectedRows.length === 0 || anyBusy}
+                onClick={() => void submitBatchAction("start")}
+                className="flex h-8 items-center rounded-md bg-primary px-2.5 text-[13px] font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+              >
+                {batchBusyAction === "start" ? "Đang bắt đầu..." : "Bắt đầu"}
+              </button>
+              <button
+                type="button"
+                disabled={selectedRows.length === 0 || anyBusy}
+                onClick={() => void submitBatchAction("complete")}
+                className="flex h-8 items-center rounded-md bg-primary px-2.5 text-[13px] font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+              >
+                {batchBusyAction === "complete" ? "Đang hoàn thành..." : "Hoàn thành"}
+              </button>
             </div>
             <Table
               bare
@@ -395,6 +482,13 @@ export default function MyWorkClient({
             {queueErrorText !== "" && (
               <p className="border-t border-gray-200 px-4 py-3 text-sm text-red-700">
                 {queueErrorText}
+              </p>
+            )}
+            {batchResultText !== "" && (
+              <p
+                className={`border-t border-gray-200 px-4 py-3 text-sm ${batchResultOk ? "text-green-700" : "text-red-700"}`}
+              >
+                {batchResultText}
               </p>
             )}
           </>
