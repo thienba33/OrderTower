@@ -34,7 +34,7 @@ rồi chuyển trạng thái hợp lệ theo bảng lệch giờ sau thời đi�
 Đã kiểm tra +1 giờ, Chờ kho +3 giờ, Đang đóng gói +5 giờ, Chờ điều xe
 +7 giờ, tạo shipment +7,5 giờ, điều xe +26 giờ, giao hàng +31 giờ,
 đóng đơn +33 giờ. Đơn giao thất bại 1 lần: báo thất bại +30 giờ rồi
-quay lại Chờ điều xe (2 đơn). Đơn hoàn: tạo trả hàng +49 giờ, quyết
+quay lại Chờ điều xe (3 đơn). Đơn hoàn: tạo trả hàng +49 giờ, quyết
 định +52 giờ, hoàn tiền +56 giờ (nếu có), đóng đơn +54 giờ (đã duyệt
 hoặc đã từ chối) hoặc +58 giờ (đã hoàn tiền). Đơn hủy: hủy từ Mới tạo
 +2 giờ (1 đơn) hoặc từ Đã kiểm tra +4 giờ (2 đơn). Đơn đích là Đang
@@ -110,12 +110,16 @@ liệu, reset toàn bộ DB sẽ mất; muốn giữ lâu dài thì thêm vào t
 `restricted-flags.seed.json` nạp 4 cờ hạn chế sau khi nạp xong 112 đơn
 lịch sử, qua đúng luồng thật của mô-đun restricted-flags (CSKH tạo cờ
 rồi đề xuất/duyệt/cho đi đơn theo trạng thái đích): HG-1001 "Hạn chế"
-(Siêu thị Minh, SĐT 0901234511, hoàn 2 lần), HG-1002 "Chờ duyệt thêm"
-(Nhà hàng Tuấn), HG-1003 "Hoàn nhiều lần" (Cửa hàng tạp hóa Hà),
-HG-1004 "Đã kiểm tra" (Siêu thị mini Thảo). Mỗi cờ tham chiếu đơn bằng
-idempotencyKey trong tệp đơn lịch sử, không ghi mã LS trực tiếp vì mã LS
-theo thứ tự nạp. Cờ chỉ nạp khi kho chưa có cờ nào; DB cũ đã có đơn LS-
-nhưng chưa có cờ thì cờ không xuất hiện cho tới khi reset DB.
+(Cửa hàng tạp hóa Lâm, 5 đơn, hoàn 4 lần, 80%), HG-1002 "Chờ duyệt
+thêm" (Quán ăn Hùng, 5 đơn, không nhận 3 lần, 60%), HG-1003 "Hoàn
+nhiều lần" (Cửa hàng tạp hóa Vân, 5 đơn, hoàn 2 lần, 40%), HG-1004
+"Đã kiểm tra" (Siêu thị mini Thảo, 5 đơn, hoàn 1 lần, 20%). Duyệt
+HG-1001 còn đưa đơn gắn cờ vào hàng chờ CSKH ở màn Chăm sóc khách
+hàng (mục Chờ chia) để Điều phối viên chia tay cho CSKH gọi giải
+quyết. Mỗi cờ tham chiếu đơn bằng idempotencyKey trong tệp đơn lịch
+sử, không ghi mã LS trực tiếp vì mã LS theo thứ tự nạp. Cờ chỉ nạp khi
+kho chưa có cờ nào; DB cũ đã có đơn LS- nhưng chưa có cờ thì cờ không
+xuất hiện cho tới khi reset DB.
 
 ## Nâng cấp DB cũ và chạy lại
 

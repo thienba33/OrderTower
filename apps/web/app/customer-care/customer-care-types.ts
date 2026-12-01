@@ -245,12 +245,15 @@ export interface ApiNextCall {
 
 // Đơn lỗi tách đã chuyển sang hàng chờ CSKH (routedToCskhAt khác null),
 // chờ Điều phối viên chia tay cho nhân viên CSKH cụ thể ở tab Phân chia
-// đơn. Chỉ lấy trường mục này dùng, không lấy toàn bộ đơn.
+// đơn. Chỉ lấy trường mục này dùng, không lấy toàn bộ đơn. reason là lý
+// do đơn vào hàng chờ: ghi chú hạn chế (khách, tỷ lệ) khi đơn của khách
+// đang bị hạn chế, "Lỗi phân tách" khi đơn lỗi tách.
 export interface RoutedOrder {
   id: string;
   customer: string;
   phone: string | null;
   routedToCskhAt: string;
+  reason: string | null;
 }
 
 // Lỗi tải dữ liệu cuộc gọi: hết phiên thì hiện link đăng nhập lại, lỗi

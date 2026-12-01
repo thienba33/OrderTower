@@ -10,6 +10,7 @@ import { Pagination } from "@/components/ui/Pagination";
 import { Table, type TableColumn } from "@/components/ui/Table";
 import { formatMoney } from "@/data/orders";
 import {
+  RESTRICTED_PRIORITY_PILL,
   RESTRICTED_SOURCES,
   RESTRICTED_STATUSES,
   RESTRICTED_STATUS_PILL,
@@ -120,6 +121,7 @@ type DialogAction =
   | "propose-restrict"
   | "approve-restrict"
   | "reject-restrict"
+  | "lift-restriction"
   | "cancel";
 
 const DIALOG_ACTION_LABEL: Record<DialogAction, string> = {
@@ -127,12 +129,14 @@ const DIALOG_ACTION_LABEL: Record<DialogAction, string> = {
   "propose-restrict": "Đề xuất hạn chế",
   "approve-restrict": "Duyệt hạn chế",
   "reject-restrict": "Từ chối hạn chế",
+  "lift-restriction": "Gỡ hạn chế",
   cancel: "Hủy đơn",
 };
 
 const REASON_ACTIONS: DialogAction[] = [
   "propose-restrict",
   "reject-restrict",
+  "lift-restriction",
   "cancel",
 ];
 
@@ -311,6 +315,10 @@ export default function RestrictedListPage({
     if (flag.status === "Chờ duyệt thêm") {
       if (isApprover) return ["approve-restrict", "reject-restrict"];
       if (isCskh) return ["release", "cancel"];
+      return [];
+    }
+    if (flag.status === "Hạn chế") {
+      if (isApprover) return ["lift-restriction"];
       return [];
     }
     return [];
@@ -523,6 +531,18 @@ export default function RestrictedListPage({
         </span>
       ),
       headerClassName: "w-[129px]",
+    },
+    {
+      key: "priority",
+      header: "Ưu tiên",
+      render: (flag) => (
+        <span
+          className={`inline-flex h-[22px] items-center whitespace-nowrap rounded-full px-2.5 text-xs font-medium ${RESTRICTED_PRIORITY_PILL[flag.priority]}`}
+        >
+          {flag.priority}
+        </span>
+      ),
+      headerClassName: "w-[79px]",
     },
     {
       key: "actions",
@@ -808,6 +828,16 @@ export default function RestrictedListPage({
                   Đề xuất hạn chế
                 </button>
               )}
+              {dialogActions.includes("lift-restriction") && (
+                <button
+                  type="button"
+                  disabled={busyFlag !== null}
+                  onClick={() => setDialogAction("lift-restriction")}
+                  className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                  Gỡ hạn chế
+                </button>
+              )}
               {dialogActions.includes("approve-restrict") && (
                 <button
                   type="button"
@@ -884,6 +914,19 @@ export default function RestrictedListPage({
                 )}
               </div>
               <div className="flex items-center gap-2 text-[13px]">
+                <p className="w-[130px] shrink-0 text-gray-500">Ưu tiên</p>
+                <span
+                  className={`inline-flex h-[22px] items-center whitespace-nowrap rounded-full px-2.5 text-xs font-medium ${RESTRICTED_PRIORITY_PILL[dialogFlag.priority]}`}
+                >
+                  {dialogFlag.priority}
+                </span>
+                <p className="text-gray-500">
+                  {dialogFlag.priority === "Cao"
+                    ? "Khách đạt ngưỡng chặn tạo đơn, cần giải quyết trước."
+                    : "Khách chưa đạt ngưỡng chặn tạo đơn."}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 text-[13px]">
                 <p className="w-[130px] shrink-0 text-gray-500">Sản phẩm</p>
                 <p className="flex-1 text-gray-800">
                   {dialogProductLabel(dialogFlag, productNames)}
@@ -909,6 +952,22 @@ export default function RestrictedListPage({
             <div className="flex flex-col gap-2 rounded-lg border border-gray-200 bg-gray-50 p-3">
               <p className="text-sm font-semibold text-gray-900">Căn cứ quyết định</p>
               <div className="flex items-center gap-2 text-[13px]">
+                <p className="flex-1 text-gray-500">Tổng số đơn</p>
+                <p className="font-semibold text-gray-900">{dialogFlag.stats.ordersTotal} đơn</p>
+              </div>
+              <div className="flex items-center gap-2 text-[13px]">
+                <p className="flex-1 text-gray-500">Tỷ lệ hoàn trên tổng số đơn</p>
+                <p className={`font-semibold ${restrictedBasisRateClass(dialogFlag.stats.returnTotal)}`}>
+                  {dialogFlag.stats.returnTotal}% ({dialogFlag.stats.returnCount} lần hoàn)
+                </p>
+              </div>
+              <div className="flex items-center gap-2 text-[13px]">
+                <p className="flex-1 text-gray-500">Tỷ lệ không nhận hàng trên tổng số đơn</p>
+                <p className={`font-semibold ${restrictedBasisRateClass(dialogFlag.stats.notReceivedTotal)}`}>
+                  {dialogFlag.stats.notReceivedTotal}% ({dialogFlag.stats.notReceivedCount} lần giao thất bại)
+                </p>
+              </div>
+              <div className="flex items-center gap-2 text-[13px]">
                 <p className="flex-1 text-gray-500">Số đơn trong 3 tháng</p>
                 <p className="font-semibold text-gray-900">{dialogFlag.stats.orders3m} đơn</p>
               </div>
@@ -925,6 +984,18 @@ export default function RestrictedListPage({
                 </p>
               </div>
             </div>
+            {(dialogFlag.status === "Hoàn nhiều lần" || dialogFlag.status === "Chờ duyệt thêm") &&
+              !dialogFlag.stats.meetsThreshold && (
+                <div className="rounded-lg border border-amber-300 bg-amber-50 p-3">
+                  <p className="text-sm font-semibold text-amber-800">Chưa đủ ngưỡng hạn chế</p>
+                  <p className="mt-1 text-[13px] text-amber-700">
+                    Khách cần từ 5 đơn trở lên và tỷ lệ hoàn trên tổng số đơn trên 70% hoặc tỷ lệ không nhận hàng từ 60%
+                    mới đủ ngưỡng. Hiện khách có {dialogFlag.stats.ordersTotal} đơn, hoàn {dialogFlag.stats.returnTotal}%,
+                    không nhận {dialogFlag.stats.notReceivedTotal}%. Đây chỉ là cảnh báo, vẫn duyệt được nếu có căn cứ khác
+                    (lý do vẫn bắt buộc).
+                  </p>
+                </div>
+              )}
             {dialogAction !== null && dialogReasonRequired && (
               <div className="flex flex-col gap-1.5">
                 <label
@@ -935,7 +1006,9 @@ export default function RestrictedListPage({
                     ? "Lý do đề xuất hạn chế"
                     : dialogAction === "reject-restrict"
                       ? "Lý do từ chối hạn chế"
-                      : "Lý do hủy đơn"}
+                      : dialogAction === "lift-restriction"
+                        ? "Lý do gỡ hạn chế"
+                        : "Lý do hủy đơn"}
                 </label>
                 <textarea
                   id="restricted-dialog-reason"
@@ -946,7 +1019,7 @@ export default function RestrictedListPage({
                 />
               </div>
             )}
-            {dialogFlag.status === "Hạn chế" && (
+            {dialogFlag.status === "Hạn chế" && dialogActions.length === 0 && (
               <p className="text-xs text-gray-500">
                 Khách đã trong danh sách hạn chế, không còn hành động rà soát.
               </p>

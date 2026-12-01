@@ -235,7 +235,7 @@ describe('HistoricalSeedService', () => {
     ).toBe(4);
     expect(
       (await shipments.list({ status: 'Giao thất bại' })).length,
-    ).toBe(2);
+    ).toBe(3);
 
     // Seed mới để 1 cặp TX-1001/XE-1001 sẵn sàng cho demo; 4 cặp còn lại
     // đang giữ 4 đơn Đang giao.
@@ -299,15 +299,15 @@ describe('HistoricalSeedService', () => {
     );
     const byId = new Map(all.map((flag) => [flag.id, flag]));
     expect(byId.get('HG-1001')).toMatchObject({
-      orderId: orderIdByKey.get('hist-order-21'),
+      orderId: orderIdByKey.get('hist-order-103'),
       status: 'Hạn chế',
     });
     expect(byId.get('HG-1002')).toMatchObject({
-      orderId: orderIdByKey.get('hist-order-76'),
+      orderId: orderIdByKey.get('hist-order-3'),
       status: 'Chờ duyệt thêm',
     });
     expect(byId.get('HG-1003')).toMatchObject({
-      orderId: orderIdByKey.get('hist-order-90'),
+      orderId: orderIdByKey.get('hist-order-26'),
       status: 'Hoàn nhiều lần',
     });
     expect(byId.get('HG-1004')).toMatchObject({

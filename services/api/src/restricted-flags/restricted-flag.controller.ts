@@ -80,6 +80,15 @@ export class RestrictedFlagsController {
     return this.flags.rejectRestrict(id, body, req.user);
   }
 
+  @Post(':id/lift-restriction')
+  liftRestriction(
+    @Param('id') id: string,
+    @Body() body: ReasonInput,
+    @Req() req: AuthenticatedRequest,
+  ): Promise<RestrictedFlag> {
+    return this.flags.liftRestriction(id, body, req.user);
+  }
+
   @Post(':id/cancel')
   cancel(
     @Param('id') id: string,

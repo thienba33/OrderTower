@@ -44,6 +44,10 @@ import { WorkflowService } from '../workflow/workflow.service';
 import { InMemoryOrderStore, ORDER_STORE } from './orders.store';
 import type { OrderStore } from './orders.types';
 import {
+  ORDER_RESTRICTED_GUARD,
+  type OrderRestrictedGuard,
+} from './order-restricted-guard';
+import {
   ORDER_RETURN_GATE,
   type OrderReturnGate,
 } from './order-return-gate';
@@ -181,6 +185,13 @@ export class OrdersService implements OnModuleInit {
     private readonly outbox?: OutboxService,
     @Optional()
     private readonly idSequence?: IdSequenceService,
+    // Cổng chặn khách hạn chế tùy chọn, đặt cuối cùng: có khi chạy qua
+    // mô-đun (RestrictedFlagModule đăng ký adapter), không có khi dựng
+    // service bằng tay trong kiểm thử. Khi không có thì bỏ qua kiểm tra
+    // vì không có mô-đun hạn chế thì cũng không có cờ nào để chặn.
+    @Optional()
+    @Inject(ORDER_RESTRICTED_GUARD)
+    private readonly restrictedGuard?: OrderRestrictedGuard,
   ) {}
 
   // Nạp 8 đơn mẫu qua đường dịch vụ thật (create rồi transition hợp lệ
@@ -559,6 +570,19 @@ export class OrdersService implements OnModuleInit {
         );
       }
       customerId = await this.requireCustomer(input.customerId.trim());
+    }
+    // Rào chắn: khách đang trong danh sách hạn chế và đạt ngưỡng chặn
+    // (từ 7 đơn trở lên, tỷ lệ hoàn hoặc không nhận từ 90%) thì không
+    // tạo được đơn mới. 409 như kênh tạm dừng, không ghi audit vì đây là
+    // lỗi lúc tạo, giống đơn trùng idempotencyKey.
+    if (this.restrictedGuard) {
+      const check = await this.restrictedGuard.checkCreate(phone);
+      if (check.blocked) {
+        throw new ConflictException(
+          check.message ??
+            'Khách đang trong danh sách hạn chế nên không tạo được đơn mới.',
+        );
+      }
     }
     // Tổng tiền do server tính từ giá từng SKU trong kho, client không gửi.
     const total = await this.computeTotal(input.items);
@@ -1353,11 +1377,20 @@ export class OrdersService implements OnModuleInit {
     return copyOrder(order);
   }
 
-  // Chuyển đơn lỗi tách sang hàng chờ CSKH: chỉ ghi nhận thời điểm chuyển,
-  // không đổi trạng thái/tin cậy/lỗi phân tách; việc chia cho nhân viên cụ
-  // thể do Điều phối viên làm sau ở màn Chăm sóc khách hàng. Chỉ Điều phối
+  // Chuyển đơn sang hàng chờ CSKH: chỉ ghi nhận thời điểm chuyển, không
+  // đổi trạng thái/tin cậy/lỗi phân tách; việc chia cho nhân viên cụ thể
+  // do Điều phối viên làm sau ở màn Chăm sóc khách hàng. Chỉ Điều phối
   // viên trở lên (Quản trị viên, Quản lý, Điều phối viên) được chuyển.
-  async routeToCskh(id: string, caller: Caller): Promise<Order> {
+  // Mặc định chỉ đơn lỗi tách mới chuyển được (cần có splitError, đơn
+  // chưa kết thúc). Khi có opts.reason (đơn của khách vừa vào danh sách
+  // hạn chế, gọi từ approveRestrict) thì bỏ qua 2 kiểm tra đó: cuộc gọi
+  // này là về khách, không phải để xử lý tiếp đơn nên đơn đã kết thúc
+  // vẫn chuyển được; lý do ghi vào audit thay cho lỗi phân tách.
+  async routeToCskh(
+    id: string,
+    caller: Caller,
+    opts?: { reason?: string },
+  ): Promise<Order> {
     if (!isDispatcherOrAbove(caller.roles)) {
       throw new ConflictException(
         `Chuyển đơn sang hàng chờ CSKH cần vai Điều phối viên trở lên.`,
@@ -1367,14 +1400,15 @@ export class OrdersService implements OnModuleInit {
     if (!order) {
       throw new NotFoundException(`Không tìm thấy đơn ${id}.`);
     }
-    if (CLOSED_STATES.includes(order.state)) {
+    if (opts?.reason === undefined && CLOSED_STATES.includes(order.state)) {
       throw new ConflictException(
         `Đơn ${id} đã kết thúc ở trạng thái "${order.state}", không chuyển sang hàng chờ CSKH được.`,
       );
     }
     if (
-      order.address?.splitError === undefined ||
-      order.address.splitError === null
+      opts?.reason === undefined &&
+      (order.address?.splitError === undefined ||
+        order.address.splitError === null)
     ) {
       throw new ConflictException(
         `Đơn ${id} không có lỗi phân tách, chỉ đơn lỗi tách mới chuyển sang hàng chờ CSKH.`,
@@ -1396,7 +1430,10 @@ export class OrdersService implements OnModuleInit {
       orderId: id,
       from: null,
       to: now,
-      detail: `Đơn ${id} chuyển sang hàng chờ CSKH (lỗi phân tách: ${order.address.splitError.message}).`,
+      detail:
+        opts?.reason !== undefined
+          ? `Đơn ${id} chuyển sang hàng chờ CSKH (${opts.reason}).`
+          : `Đơn ${id} chuyển sang hàng chờ CSKH (lỗi phân tách: ${order.address?.splitError?.message}).`,
     });
     return copyOrder(order);
   }
