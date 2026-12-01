@@ -192,6 +192,10 @@ export class HistoricalSeedService implements OnApplicationBootstrap {
       orderIds.set(item.idempotencyKey, orderId);
     }
     await this.seedRestrictedFlags(flagSeed, orderIds);
+    // Đơn demo DH-1007 cũng đang đóng gói nhưng không thuộc seed lịch sử:
+    // gán phân đơn kho cho nó theo cùng luồng thật để màn phân phối không
+    // còn đơn đóng gói chưa có người làm.
+    await this.seedDemoPackingAssignment();
     this.logger.log(`Đã nạp ${seed.length} đơn lịch sử từ tệp seed.`);
   }
 
@@ -697,6 +701,40 @@ export class HistoricalSeedService implements OnApplicationBootstrap {
       '';
     this.nextWarehouseIndex += 1;
     return staff;
+  }
+
+  // Phân đơn kho cho đơn demo DH-1007 (đơn demo duy nhất đang đóng gói):
+  // tạo phân đơn rồi bắt đầu ngay theo đúng luồng thật. Đơn demo nạp lúc
+  // khởi động nên thời gian lấy hiện tại, không lùi như đơn lịch sử.
+  // Bỏ qua khi đơn không ở Đang đóng gói hoặc đã có phân đơn kho đang
+  // hoạt động, để chạy lại seed không tạo trùng.
+  private async seedDemoPackingAssignment(): Promise<void> {
+    const demo = (await this.orders.list()).find(
+      (order) => order.id === 'DH-1007',
+    );
+    if (demo === undefined || demo.state !== 'Đang đóng gói') {
+      return;
+    }
+    const active = (
+      await this.assignments.list({
+        orderId: demo.id,
+        kind: 'warehouse',
+      })
+    ).filter(
+      (item) => item.status === 'Chờ xử lý' || item.status === 'Đang xử lý',
+    );
+    if (active.length > 0) {
+      return;
+    }
+    const assignment = await this.assignments.create(
+      {
+        orderId: demo.id,
+        kind: 'warehouse',
+        assignedTo: this.nextWarehouseStaff(),
+      },
+      SEED_CALLER,
+    );
+    await this.assignments.start(assignment.id, SEED_CALLER);
   }
 
   // Điều xe 1 đơn: tạo shipment lúc +7,5 giờ rồi điều xe lúc +26 giờ,

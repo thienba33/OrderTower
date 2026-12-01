@@ -331,9 +331,8 @@ describe('HistoricalSeedService', () => {
     await seed.onApplicationBootstrap();
 
     // Đơn chỉ sang Đang đóng gói khi đã có nhân viên kho được giao, nên
-    // mỗi đơn đang đóng gói phải có đúng 1 phân đơn kho Đang xử lý. Chỉ
-    // tính 8 đơn lịch sử (DH-1007 demo cũng ở Đang đóng gói nhưng không
-    // thuộc seed lịch sử, giữ nguyên).
+    // mỗi đơn đang đóng gói phải có đúng 1 phân đơn kho Đang xử lý. Tính
+    // 8 đơn lịch sử cộng thêm đơn demo DH-1007 cũng đang đóng gói.
     const packing = (await orders.list()).filter(
       (order) =>
         order.id.startsWith('LS-') && order.state === 'Đang đóng gói',
@@ -353,6 +352,15 @@ describe('HistoricalSeedService', () => {
     // Chia đều cho 5 tài khoản kho demo: 8 phân đơn nên cả 5 người đều
     // có đơn, không dồn hết vào 1 người.
     expect(assignees.size).toBe(5);
+    // Đơn demo DH-1007 cũng đang đóng gói: có đúng 1 phân đơn kho Đang
+    // xử lý, gán cho 1 trong 5 tài khoản kho demo.
+    const demoPacking = await assignments.list({
+      orderId: 'DH-1007',
+      kind: 'warehouse',
+    });
+    expect(demoPacking).toHaveLength(1);
+    expect(demoPacking[0].status).toBe('Đang xử lý');
+    expect(WAREHOUSE_ACCOUNTS).toContain(demoPacking[0].assignedTo);
     // Đơn Chờ kho vẫn chưa có phân đơn, chờ Điều phối viên chia.
     const waiting = (await orders.list()).filter(
       (order) => order.id.startsWith('LS-') && order.state === 'Chờ kho',
