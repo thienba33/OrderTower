@@ -609,9 +609,9 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
     const bi = app.get(BiService);
 
     // Dữ liệu mẫu mốc 3 đã nạp lúc khởi động: 40 SKU, 120 đơn, 13 đơn
-    // hoàn, ngày tham chiếu 11/12/2026.
+    // hoàn, ngày tham chiếu 27/12/2026.
     const { referenceDate, rows } = await bi.forecast();
-    expect(referenceDate).toBe('2026-12-11');
+    expect(referenceDate).toBe('2026-12-27');
     expect(rows.filter((row) => row.channelId === null)).toHaveLength(40);
     const { anomalies } = await bi.anomalies();
     // 8 thay vì 9: sau khi gộp kênh "Gọi điện thoại" (K-1003) vào "Nhắn

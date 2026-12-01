@@ -267,7 +267,7 @@ describe('HistoricalSeedService', () => {
 
     // Mọi thời điểm đều không vượt quá mốc chạy seed 12/12/2026 00:00
     // UTC, lịch sử đơn tăng dần theo luồng, audit vẫn kiểm tra được.
-    const cap = Date.parse('2026-12-12T00:00:00.000Z');
+    const cap = Date.parse('2026-12-28T00:00:00.000Z');
     for (const order of historical) {
       expect(Date.parse(order.createdAt)).toBeLessThanOrEqual(cap);
       let previous = 0;

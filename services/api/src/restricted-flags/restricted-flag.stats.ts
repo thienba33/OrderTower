@@ -39,7 +39,7 @@ export function meetsBlockThreshold(stats: RestrictedFlagStats): boolean {
 
 // Mốc neo cửa sổ 1 tháng/3 tháng: cuối ngày tham chiếu đóng băng của bộ
 // dữ liệu (hàm referenceDateOf của BI: ngày tạo đơn mới nhất trong số
-// đơn đã vào luồng, 11/12/2026 với dữ liệu mẫu), để số demo không trôi
+// đơn đã vào luồng, 27/12/2026 với dữ liệu mẫu), để số demo không trôi
 // theo ngày thật. Không có đơn nào thì dùng thời điểm hiện tại.
 export function statsReferenceNowMs(allOrders: Order[]): number {
   const referenceDate = referenceDateOf(allOrders);

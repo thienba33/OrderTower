@@ -5,7 +5,7 @@ import type { OrderItem } from '../orders/orders.types';
 // Một mục trong tệp seed đơn lịch sử (historical-orders.seed.json), sinh
 // bởi scripts/generate-sample-data.mjs. Đơn được tạo qua đường dịch vụ
 // thật (create rồi transition hợp lệ, kèm shipment và trả hàng khi cần)
-// với thời gian lùi xác định trong 28 ngày 14/11-11/12/2026.
+// với thời gian lùi xác định trong 28 ngày 30/11-27/12/2026.
 export interface HistoricalOrderSeedItem {
   idempotencyKey: string;
   customer: string;
