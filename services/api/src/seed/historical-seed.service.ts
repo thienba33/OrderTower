@@ -428,7 +428,7 @@ export class HistoricalSeedService implements OnApplicationBootstrap {
         await move('Chờ kho', HOURS.warehouse);
         await move('Đang đóng gói', HOURS.packing);
         await move('Chờ điều xe', HOURS.dispatchReady);
-        await this.dispatchOrder(orderId, item.createdAt);
+        await this.dispatchOrder(orderId, item.createdAt, true);
         break;
       }
       case 'Đã giao': {
@@ -498,14 +498,16 @@ export class HistoricalSeedService implements OnApplicationBootstrap {
   private async dispatchOrder(
     orderId: string,
     createdAt: string,
+    keepFirstPairFree = false,
   ): Promise<{
     shipmentId: string;
     driverUsername: string;
     driverIndex: number;
   }> {
     let driverIndex = -1;
+    const startProbe = keepFirstPairFree ? 1 : this.nextDriverProbe;
     for (let step = 0; step < DRIVERS.length; step += 1) {
-      const candidate = (this.nextDriverProbe + step) % DRIVERS.length;
+      const candidate = (startProbe + step) % DRIVERS.length;
       if (!this.busyDriverIndexes.has(candidate)) {
         driverIndex = candidate;
         break;

@@ -778,7 +778,7 @@ export default function DistributionClient({
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-xl font-bold text-slate-900">Phân phối đơn hàng</h1>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {TABS.map((item) => (
             <button
               key={item.key}
@@ -793,6 +793,16 @@ export default function DistributionClient({
               {item.label}
             </button>
           ))}
+          {isDispatcher && (
+            <button
+              type="button"
+              disabled={busyKey !== null}
+              onClick={openProposalModal}
+              className="flex h-9 items-center justify-center rounded-md border border-primary bg-white px-3 text-sm font-medium text-primary hover:bg-red-50 disabled:opacity-50"
+            >
+              AI chia đơn
+            </button>
+          )}
         </div>
       </div>
 
@@ -930,18 +940,6 @@ export default function DistributionClient({
 
           {tab === "attention" && (
             <div>
-              {isDispatcher && (
-                <div className="mb-4 flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={busyKey !== null}
-                    onClick={openProposalModal}
-                    className="flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
-                  >
-                    AI chia đơn
-                  </button>
-                </div>
-              )}
               {isDispatcher && recentProposals.length > 0 && (
                 <div className="mb-4 flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-3">
                   <p className="text-xs font-semibold text-gray-900">Đề xuất gần đây</p>

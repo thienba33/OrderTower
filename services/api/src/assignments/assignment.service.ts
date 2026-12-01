@@ -37,6 +37,7 @@ import type {
 } from './assignment.types';
 
 const DISPATCHER_ROLE = 'Điều phối viên';
+const WAREHOUSE_ROLE = 'Nhân viên kho';
 const CSKH_ROLE = 'Nhân viên chăm sóc khách hàng';
 
 // 2 trạng thái phân đơn đang hoạt động: đơn đã có phân đơn ở 1 trong 2
@@ -281,6 +282,7 @@ export class AssignmentsService implements OnModuleInit {
       await this.denyTransition(assignment, 'Đang xử lý', caller, denyMessage);
     }
     const now = new Date().toISOString();
+    await this.syncWarehouseOrder(assignment, 'Đang đóng gói', caller);
     assignment.status = 'Đang xử lý';
     assignment.updatedAt = now;
     await this.store.save(assignment);
@@ -319,6 +321,7 @@ export class AssignmentsService implements OnModuleInit {
       await this.denyTransition(assignment, 'Hoàn thành', caller, denyMessage);
     }
     const now = new Date().toISOString();
+    await this.syncWarehouseOrder(assignment, 'Chờ điều xe', caller);
     assignment.status = 'Hoàn thành';
     assignment.updatedAt = now;
     await this.store.save(assignment);
@@ -369,6 +372,33 @@ export class AssignmentsService implements OnModuleInit {
       detail: `Lý do hủy: ${reason}.`,
     });
     return copyAssignment(assignment);
+  }
+
+  private async syncWarehouseOrder(
+    assignment: Assignment,
+    to: 'Đang đóng gói' | 'Chờ điều xe',
+    caller: Caller,
+  ): Promise<void> {
+    if (assignment.kind !== 'warehouse') {
+      return;
+    }
+    // Chỉ nhân viên kho mới được chuyển trạng thái đơn theo order-flow.
+    // Điều phối viên vẫn có thể bắt đầu/hoàn thành phân đơn (quyền cũ),
+    // nhưng không tự chuyển trạng thái đơn thay kho.
+    if (!caller.roles.includes(WAREHOUSE_ROLE)) {
+      return;
+    }
+    const order = await this.orders.findOne(assignment.orderId);
+    const from = to === 'Đang đóng gói' ? 'Chờ kho' : 'Đang đóng gói';
+    if (order.state === to) {
+      return;
+    }
+    // Phân đơn có thể được tạo sớm ở trạng thái trước kho (test/legacy);
+    // chỉ đồng bộ khi đơn đã đúng bước, tránh chặn luồng cũ.
+    if (order.state !== from) {
+      return;
+    }
+    await this.orders.transition(assignment.orderId, { to }, caller);
   }
 
   private async denyTransition(

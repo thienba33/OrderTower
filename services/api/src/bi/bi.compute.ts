@@ -58,14 +58,23 @@ function datePart(iso: string): string {
   return new Date(Date.parse(iso)).toISOString().slice(0, 10);
 }
 
-// Ngày dữ liệu mới nhất (YYYY-MM-DD) của bộ dữ liệu: ngày tạo đơn mới
-// nhất, trừ 8 đơn demo có createdAt là thời điểm khởi động. Hết đơn (trừ
-// đơn demo) thì lấy ngày mới nhất của toàn bộ; không có đơn nào thì null.
+// Ngày dữ liệu mới nhất (YYYY-MM-DD) của bộ dữ liệu. Bỏ qua đơn còn ở
+// bước đầu (Mới tạo/Đã kiểm tra) để một đơn mới tạo chưa vào kho không
+// đẩy cửa sổ 7 ngày ra khỏi vùng dữ liệu lịch sử. Nếu mọi đơn đều ở bước
+// đầu thì fallback ngày tạo đơn mới nhất; không có đơn nào thì null.
 export function referenceDateOf(orders: Order[]): string | null {
   const business = orders.filter(
     (order) => !DEMO_FIXTURE_ORDER_IDS.includes(order.id),
   );
-  const pool = business.length > 0 ? business : orders;
+  const operational = business.filter(
+    (order) => order.state !== 'Mới tạo' && order.state !== 'Đã kiểm tra',
+  );
+  const pool =
+    operational.length > 0
+      ? operational
+      : business.length > 0
+        ? business
+        : orders;
   if (pool.length === 0) {
     return null;
   }

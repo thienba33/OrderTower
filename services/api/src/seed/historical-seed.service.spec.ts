@@ -115,6 +115,8 @@ async function buildStack() {
     inventory,
     audit,
     deliveryEvents,
+    drivers,
+    vehicles,
     seed,
   };
 }
@@ -127,7 +129,7 @@ const COORDINATOR: Caller = {
 
 describe('HistoricalSeedService', () => {
   it('nạp 112 đơn lịch sử qua đường dịch vụ thật, tổng 120 đơn', async () => {
-    const { orders, shipments, returns, inventory, audit, seed } =
+    const { orders, shipments, returns, inventory, audit, seed, drivers, vehicles } =
       await buildStack();
     await seed.onApplicationBootstrap();
 
@@ -172,8 +174,8 @@ describe('HistoricalSeedService', () => {
     }
     expect(Object.fromEntries(distribution)).toEqual({
       Hoàn: 63,
-      'Đã giao': 8,
-      'Đang giao': 5,
+      'Đã giao': 9,
+      'Đang giao': 4,
       'Chờ điều xe': 8,
       'Đang đóng gói': 8,
       'Chờ kho': 8,
@@ -191,17 +193,22 @@ describe('HistoricalSeedService', () => {
     expect(nm40?.stock).toBe(452);
     expect((await inventory.list()).length).toBe(40);
 
-    // Shipment: 71 đơn đã giao hàng (63 Hoàn + 8 Đã giao), 5 đơn còn
-    // đang giao giữ 5 tài xế và 5 xe, 2 shipment giao thất bại.
+    // Shipment: 72 đơn đã giao hàng (63 Hoàn + 9 Đã giao), 4 đơn còn
+    // đang giao giữ 4 tài xế và 4 xe, 2 shipment giao thất bại.
     expect(
       (await shipments.list({ status: 'Đã giao' })).length,
-    ).toBe(71);
+    ).toBe(72);
     expect(
       (await shipments.list({ status: 'Đang giao' })).length,
-    ).toBe(5);
+    ).toBe(4);
     expect(
       (await shipments.list({ status: 'Giao thất bại' })).length,
     ).toBe(2);
+
+    // Seed mới để 1 cặp TX-1001/XE-1001 sẵn sàng cho demo; 4 cặp còn lại
+    // đang giữ 4 đơn Đang giao.
+    expect((await drivers.get('TX-1001')).status).toBe('Sẵn sàng');
+    expect((await vehicles.get('XE-1001')).status).toBe('Sẵn sàng');
 
     // Trả hàng: 13 đơn, đúng kết quả từng loại; trả hàng chờ xử lý chỉ
     // ở đơn còn Đã giao, trả hàng đã quyết định chỉ ở đơn đã Hoàn.

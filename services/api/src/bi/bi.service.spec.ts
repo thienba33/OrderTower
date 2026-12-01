@@ -198,6 +198,27 @@ describe('BiService forecast', () => {
     expect(referenceDate).toBe('2026-11-22');
   });
 
+  it('đơn mới chưa giao không đẩy ngày tham chiếu khỏi dữ liệu bán', async () => {
+    const service = buildService({
+      orders: [
+        makeOrder({
+          id: 'LS-1001',
+          createdAt: '2026-11-22T10:00:00.000Z',
+          state: 'Hoàn',
+        }),
+        makeOrder({
+          id: 'DH-1009',
+          createdAt: '2026-11-30T10:00:00.000Z',
+          state: 'Mới tạo',
+        }),
+      ],
+      inventory: [makeInventory({ sku: 'NM-25', stock: 486 })],
+    });
+
+    const { referenceDate } = await service.forecast();
+    expect(referenceDate).toBe('2026-11-22');
+  });
+
   it('đơn chưa giao không tính doanh số', async () => {
     const service = buildService({
       orders: [

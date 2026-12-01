@@ -60,8 +60,8 @@ const MANAGER: Caller = {
 // Keycloak; test gọi trực tiếp service với caller giả, không qua HTTP.
 // app.init() còn nạp seed lịch sử mốc 3 (112 đơn LS-1001..LS-1112, 78
 // shipment GH-1001..GH-1078, 13 trả hàng TH-1001..TH-1013, 151 sự kiện
-// giao hàng tự động SK-1001..SK-1151) nên mã tạo tay trong test nối tiếp
-// từ đó: shipment GH-1079, trả hàng TH-1014, sự kiện SK-1152. Đơn tạo
+// giao hàng tự động SK-1001..SK-1152) nên mã tạo tay trong test nối tiếp
+// từ đó: shipment GH-1079, trả hàng TH-1014, sự kiện SK-1153. Đơn tạo
 // tay vẫn nối DH-1009 vì đơn lịch sử dùng mã LS- riêng.
 describe('Postgres persistence (toàn app trên pg-mem)', () => {
   it('đơn đi tròn 9 trạng thái tới Hoàn, khởi động lại vẫn còn đủ dữ liệu', async () => {
@@ -177,7 +177,7 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
     const afterDispatch = await events.list({ shipmentId: shipment.id });
     expect(afterDispatch).toHaveLength(1);
     expect(afterDispatch[0]).toMatchObject({
-      id: 'SK-1152',
+      id: 'SK-1153',
       type: 'Nhận đơn',
       orderId: order.id,
       by: 'son',
@@ -187,7 +187,7 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
       { shipmentId: shipment.id, type: 'Lấy hàng' },
       DRIVER,
     );
-    expect(pickup.id).toBe('SK-1153');
+    expect(pickup.id).toBe('SK-1154');
     const enRoute = await events.create(
       {
         shipmentId: shipment.id,
@@ -196,7 +196,7 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
       },
       DRIVER,
     );
-    expect(enRoute.id).toBe('SK-1154');
+    expect(enRoute.id).toBe('SK-1155');
     const note = await events.create(
       {
         shipmentId: shipment.id,
@@ -205,7 +205,7 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
       },
       DRIVER,
     );
-    expect(note.id).toBe('SK-1155');
+    expect(note.id).toBe('SK-1156');
     await shipments.deliver(
       shipment.id,
       { proofPhotoKey: 'chung-tu/DH-1009/anh-giao.jpg' },
@@ -226,7 +226,7 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
       'Đã giao',
     ]);
     expect(afterDeliver[4]).toMatchObject({
-      id: 'SK-1156',
+      id: 'SK-1157',
       proofPhotoKey: 'chung-tu/DH-1009/anh-giao.jpg',
     });
     current = await orders.transition(
@@ -343,7 +343,7 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
       'Đã giao',
     ]);
     // Đơn mới đi tới giao hàng: sự kiện tiếp theo tiếp tục số thứ tự
-    // SK-1157.
+    // SK-1158.
     for (const step of steps) {
       await secondOrders.transition(next.id, { to: step.to }, step.caller);
     }
@@ -362,7 +362,7 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
     });
     expect(nextEvents).toHaveLength(1);
     expect(nextEvents[0]).toMatchObject({
-      id: 'SK-1157',
+      id: 'SK-1158',
       type: 'Nhận đơn',
       orderId: 'DH-1010',
     });

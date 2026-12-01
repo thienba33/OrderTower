@@ -1303,10 +1303,10 @@ export default function AddressSplitClient({
     },
     {
       key: "status",
-      header: "Trạng thái",
-      render: () => "Chờ tách",
+      header: "Trạng thái đơn",
+      render: (order) => order.state,
       cellClassName: "text-xs text-gray-700",
-      headerClassName: "w-[89px]",
+      headerClassName: "w-[109px]",
     },
     {
       key: "actions",
@@ -1507,6 +1507,13 @@ export default function AddressSplitClient({
           </span>
         ),
       headerClassName: "w-[129px]",
+    },
+    {
+      key: "orderState",
+      header: "Trạng thái đơn",
+      render: (order) => order.state,
+      cellClassName: "text-xs text-gray-700",
+      headerClassName: "w-[109px]",
     },
     {
       key: "actions",
