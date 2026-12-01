@@ -752,6 +752,58 @@ describe('RestrictedFlagsService', () => {
     expect(detail.stats.returnTotal).toBe(80);
     expect(detail.stats.meetsThreshold).toBe(true);
     expect(detail.stats.thresholdMet).toEqual(['return']);
+    // 5 đơn thì chưa tới 7 đơn của ngưỡng chặn nên ưu tiên Thấp.
+    expect(detail.priority).toBe('Thấp');
+  });
+
+  it('ưu tiên Cao: 7 đơn hoàn 7 lần thì đạt ngưỡng chặn (100% >= 90%)', async () => {
+    const services = await buildServices();
+    const orders = [];
+    for (let i = 1; i <= 7; i += 1) {
+      orders.push(
+        await createDeliveredOrder(services, `key-${i}`, PHONE_A),
+      );
+    }
+    for (const order of orders) {
+      await createReturn(services, order.id);
+    }
+    const flag = await services.flags.create(
+      { orderId: orders[0].id },
+      CSKH,
+    );
+    const detail = await services.flags.get(flag.id);
+    expect(detail.stats.ordersTotal).toBe(7);
+    expect(detail.stats.returnTotal).toBe(100);
+    expect(detail.priority).toBe('Cao');
+  });
+
+  it('list xếp ưu tiên Cao lên trước dù tạo sau', async () => {
+    const services = await buildServices();
+    const lowOrder = await createDeliveredOrder(services, 'key-low', PHONE_B);
+    const lowFlag = await services.flags.create(
+      { orderId: lowOrder.id },
+      CSKH,
+    );
+    const highOrders = [];
+    for (let i = 1; i <= 7; i += 1) {
+      highOrders.push(
+        await createDeliveredOrder(services, `key-high-${i}`, PHONE_A),
+      );
+    }
+    for (const order of highOrders) {
+      await createReturn(services, order.id);
+    }
+    const highFlag = await services.flags.create(
+      { orderId: highOrders[0].id },
+      CSKH,
+    );
+    const all = await services.flags.list();
+    expect(all.map((flag) => flag.id)).toEqual([
+      highFlag.id,
+      lowFlag.id,
+    ]);
+    expect(all[0]?.priority).toBe('Cao');
+    expect(all[1]?.priority).toBe('Thấp');
   });
 });
 

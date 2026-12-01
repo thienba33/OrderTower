@@ -10,6 +10,7 @@ import { DbService } from '../db/db.service';
 import { DriversModule } from '../drivers/driver.module';
 import { InventoryModule } from '../inventory/inventory.module';
 import { OutboxModule } from '../outbox/outbox.module';
+import { RestrictedFlagModule } from '../restricted-flags/restricted-flag.module';
 import { ReturnsModule } from '../returns/return.module';
 import { ShipmentsModule } from '../shipments/shipment.module';
 import { WorkflowModule } from '../workflow/workflow.module';
@@ -43,6 +44,12 @@ import { ORDER_STORE, PostgresOrderStore } from './orders.store';
     // nên cả hai phía đều dùng forwardRef; vòng lặp chỉ ở mức mô-đun,
     // mức service không lặp vì cổng đọc qua kho, không qua ReturnsService.
     forwardRef(() => ReturnsModule),
+    // Lấy cổng chặn khách hạn chế từ RestrictedFlagModule. Hai mô-đun
+    // tham chiếu nhau (đơn cần chặn khách hạn chế cực đoan, cờ cần đọc
+    // đơn) nên cả hai phía đều dùng forwardRef; vòng lặp chỉ ở mức
+    // mô-đun, mức service không lặp vì cổng đọc qua kho, không qua
+    // RestrictedFlagsService.
+    forwardRef(() => RestrictedFlagModule),
   ],
   controllers: [OrdersController],
   providers: [

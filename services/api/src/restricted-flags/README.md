@@ -100,12 +100,37 @@ phối viên mở chi tiết đơn và hủy ở đó. Ghi chú này cũng nằm
 `detail` của audit `restricted-flag.cancelled` để người đọc log không
 hiểu nhầm.
 
+## Chặn tạo đơn cho khách hạn chế cực đoan
+
+Khi tạo đơn mới (POST /orders), `OrdersService.create` kiểm tra qua cổng
+`ORDER_RESTRICTED_GUARD` (adapter `RestrictedGuardAdapter` đọc qua kho,
+không qua service, để không tạo vòng lặp mô-đun): nếu khách (nối theo
+SĐT) đang có cờ ở trạng thái "Hạn chế" VÀ có từ 7 đơn trở lên
+(`RESTRICTED_BLOCK_MIN_ORDERS`) VÀ tỷ lệ hoàn trên tổng số đơn từ 90%
+HOẶC tỷ lệ không nhận hàng từ 90% (`RESTRICTED_BLOCK_RATE`) thì từ chối
+tạo đơn bằng 409, message tiếng Việt ghi rõ lý do và số liệu (tổng đơn,
+số lần hoàn, tỷ lệ hoàn, số lần không nhận, tỷ lệ không nhận). Khách có
+tỷ lệ cực đoan nhưng chưa có cờ "Hạn chế" thì vẫn tạo đơn được; cờ là
+quyết định duyệt tay. Trạng thái khách không lưu riêng mà suy ra từ cờ
+(xem dưới). Khi cổng không có (service dựng bằng tay trong kiểm thử,
+không qua mô-đun) thì bỏ qua kiểm tra vì không có mô-đun hạn chế thì
+cũng không có cờ nào để chặn.
+
+## Mức ưu tiên trong danh sách hạn chế
+
+Mỗi cờ có mức ưu tiên `priority` tính từ cùng số liệu và hằng số ngưỡng
+chặn: đạt ngưỡng chặn (từ 7 đơn trở lên và tỷ lệ hoàn hoặc không nhận
+từ 90%) thì "Cao", còn lại "Thấp". Chỉ xét số liệu, không xét trạng thái
+cờ. Danh sách xếp ưu tiên Cao lên trước, trong cùng mức giữ nguyên thứ
+tự của kho. Mức ưu tiên hiện ở cột "Ưu tiên" trong bảng và trong dialog
+chi tiết.
+
 ## Hạn chế đã biết
 
 - Khách được tính là đang trong danh sách hạn chế khi có cờ ở trạng thái
-  "Hạn chế"; mô-đun Customer chưa có cờ hạn chế riêng. Muốn chặn đơn mới
-  của khách hạn chế (nếu đề thi yêu cầu sau này) thì thêm rào chắn ở
-  OrdersService đọc cờ ở đây, không thêm trường vào Customer.
+  "Hạn chế"; mô-đun Customer chưa có cờ hạn chế riêng. Chặn tạo đơn mới
+  cho khách hạn chế cực đoan đã làm ở OrdersService qua cổng
+  `ORDER_RESTRICTED_GUARD` (xem trên), không thêm trường vào Customer.
 - Chưa có luật gắn cờ tự động: nguồn "Hệ thống" và "AI cảnh báo" chưa
   được tạo cờ nào; muốn tự động gắn cờ khi tỷ lệ hoàn vượt ngưỡng thì
   thêm 1 tác vụ quét dùng chung hàm tính tỷ lệ ở đây.

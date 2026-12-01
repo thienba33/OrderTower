@@ -10,6 +10,7 @@ import { Pagination } from "@/components/ui/Pagination";
 import { Table, type TableColumn } from "@/components/ui/Table";
 import { formatMoney } from "@/data/orders";
 import {
+  RESTRICTED_PRIORITY_PILL,
   RESTRICTED_SOURCES,
   RESTRICTED_STATUSES,
   RESTRICTED_STATUS_PILL,
@@ -525,6 +526,18 @@ export default function RestrictedListPage({
       headerClassName: "w-[129px]",
     },
     {
+      key: "priority",
+      header: "Ưu tiên",
+      render: (flag) => (
+        <span
+          className={`inline-flex h-[22px] items-center whitespace-nowrap rounded-full px-2.5 text-xs font-medium ${RESTRICTED_PRIORITY_PILL[flag.priority]}`}
+        >
+          {flag.priority}
+        </span>
+      ),
+      headerClassName: "w-[79px]",
+    },
+    {
       key: "actions",
       header: "Hành động",
       render: (flag) => (
@@ -882,6 +895,19 @@ export default function RestrictedListPage({
                     Trong danh sách hạn chế
                   </span>
                 )}
+              </div>
+              <div className="flex items-center gap-2 text-[13px]">
+                <p className="w-[130px] shrink-0 text-gray-500">Ưu tiên</p>
+                <span
+                  className={`inline-flex h-[22px] items-center whitespace-nowrap rounded-full px-2.5 text-xs font-medium ${RESTRICTED_PRIORITY_PILL[dialogFlag.priority]}`}
+                >
+                  {dialogFlag.priority}
+                </span>
+                <p className="text-gray-500">
+                  {dialogFlag.priority === "Cao"
+                    ? "Khách đạt ngưỡng chặn tạo đơn, cần giải quyết trước."
+                    : "Khách chưa đạt ngưỡng chặn tạo đơn."}
+                </p>
               </div>
               <div className="flex items-center gap-2 text-[13px]">
                 <p className="w-[130px] shrink-0 text-gray-500">Sản phẩm</p>

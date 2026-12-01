@@ -76,10 +76,17 @@ export interface RestrictedFlagStats {
   thresholdMet: Array<'return' | 'notReceived'>;
 }
 
+// Mức ưu tiên của cờ trong danh sách hạn chế, tính từ số liệu khách và
+// ngưỡng chặn tạo đơn (xem restricted-flag.stats.ts): đạt ngưỡng chặn
+// (từ 7 đơn trở lên và tỷ lệ hoàn hoặc không nhận từ 90%) thì Cao, còn
+// lại Thấp. Chỉ xét số liệu, không xét trạng thái cờ.
+export type RestrictedFlagPriority = 'Cao' | 'Thấp';
+
 // Cờ kèm đơn đầy đủ và tỷ lệ hoàn của khách: dạng trả về của list/get.
 export interface RestrictedFlagDetail extends RestrictedFlag {
   order: Order;
   stats: RestrictedFlagStats;
+  priority: RestrictedFlagPriority;
 }
 
 // Lối ra vào kho cờ hạn chế. Hiện có bản bộ nhớ; bản Postgres lưu bền qua

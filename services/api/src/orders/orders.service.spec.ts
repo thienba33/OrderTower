@@ -53,6 +53,11 @@ import type { OrderShipmentEvidence } from './order-shipment-gate';
 import type { OrderReturnGate } from './order-return-gate';
 import { OrdersService } from './orders.service';
 import { InMemoryOrderStore, PostgresOrderStore } from './orders.store';
+import type { Order } from './orders.types';
+import { RestrictedGuardAdapter } from '../restricted-flags/restricted-guard.adapter';
+import { InMemoryRestrictedFlagStore } from '../restricted-flags/restricted-flag.store';
+import type { RestrictedFlag } from '../restricted-flags/restricted-flag.types';
+import { InMemoryReturnStore } from '../returns/return.store';
 
 // Outbox giả có công tắc lỗi để kiểm tra rollback transaction.
 class ToggleOutboxStore extends InMemoryOutboxStore {
@@ -71,6 +76,7 @@ class ToggleOutboxStore extends InMemoryOutboxStore {
 
 async function buildServices(options: {
   withReturnGate?: boolean;
+  withRestrictedGuard?: boolean;
 } = {}): Promise<{
   orders: OrdersService;
   orderStore: InMemoryOrderStore;
@@ -91,6 +97,10 @@ async function buildServices(options: {
   // Kho trả hàng giả cho cổng trả hàng: test ghi trả hàng vào đây, cổng
   // đọc lại như kho thật.
   returns: Map<string, Return>;
+  // Kho cờ hạn chế và kho trả hàng cho cổng chặn khách hạn chế: test ghi
+  // cờ/đơn/trả hàng vào đây, cổng đọc lại như kho thật.
+  flagStore: InMemoryRestrictedFlagStore;
+  returnStore: InMemoryReturnStore;
 }> {
   const workflow = new WorkflowService();
   workflow.onModuleInit();
@@ -136,6 +146,14 @@ async function buildServices(options: {
     findById: async (id: string) => returns.get(id) ?? null,
   };
   const orderStore = new InMemoryOrderStore();
+  // Kho cờ hạn chế và kho trả hàng cho cổng chặn khách hạn chế.
+  const flagStore = new InMemoryRestrictedFlagStore();
+  const returnStore = new InMemoryReturnStore();
+  const restrictedGuard = new RestrictedGuardAdapter(
+    flagStore,
+    orderStore,
+    returnStore,
+  );
   const orders = new OrdersService(
     workflow,
     audit,
@@ -151,6 +169,11 @@ async function buildServices(options: {
     // returnId); withReturnGate false thì dựng service không có cổng, để
     // kiểm thử chặn khi thiếu cổng.
     options.withReturnGate === false ? undefined : returnGate,
+    undefined, // drivers: kiểm tra chặn không cần tra tài xế
+    undefined, // db: kiểm thử dùng kho bộ nhớ
+    undefined, // outbox: kiểm thử dùng kho bộ nhớ
+    undefined, // idSequence: kiểm thử dùng dãy DH- trong bộ nhớ
+    options.withRestrictedGuard === true ? restrictedGuard : undefined,
   );
   // Xe và tài xế dùng chung cho ShipmentsService: dispatch chỉ nhận xe
   // thật và tài xế thật nên kiểm thử điều xe phải tạo xe và tài xế trước,
@@ -187,6 +210,8 @@ async function buildServices(options: {
     address,
     evidence,
     returns,
+    flagStore,
+    returnStore,
   };
 }
 
@@ -2318,5 +2343,141 @@ describe('OrdersService seed mẫu', () => {
     process.env.ORDERS_SEED_PATH = path;
     const { orders } = await buildServices();
     await expect(orders.onModuleInit()).rejects.toThrow('targetState');
+  });
+});
+
+describe('OrdersService chặn tạo đơn cho khách hạn chế cực đoan', () => {
+  const PHONE = '0909999999';
+  const AT = '2026-11-20T10:00:00.000Z';
+
+  // Ghi đơn/trả hàng giả vào kho của cổng chặn, để cổng tính tỷ lệ như
+  // kho thật mà không cần chạy cả luồng giao hàng.
+  async function seedHistory(
+    services: Awaited<ReturnType<typeof buildServices>>,
+    orderCount: number,
+    returnCount: number,
+    failedCount: number,
+  ): Promise<void> {
+    for (let i = 1; i <= orderCount; i += 1) {
+      const history = [];
+      if (i <= failedCount) {
+        history.push({
+          from: 'Đang giao',
+          to: 'Chờ điều xe',
+          by: 'nam',
+          role: 'Tài xế',
+          at: AT,
+          reason: 'Khách không nghe máy, hẹn giao lại.',
+        });
+      }
+      await services.orderStore.save({
+        id: `DH-seed-${i}`,
+        idempotencyKey: `seed-${i}`,
+        customer: 'Khách hạn chế',
+        phone: PHONE,
+        createdAt: AT,
+        state: 'Đã giao',
+        history,
+      } as unknown as Order);
+      if (i <= returnCount) {
+        await services.returnStore.save({
+          id: `TH-seed-${i}`,
+          orderId: `DH-seed-${i}`,
+          reason: 'Khách đổi ý, hàng còn nguyên',
+          status: 'Đã hoàn tiền',
+          createdAt: AT,
+          updatedAt: AT,
+        });
+      }
+    }
+  }
+
+  async function seedRestrictedFlag(
+    services: Awaited<ReturnType<typeof buildServices>>,
+  ): Promise<void> {
+    const flag: RestrictedFlag = {
+      id: 'HG-9001',
+      orderId: 'DH-seed-1',
+      customerId: null,
+      customerPhone: PHONE,
+      status: 'Hạn chế',
+      source: 'CSKH',
+      reason: 'Khách hoàn 7/7 đơn.',
+      createdBy: 'seed',
+      decidedBy: 'seed',
+      decidedAt: AT,
+      createdAt: AT,
+      updatedAt: AT,
+    };
+    await services.flagStore.save(flag);
+  }
+
+  it('chặn khi đủ cả 3: cờ Hạn chế, từ 7 đơn, hoàn 100%, message có số liệu', async () => {
+    const services = await buildServices({ withRestrictedGuard: true });
+    await seedHistory(services, 7, 7, 0);
+    await seedRestrictedFlag(services);
+    await expect(
+      services.orders.create(
+        { ...createInput('key-blocked'), phone: PHONE },
+        COORDINATOR,
+      ),
+    ).rejects.toThrow(
+      'Khách đang trong danh sách hạn chế (7 đơn, hoàn 7 lần, tỷ lệ hoàn 100%, không nhận 0 lần, tỷ lệ không nhận 0%) nên không tạo được đơn mới.',
+    );
+  });
+
+  it('chặn khi đủ cả 3 qua bôm hàng: cờ Hạn chế, 7 đơn, không nhận 7 lần', async () => {
+    const services = await buildServices({ withRestrictedGuard: true });
+    await seedHistory(services, 7, 0, 7);
+    await seedRestrictedFlag(services);
+    await expect(
+      services.orders.create(
+        { ...createInput('key-blocked-nr'), phone: PHONE },
+        COORDINATOR,
+      ),
+    ).rejects.toThrow('tỷ lệ không nhận 100%');
+  });
+
+  it('cho tạo khi chưa có cờ dù hoàn 100% trên 7 đơn', async () => {
+    const services = await buildServices({ withRestrictedGuard: true });
+    await seedHistory(services, 7, 7, 0);
+    const order = await services.orders.create(
+      { ...createInput('key-nofeed'), phone: PHONE },
+      COORDINATOR,
+    );
+    expect(order.phone).toBe(PHONE);
+  });
+
+  it('cho tạo khi có cờ nhưng dưới 7 đơn dù hoàn 100%', async () => {
+    const services = await buildServices({ withRestrictedGuard: true });
+    await seedHistory(services, 6, 6, 0);
+    await seedRestrictedFlag(services);
+    const order = await services.orders.create(
+      { ...createInput('key-under7'), phone: PHONE },
+      COORDINATOR,
+    );
+    expect(order.phone).toBe(PHONE);
+  });
+
+  it('cho tạo khi có cờ, 7 đơn nhưng hoàn 6/7 = 86% dưới 90%', async () => {
+    const services = await buildServices({ withRestrictedGuard: true });
+    await seedHistory(services, 7, 6, 0);
+    await seedRestrictedFlag(services);
+    const order = await services.orders.create(
+      { ...createInput('key-under90'), phone: PHONE },
+      COORDINATOR,
+    );
+    expect(order.phone).toBe(PHONE);
+  });
+
+  it('cho tạo khi đơn không có SĐT dù có cờ hạn chế', async () => {
+    const services = await buildServices({ withRestrictedGuard: true });
+    await seedHistory(services, 7, 7, 0);
+    await seedRestrictedFlag(services);
+    const order = await services.orders.create(
+      createInput('key-nophone'),
+      COORDINATOR,
+    );
+    expect(order.phone).toBeNull();
   });
 });

@@ -44,6 +44,10 @@ import { WorkflowService } from '../workflow/workflow.service';
 import { InMemoryOrderStore, ORDER_STORE } from './orders.store';
 import type { OrderStore } from './orders.types';
 import {
+  ORDER_RESTRICTED_GUARD,
+  type OrderRestrictedGuard,
+} from './order-restricted-guard';
+import {
   ORDER_RETURN_GATE,
   type OrderReturnGate,
 } from './order-return-gate';
@@ -181,6 +185,13 @@ export class OrdersService implements OnModuleInit {
     private readonly outbox?: OutboxService,
     @Optional()
     private readonly idSequence?: IdSequenceService,
+    // Cổng chặn khách hạn chế tùy chọn, đặt cuối cùng: có khi chạy qua
+    // mô-đun (RestrictedFlagModule đăng ký adapter), không có khi dựng
+    // service bằng tay trong kiểm thử. Khi không có thì bỏ qua kiểm tra
+    // vì không có mô-đun hạn chế thì cũng không có cờ nào để chặn.
+    @Optional()
+    @Inject(ORDER_RESTRICTED_GUARD)
+    private readonly restrictedGuard?: OrderRestrictedGuard,
   ) {}
 
   // Nạp 8 đơn mẫu qua đường dịch vụ thật (create rồi transition hợp lệ
@@ -559,6 +570,19 @@ export class OrdersService implements OnModuleInit {
         );
       }
       customerId = await this.requireCustomer(input.customerId.trim());
+    }
+    // Rào chắn: khách đang trong danh sách hạn chế và đạt ngưỡng chặn
+    // (từ 7 đơn trở lên, tỷ lệ hoàn hoặc không nhận từ 90%) thì không
+    // tạo được đơn mới. 409 như kênh tạm dừng, không ghi audit vì đây là
+    // lỗi lúc tạo, giống đơn trùng idempotencyKey.
+    if (this.restrictedGuard) {
+      const check = await this.restrictedGuard.checkCreate(phone);
+      if (check.blocked) {
+        throw new ConflictException(
+          check.message ??
+            'Khách đang trong danh sách hạn chế nên không tạo được đơn mới.',
+        );
+      }
     }
     // Tổng tiền do server tính từ giá từng SKU trong kho, client không gửi.
     const total = await this.computeTotal(input.items);

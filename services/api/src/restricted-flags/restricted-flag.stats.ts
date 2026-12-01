@@ -15,6 +15,28 @@ export const RESTRICTED_NOT_RECEIVED_RATE_THRESHOLD = 60;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+// Ngưỡng chặn tạo đơn (quy tắc Sơn chốt 01/12/2026, khác ngưỡng cảnh báo
+// 5 đơn ở trên): khách đang có cờ "Hạn chế" VÀ có từ 7 đơn trở lên VÀ
+// tỷ lệ hoàn trên tổng số đơn từ 90% HOẶC tỷ lệ không nhận hàng từ 90%
+// thì không tạo được đơn mới. Khách có tỷ lệ cực đoan nhưng chưa có cờ
+// thì vẫn tạo đơn được; cờ là quyết định duyệt tay, không phải đo tự
+// động. Ngưỡng xét trên tỷ lệ đã làm tròn, khớp số hiện ở màn hình.
+export const RESTRICTED_BLOCK_MIN_ORDERS = 7;
+export const RESTRICTED_BLOCK_RATE = 90;
+
+// Khách có đạt ngưỡng chặn tạo đơn không: từ 7 đơn trở lên và tỷ lệ hoàn
+// hoặc tỷ lệ không nhận hàng trên tổng số đơn từ 90%. Chỉ xét số liệu,
+// không xét trạng thái cờ; phía tạo đơn kiểm tra thêm cờ "Hạn chế".
+export function meetsBlockThreshold(stats: RestrictedFlagStats): boolean {
+  if (stats.ordersTotal < RESTRICTED_BLOCK_MIN_ORDERS) {
+    return false;
+  }
+  return (
+    stats.returnTotal >= RESTRICTED_BLOCK_RATE ||
+    stats.notReceivedTotal >= RESTRICTED_BLOCK_RATE
+  );
+}
+
 // Mốc neo cửa sổ 1 tháng/3 tháng: cuối ngày tham chiếu đóng băng của bộ
 // dữ liệu (hàm referenceDateOf của BI: ngày tạo đơn mới nhất trong số
 // đơn đã vào luồng, 22/11/2026 với dữ liệu mẫu), để số demo không trôi

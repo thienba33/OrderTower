@@ -47,6 +47,7 @@ export interface ApiRestrictedFlagDetail {
   updatedAt: string;
   order: ApiOrder;
   stats: ApiRestrictedFlagStats;
+  priority: "Cao" | "Thấp";
 }
 
 // Lỗi tải danh sách cờ: hết phiên thì hiện link đăng nhập lại, lỗi khác

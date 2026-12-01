@@ -22,6 +22,7 @@ import {
 } from './restricted-flag.store';
 import {
   computeStats,
+  meetsBlockThreshold,
   statsReferenceNowMs,
 } from './restricted-flag.stats';
 import type {
@@ -186,8 +187,12 @@ export class RestrictedFlagsService implements OnModuleInit {
     );
     const allOrders = await this.orders.list();
     const allReturns = await this.returns.list();
-    return filtered.map((flag) =>
+    const details = filtered.map((flag) =>
       this.toDetailFromLists(flag, allOrders, allReturns),
+    );
+    // Ưu tiên Cao lên trước, trong cùng mức giữ nguyên thứ tự của kho.
+    return details.sort((a, b) =>
+      a.priority === b.priority ? 0 : a.priority === 'Cao' ? -1 : 1,
     );
   }
 
@@ -328,18 +333,20 @@ export class RestrictedFlagsService implements OnModuleInit {
       // giữ lỗi rõ ràng thay vì trả cờ thiếu đơn.
       throw new NotFoundException(`Không tìm thấy đơn ${flag.orderId}.`);
     }
+    const stats = computeStats(
+      flag.customerPhone,
+      allOrders,
+      allReturns,
+      statsReferenceNowMs(allOrders),
+    );
     return {
       ...copyFlag(flag),
       order,
       // Cửa sổ neo theo ngày tham chiếu đóng băng của bộ dữ liệu (xem
       // restricted-flag.stats.ts), không dùng ngày thật, để số demo
       // không trôi theo thời gian.
-      stats: computeStats(
-        flag.customerPhone,
-        allOrders,
-        allReturns,
-        statsReferenceNowMs(allOrders),
-      ),
+      stats,
+      priority: meetsBlockThreshold(stats) ? 'Cao' : 'Thấp',
     };
   }
 
