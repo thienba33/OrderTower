@@ -1313,6 +1313,7 @@ export default function DistributionClient({
                 <div className="relative">
                   <select
                     id="distribution-dialog-assignee"
+                    title={dialogRow.assignment !== null ? "Phân công lại hủy phân đơn cũ (lý do “Phân công lại”) rồi tạo phân đơn mới." : undefined}
                     value={dialogAssignee === "" ? suggestedStaff : dialogAssignee}
                     onChange={(event) => setDialogAssignee(event.target.value)}
                     className="h-10 w-full appearance-none rounded-md border border-gray-300 bg-white pl-3 pr-8 text-sm text-gray-700 outline-none focus:border-gray-500"
@@ -1330,12 +1331,6 @@ export default function DistributionClient({
                 ) && (
                   <p className="text-xs font-medium text-red-700">
                     Vượt tải chuẩn 30 đơn/đợt
-                  </p>
-                )}
-                {dialogRow.assignment !== null && (
-                  <p className="text-xs text-gray-500">
-                    Phân công lại hủy phân đơn cũ (lý do “Phân công lại”) rồi
-                    tạo phân đơn mới.
                   </p>
                 )}
               </div>
@@ -1383,6 +1378,7 @@ export default function DistributionClient({
                   <button
                     type="button"
                     disabled={proposalBusy !== null}
+                    title={proposal.overloaded ? "Đề xuất này vượt tải. Bấm Áp dụng sẽ gửi yêu cầu phê duyệt tới Quản lý/Quản trị viên, chưa tạo phân đơn ngay." : undefined}
                     onClick={() => void submitDecide("approved")}
                     className="flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                   >
@@ -1425,10 +1421,6 @@ export default function DistributionClient({
       >
         {proposal === null ? (
           <div className="flex flex-col gap-3">
-            <p className="text-sm text-gray-700">
-              Chọn nhân viên đang làm việc hôm nay. Bỏ tick ai thì người đó
-              không nhận đơn trong đợt này.
-            </p>
             {staffList.map((name) => (
               <label key={name} className="flex items-center gap-2 text-sm text-gray-900">
                 <input
@@ -1465,13 +1457,6 @@ export default function DistributionClient({
                 {proposal.decisionReason !== null && proposal.decisionReason !== ""
                   ? `: ${proposal.decisionReason}.`
                   : "."}
-              </p>
-            )}
-            {proposal.overloaded && proposal.status === "Chờ duyệt" && (
-              <p className="text-sm font-medium text-red-700">
-                Đề xuất này vượt tải (đẩy ai đó lên từ 30 đơn đang làm trở
-                lên). Bấm Áp dụng sẽ gửi yêu cầu phê duyệt tới Quản lý/Quản trị
-                viên ở Hàng đợi duyệt, chưa tạo phân đơn ngay.
               </p>
             )}
             {proposal.status === "Chờ duyệt vượt tải" && (

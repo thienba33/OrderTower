@@ -585,6 +585,7 @@ export default function OrderDetailClient({
                 <button
                   type="button"
                   disabled={!canConfirm}
+                  title={needsShipment ? "Chuyển này cần có shipment; dùng mục Giao hàng (Shipment) bên dưới để điều xe hoặc giao hàng trước." : undefined}
                   onClick={confirmTransition}
                   className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
                 >
@@ -813,10 +814,6 @@ export default function OrderDetailClient({
                   className={INPUT_CLASS}
                 />
               </label>
-              <p className="text-xs text-gray-500">
-                Nhập khóa tệp bằng chứng đã lưu trong kho đối tượng; upload file
-                làm sau.
-              </p>
               <div>
                 <button
                   type="button"

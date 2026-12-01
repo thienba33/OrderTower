@@ -529,10 +529,6 @@ const AssistantChat = forwardRef<
                   <p className="text-sm font-semibold text-gray-900">
                     Hỏi trợ lý điều hành
                   </p>
-                  <p className="text-xs text-gray-500">
-                    Trả lời từ task, approval, BI, tồn kho, notification và cold
-                    data trong phạm vi vai của bạn.
-                  </p>
                 </div>
               </div>
               <div className={`grid gap-2 ${compact ? "grid-cols-1" : "sm:grid-cols-2"}`}>

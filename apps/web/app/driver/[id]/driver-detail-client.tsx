@@ -532,9 +532,6 @@ function DriverDetailOk({ view }: { view: Extract<DriverDetailView, { kind: "ok"
                 aria-label="Ảnh bằng chứng giao hàng"
                 className="text-sm text-gray-700 file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-white hover:file:bg-slate-800"
               />
-              <p className="text-xs text-gray-500">
-                Ảnh được upload lên kho đối tượng và kiểm dịch trước khi giao.
-              </p>
             </div>
           ) : (
             <div className="flex flex-col gap-1.5">
