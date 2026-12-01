@@ -96,11 +96,15 @@ const ticketColumns: TableColumn<TicketRow>[] = [
 ];
 
 const historyColumns: TableColumn<ContactHistoryRow>[] = [
-  { key: "time", header: "Thời gian", render: (row) => row.time, cellClassName: "w-[140px]" },
-  { key: "customer", header: "Khách hàng", render: (row) => row.customer, cellClassName: "w-[150px]" },
+  { key: "time", header: "Thời gian", render: (row) => row.time, cellClassName: "w-[130px]" },
+  { key: "orderId", header: "Mã đơn", render: (row) => <span className="font-medium text-gray-900">{row.orderId}</span>, cellClassName: "w-[109px]" },
+  { key: "customer", header: "Khách hàng", render: (row) => row.customer, cellClassName: "w-[140px]" },
+  { key: "phone", header: "SĐT", render: (row) => row.phone, cellClassName: "w-[120px]" },
   { key: "channel", header: "Kênh", render: (row) => row.channel, cellClassName: "w-[130px]" },
-  { key: "result", header: "Kết quả", render: (row) => row.result, cellClassName: "w-[220px]" },
-  { key: "note", header: "Ghi chú", render: (row) => row.note, cellClassName: "w-[520px] !whitespace-normal" },
+  { key: "caller", header: "Người gọi", render: (row) => row.caller, cellClassName: "w-[150px]" },
+  { key: "durationSeconds", header: "Thời lượng (giây)", render: (row) => row.durationSeconds, cellClassName: "w-[120px]" },
+  { key: "result", header: "Kết quả", render: (row) => row.result, cellClassName: "w-[140px]" },
+  { key: "note", header: "Ghi chú", render: (row) => row.note, cellClassName: "w-[420px] !whitespace-normal" },
 ];
 
 // Mục Cuộc gọi: 7 dòng 1 trang, giống bảng đơn ưu tiên ở màn Telesale cũ.

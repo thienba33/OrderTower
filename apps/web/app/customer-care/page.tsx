@@ -342,10 +342,14 @@ function buildHistoryRows(
       ...(adjustmentText !== null ? [adjustmentText] : []),
     ];
     rows.push({
-      time: formatDeadlineTime(log.createdAt) || "-",
+      time: formatDeadline(log.createdAt),
+      orderId: log.orderId,
       customer: order.customer,
+      phone: order.phone ?? "-",
       channel: channelName as TicketChannel,
       result: log.result,
+      caller: log.caller,
+      durationSeconds: log.durationSeconds,
       // Ghi chú kèm điều chỉnh đơn theo kết quả gọi (nếu có), để lịch
       // sử thấy được đơn đã đổi gì sau cuộc gọi đó.
       note: noteParts.join(" · ") || "—",
