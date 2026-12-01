@@ -12,6 +12,7 @@ import type {
   ApiAssignment,
   AssignmentStatus,
 } from "../../customer-care/customer-care-types";
+import type { ApiWaveRequest } from "../../distribution/distribution-types";
 import type { ApiOrder } from "../../orders/orders-types";
 
 const QUEUE_PAGE_SIZE = 5;
@@ -35,6 +36,7 @@ interface MyWorkClientProps {
   myOrders: ApiOrder[];
   queueError: PackingQueueError | null;
   username: string;
+  pendingWaveRequest: ApiWaveRequest | null;
 }
 
 export default function MyWorkClient({
@@ -42,6 +44,7 @@ export default function MyWorkClient({
   myOrders,
   queueError,
   username,
+  pendingWaveRequest,
 }: MyWorkClientProps) {
   const router = useRouter();
 
@@ -67,6 +70,41 @@ export default function MyWorkClient({
   const [queuePage, setQueuePage] = useState(1);
   const [queueBusyId, setQueueBusyId] = useState<string | null>(null);
   const [queueErrorText, setQueueErrorText] = useState("");
+
+  // Yêu cầu nhận đợt mới: chỉ hiện khi không còn phân đơn nào đang hoạt
+  // động (đã đóng xong đợt). Đã gửi yêu cầu đang chờ thì hiện trạng thái
+  // chờ, không gửi thêm được.
+  const [waveRequestBusy, setWaveRequestBusy] = useState(false);
+  const [waveRequestErrorText, setWaveRequestErrorText] = useState("");
+  const submitWaveRequest = async () => {
+    setWaveRequestBusy(true);
+    setWaveRequestErrorText("");
+    try {
+      const response = await fetch(
+        "/api/ai-assignments/warehouse/wave-requests",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({}),
+        },
+      );
+      if (!response.ok) {
+        const data: unknown = await response.json().catch(() => null);
+        const message = (data as { message?: unknown } | null)?.message;
+        setWaveRequestErrorText(
+          typeof message === "string" && message !== ""
+            ? message
+            : `Gửi yêu cầu lỗi (${response.status}).`,
+        );
+        return;
+      }
+      router.refresh();
+    } catch {
+      setWaveRequestErrorText("Không gọi được máy chủ, thử lại sau.");
+    } finally {
+      setWaveRequestBusy(false);
+    }
+  };
 
   const queueTotalPages = Math.max(
     1,
@@ -211,6 +249,33 @@ export default function MyWorkClient({
       <div className="flex items-center gap-2">
         <h1 className="flex-1 text-xl font-bold text-slate-900">Việc của tôi</h1>
       </div>
+
+      {myQueue.length === 0 && (
+        <section aria-label="Yêu cầu nhận đợt mới" className="rounded-lg border border-gray-200 bg-white p-4">
+          {pendingWaveRequest !== null ? (
+            <p className="text-sm text-gray-700">
+              Đã gửi yêu cầu nhận đợt mới, đang chờ Điều phối viên chia đợt.
+            </p>
+          ) : (
+            <>
+              <p className="mb-2 text-sm text-gray-700">
+                Bạn đã đóng xong đợt. Gửi yêu cầu để Điều phối viên chia đợt mới cho bạn.
+              </p>
+              <button
+                type="button"
+                disabled={waveRequestBusy}
+                onClick={() => void submitWaveRequest()}
+                className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+              >
+                {waveRequestBusy ? "Đang gửi..." : "Yêu cầu nhận đợt mới"}
+              </button>
+            </>
+          )}
+          {waveRequestErrorText !== "" && (
+            <p className="mt-2 text-sm text-red-700">{waveRequestErrorText}</p>
+          )}
+        </section>
+      )}
 
       <section aria-label="Đơn được phân công" className="overflow-hidden rounded-lg border border-gray-200 bg-white">
         <div className="flex h-11 items-center px-4">

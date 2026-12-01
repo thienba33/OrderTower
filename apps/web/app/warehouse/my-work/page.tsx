@@ -6,6 +6,7 @@ import { getSession } from "@/lib/auth";
 import { canAccessScreen } from "@/lib/roles";
 import { AccessDenied } from "@/components/layout/AccessDenied";
 import MyWorkClient from "./my-work-client";
+import type { ApiWaveRequest } from "../../distribution/distribution-types";
 import type { PackingQueueError } from "../warehouse-types";
 import type { ApiAssignment } from "../../customer-care/customer-care-types";
 import type { ApiOrder } from "../../orders/orders-types";
@@ -55,12 +56,27 @@ export default async function WarehouseMyWorkPage() {
         : "load-failed";
   }
 
+  // Yêu cầu nhận đợt mới đang chờ của chính người đăng nhập (API chỉ trả
+  // yêu cầu của mình với vai nhân viên kho). Lỗi tải thì nút gửi vẫn hiện;
+  // API báo 409 nếu đã gửi yêu cầu rồi.
+  let pendingWaveRequest: ApiWaveRequest | null = null;
+  try {
+    const requests = await fetchList<ApiWaveRequest>(
+      "/ai-assignments/warehouse/wave-requests",
+    );
+    pendingWaveRequest =
+      requests.find((item) => item.status === "Chờ chia") ?? null;
+  } catch {
+    pendingWaveRequest = null;
+  }
+
   return (
     <MyWorkClient
       myAssignments={myAssignments}
       myOrders={myOrders}
       queueError={queueError}
       username={session.username}
+      pendingWaveRequest={pendingWaveRequest}
     />
   );
 }

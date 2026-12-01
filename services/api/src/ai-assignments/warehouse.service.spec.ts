@@ -20,7 +20,7 @@ import {
   InMemoryAssignmentStore,
   InMemoryCallLogStore,
 } from '../assignments/assignment.store';
-import { InMemoryProposalStore } from './assignment.store';
+import { InMemoryProposalStore, InMemoryWaveRequestStore } from './assignment.store';
 import { WarehouseAssignmentService } from './warehouse.service';
 
 const DISPATCHER: Caller = {
@@ -41,6 +41,11 @@ const CSKH: Caller = {
 const WAREHOUSE: Caller = {
   userId: 'user-staff',
   username: 'demo.warehouse-staff',
+  roles: ['Nhân viên kho'],
+};
+const WAREHOUSE_2: Caller = {
+  userId: 'user-staff-2',
+  username: 'demo.warehouse-staff-2',
   roles: ['Nhân viên kho'],
 };
 
@@ -100,6 +105,7 @@ async function buildServices(): Promise<{
     audit,
     approvals,
     new InMemoryProposalStore(),
+    new InMemoryWaveRequestStore(),
   );
   await warehouse.onModuleInit();
   return { orders, audit, assignments, approvals, warehouse };
@@ -152,7 +158,7 @@ async function assignActive(
 }
 
 describe('WarehouseAssignmentService.propose', () => {
-  it('chia đều 3 đơn cho 3 nhân viên khi điểm bằng nhau', async () => {
+  it('chia đều vòng tròn 3 đơn cho 3 nhân viên đã xong đợt trước', async () => {
     const services = await buildServices();
     await createOrder(services.orders, 'key-1');
     await createOrder(services.orders, 'key-2');
@@ -164,12 +170,36 @@ describe('WarehouseAssignmentService.propose', () => {
     expect(assignees.size).toBe(3);
     expect(proposal.overloaded).toBe(false);
     for (const item of proposal.items) {
-      expect(item.inputs).toMatchObject({ active: 0, completed: 0, score: 60 });
+      expect(item.reason).toBe(
+        'Đã xong đợt trước, nhận đợt mới theo vòng tròn',
+      );
       expect(item.originalAssignmentId).toBeNull();
     }
   });
 
-  it('người ít việc nhất nhận đơn trước', async () => {
+  it('chia đều vòng tròn 7 đơn cho 5 nhân viên: 2 người đầu nhận 2, còn lại nhận 1', async () => {
+    const services = await buildServices();
+    for (let i = 1; i <= 7; i++) {
+      await createOrder(services.orders, `key-${i}`);
+    }
+    const proposal = await services.warehouse.propose({}, DISPATCHER);
+    expect(proposal.items).toHaveLength(7);
+    const counts = new Map<string, number>();
+    for (const item of proposal.items) {
+      counts.set(item.assignedTo, (counts.get(item.assignedTo) ?? 0) + 1);
+    }
+    expect(counts.get('demo.warehouse-staff')).toBe(2);
+    expect(counts.get('demo.warehouse-staff-2')).toBe(2);
+    expect(counts.get('demo.warehouse-staff-3')).toBe(1);
+    expect(counts.get('demo.warehouse-staff-4')).toBe(1);
+    expect(counts.get('demo.warehouse-staff-5')).toBe(1);
+    expect(proposal.items[0].assignedTo).toBe('demo.warehouse-staff');
+    expect(proposal.items[1].assignedTo).toBe('demo.warehouse-staff-2');
+    expect(proposal.items[5].assignedTo).toBe('demo.warehouse-staff');
+    expect(proposal.items[6].assignedTo).toBe('demo.warehouse-staff-2');
+  });
+
+  it('người đang đóng dở đợt trước không nhận đơn đợt mới', async () => {
     const services = await buildServices();
     const busy1 = await createOrder(services.orders, 'key-busy-1');
     const busy2 = await createOrder(services.orders, 'key-busy-2');
@@ -179,6 +209,26 @@ describe('WarehouseAssignmentService.propose', () => {
     const proposal = await services.warehouse.propose({}, DISPATCHER);
     expect(proposal.items).toHaveLength(1);
     expect(proposal.items[0].assignedTo).not.toBe('demo.warehouse-staff');
+  });
+
+  it('tất cả nhân viên đều đang đóng dở thì đề xuất rỗng, đơn chờ đợt sau', async () => {
+    const services = await buildServices();
+    const staff = [
+      'demo.warehouse-staff',
+      'demo.warehouse-staff-2',
+      'demo.warehouse-staff-3',
+      'demo.warehouse-staff-4',
+      'demo.warehouse-staff-5',
+    ];
+    for (let i = 0; i < staff.length; i++) {
+      const order = await createOrder(services.orders, `key-busy-${i}`);
+      await assignActive(services, order.id, staff[i] as string);
+    }
+    await createOrder(services.orders, 'key-new');
+    const proposal = await services.warehouse.propose({}, DISPATCHER);
+    expect(proposal.items).toHaveLength(0);
+    expect(proposal.overloaded).toBe(false);
+    expect(proposal.skipped).toHaveLength(5);
   });
 
   it('đơn đã có phân đơn kho đang hoạt động thì vào skipped', async () => {
@@ -315,14 +365,11 @@ describe('WarehouseAssignmentService.decide', () => {
 
   it('đề xuất vượt tải thì chuyển sang Chờ duyệt vượt tải, không tạo phân đơn', async () => {
     const services = await buildServices();
-    // 1 nhân viên đã có 29 phân đơn đang hoạt động.
-    for (let i = 0; i < 29; i++) {
-      const order = await createOrder(services.orders, `key-load-${i}`);
-      await assignActive(services, order.id, 'demo.warehouse-staff');
+    // Chỉ còn 1 nhân viên đủ điều kiện (loại 4 người kia); 31 đơn chờ thì
+    // vòng tròn chia được 30 đơn cho người đó rồi chạm ngưỡng 30.
+    for (let i = 0; i < 31; i++) {
+      await createOrder(services.orders, `key-new-${i}`);
     }
-    // Chỉ còn 1 nhân viên khác làm việc (loại 4 người kia).
-    await createOrder(services.orders, 'key-new-1');
-    await createOrder(services.orders, 'key-new-2');
     const proposal = await services.warehouse.propose(
       {
         exclude: [
@@ -334,6 +381,10 @@ describe('WarehouseAssignmentService.decide', () => {
       },
       DISPATCHER,
     );
+    expect(proposal.items).toHaveLength(30);
+    for (const item of proposal.items) {
+      expect(item.assignedTo).toBe('demo.warehouse-staff');
+    }
     expect(proposal.overloaded).toBe(true);
     const result = await services.warehouse.decide(
       proposal.id,
@@ -403,5 +454,120 @@ describe('WarehouseAssignmentService.reassign', () => {
     const active = old1.find((item) => item.status === 'Chờ xử lý');
     expect(active).toBeDefined();
     expect(active?.assignedTo).not.toBe('demo.warehouse-staff');
+  });
+
+  it('chia lại chỉ giao cho người đã xong đợt trước', async () => {
+    const services = await buildServices();
+    const order1 = await createOrder(services.orders, 'key-r1');
+    const order2 = await createOrder(services.orders, 'key-r2');
+    await assignActive(services, order1.id, 'demo.warehouse-staff');
+    await assignActive(services, order2.id, 'demo.warehouse-staff');
+    // Nhân viên kho 2 cũng đang đóng dở đợt trước nên không nhận đơn chia lại.
+    const busy = await createOrder(services.orders, 'key-busy');
+    await assignActive(services, busy.id, 'demo.warehouse-staff-2');
+    const proposal = await services.warehouse.reassign(
+      { assignedTo: 'demo.warehouse-staff' },
+      DISPATCHER,
+    );
+    expect(proposal.items).toHaveLength(2);
+    for (const item of proposal.items) {
+      expect(item.assignedTo).not.toBe('demo.warehouse-staff');
+      expect(item.assignedTo).not.toBe('demo.warehouse-staff-2');
+      expect(item.reason).toBe(
+        'Đã xong đợt trước, nhận đơn chia lại theo vòng tròn',
+      );
+    }
+  });
+});
+
+describe('WarehouseAssignmentService.requestWave', () => {
+  it('nhân viên xong đợt gửi yêu cầu nhận đợt mới', async () => {
+    const services = await buildServices();
+    const request = await services.warehouse.requestWave(WAREHOUSE);
+    expect(request.status).toBe('Chờ chia');
+    expect(request.username).toBe('demo.warehouse-staff');
+    expect(request.resolvedAt).toBeNull();
+    expect(request.resolvedProposalId).toBeNull();
+    const pending = await services.warehouse.listWaveRequests(DISPATCHER);
+    expect(pending).toHaveLength(1);
+    expect(pending[0].id).toBe(request.id);
+  });
+
+  it('gửi 2 lần khi yêu cầu đang chờ thì báo 409', async () => {
+    const services = await buildServices();
+    await services.warehouse.requestWave(WAREHOUSE);
+    await expect(
+      services.warehouse.requestWave(WAREHOUSE),
+    ).rejects.toThrow('đang chờ Điều phối viên chia đợt');
+  });
+
+  it('còn phân đơn đang hoạt động thì báo 409', async () => {
+    const services = await buildServices();
+    const order = await createOrder(services.orders, 'key-busy');
+    await assignActive(services, order.id, 'demo.warehouse-staff');
+    await expect(
+      services.warehouse.requestWave(WAREHOUSE),
+    ).rejects.toThrow('còn phân đơn đang hoạt động');
+  });
+
+  it('vai không phải nhân viên kho gửi yêu cầu thì báo 409', async () => {
+    const services = await buildServices();
+    await expect(
+      services.warehouse.requestWave(DISPATCHER),
+    ).rejects.toThrow('Nhân viên kho');
+  });
+
+  it('Điều phối viên thấy tất cả yêu cầu chờ; nhân viên kho chỉ thấy của mình', async () => {
+    const services = await buildServices();
+    await services.warehouse.requestWave(WAREHOUSE);
+    await services.warehouse.requestWave(WAREHOUSE_2);
+    const forDispatcher =
+      await services.warehouse.listWaveRequests(DISPATCHER);
+    expect(forDispatcher).toHaveLength(2);
+    const forStaff = await services.warehouse.listWaveRequests(WAREHOUSE);
+    expect(forStaff).toHaveLength(1);
+    expect(forStaff[0].username).toBe('demo.warehouse-staff');
+  });
+
+  it('áp dụng đợt chia có gồm nhân viên thì yêu cầu tự xong', async () => {
+    const services = await buildServices();
+    const request = await services.warehouse.requestWave(WAREHOUSE);
+    await createOrder(services.orders, 'key-1');
+    const proposal = await services.warehouse.propose({}, DISPATCHER);
+    expect(
+      proposal.items.some(
+        (item) => item.assignedTo === 'demo.warehouse-staff',
+      ),
+    ).toBe(true);
+    const result = await services.warehouse.decide(
+      proposal.id,
+      { decision: 'approved' },
+      DISPATCHER,
+    );
+    expect(result.proposal.status).toBe('Đã áp dụng');
+    const pending = await services.warehouse.listWaveRequests(DISPATCHER);
+    expect(pending).toHaveLength(0);
+  });
+
+  it('áp dụng đợt chia không gồm nhân viên thì yêu cầu vẫn chờ', async () => {
+    const services = await buildServices();
+    await services.warehouse.requestWave(WAREHOUSE);
+    await createOrder(services.orders, 'key-1');
+    const proposal = await services.warehouse.propose(
+      { exclude: ['demo.warehouse-staff'] },
+      DISPATCHER,
+    );
+    expect(
+      proposal.items.some(
+        (item) => item.assignedTo === 'demo.warehouse-staff',
+      ),
+    ).toBe(false);
+    await services.warehouse.decide(
+      proposal.id,
+      { decision: 'approved' },
+      DISPATCHER,
+    );
+    const pending = await services.warehouse.listWaveRequests(DISPATCHER);
+    expect(pending).toHaveLength(1);
   });
 });

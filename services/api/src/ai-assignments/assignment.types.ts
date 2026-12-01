@@ -14,18 +14,12 @@ export type ProposalStatus =
   | 'Đã từ chối'
   | 'Chờ duyệt vượt tải';
 
-// 1 mục đề xuất: 1 đơn giao cho 1 nhân viên, kèm lý do + số đầu vào để
+// 1 mục đề xuất: 1 đơn giao cho 1 nhân viên, kèm lý do dạng đợt mới để
 // người duyệt kiểm tra lại được (kiểu giải thích của lớp BI).
 export interface ProposalItem {
   orderId: string;
   assignedTo: string;
   reason: string;
-  inputs: {
-    active: number;
-    completed: number;
-    avgMinutes: number | null;
-    score: number;
-  };
   // Chỉ có giá trị ở luồng chia lại khi nghỉ đột xuất: mã phân đơn cũ cần
   // hủy trước khi tạo phân đơn mới.
   originalAssignmentId: string | null;
@@ -67,4 +61,28 @@ export interface ProposalStore {
   save(proposal: AiAssignmentProposal): Promise<void>;
   findById(id: string): Promise<AiAssignmentProposal | null>;
   list(): Promise<AiAssignmentProposal[]>;
+}
+
+// Yêu cầu nhận đợt mới của nhân viên kho: nhân viên đóng xong đợt thì gửi
+// yêu cầu để Điều phối viên biết mà chia đợt tiếp. Mỗi người tối đa 1 yêu
+// cầu đang chờ; yêu cầu tự chuyển thành đã xử lý khi nhân viên đó được gồm
+// trong 1 đợt chia đã áp dụng.
+export type WaveRequestStatus = 'Chờ chia' | 'Đã xử lý';
+
+export interface WaveRequest {
+  id: string;
+  username: string;
+  status: WaveRequestStatus;
+  requestedAt: string;
+  resolvedAt: string | null;
+  resolvedProposalId: string | null;
+}
+
+// Lối ra vào kho yêu cầu nhận đợt mới. Hiện có bản bộ nhớ; bản Postgres
+// lưu bền qua cùng interface này, service phía trên không đổi.
+export interface WaveRequestStore {
+  save(request: WaveRequest): Promise<void>;
+  findPendingByUsername(username: string): Promise<WaveRequest | null>;
+  listPending(): Promise<WaveRequest[]>;
+  list(): Promise<WaveRequest[]>;
 }

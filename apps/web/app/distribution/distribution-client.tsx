@@ -23,6 +23,7 @@ import {
   type ApiDecideResult,
   type ApiOrder,
   type ApiProposal,
+  type ApiWaveRequest,
   type AssignmentStatus,
   type DistributionError,
 } from "./distribution-types";
@@ -71,6 +72,26 @@ function itemsSummary(order: ApiOrder): string {
 function itemsDetail(order: ApiOrder): string {
   if (order.items.length === 0) return "-";
   return order.items.map((item) => `${item.sku} x${item.quantity}`).join(", ");
+}
+
+const VN_TIMEZONE = "Asia/Ho_Chi_Minh";
+
+// ISO -> "DD/MM HH:mm" giờ Việt Nam, sai thì "-".
+function formatShortDateTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return "-";
+  }
+  const parts = new Intl.DateTimeFormat("vi-VN", {
+    timeZone: VN_TIMEZONE,
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(date);
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  return `${get("day")}/${get("month")} ${get("hour")}:${get("minute")}`;
 }
 
 // Phân đơn kho đang hoạt động mới nhất theo đơn (API chỉ cho 1 phân đơn
@@ -167,6 +188,26 @@ export default function DistributionClient({
       void loadRecentProposals();
     }
   }, [tab]);
+
+  // Yêu cầu nhận đợt mới đang chờ (nhân viên kho đóng xong đợt thì gửi để
+  // Điều phối viên biết mà chia đợt tiếp). Tải khi vào màn, chỉ Điều phối
+  // viên thấy.
+  const [waveRequests, setWaveRequests] = useState<ApiWaveRequest[]>([]);
+  const loadWaveRequests = async () => {
+    try {
+      const response = await fetch("/api/ai-assignments/warehouse/wave-requests");
+      if (!response.ok) return;
+      const data = (await response.json()) as ApiWaveRequest[];
+      setWaveRequests(data);
+    } catch {
+      // Không chặn màn hình khi tải danh sách yêu cầu lỗi.
+    }
+  };
+  useEffect(() => {
+    if (isDispatcher) {
+      void loadWaveRequests();
+    }
+  }, [isDispatcher]);
 
   // Mở lại 1 đề xuất đã lưu trong modal để duyệt tiếp.
   const openProposal = (item: ApiProposal) => {
@@ -612,6 +653,9 @@ export default function DistributionClient({
       // Danh sách đề xuất gần đây là state client: tải lại để đề xuất vừa
       // quyết định đổi trạng thái ngay, không còn hiện Mở lại.
       await loadRecentProposals();
+      // Đề xuất vừa áp dụng có thể đã xử lý xong yêu cầu nhận đợt mới của
+      // nhân viên được gồm trong đợt, tải lại danh sách yêu cầu ngay.
+      await loadWaveRequests();
       router.refresh();
     } catch {
       setProposalError("Không gọi được máy chủ, thử lại sau.");
@@ -858,6 +902,27 @@ export default function DistributionClient({
           )}
         </div>
       </div>
+
+      {isDispatcher && (
+        <section aria-label="Yêu cầu nhận đợt mới" className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
+          <p className="text-sm font-semibold text-gray-900">
+            Yêu cầu nhận đợt mới ({waveRequests.length})
+          </p>
+          {waveRequests.length === 0 ? (
+            <p className="text-sm text-gray-500">
+              Chưa có nhân viên kho nào yêu cầu nhận đợt mới.
+            </p>
+          ) : (
+            waveRequests.map((item) => (
+              <p key={item.id} className="text-sm text-gray-700">
+                <span className="font-medium text-gray-900">{item.username}</span>
+                {" · gửi lúc "}
+                {formatShortDateTime(item.requestedAt)}
+              </p>
+            ))
+          )}
+        </section>
+      )}
 
       <section aria-label="Chỉ số phân phối" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
@@ -1501,7 +1566,6 @@ export default function DistributionClient({
               );
               if (groupItems.length === 0) return null;
               const active = activeCounts.get(assignee) ?? 0;
-              const first = groupItems[0];
               return (
                 <div
                   key={assignee}
@@ -1511,18 +1575,13 @@ export default function DistributionClient({
                     <p className="text-sm font-semibold text-gray-900">{assignee}</p>
                     <p className="text-xs text-gray-500">
                       Đang làm {active} · Nhận thêm {groupItems.length} · Tổng{" "}
-                      {active + groupItems.length} · Đã hoàn thành{" "}
-                      {first.inputs.completed} ·{" "}
-                      {first.inputs.avgMinutes === null
-                        ? "Chưa đo tốc độ"
-                        : `Trung bình ${first.inputs.avgMinutes} phút/đơn`}
+                      {active + groupItems.length}
                     </p>
                   </div>
                   <table className="w-full text-left text-sm">
                     <thead>
                       <tr className="border-b border-gray-200 text-xs text-gray-500">
                         <th className="py-1 pr-2 font-medium">Đơn</th>
-                        <th className="py-1 pr-2 text-right font-medium">Điểm</th>
                         <th className="py-1 pr-2 font-medium">Người nhận</th>
                         {proposal.status === "Chờ duyệt" && (
                           <th className="w-10 py-1 font-medium" aria-label="Bỏ đơn" />
@@ -1551,9 +1610,9 @@ export default function DistributionClient({
                                   Chia lại
                                 </span>
                               )}
-                            </td>
-                            <td className="py-2 pr-2 text-right tabular-nums text-gray-700">
-                              {item.inputs.score}
+                              <span className="block text-xs text-gray-500">
+                                {item.reason}
+                              </span>
                             </td>
                             <td className="py-2 pr-2">
                               {proposal.status === "Chờ duyệt" ? (
