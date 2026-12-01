@@ -17,9 +17,10 @@ import { canAccessScreen } from "@/lib/roles";
 import type { Session } from "@/lib/auth";
 
 // Thanh chức năng hiện trước, thân chat mở sau một nhịp ngắn để người dùng
-// thấy rõ các thao tác AI trước khi hội thoại xuất hiện.
-const BAR_REVEAL_MS = 280;
-const CLOSE_MS = 300;
+// thấy rõ các thao tác AI trước khi hội thoại xuất hiện. Giữ nhịp ngắn để
+// không có cảm giác chờ sau khi thanh đã hiện.
+const BAR_REVEAL_MS = 110;
+const CLOSE_MS = 220;
 
 const ACTION_CLASS =
   "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-1";
@@ -122,7 +123,7 @@ export function AssistantWidget({ session }: { session?: Session | null }) {
         <section
           id="assistant-widget-panel"
           aria-label="Trợ lý AI"
-          className={`fixed bottom-20 right-4 z-40 w-[min(420px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none md:right-6 ${
+          className={`fixed bottom-20 right-4 z-40 w-[min(420px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none md:right-6 ${
             shown ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"
           }`}
         >
@@ -185,7 +186,7 @@ export function AssistantWidget({ session }: { session?: Session | null }) {
 
           <div
             aria-hidden={!expanded}
-            className={`grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none ${
+            className={`grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none ${
               expanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
             }`}
           >
