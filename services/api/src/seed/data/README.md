@@ -78,9 +78,11 @@ NM-NEM 42000, HS-TOM 245000, HS-MUC-500 320000, HS-CA-1KG 210000,
 HS-CA-THU 185000, HS-BACH 275000, HS-SO 165000, HS-HAU 195000,
 HS-RONG 85000, MT-1K 120000, CK-12 95000, DT-OP 89000, DT-CL 59000,
 DT-SAC 189000, DT-CAP 79000, DT-TAI 149000, DT-PIN 349000, DT-LOA
-259000, DT-GAY 129000, DT-CHU 199000. 7 SKU gốc chưa có giá (MT-08,
-CK-03, NM-30, NM-45, MT-12, HS-MUC, CK-07) vẫn giữ giá null, không tự
-đặt giá cho chúng.
+259000, DT-GAY 129000, DT-CHU 199000. 7 SKU gốc nay đã có giá (điền
+01/12/2026, đồng, nội suy theo thang giá các món cùng loại): MT-08
+55000, CK-03 65000, NM-30 105000, NM-45 155000, MT-12 95000, HS-MUC
+150000, CK-07 105000; cả 40 SKU đều có giá nên doanh thu BI tính đủ
+cho đơn đã giao (trước đây 7 món này tính 0 đồng).
 
 Tệp seed chỉ là dữ liệu ban đầu: sản phẩm mới tạo được lúc chạy qua
 POST /inventory hoặc nút "Thêm sản phẩm" trên màn Kho (vai Quản trị

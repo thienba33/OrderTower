@@ -40,7 +40,7 @@ describe('InventoryService', () => {
     expect(await service.get('XX-00')).toBeNull();
   });
 
-  it('seed nạp đúng giá: 33 SKU có giá, 7 SKU chưa có giá', async () => {
+  it('seed nạp đúng giá: cả 40 SKU đều có giá', async () => {
     const service = await loadService();
     expect((await service.get('NM-25'))?.unitPrice).toBe(93000);
     expect((await service.get('NM-40'))?.unitPrice).toBe(142000);
@@ -50,16 +50,19 @@ describe('InventoryService', () => {
     expect((await service.get('NM-35'))?.unitPrice).toBe(118000);
     expect((await service.get('HS-TOM'))?.unitPrice).toBe(245000);
     expect((await service.get('DT-SAC'))?.unitPrice).toBe(189000);
-    for (const sku of [
-      'MT-08',
-      'CK-03',
-      'NM-30',
-      'NM-45',
-      'MT-12',
-      'HS-MUC',
-      'CK-07',
-    ]) {
-      expect((await service.get(sku))?.unitPrice).toBeNull();
+    // 7 SKU gốc nay đã có giá (điền giá 01/12/2026, nội suy theo thang
+    // giá các món cùng loại), không còn SKU nào chưa có giá trong seed.
+    const expected: Record<string, number> = {
+      'MT-08': 55000,
+      'CK-03': 65000,
+      'NM-30': 105000,
+      'NM-45': 155000,
+      'MT-12': 95000,
+      'HS-MUC': 150000,
+      'CK-07': 105000,
+    };
+    for (const [sku, price] of Object.entries(expected)) {
+      expect((await service.get(sku))?.unitPrice).toBe(price);
     }
   });
 
