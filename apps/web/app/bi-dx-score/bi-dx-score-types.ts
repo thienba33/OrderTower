@@ -16,6 +16,7 @@ export type BiTab =
   | "Dự báo"
   | "Kênh bán"
   | "Tồn kho"
+  | "Đánh giá"
   | "Cảnh báo"
   | "Hoạt động";
 
@@ -25,6 +26,7 @@ export const BI_TABS: BiTab[] = [
   "Dự báo",
   "Kênh bán",
   "Tồn kho",
+  "Đánh giá",
   "Cảnh báo",
   "Hoạt động",
 ];
@@ -128,6 +130,34 @@ export interface ApiDxScore {
   total: number;
 }
 
+export interface ApiForecastEvaluationRow {
+  sku: string;
+  name: string | null;
+  actual7d: number;
+  predicted7d: number;
+  error: number;
+  absError: number;
+  ape: number | null;
+}
+
+export interface ApiForecastEvaluation {
+  formulaVersion: "naive-v1";
+  referenceDate: string;
+  window: {
+    actualFrom: string;
+    actualTo: string;
+    predictedFrom: string;
+    predictedTo: string;
+  };
+  overall: {
+    evaluatedSkus: number;
+    mae: number;
+    mape: number | null;
+    bias: number;
+  };
+  rows: ApiForecastEvaluationRow[];
+}
+
 export interface ApiDxScoreSnapshot extends ApiDxScore {
   id: string;
 }
@@ -142,9 +172,13 @@ export interface BiDxScoreClientProps {
   feedback: ApiFeedback[];
   dxScore: ApiDxScore | null;
   latestSnapshot: ApiDxScoreSnapshot | null;
+  evaluation: ApiForecastEvaluation | null;
+  dxHistory: ApiDxScoreSnapshot[];
   forecastError: BiSectionError | null;
   biError: BiSectionError | null;
   dxError: BiSectionError | null;
+  evaluationError: BiSectionError | null;
+  dxHistoryError: BiSectionError | null;
   archiveSummary: ApiArchiveSummary | null;
   coldAnalytics: ApiColdAnalytics | null;
   coldError: BiSectionError | null;

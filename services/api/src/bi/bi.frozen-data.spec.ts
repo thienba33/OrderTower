@@ -226,5 +226,9 @@ describe('BiService trên dữ liệu mẫu đóng băng', () => {
     expect(again.total).toBe(score.total);
     const latest = await bi.latestDxScoreSnapshot();
     expect(latest?.total).toBe(100);
+    const history = await bi.dxScoreHistory('5');
+    expect(history).toHaveLength(2);
+    expect(history[0]?.total).toBe(100);
+    expect(history[0]?.id).not.toBe(history[1]?.id);
   });
 });

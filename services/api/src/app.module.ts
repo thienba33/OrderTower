@@ -21,6 +21,7 @@ import { DriversModule } from './drivers/driver.module';
 import { ObservabilityModule } from './observability/observability.module';
 import { RequestLoggingMiddleware } from './observability/request-logging.middleware';
 import { OrdersModule } from './orders/orders.module';
+import { OpenApiController } from './openapi/openapi.controller';
 import { PublicTrackingModule } from './public-tracking/public-tracking.module';
 import { RestrictedFlagModule } from './restricted-flags/restricted-flag.module';
 import { ReturnsModule } from './returns/return.module';
@@ -64,7 +65,7 @@ import { WorkflowModule } from './workflow/workflow.module';
     VehiclesModule,
     WorkflowModule,
   ],
-  controllers: [AppController],
+  controllers: [AppController, OpenApiController],
   providers: [
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },

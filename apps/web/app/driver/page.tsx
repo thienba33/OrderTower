@@ -54,19 +54,36 @@ export default async function DriverPage() {
     return <AccessDenied roles={session.roles} screenLabel="Tài xế" />;
   }
 
-  // Tài xế khớp theo username đăng nhập; API không lọc theo username nên
-  // lấy toàn bộ rồi khớp ở phía web.
-  const driversRaw = await fetchJson("/drivers");
-  if (!Array.isArray(driversRaw)) {
+  // Hồ sơ tài xế của chính caller; API scope theo username, không tải toàn
+  // bộ danh sách tài xế. 404 = tài khoản chưa gắn tài xế.
+  const driverResponse = await safeFetch("/drivers/me");
+  if (driverResponse === null) {
     return (
       <DriverClient
-        view={{ kind: "error", message: "Không tải được danh sách tài xế." }}
+        view={{ kind: "error", message: "Không tải được hồ sơ tài xế." }}
       />
     );
   }
-  const drivers = driversRaw as ApiDriver[];
-  const driver = drivers.find((item) => item.username === session.username);
-  if (!driver) {
+  if (driverResponse.status === 404) {
+    return <DriverClient view={{ kind: "no-driver" }} />;
+  }
+  if (!driverResponse.ok) {
+    return (
+      <DriverClient
+        view={{ kind: "error", message: "Không tải được hồ sơ tài xế." }}
+      />
+    );
+  }
+  const driverRaw: unknown = await driverResponse.json().catch(() => null);
+  if (driverRaw === null || typeof driverRaw !== "object") {
+    return (
+      <DriverClient
+        view={{ kind: "error", message: "Hồ sơ tài xế không đúng dạng." }}
+      />
+    );
+  }
+  const driver = driverRaw as ApiDriver;
+  if (!driver.id || !driver.username) {
     return <DriverClient view={{ kind: "no-driver" }} />;
   }
 
@@ -82,8 +99,8 @@ export default async function DriverPage() {
     }
   }
 
-  // Shipment của tài xế: API không lọc theo driverId nên lấy toàn bộ rồi
-  // lọc ở phía web.
+  // Shipment của tài xế: API /shipments đã scope theo caller (driver-only
+  // chỉ thấy shipment của chính mình).
   const shipmentsRaw = await fetchJson("/shipments");
   if (!Array.isArray(shipmentsRaw)) {
     return (
@@ -92,9 +109,7 @@ export default async function DriverPage() {
       />
     );
   }
-  const shipments = (shipmentsRaw as ApiShipment[]).filter(
-    (shipment) => shipment.driverId === driver.id,
-  );
+  const shipments = shipmentsRaw as ApiShipment[];
 
   // Thông tin đơn cho từng shipment; đơn nào lỗi tải thì bỏ thẻ đó và báo
   // ghi chú, không lỗi cả danh sách.
