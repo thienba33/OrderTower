@@ -127,6 +127,7 @@ export default function DistributionClient({
   const [dialogAssignee, setDialogAssignee] = useState("");
   const [dialogErrorText, setDialogErrorText] = useState("");
   const [attentionErrorText, setAttentionErrorText] = useState("");
+  const [tableErrorText, setTableErrorText] = useState("");
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
   // Lựa chọn nhân viên cho từng đơn ở tab Cần chú ý; chưa chọn thì lấy
@@ -465,6 +466,19 @@ export default function DistributionClient({
     router.refresh();
   };
 
+  // Chia đơn ngay trong dòng của bảng Xem tất cả: cùng lựa chọn nhân
+  // viên và nút Chia đơn như thẻ Chờ phân công, lỗi hiện ngay trên bảng.
+  const submitAssignTable = async (row: PackingRow) => {
+    const ok = await createAssignment(
+      row.order.id,
+      choiceFor(row.order.id),
+      `assign-${row.order.id}`,
+      setTableErrorText,
+    );
+    if (!ok) return;
+    router.refresh();
+  };
+
   // Mở modal AI chia đơn: bước 1 chọn nhân viên đang làm việc (mặc định
   // tick đủ 3 tài khoản demo kho); bỏ tick ai thì người đó không nhận đơn
   // trong đợt này.
@@ -680,12 +694,41 @@ export default function DistributionClient({
     {
       key: "worker",
       header: "Nhân viên",
-      render: (row) =>
-        row.assignment === null ? (
-          <span className="text-gray-400">-</span>
-        ) : (
-          row.assignment.assignedTo
-        ),
+      render: (row) => {
+        if (row.assignment !== null) return row.assignment.assignedTo;
+        if (!isDispatcher) return <span className="text-gray-400">-</span>;
+        const assignee = choiceFor(row.order.id);
+        const overloaded = overloadFor(assignee);
+        return (
+          <span className="block">
+            <span className="relative block">
+              <select
+                value={assignee}
+                onChange={(event) =>
+                  setAssignChoice((prev) => ({
+                    ...prev,
+                    [row.order.id]: event.target.value,
+                  }))
+                }
+                aria-label={`Chia đơn ${row.order.id} cho nhân viên kho`}
+                className="h-9 w-full appearance-none rounded-md border border-gray-300 bg-white pl-3 pr-8 text-sm text-gray-700 outline-none focus:border-gray-500"
+              >
+                {DEMO_WAREHOUSE_ACCOUNTS.map((name) => (
+                  <option key={name} value={name}>
+                    {name} ({activeCounts.get(name) ?? 0} đơn đang làm)
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={16} aria-hidden="true" className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
+            </span>
+            {overloaded && (
+              <span className="mt-1 block whitespace-normal text-xs font-medium text-red-700">
+                Vượt tải chuẩn 30 đơn/đợt
+              </span>
+            )}
+          </span>
+        );
+      },
       cellClassName: "text-xs text-gray-700",
       headerClassName: "w-[218px]",
     },
@@ -708,16 +751,26 @@ export default function DistributionClient({
     {
       key: "actions",
       header: "Hành động",
-      render: (row) => (
-        <button
-          type="button"
-          onClick={() => openDialog(row)}
-          className="inline-flex items-center rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-primary"
-        >
-          Chi tiết
-        </button>
-      ),
-      headerClassName: "w-[79px]",
+      render: (row) =>
+        row.assignment === null && isDispatcher ? (
+          <button
+            type="button"
+            disabled={busyKey !== null}
+            onClick={() => void submitAssignTable(row)}
+            className="inline-flex h-9 items-center rounded-md bg-primary px-3 text-[13px] font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+          >
+            {busyKey === `assign-${row.order.id}` ? "Đang chia..." : "Chia đơn"}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => openDialog(row)}
+            className="inline-flex items-center rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-primary"
+          >
+            Chi tiết
+          </button>
+        ),
+      headerClassName: "w-[110px]",
     },
   ];
 
@@ -935,6 +988,9 @@ export default function DistributionClient({
                   <Pagination page={allSafePage} totalPages={allTotalPages} onPageChange={setPage} range={allRange} />
                 </div>
               </section>
+              {tableErrorText !== "" && (
+                <p className="text-sm text-red-700">{tableErrorText}</p>
+              )}
             </>
           )}
 
@@ -1055,36 +1111,70 @@ export default function DistributionClient({
                     Không có đơn nào đang đóng gói.
                   </p>
                 ) : (
-                  packingPaged.map((row) => (
-                    <div key={row.order.id} className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
-                      <p className="text-xs font-medium text-gray-900">
-                        {row.order.id} - {itemsSummary(row.order)}
-                      </p>
-                      <p className="text-xs text-gray-700">
-                        Nhân viên:{" "}
-                        {row.assignment === null
-                          ? "Chưa chia"
-                          : `${row.assignment.assignedTo} (${row.assignment.status})`}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-3">
+                  packingPaged.map((row) => {
+                    const assignee = choiceFor(row.order.id);
+                    const overloaded = overloadFor(assignee);
+                    return (
+                      <div key={row.order.id} className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
+                        <p className="text-xs font-medium text-gray-900">
+                          {row.order.id} - {itemsSummary(row.order)}
+                        </p>
+                        <p className="text-xs text-gray-700">
+                          Nhân viên:{" "}
+                          {row.assignment === null
+                            ? "Chưa chia"
+                            : `${row.assignment.assignedTo} (${row.assignment.status})`}
+                        </p>
                         {row.assignment === null && isDispatcher && (
-                          <button
-                            type="button"
-                            onClick={() => openDialog(row)}
+                          <>
+                            <div className="relative">
+                              <select
+                                value={assignee}
+                                onChange={(event) =>
+                                  setAssignChoice((prev) => ({
+                                    ...prev,
+                                    [row.order.id]: event.target.value,
+                                  }))
+                                }
+                                aria-label={`Chia đơn ${row.order.id} cho nhân viên kho`}
+                                className="h-9 w-full appearance-none rounded-md border border-gray-300 bg-white pl-3 pr-8 text-sm text-gray-700 outline-none focus:border-gray-500"
+                              >
+                                {DEMO_WAREHOUSE_ACCOUNTS.map((name) => (
+                                  <option key={name} value={name}>
+                                    {name} ({activeCounts.get(name) ?? 0} đơn đang làm)
+                                  </option>
+                                ))}
+                              </select>
+                              <ChevronDown size={16} aria-hidden="true" className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                            </div>
+                            {overloaded && (
+                              <p className="text-xs font-medium text-red-700">
+                                Vượt tải chuẩn 30 đơn/đợt
+                              </p>
+                            )}
+                            <button
+                              type="button"
+                              disabled={busyKey !== null}
+                              onClick={() => void submitAssignCard(row)}
+                              className="flex h-9 w-full items-center justify-center rounded-md bg-primary text-[13px] font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                            >
+                              {busyKey === `assign-${row.order.id}`
+                                ? "Đang chia..."
+                                : "Chia đơn"}
+                            </button>
+                          </>
+                        )}
+                        <div className="flex flex-wrap items-center gap-3">
+                          <Link
+                            href={`/orders/${row.order.id}`}
                             className="text-xs font-medium text-slate-900 underline"
                           >
-                            Chia đơn
-                          </button>
-                        )}
-                        <Link
-                          href={`/orders/${row.order.id}`}
-                          className="text-xs font-medium text-slate-900 underline"
-                        >
-                          Xem đơn
-                        </Link>
+                            Xem đơn
+                          </Link>
+                        </div>
                       </div>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
                 {packingInProgress.length > 0 && (
                   <div className="rounded-lg border border-gray-200 bg-white">
