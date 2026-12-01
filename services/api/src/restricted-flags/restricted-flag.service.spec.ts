@@ -983,8 +983,8 @@ describe('RestrictedFlagsService', () => {
 
 describe('computeStats (hàm thuần, kiểm tra ngưỡng và cửa sổ)', () => {
   const PHONE = '0903333333';
-  // Mốc neo cuối ngày 22/11/2026, giống ngày tham chiếu đóng băng của BI.
-  const NOW = Date.parse('2026-11-23T00:00:00.000Z');
+  // Mốc neo cuối ngày 11/12/2026, giống ngày tham chiếu đóng băng của BI.
+  const NOW = Date.parse('2026-12-12T00:00:00.000Z');
 
   function fakeOrder(
     id: string,
@@ -1015,9 +1015,9 @@ describe('computeStats (hàm thuần, kiểm tra ngưỡng và cửa sổ)', () 
   }
 
   it('1 đơn hoàn 1 lần = 100% nhưng chưa đủ 5 đơn nên không đạt ngưỡng', () => {
-    const orders = [fakeOrder('DH-1', '2026-11-20T10:00:00.000Z')];
+    const orders = [fakeOrder('DH-1', '2026-12-09T10:00:00.000Z')];
     const returns = [
-      fakeReturn('TH-1', 'DH-1', '2026-11-20T12:00:00.000Z'),
+      fakeReturn('TH-1', 'DH-1', '2026-12-09T12:00:00.000Z'),
     ];
     const stats = computeStats(PHONE, orders, returns, NOW);
     expect(stats.ordersTotal).toBe(1);
@@ -1028,10 +1028,10 @@ describe('computeStats (hàm thuần, kiểm tra ngưỡng và cửa sổ)', () 
 
   it('5 đơn hoàn 4 lần = 80% thì đạt ngưỡng qua hoàn', () => {
     const orders = [1, 2, 3, 4, 5].map((i) =>
-      fakeOrder(`DH-${i}`, '2026-11-20T10:00:00.000Z'),
+      fakeOrder(`DH-${i}`, '2026-12-09T10:00:00.000Z'),
     );
     const returns = [1, 2, 3, 4].map((i) =>
-      fakeReturn(`TH-${i}`, `DH-${i}`, '2026-11-20T12:00:00.000Z'),
+      fakeReturn(`TH-${i}`, `DH-${i}`, '2026-12-09T12:00:00.000Z'),
     );
     const stats = computeStats(PHONE, orders, returns, NOW);
     expect(stats.ordersTotal).toBe(5);
@@ -1043,7 +1043,7 @@ describe('computeStats (hàm thuần, kiểm tra ngưỡng và cửa sổ)', () 
 
   it('5 đơn không nhận 3 lần = 60% thì đạt ngưỡng qua bôm hàng', () => {
     const orders = [1, 2, 3, 4, 5].map((i) =>
-      fakeOrder(`DH-${i}`, '2026-11-20T10:00:00.000Z', i <= 3 ? 1 : 0),
+      fakeOrder(`DH-${i}`, '2026-12-09T10:00:00.000Z', i <= 3 ? 1 : 0),
     );
     const stats = computeStats(PHONE, orders, [], NOW);
     expect(stats.ordersTotal).toBe(5);
@@ -1054,7 +1054,7 @@ describe('computeStats (hàm thuần, kiểm tra ngưỡng và cửa sổ)', () 
   });
 
   it('1 đơn giao thất bại 2 lần thì đếm 2 lần không nhận', () => {
-    const orders = [fakeOrder('DH-1', '2026-11-20T10:00:00.000Z', 2)];
+    const orders = [fakeOrder('DH-1', '2026-12-09T10:00:00.000Z', 2)];
     const stats = computeStats(PHONE, orders, [], NOW);
     expect(stats.notReceivedCount).toBe(2);
     // 1 đơn thì tỷ lệ 200% nhưng chưa đủ 5 đơn nên không đạt ngưỡng.
@@ -1062,14 +1062,14 @@ describe('computeStats (hàm thuần, kiểm tra ngưỡng và cửa sổ)', () 
     expect(stats.meetsThreshold).toBe(false);
   });
 
-  it('cửa sổ neo mốc 22/11: đơn 27 ngày trước trong cửa sổ 30 ngày, đơn 33 ngày trước thì ngoài', () => {
+  it('cửa sổ neo mốc 11/12: đơn 27 ngày trước trong cửa sổ 30 ngày, đơn 33 ngày trước thì ngoài', () => {
     const orders = [
-      fakeOrder('DH-1', '2026-10-26T10:00:00.000Z'),
-      fakeOrder('DH-2', '2026-10-20T10:00:00.000Z'),
+      fakeOrder('DH-1', '2026-11-14T10:00:00.000Z'),
+      fakeOrder('DH-2', '2026-11-08T10:00:00.000Z'),
     ];
     const returns = [
-      fakeReturn('TH-1', 'DH-1', '2026-10-26T12:00:00.000Z'),
-      fakeReturn('TH-2', 'DH-2', '2026-10-20T12:00:00.000Z'),
+      fakeReturn('TH-1', 'DH-1', '2026-11-14T12:00:00.000Z'),
+      fakeReturn('TH-2', 'DH-2', '2026-11-08T12:00:00.000Z'),
     ];
     const stats = computeStats(PHONE, orders, returns, NOW);
     // 30 ngày: 1 đơn, 1 trả -> 100%. 90 ngày: 2 đơn, 2 trả -> 100%.

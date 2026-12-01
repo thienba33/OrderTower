@@ -6,7 +6,7 @@
 export type TicketStatus = 'Mới' | 'Đang xử lý' | 'Chờ khách' | 'Đã đóng';
 
 // Loại yêu cầu của ticket, lấy nguyên từ dữ liệu mẫu đóng băng
-// (apps/web/data/cskh.ts, ngày 02/11/2026).
+// (apps/web/data/cskh.ts, ngày 07/12/2026).
 export type TicketType =
   | 'Giao trễ'
   | 'Hoàn hàng'
@@ -71,7 +71,7 @@ export interface TicketKpis {
 
 // Một dòng trong tệp seed tickets.seed.json: giữ nguyên từng giá trị của
 // dữ liệu mẫu đóng băng. Trường updated là giờ cập nhật dạng HH:MM trong
-// ngày 02/11/2026, lúc seed chuyển thành createdAt/updatedAt ISO.
+// ngày 07/12/2026, lúc seed chuyển thành createdAt/updatedAt ISO.
 export interface TicketSeedItem {
   id: string;
   customer: string;

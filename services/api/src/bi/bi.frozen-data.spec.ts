@@ -137,17 +137,17 @@ async function buildStack() {
 }
 
 // Kiểm tra lớp BI trên bộ dữ liệu mẫu đóng băng mốc 3 (40 SKU, 120 đơn,
-// 13 đơn hoàn, ngày tham chiếu 22/11/2026): mọi số đều phải khớp số liệu
+// 13 đơn hoàn, ngày tham chiếu 27/12/2026): mọi số đều phải khớp số liệu
 // đã công bố trong src/seed/data/README.md. Nếu 1 số lệch thì hoặc seed
 // đổi, hoặc quy tắc BI sai, không được sửa test cho khớp mà không rõ lý
 // do.
 describe('BiService trên dữ liệu mẫu đóng băng', () => {
-  it('ngày tham chiếu 22/11/2026, 8 bất thường, 8 đề xuất chờ duyệt', async () => {
+  it('ngày tham chiếu 27/12/2026, 8 bất thường, 8 đề xuất chờ duyệt', async () => {
     const { seed, bi } = await buildStack();
     await seed.onApplicationBootstrap();
 
     const { referenceDate, rows } = await bi.forecast();
-    expect(referenceDate).toBe('2026-11-22');
+    expect(referenceDate).toBe('2026-12-27');
     const skuRows = rows.filter((row) => row.channelId === null);
     expect(skuRows).toHaveLength(40);
     const nm35 = skuRows.find((row) => row.sku === 'NM-35');
@@ -197,7 +197,7 @@ describe('BiService trên dữ liệu mẫu đóng băng', () => {
 
     const score = await bi.dxScore();
     expect(score.formulaVersion).toBe('v1');
-    expect(score.referenceDate).toBe('2026-11-22');
+    expect(score.referenceDate).toBe('2026-12-27');
     // P: 66/66 đơn đã đóng đi tròn luồng (3 đơn giao thất bại đích là
     // Chờ điều xe, chưa đóng, nên không tính vào P1); chưa có lần thử
     // chuyển trái phép nào nên P2 chưa đo -> P = 30 x (1 + 0) / 2 = 15.

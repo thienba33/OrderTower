@@ -62,7 +62,7 @@ const TICKET_CHANNELS: TicketChannel[] = ['Điện thoại', 'Chat', 'Web'];
 const DEFAULT_SEED_FILE = 'tickets.seed.json';
 // Ngày đóng băng của dữ liệu mẫu (apps/web/data/cskh.ts): giờ cập nhật
 // HH:MM trong tệp seed là giờ trong ngày này.
-const SEED_DATE = '2026-11-02';
+const SEED_DATE = '2026-12-07';
 
 function copyTicket(ticket: Ticket): Ticket {
   return JSON.parse(JSON.stringify(ticket)) as Ticket;

@@ -41,7 +41,7 @@ const SYSTEM_ACTORS = ['seed', 'system'];
 // 8 đơn demo DH-1001..DH-1008 có createdAt là thời điểm khởi động API,
 // không phải thời gian nghiệp vụ, nên không dùng để neo cửa sổ 7 ngày:
 // ngày tham chiếu của bộ dữ liệu mẫu đóng băng là ngày tạo đơn lịch sử
-// mới nhất (22/11/2026). Đơn thật tạo tay (DH-1009 trở đi) có createdAt
+// mới nhất (27/12/2026). Đơn thật tạo tay (DH-1009 trở đi) có createdAt
 // là thời gian thật nên vẫn neo cửa sổ bình thường.
 export const DEMO_FIXTURE_ORDER_IDS = [
   'DH-1001',

@@ -13,8 +13,8 @@
 // Không đọc, không ghi secret nào; chỉ ghi 2 tệp JSON dữ liệu mẫu.
 //
 // Quy ước dữ liệu (xem thêm services/api/src/seed/data/README.md):
-// - Cửa sổ lịch sử 28 ngày: 26/10/2026 tới 22/11/2026. Mọi thời điểm
-//   sinh ra đều không vượt quá 23/11/2026 00:00 UTC, tức không có bản ghi
+// - Cửa sổ lịch sử 28 ngày: 30/11/2026 tới 27/12/2026. Mọi thời điểm
+//   sinh ra đều không vượt quá 28/12/2026 00:00 UTC, tức không có bản ghi
 //   nào mang thời gian tương lai so với lúc nạp seed.
 // - Đơn lịch sử dùng mã LS-1001 trở đi (LS = lịch sử), không dùng mã DH
 //   để khỏi làm lệch bộ đếm đơn tạo tay DH-1009 của 8 đơn demo.
@@ -29,8 +29,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const GENERATOR_SEED = 20261123;
-const WINDOW_START = Date.parse('2026-10-26T02:00:00.000Z');
-const SEED_RUN_CAP = Date.parse('2026-11-23T00:00:00.000Z');
+const WINDOW_START = Date.parse('2026-11-30T02:00:00.000Z');
+const SEED_RUN_CAP = Date.parse('2026-12-28T00:00:00.000Z');
 const HISTORICAL_COUNT = 112;
 
 // Phân bố 9 trạng thái cho 112 đơn lịch sử. Đang giao tối đa 5 vì chỉ có
@@ -337,8 +337,8 @@ function generate() {
   const random = mulberry32(GENERATOR_SEED);
   const bySku = new Map(CATALOG.map((item) => [item.sku, item]));
   const spikeSku = CATALOG.find((item) => item.spike).sku;
-  const last7Start = Date.parse('2026-11-16T00:00:00.000Z');
-  const prev7Start = Date.parse('2026-11-09T00:00:00.000Z');
+  const last7Start = Date.parse('2026-12-21T00:00:00.000Z');
+  const prev7Start = Date.parse('2026-12-14T00:00:00.000Z');
 
   // Danh sách trạng thái đích đúng phân bố, xáo trộn xác định.
   const states = [];
@@ -943,7 +943,7 @@ function main() {
   };
   const historicalFile = {
     items: data.orders,
-    note: '112 đơn lịch sử nạp lúc API khởi động sau 8 đơn demo, qua đường dịch vụ thật (create rồi transition hợp lệ, kèm shipment và trả hàng khi cần) với thời gian lùi xác định trong 28 ngày 26/10-22/11/2026. Mã đơn LS-1001 trở đi (LS = lịch sử). Xem services/api/src/seed/data/README.md.',
+    note: '112 đơn lịch sử nạp lúc API khởi động sau 8 đơn demo, qua đường dịch vụ thật (create rồi transition hợp lệ, kèm shipment và trả hàng khi cần) với thời gian lùi xác định trong 28 ngày 30/11-27/12/2026. Mã đơn LS-1001 trở đi (LS = lịch sử). Xem services/api/src/seed/data/README.md.',
   };
   const inventoryPath = outDir
     ? join(outDir, 'inventory.seed.json')
