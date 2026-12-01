@@ -24,6 +24,16 @@ export interface ApiOrder {
   customerId: string | null;
   addressTrust: number | null;
   addressLevel: ApiAddressLevel | null;
+  // Địa chỉ đơn: API /orders trả đủ trường này (địa chỉ đã tách hoặc
+  // chuỗi thô lúc tạo đơn); màn Danh sách không dùng nên trước đây kiểu
+  // này không khai. Màn CSKH nối địa chỉ đầy đủ vào dòng việc.
+  address?: {
+    province?: string;
+    district?: string;
+    ward?: string;
+    street?: string;
+    raw?: string;
+  };
   // Thời điểm đơn lỗi tách được chuyển sang hàng chờ CSKH, null khi
   // chưa chuyển (API Order.routedToCskhAt).
   routedToCskhAt: string | null;

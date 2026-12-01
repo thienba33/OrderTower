@@ -109,17 +109,23 @@ export const RETURN_CHANNELS: ReturnChannelRow[] = [
 ];
 
 export interface ContactHistoryRow {
+  // Giờ gọi, dạng "DD/MM HH:mm" giờ Việt Nam (đổi từ "HH:mm" để các
+  // ngày khác nhau không trông giống nhau).
   time: string;
+  orderId: string;
   customer: string;
+  phone: string;
   channel: TicketChannel;
   result: string;
+  caller: string;
+  durationSeconds: number;
   note: string;
 }
 
 // 4 dòng lịch sử liên hệ gần đây trong thiết kế, giữ nguyên từng giá trị.
 export const CONTACT_HISTORY: ContactHistoryRow[] = [
-  { time: "09:48", customer: "KH-033", channel: "Điện thoại", result: "Thành công", note: "Khách xác nhận nhận hàng trong khung 10:00-10:30, đơn DH-1044 đang giao." },
-  { time: "09:31", customer: "KH-058", channel: "Chat", result: "Không liên lạc được", note: "Đã nhắn 2 lần, hẹn gọi lại 11:00, đơn DH-1033 chờ kho." },
-  { time: "09:12", customer: "KH-027", channel: "Web", result: "Thành công", note: "Khách xác nhận địa chỉ mới, chuyển chờ duyệt hiệu chỉnh, đơn DH-1041." },
-  { time: "08:57", customer: "KH-014", channel: "Chat", result: "Thành công", note: "Khách xác nhận COD, đơn DH-1051 chờ điều xe." },
+  { time: "02/11 09:48", orderId: "DH-1044", customer: "KH-033", phone: "-", channel: "Điện thoại", result: "Thành công", caller: "Mai", durationSeconds: 150, note: "Khách xác nhận nhận hàng trong khung 10:00-10:30, đơn DH-1044 đang giao." },
+  { time: "02/11 09:31", orderId: "DH-1033", customer: "KH-058", phone: "-", channel: "Chat", result: "Không liên lạc được", caller: "-", durationSeconds: 95, note: "Đã nhắn 2 lần, hẹn gọi lại 11:00, đơn DH-1033 chờ kho." },
+  { time: "02/11 09:12", orderId: "DH-1041", customer: "KH-027", phone: "-", channel: "Web", result: "Thành công", caller: "Mai", durationSeconds: 180, note: "Khách xác nhận địa chỉ mới, chuyển chờ duyệt hiệu chỉnh, đơn DH-1041." },
+  { time: "02/11 08:57", orderId: "DH-1051", customer: "KH-014", phone: "-", channel: "Chat", result: "Thành công", caller: "Thu Hằng", durationSeconds: 90, note: "Khách xác nhận COD, đơn DH-1051 chờ điều xe." },
 ];
