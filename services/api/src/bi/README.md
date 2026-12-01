@@ -104,10 +104,9 @@ phần (n, ghi chú). Tính 2 lần trên cùng dữ liệu ra cùng 1 số (có
 
 ## Số liệu trên dữ liệu mẫu đóng băng (mốc 3)
 
-- Dự báo: 40 dòng SKU. 9 bất thường: 7 tồn kho sắp hết (NM-10, NM-20,
-  NM-35, NM-50, NM-CA, NM-RUOC, HS-MUC-500), 1 tỷ lệ hoàn cao (kênh Chat
-  45,0% = 9/20 so với chung 18,1% = 13/72), 1 cầu tăng đột biến (NM-35:
-  17 đơn vị so với mốc 7 đơn vị). 9 đề xuất, tất cả chờ duyệt.
+- Dự báo: 40 dòng SKU. 8 bất thường: 7 tồn kho sắp hết (NM-10, NM-20,
+  NM-35, NM-50, NM-CA, NM-RUOC, HS-MUC-500), 1 cầu tăng đột biến (NM-35:
+  17 đơn vị so với mốc 7 đơn vị). 8 đề xuất, tất cả chờ duyệt.
 - DX-Score: **P 15, D 30, I 0, H 55, tổng 100**. P1 = 66/66 (2 đơn giao
   thất bại đích là Chờ điều xe, chưa đóng, nên không tính vào P1), P2 chưa
   đo (chưa có lần thử chuyển trái phép nào trong log). D1 = 1, D2 = 120/120.

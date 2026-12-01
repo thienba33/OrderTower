@@ -123,7 +123,7 @@ async function buildStack() {
 // đổi, hoặc quy tắc BI sai, không được sửa test cho khớp mà không rõ lý
 // do.
 describe('BiService trên dữ liệu mẫu đóng băng', () => {
-  it('ngày tham chiếu 22/11/2026, 9 bất thường, 9 đề xuất chờ duyệt', async () => {
+  it('ngày tham chiếu 22/11/2026, 8 bất thường, 8 đề xuất chờ duyệt', async () => {
     const { seed, bi } = await buildStack();
     await seed.onApplicationBootstrap();
 
@@ -153,6 +153,9 @@ describe('BiService trên dữ liệu mẫu đóng băng', () => {
     }
 
     const { anomalies } = await bi.anomalies();
+    // Bất thường tỷ lệ hoàn kênh không còn: sau khi gộp Gọi điện thoại
+    // vào Nhắn tin, kênh này có 10/46 = 21,7% so với chung 13/72 =
+    // 18,1%, chênh 3,6 điểm nên dưới ngưỡng 10 điểm.
     expect(anomalies.map((item) => item.key)).toEqual([
       'ton-kho-sap-het:HS-MUC-500',
       'ton-kho-sap-het:NM-10',
@@ -161,19 +164,11 @@ describe('BiService trên dữ liệu mẫu đóng băng', () => {
       'ton-kho-sap-het:NM-50',
       'ton-kho-sap-het:NM-CA',
       'ton-kho-sap-het:NM-RUOC',
-      'ty-le-hoan-cao:K-1001',
       'cau-tang-dot-bien:NM-35',
     ]);
-    const chat = anomalies.find(
-      (item) => item.key === 'ty-le-hoan-cao:K-1001',
-    );
-    expect(chat?.inputs.channelReturnRate).toBe(45);
-    expect(chat?.inputs.overallReturnRate).toBeCloseTo(18.06, 2);
-    expect(chat?.inputs.channelReturns).toBe(9);
-    expect(chat?.inputs.overallReturns).toBe(13);
 
     const recs = await bi.listRecommendations();
-    expect(recs).toHaveLength(9);
+    expect(recs).toHaveLength(8);
     expect(recs.every((rec) => rec.status === 'Chờ duyệt')).toBe(true);
   });
 

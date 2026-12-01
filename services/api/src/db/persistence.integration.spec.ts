@@ -84,15 +84,20 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
     const channels = app.get(ChannelsService);
     const customers = app.get(CustomersService);
 
-    // 3 kênh mẫu nạp từ seed lúc khởi động: Chat, Web, Điện thoại.
+    // 3 kênh mẫu nạp từ seed lúc khởi động: Nhắn tin, Tự đặt trên website,
+    // Trực tiếp tại cửa hàng.
     expect((await channels.list()).map((channel) => channel.id)).toEqual([
       'K-1001',
       'K-1002',
-      'K-1003',
+      'K-1004',
     ]);
     expect(
       (await channels.list()).map((channel) => channel.name),
-    ).toEqual(['Chat', 'Web', 'Điện thoại']);
+    ).toEqual([
+      'Nhắn tin',
+      'Tự đặt trên website',
+      'Trực tiếp tại cửa hàng',
+    ]);
 
     // Khách hàng nhận đơn tạo qua API, không có dữ liệu mẫu nạp sẵn.
     const customer = await customers.create(
@@ -286,15 +291,15 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
     );
     expect(nextCustomer.id).toBe('KH-1002');
     // 3 kênh mẫu vẫn còn sau khi khởi động lại, không nạp seed lại; kênh
-    // tạo tay tiếp theo nối số thứ tự K-1004.
+    // tạo tay tiếp theo nối số thứ tự K-1005.
     expect(
       (await secondChannels.list()).map((channel) => channel.id),
-    ).toEqual(['K-1001', 'K-1002', 'K-1003']);
+    ).toEqual(['K-1001', 'K-1002', 'K-1004']);
     const nextChannel = await secondChannels.create(
       { name: 'Sàn thương mại' },
       COORDINATOR,
     );
-    expect(nextChannel.id).toBe('K-1004');
+    expect(nextChannel.id).toBe('K-1005');
     expect((await secondAudit.verify()).valid).toBe(true);
     expect(await secondInventory.get('NM-40')).toMatchObject({
       stock: 450,
@@ -318,6 +323,7 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
       {
         idempotencyKey: 'key-2',
         customer: 'Hộ nước mắm B',
+        channelId: 'K-1001',
         items: [{ sku: 'NM-40', quantity: 1 }],
         address: {
           province: 'Hà Nội',
@@ -393,6 +399,7 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
         idempotencyKey: 'key-1',
         customer: 'Hộ nước mắm A',
         items: [{ sku: 'NM-40', quantity: 2 }],
+        channelId: 'K-1001',
         address: {
           province: 'Hà Nội',
           ward: 'Phường Hai Bà Trưng',
@@ -550,6 +557,7 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
       {
         idempotencyKey: 'key-2',
         customer: 'Hộ nước mắm B',
+        channelId: 'K-1001',
         items: [{ sku: 'NM-40', quantity: 1 }],
         address: {
           province: 'Hà Nội',
@@ -606,9 +614,13 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
     expect(referenceDate).toBe('2026-11-22');
     expect(rows.filter((row) => row.channelId === null)).toHaveLength(40);
     const { anomalies } = await bi.anomalies();
-    expect(anomalies).toHaveLength(9);
+    // 8 thay vì 9: sau khi gộp kênh "Gọi điện thoại" (K-1003) vào "Nhắn
+    // tin" (K-1001), tỷ lệ hoàn của kênh gộp là 10/46 = 21,7% so với
+    // chung 13/72 = 18,1%, chênh 3,6 điểm phần trăm, dưới ngưỡng 10
+    // điểm nên bất thường "tỷ lệ hoàn kênh cao" không còn phát hiện.
+    expect(anomalies).toHaveLength(8);
     const recs = await bi.listRecommendations();
-    expect(recs).toHaveLength(9);
+    expect(recs).toHaveLength(8);
     expect(recs.every((rec) => rec.status === 'Chờ duyệt')).toBe(true);
     const score = await bi.dxScore();
     expect(score.p.score).toBe(15);
@@ -639,9 +651,9 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
     const kept = await secondBi.getRecommendation(recs[0].id);
     expect(kept.status).toBe('Đã duyệt');
     expect(kept.decidedBy).toBe('quan-ly');
-    expect((await secondBi.listRecommendations())).toHaveLength(9);
+    expect((await secondBi.listRecommendations())).toHaveLength(8);
     await secondBi.anomalies();
-    expect((await secondBi.listRecommendations())).toHaveLength(9);
+    expect((await secondBi.listRecommendations())).toHaveLength(8);
     const latest = await secondBi.latestDxScoreSnapshot();
     expect(latest?.total).toBe(100);
     // Tính lại sau khi có 1 đề xuất đã duyệt (chưa có phản hồi): trục I
