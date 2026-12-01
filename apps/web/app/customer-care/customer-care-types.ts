@@ -109,6 +109,9 @@ export interface CallOrderInfo {
   deadline: string;
   // "Quá hạn" khi mốc giao đã qua, "XhYY" khi còn hạn, "-" khi không có mốc.
   eta: string;
+  // Số phút còn lại tới mốc giao hẹn, -1 khi đã quá hạn, null khi không
+  // có mốc. Chỉ để sắp xếp dòng chờ gọi (quá hạn lên trước).
+  etaMinutes: number | null;
   reason: string;
   suggestion: string;
   // Sản phẩm dạng "Tên xN" nối nhau, như cột Sản phẩm của bảng ưu tiên.

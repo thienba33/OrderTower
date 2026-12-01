@@ -120,6 +120,39 @@ const MY_STATUS_PILL: Record<AssignmentStatus, string> = {
   "Đã hủy": "bg-gray-50 text-gray-700",
 };
 
+// Trạng thái của 1 dòng trong danh sách hợp nhất "Tất cả cuộc gọi":
+// chờ gọi (đơn ưu tiên chưa có phân đơn đang hoạt động), chờ chia
+// (đơn đã chuyển vào hàng chờ mà chưa có phân đơn đang hoạt động),
+// đã xử lý (cuộc gọi đã ghi).
+type AllCallsStatus = "Chưa gọi" | "Chờ chia" | "Đã xử lý";
+
+interface AllCallsRow {
+  key: string;
+  orderId: string;
+  customer: string;
+  phone: string;
+  channel: string;
+  product: string;
+  deadline: string;
+  eta: string;
+  // Chỉ để sắp xếp dòng chờ gọi (quá hạn lên trước), không hiện cột.
+  etaMinutes: number | null;
+  reason: string;
+  suggestion: string;
+  status: AllCallsStatus;
+  // Dòng đã xử lý: giờ gọi "DD/MM HH:mm", người gọi, kết quả. Dòng
+  // chờ gọi thì 3 cột này là "-".
+  calledAt: string;
+  caller: string;
+  result: string;
+}
+
+const ALL_CALLS_STATUS_PILL: Record<AllCallsStatus, string> = {
+  "Chưa gọi": "bg-amber-50 text-amber-800",
+  "Chờ chia": "bg-red-50 text-red-700",
+  "Đã xử lý": "bg-green-50 text-green-700",
+};
+
 // 1 dòng bảng nhân viên: số liệu tính từ phân đơn và nhật ký cuộc gọi,
 // nhân viên chỉ xuất hiện khi đã được giao đơn hoặc đã ghi cuộc gọi.
 interface StaffRow {
@@ -585,20 +618,20 @@ export default function CskhPage({
   const [pageTab, setPageTab] = useState<PageTab>(isCskhOnly ? "calls" : "tickets");
 
   // 4 tab của mục Cuộc gọi, theo 4 chế độ xem của màn Telesale cũ:
-  // Tổng quan, Phân chia đơn, Công việc, Nhân viên. Tab mặc định là
-  // Tổng quan; tab Công việc chỉ hiện với vai CSKH. CSKH thuần mở màn
-  // vào thẳng tab Công việc.
+  // Tất cả cuộc gọi (hợp nhất), Phân chia đơn, Công việc, Nhân viên.
+  // Tab mặc định là Tất cả cuộc gọi; tab Công việc chỉ hiện với vai CSKH.
+  // CSKH thuần mở màn vào thẳng tab Công việc.
   type CallTab = "overview" | "assign" | "work" | "staff";
   const CALL_TABS: { key: CallTab; label: string }[] = [
-    { key: "overview", label: "Tổng quan" },
+    { key: "overview", label: "Tất cả cuộc gọi" },
     { key: "assign", label: "Phân chia đơn" },
     { key: "work", label: "Công việc" },
     { key: "staff", label: "Nhân viên" },
   ];
   const [callTab, setCallTab] = useState<CallTab>(isCskhOnly ? "work" : "overview");
 
-  // Bảng đơn ưu tiên ở tab Tổng quan: giữ nguyên cột và bộ lọc của màn
-  // Telesale cũ (tìm kiếm, sắp xếp ETA, 7 dòng 1 trang).
+  // Bảng đơn ưu tiên ở tab Phân chia đơn: giữ nguyên cột và bộ lọc của
+  // màn Telesale cũ (tìm kiếm, sắp xếp ETA, 7 dòng 1 trang).
   const [callSearch, setCallSearch] = useState("");
   const [callSortByEta, setCallSortByEta] = useState(false);
   const [callPage, setCallPage] = useState(1);
@@ -803,6 +836,179 @@ export default function CskhPage({
     });
   }
 
+  // Danh sách hợp nhất "Tất cả cuộc gọi" (tab Tổng quan cũ): gộp 3
+  // nguồn thành 1 danh sách để tra cứu, không thêm nút chia đơn.
+  // Chờ gọi: đơn ưu tiên chưa có phân đơn đang hoạt động ("Chưa gọi")
+  // + đơn đã chuyển vào hàng chờ mà chưa có phân đơn đang hoạt động
+  // ("Chờ chia"). Đơn vừa ưu tiên vừa chờ chia chỉ hiện 1 dòng ở phần
+  // chờ gọi, trạng thái "Chờ chia", lý do chuyển vào thắng, giữ lý do
+  // ưu tiên + gợi ý nếu có. Đã xử lý: mỗi cuộc gọi đã ghi là 1 dòng
+  // (đơn đã gọi rồi nhưng vẫn còn trong danh sách ưu tiên thì hiện cả
+  // 2: 1 dòng chờ gọi là việc hiện tại, 1 dòng lịch sử là cuộc đã gọi).
+  // Thứ tự: dòng chờ gọi theo hạn giao tăng dần (quá hạn trước), dòng
+  // lịch sử theo thời gian mới nhất trước.
+  const allCallsRows: AllCallsRow[] = useMemo(() => {
+    const waitingById = new Map<string, AllCallsRow>();
+    for (const row of priorityRows) {
+      if (activeAssignmentByOrder.has(row.id)) continue;
+      waitingById.set(row.id, {
+        key: `wait-${row.id}`,
+        orderId: row.id,
+        customer: row.customer,
+        phone: row.phone,
+        channel: row.channel,
+        product: row.product,
+        deadline: row.deadline,
+        eta: row.eta,
+        etaMinutes: row.etaMinutes,
+        reason: row.reason,
+        suggestion: row.suggestion,
+        status: "Chưa gọi",
+        calledAt: "-",
+        caller: "-",
+        result: "-",
+      });
+    }
+    for (const row of waitingRouted) {
+      const routedReason = row.reason ?? "Lỗi phân tách";
+      const existing = waitingById.get(row.id);
+      if (existing !== undefined) {
+        existing.status = "Chờ chia";
+        existing.reason =
+          existing.reason === "-"
+            ? routedReason
+            : `${routedReason} · ${existing.reason}`;
+        continue;
+      }
+      const info = orderInfoById.get(row.id);
+      waitingById.set(row.id, {
+        key: `wait-${row.id}`,
+        orderId: row.id,
+        customer: row.customer,
+        phone: row.phone ?? "-",
+        channel: info?.channel ?? "-",
+        product: info?.product ?? "-",
+        deadline: info?.deadline ?? "-",
+        eta: info?.eta ?? "-",
+        etaMinutes: info?.etaMinutes ?? null,
+        reason: routedReason,
+        suggestion: info?.suggestion ?? "-",
+        status: "Chờ chia",
+        calledAt: "-",
+        caller: "-",
+        result: "-",
+      });
+    }
+    const waiting = Array.from(waitingById.values()).sort((a, b) => {
+      if (a.etaMinutes === null && b.etaMinutes === null) return 0;
+      if (a.etaMinutes === null) return 1;
+      if (b.etaMinutes === null) return -1;
+      return a.etaMinutes - b.etaMinutes;
+    });
+    const done: AllCallsRow[] = historyRows.map((row, index) => {
+      const info = orderInfoById.get(row.orderId);
+      return {
+        key: `done-${row.orderId}-${index}`,
+        orderId: row.orderId,
+        customer: row.customer,
+        phone: row.phone,
+        channel: row.channel,
+        product: info?.product ?? "-",
+        deadline: info?.deadline ?? "-",
+        eta: info?.eta ?? "-",
+        etaMinutes: null,
+        reason: info?.reason ?? "-",
+        suggestion: info?.suggestion ?? "-",
+        status: "Đã xử lý",
+        calledAt: row.time,
+        caller: row.caller,
+        result: row.result,
+      };
+    });
+    return [...waiting, ...done];
+  }, [priorityRows, waitingRouted, historyRows, activeAssignmentByOrder, orderInfoById]);
+
+  // Lọc danh sách hợp nhất: chip theo trạng thái + ô tìm kiếm theo mã
+  // đơn, khách hàng, SĐT (tái dùng kiểu lọc của bảng ưu tiên).
+  const [allCallsStatus, setAllCallsStatus] = useState<"all" | AllCallsStatus>("all");
+  const [allCallsSearch, setAllCallsSearch] = useState("");
+  const [allCallsPage, setAllCallsPage] = useState(1);
+
+  const allCallsCounts = useMemo(
+    () => ({
+      all: allCallsRows.length,
+      "Chưa gọi": allCallsRows.filter((row) => row.status === "Chưa gọi").length,
+      "Chờ chia": allCallsRows.filter((row) => row.status === "Chờ chia").length,
+      "Đã xử lý": allCallsRows.filter((row) => row.status === "Đã xử lý").length,
+    }),
+    [allCallsRows],
+  );
+
+  const filteredAllCalls = useMemo(() => {
+    const query = allCallsSearch.trim().toLowerCase();
+    return allCallsRows.filter((row) => {
+      if (allCallsStatus !== "all" && row.status !== allCallsStatus) return false;
+      if (
+        query &&
+        ![row.orderId, row.customer, row.phone].some((value) =>
+          value.toLowerCase().includes(query),
+        )
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [allCallsRows, allCallsStatus, allCallsSearch]);
+
+  const allCallsTotalPages = Math.max(1, Math.ceil(filteredAllCalls.length / CALL_PAGE_SIZE));
+  const allCallsSafePage = Math.min(allCallsPage, allCallsTotalPages);
+  const allCallsPaged = filteredAllCalls.slice(
+    (allCallsSafePage - 1) * CALL_PAGE_SIZE,
+    allCallsSafePage * CALL_PAGE_SIZE,
+  );
+  const allCallsRange =
+    filteredAllCalls.length === 0
+      ? { start: 0, end: 0, total: 0 }
+      : {
+          start: (allCallsSafePage - 1) * CALL_PAGE_SIZE + 1,
+          end: Math.min(allCallsSafePage * CALL_PAGE_SIZE, filteredAllCalls.length),
+          total: filteredAllCalls.length,
+        };
+
+  const allCallsColumns: TableColumn<AllCallsRow>[] = [
+    { key: "orderId", header: "Mã đơn", render: (row) => <span className="font-medium text-gray-900">{row.orderId}</span>, cellClassName: "w-[109px]" },
+    { key: "customer", header: "Khách hàng", render: (row) => row.customer, cellClassName: "w-[149px]" },
+    { key: "phone", header: "SĐT", render: (row) => row.phone, cellClassName: "w-[129px]" },
+    { key: "channel", header: "Kênh", render: (row) => row.channel, cellClassName: "w-[89px]" },
+    { key: "product", header: "Sản phẩm", render: (row) => row.product, cellClassName: "w-[187px]" },
+    { key: "deadline", header: "Mốc giao hẹn", render: (row) => row.deadline, cellClassName: "w-[119px]" },
+    {
+      key: "eta",
+      header: "Hạn giao",
+      render: (row) => (
+        <span className={row.eta === "Quá hạn" || isUrgentEta(row.eta) ? "font-medium text-red-700 tabular-nums" : "tabular-nums"}>
+          {row.eta}
+        </span>
+      ),
+      cellClassName: "w-[92px]",
+    },
+    { key: "reason", header: "Lý do", render: (row) => row.reason, cellClassName: "w-[179px]" },
+    { key: "suggestion", header: "Gợi ý", render: (row) => row.suggestion, cellClassName: "w-[129px]" },
+    {
+      key: "status",
+      header: "Trạng thái",
+      render: (row) => (
+        <span className={`inline-flex h-[22px] items-center rounded-full px-[10px] text-xs font-medium ${ALL_CALLS_STATUS_PILL[row.status]}`}>
+          {row.status}
+        </span>
+      ),
+      cellClassName: "w-[110px]",
+    },
+    { key: "calledAt", header: "Thời gian gọi", render: (row) => row.calledAt, cellClassName: "w-[130px]" },
+    { key: "caller", header: "Người gọi", render: (row) => row.caller, cellClassName: "w-[150px]" },
+    { key: "result", header: "Kết quả", render: (row) => row.result, cellClassName: "w-[120px]" },
+  ];
+
   // Đổi trạng thái ticket: chỉ đi xuôi 1 bước, gọi API rồi tải lại dữ
   // liệu server. Ẩn/hiện nút chỉ là tiện ích giao diện; API kiểm tra
   // lại vai trò và trạng thái ở mỗi thao tác.
@@ -867,7 +1073,7 @@ export default function CskhPage({
     : ticketColumns;
 
   // Khối bảng đơn ưu tiên (tìm kiếm, sắp xếp ETA, phân trang 7 dòng),
-  // dùng chung cho tab Tổng quan và tab Phân chia đơn, chỉ khác cột.
+  // dùng cho tab Phân chia đơn.
   const priorityTable = (columns: TableColumn<PriorityRow>[]) => (
     <div>
       <p className="mb-2 text-sm font-semibold text-gray-900">
@@ -1189,7 +1395,59 @@ export default function CskhPage({
               <p className="text-sm text-red-700">{callsErrorText}</p>
             )}
 
-            {callTab === "overview" && priorityTable(priorityOverviewColumns)}
+            {callTab === "overview" && (
+              <div>
+                <p className="mb-2 text-sm font-semibold text-gray-900">
+                  TẤT CẢ CUỘC GỌI ({filteredAllCalls.length})
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  {(["all", "Chưa gọi", "Chờ chia", "Đã xử lý"] as const).map((status) => (
+                    <button
+                      key={status}
+                      type="button"
+                      onClick={() => {
+                        setAllCallsStatus(status);
+                        setAllCallsPage(1);
+                      }}
+                      className={`flex h-9 items-center justify-center rounded-md border px-3 text-sm font-medium ${
+                        allCallsStatus === status
+                          ? "border-primary bg-primary text-white"
+                          : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                      }`}
+                    >
+                      {status === "all" ? "Tất cả" : status} (
+                      {status === "all" ? allCallsCounts.all : allCallsCounts[status]})
+                    </button>
+                  ))}
+                  <input
+                    type="text"
+                    value={allCallsSearch}
+                    onChange={(e) => {
+                      setAllCallsSearch(e.target.value);
+                      setAllCallsPage(1);
+                    }}
+                    placeholder="Tìm mã đơn, SĐT, khách hàng..."
+                    aria-label="Tìm cuộc gọi"
+                    className="h-10 w-[340px] max-w-full rounded-md border border-gray-300 px-3 text-sm text-gray-900 placeholder:text-gray-500"
+                  />
+                </div>
+                <div className="mt-3 overflow-x-auto">
+                  <Table
+                    columns={allCallsColumns}
+                    rows={allCallsPaged}
+                    rowKey={(row) => row.key}
+                    emptyText="Không có cuộc gọi nào khớp bộ lọc"
+                    bare
+                  />
+                </div>
+                <Pagination
+                  page={allCallsSafePage}
+                  totalPages={allCallsTotalPages}
+                  onPageChange={setAllCallsPage}
+                  range={allCallsRange}
+                />
+              </div>
+            )}
 
             {callTab === "assign" && priorityTable(priorityAssignColumns)}
 

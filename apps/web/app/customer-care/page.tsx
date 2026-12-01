@@ -243,6 +243,7 @@ function buildCallOrderInfo(
       total: order.total,
       deadline: info.deadline,
       eta: info.eta,
+      etaMinutes: info.etaMinutes,
       reason: routedReasonById.get(order.id) ?? info.reason,
       suggestion: info.suggestion,
       product: info.product,
