@@ -6,7 +6,7 @@
       },
       "channelId": "K-1001",
       "customer": "Hộ nước mắm C",
-      "deadline": "2026-12-08T10:00:00.000Z",
+      "deadline": "2026-12-24T10:00:00.000Z",
       "idempotencyKey": "seed-order-1",
       "items": [
         {
@@ -23,7 +23,7 @@
       },
       "channelId": "K-1002",
       "customer": "Hộ nước mắm D",
-      "deadline": "2026-12-09T10:00:00.000Z",
+      "deadline": "2026-12-25T10:00:00.000Z",
       "idempotencyKey": "seed-order-2",
       "items": [
         {
@@ -42,7 +42,7 @@
       },
       "channelId": "K-1001",
       "customer": "Cửa hàng hải sản E",
-      "deadline": "2026-12-09T14:00:00.000Z",
+      "deadline": "2026-12-25T14:00:00.000Z",
       "idempotencyKey": "seed-order-3",
       "items": [
         {
@@ -61,7 +61,7 @@
       },
       "channelId": "K-1001",
       "customer": "Quán ăn F",
-      "deadline": "2026-12-10T09:00:00.000Z",
+      "deadline": "2026-12-26T09:00:00.000Z",
       "idempotencyKey": "seed-order-4",
       "items": [
         {
@@ -84,7 +84,7 @@
       },
       "channelId": "K-1002",
       "customer": "Siêu thị mini G",
-      "deadline": "2026-12-10T11:00:00.000Z",
+      "deadline": "2026-12-26T11:00:00.000Z",
       "idempotencyKey": "seed-order-5",
       "items": [
         {
@@ -103,7 +103,7 @@
       },
       "channelId": "K-1001",
       "customer": "Nhà hàng H",
-      "deadline": "2026-12-11T10:00:00.000Z",
+      "deadline": "2026-12-27T10:00:00.000Z",
       "idempotencyKey": "seed-order-6",
       "items": [
         {
@@ -122,7 +122,7 @@
       },
       "channelId": "K-1001",
       "customer": "Cửa hàng tạp hóa I",
-      "deadline": "2026-12-09T16:00:00.000Z",
+      "deadline": "2026-12-25T16:00:00.000Z",
       "idempotencyKey": "seed-order-7",
       "items": [
         {
@@ -141,7 +141,7 @@
       },
       "channelId": "K-1002",
       "customer": "Hộ kinh doanh K",
-      "deadline": "2026-12-08T15:00:00.000Z",
+      "deadline": "2026-12-24T15:00:00.000Z",
       "idempotencyKey": "seed-order-8",
       "items": [
         {
