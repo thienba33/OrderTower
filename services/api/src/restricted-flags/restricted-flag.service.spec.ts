@@ -27,9 +27,12 @@ import { InMemoryWorkflowInstanceStore } from '../workflow/instance.store';
 import { WorkflowService } from '../workflow/workflow.service';
 import { RestrictedFlagsService } from './restricted-flag.service';
 import { computeStats } from './restricted-flag.stats';
+import { RestrictedGuardAdapter } from './restricted-guard.adapter';
 import { InMemoryRestrictedFlagStore } from './restricted-flag.store';
 
-async function buildServices(): Promise<{
+async function buildServices(options: {
+  withRestrictedGuard?: boolean;
+} = {}): Promise<{
   orders: OrdersService;
   audit: AuditService;
   shipments: ShipmentsService;
@@ -62,6 +65,14 @@ async function buildServices(): Promise<{
   const shipmentStore = new InMemoryShipmentStore();
   const gate = new ShipmentGateAdapter(shipmentStore);
   const orderStore = new InMemoryOrderStore();
+  const returnStore = new InMemoryReturnStore();
+  const flagStore = new InMemoryRestrictedFlagStore();
+  // Cổng chặn khách hạn chế chỉ nối khi test yêu cầu, để các test khác
+  // không chịu thêm rào chắn.
+  const restrictedGuard =
+    options.withRestrictedGuard === true
+      ? new RestrictedGuardAdapter(flagStore, orderStore, returnStore)
+      : undefined;
   const orders = new OrdersService(
     workflow,
     audit,
@@ -72,6 +83,13 @@ async function buildServices(): Promise<{
     orderStore,
     gate,
     channels,
+    undefined, // customers: tạo đơn trong test cờ không dùng customerId
+    undefined, // returnGate: test cờ không đóng đơn bằng returnId
+    undefined, // drivers: test cờ không đọc đơn theo tài xế
+    undefined, // db: kiểm thử dùng kho bộ nhớ
+    undefined, // outbox: kiểm thử dùng kho bộ nhớ
+    undefined, // idSequence: kiểm thử dùng dãy DH- trong bộ nhớ
+    restrictedGuard,
   );
   const vehicles = new VehiclesService(audit, new InMemoryVehicleStore());
   await vehicles.onModuleInit();
@@ -90,14 +108,13 @@ async function buildServices(): Promise<{
     drivers,
     undefined,
   );
-  const returnStore = new InMemoryReturnStore();
   const returns = new ReturnsService(orders, audit, returnStore);
   await returns.onModuleInit();
   const flags = new RestrictedFlagsService(
     orders,
     returns,
     audit,
-    new InMemoryRestrictedFlagStore(),
+    flagStore,
   );
   await flags.onModuleInit();
   // 1 xe và 1 tài xế dùng chung cho mọi đơn đã giao trong 1 test: biển số
@@ -504,6 +521,42 @@ describe('RestrictedFlagsService', () => {
     expect(await deniedCount(services.audit)).toBe(1);
   });
 
+  it('approve-restrict: duyệt xong thì đơn vào hàng chờ CSKH (Chờ chia)', async () => {
+    const services = await buildServices();
+    const order = await createDeliveredOrder(services, 'key-1', PHONE_A);
+    const flag = await services.flags.create({ orderId: order.id }, CSKH);
+    await services.flags.proposeRestrict(
+      flag.id,
+      { reason: 'Hoàn quá nhiều' },
+      CSKH,
+    );
+    await services.flags.approveRestrict(flag.id, MANAGER);
+    const routed = await services.orders.findOne(order.id);
+    expect(routed.routedToCskhAt).not.toBeNull();
+    expect(
+      await actionCount(services.audit, 'order.routed-to-cskh'),
+    ).toBe(1);
+  });
+
+  it('approve-restrict: đơn đã chuyển rồi thì duyệt vẫn được, không chuyển lại', async () => {
+    const services = await buildServices();
+    const order = await createDeliveredOrder(services, 'key-1', PHONE_A);
+    await services.orders.routeToCskh(order.id, MANAGER, {
+      reason: 'khách vào danh sách hạn chế (cờ HG-1001), cần telesale liên hệ giải quyết',
+    });
+    const flag = await services.flags.create({ orderId: order.id }, CSKH);
+    await services.flags.proposeRestrict(
+      flag.id,
+      { reason: 'Hoàn quá nhiều' },
+      CSKH,
+    );
+    const approved = await services.flags.approveRestrict(flag.id, MANAGER);
+    expect(approved.status).toBe('Hạn chế');
+    expect(
+      await actionCount(services.audit, 'order.routed-to-cskh'),
+    ).toBe(1);
+  });
+
   it('reject-restrict: Quản trị viên từ chối từ Chờ duyệt thêm sang Đã kiểm tra', async () => {
     const services = await buildServices();
     const order = await createDeliveredOrder(services, 'key-1', PHONE_A);
@@ -539,6 +592,127 @@ describe('RestrictedFlagsService', () => {
       services.flags.rejectRestrict(flag.id, { reason: '' }, MANAGER),
     ).rejects.toThrow('Từ chối hạn chế cần có lý do');
     expect((await services.flags.get(flag.id)).status).toBe('Chờ duyệt thêm');
+  });
+
+  it('lift-restriction: Quản lý gỡ từ Hạn chế sang Đã kiểm tra, ghi audit', async () => {
+    const services = await buildServices();
+    const order = await createDeliveredOrder(services, 'key-1', PHONE_A);
+    const flag = await services.flags.create({ orderId: order.id }, CSKH);
+    await services.flags.proposeRestrict(
+      flag.id,
+      { reason: 'Hoàn quá nhiều' },
+      CSKH,
+    );
+    await services.flags.approveRestrict(flag.id, MANAGER);
+    const lifted = await services.flags.liftRestriction(
+      flag.id,
+      { reason: 'Khách đã cam kết nhận hàng, đã gọi xác nhận' },
+      MANAGER,
+    );
+    expect(lifted.status).toBe('Đã kiểm tra');
+    expect(lifted.reason).toBe('Khách đã cam kết nhận hàng, đã gọi xác nhận');
+    expect(lifted.decidedBy).toBe('quan-ly');
+    expect(
+      await actionCount(services.audit, 'restricted-flag.restriction-lifted'),
+    ).toBe(1);
+  });
+
+  it('lift-restriction: CSKH thì báo 409 và ghi audit từ chối', async () => {
+    const services = await buildServices();
+    const order = await createDeliveredOrder(services, 'key-1', PHONE_A);
+    const flag = await services.flags.create({ orderId: order.id }, CSKH);
+    await services.flags.proposeRestrict(
+      flag.id,
+      { reason: 'Hoàn quá nhiều' },
+      CSKH,
+    );
+    await services.flags.approveRestrict(flag.id, MANAGER);
+    await expect(
+      services.flags.liftRestriction(flag.id, { reason: 'Đã giải quyết' }, CSKH),
+    ).rejects.toThrow('Gỡ hạn chế cần vai Quản lý hoặc Quản trị viên');
+    expect(await deniedCount(services.audit)).toBe(1);
+    expect((await services.flags.get(flag.id)).status).toBe('Hạn chế');
+  });
+
+  it('lift-restriction: thiếu lý do thì báo 400', async () => {
+    const services = await buildServices();
+    const order = await createDeliveredOrder(services, 'key-1', PHONE_A);
+    const flag = await services.flags.create({ orderId: order.id }, CSKH);
+    await services.flags.proposeRestrict(
+      flag.id,
+      { reason: 'Hoàn quá nhiều' },
+      CSKH,
+    );
+    await services.flags.approveRestrict(flag.id, MANAGER);
+    await expect(
+      services.flags.liftRestriction(flag.id, { reason: '  ' }, ADMIN),
+    ).rejects.toThrow('Gỡ hạn chế cần có lý do');
+    expect((await services.flags.get(flag.id)).status).toBe('Hạn chế');
+  });
+
+  it('lift-restriction: cờ chưa vào Hạn chế (đang Hoàn nhiều lần) thì báo 409', async () => {
+    const services = await buildServices();
+    const order = await createDeliveredOrder(services, 'key-1', PHONE_A);
+    const flag = await services.flags.create({ orderId: order.id }, CSKH);
+    await expect(
+      services.flags.liftRestriction(flag.id, { reason: 'Đã giải quyết' }, ADMIN),
+    ).rejects.toThrow('đang ở trạng thái "Hoàn nhiều lần"');
+    expect(await deniedCount(services.audit)).toBe(1);
+  });
+
+  it('tạo đơn lại được sau khi gỡ hạn chế', async () => {
+    const services = await buildServices({ withRestrictedGuard: true });
+    const orders = [];
+    for (let i = 1; i <= 7; i += 1) {
+      orders.push(
+        await createDeliveredOrder(services, `key-${i}`, PHONE_A),
+      );
+    }
+    for (const order of orders) {
+      await createReturn(services, order.id);
+    }
+    const flag = await services.flags.create(
+      { orderId: orders[0].id },
+      CSKH,
+    );
+    await services.flags.proposeRestrict(
+      flag.id,
+      { reason: 'Hoàn quá nhiều' },
+      CSKH,
+    );
+    await services.flags.approveRestrict(flag.id, MANAGER);
+    // Đang bị chặn: tạo đơn mới cho cùng SĐT thì 409.
+    await expect(
+      services.orders.create(
+        {
+          idempotencyKey: 'key-blocked',
+          customer: 'Hộ nước mắm A',
+          phone: PHONE_A,
+          channelId: 'K-1001',
+          items: [{ sku: 'NM-40', quantity: 1 }],
+          address: ORDER_ADDRESS,
+        },
+        COORDINATOR,
+      ),
+    ).rejects.toThrow('không tạo được đơn mới');
+    // Gỡ hạn chế rồi thì tạo đơn được.
+    await services.flags.liftRestriction(
+      flag.id,
+      { reason: 'Khách đã cam kết nhận hàng' },
+      MANAGER,
+    );
+    const created = await services.orders.create(
+      {
+        idempotencyKey: 'key-after-lift',
+        customer: 'Hộ nước mắm A',
+        phone: PHONE_A,
+        channelId: 'K-1001',
+        items: [{ sku: 'NM-40', quantity: 1 }],
+        address: ORDER_ADDRESS,
+      },
+      COORDINATOR,
+    );
+    expect(created.phone).toBe(PHONE_A);
   });
 
   it('cancel: CSKH hủy cờ từ Hoàn nhiều lần sang Đã hủy, đơn giữ nguyên trạng thái', async () => {

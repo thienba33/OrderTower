@@ -60,6 +60,6 @@ import { ORDER_STORE, PostgresOrderStore } from './orders.store';
       inject: [DbService],
     },
   ],
-  exports: [OrdersService],
+  exports: [OrdersService, ORDER_STORE],
 })
 export class OrdersModule {}

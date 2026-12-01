@@ -121,6 +121,7 @@ type DialogAction =
   | "propose-restrict"
   | "approve-restrict"
   | "reject-restrict"
+  | "lift-restriction"
   | "cancel";
 
 const DIALOG_ACTION_LABEL: Record<DialogAction, string> = {
@@ -128,12 +129,14 @@ const DIALOG_ACTION_LABEL: Record<DialogAction, string> = {
   "propose-restrict": "Đề xuất hạn chế",
   "approve-restrict": "Duyệt hạn chế",
   "reject-restrict": "Từ chối hạn chế",
+  "lift-restriction": "Gỡ hạn chế",
   cancel: "Hủy đơn",
 };
 
 const REASON_ACTIONS: DialogAction[] = [
   "propose-restrict",
   "reject-restrict",
+  "lift-restriction",
   "cancel",
 ];
 
@@ -312,6 +315,10 @@ export default function RestrictedListPage({
     if (flag.status === "Chờ duyệt thêm") {
       if (isApprover) return ["approve-restrict", "reject-restrict"];
       if (isCskh) return ["release", "cancel"];
+      return [];
+    }
+    if (flag.status === "Hạn chế") {
+      if (isApprover) return ["lift-restriction"];
       return [];
     }
     return [];
@@ -821,6 +828,16 @@ export default function RestrictedListPage({
                   Đề xuất hạn chế
                 </button>
               )}
+              {dialogActions.includes("lift-restriction") && (
+                <button
+                  type="button"
+                  disabled={busyFlag !== null}
+                  onClick={() => setDialogAction("lift-restriction")}
+                  className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                  Gỡ hạn chế
+                </button>
+              )}
               {dialogActions.includes("approve-restrict") && (
                 <button
                   type="button"
@@ -989,7 +1006,9 @@ export default function RestrictedListPage({
                     ? "Lý do đề xuất hạn chế"
                     : dialogAction === "reject-restrict"
                       ? "Lý do từ chối hạn chế"
-                      : "Lý do hủy đơn"}
+                      : dialogAction === "lift-restriction"
+                        ? "Lý do gỡ hạn chế"
+                        : "Lý do hủy đơn"}
                 </label>
                 <textarea
                   id="restricted-dialog-reason"
@@ -1000,7 +1019,7 @@ export default function RestrictedListPage({
                 />
               </div>
             )}
-            {dialogFlag.status === "Hạn chế" && (
+            {dialogFlag.status === "Hạn chế" && dialogActions.length === 0 && (
               <p className="text-xs text-gray-500">
                 Khách đã trong danh sách hạn chế, không còn hành động rà soát.
               </p>

@@ -110,12 +110,16 @@ liệu, reset toàn bộ DB sẽ mất; muốn giữ lâu dài thì thêm vào t
 `restricted-flags.seed.json` nạp 4 cờ hạn chế sau khi nạp xong 112 đơn
 lịch sử, qua đúng luồng thật của mô-đun restricted-flags (CSKH tạo cờ
 rồi đề xuất/duyệt/cho đi đơn theo trạng thái đích): HG-1001 "Hạn chế"
-(Siêu thị Minh, SĐT 0901234511, hoàn 2 lần), HG-1002 "Chờ duyệt thêm"
-(Nhà hàng Tuấn), HG-1003 "Hoàn nhiều lần" (Cửa hàng tạp hóa Hà),
-HG-1004 "Đã kiểm tra" (Siêu thị mini Thảo). Mỗi cờ tham chiếu đơn bằng
-idempotencyKey trong tệp đơn lịch sử, không ghi mã LS trực tiếp vì mã LS
-theo thứ tự nạp. Cờ chỉ nạp khi kho chưa có cờ nào; DB cũ đã có đơn LS-
-nhưng chưa có cờ thì cờ không xuất hiện cho tới khi reset DB.
+(Cửa hàng tạp hóa Lâm, 5 đơn, hoàn 4 lần, 80%), HG-1002 "Chờ duyệt
+thêm" (Quán ăn Hùng, 5 đơn, không nhận 3 lần, 60%), HG-1003 "Hoàn
+nhiều lần" (Cửa hàng tạp hóa Vân, 5 đơn, hoàn 2 lần, 40%), HG-1004
+"Đã kiểm tra" (Siêu thị mini Thảo, 5 đơn, hoàn 1 lần, 20%). Duyệt
+HG-1001 còn đưa đơn gắn cờ vào hàng chờ CSKH ở màn Chăm sóc khách
+hàng (mục Chờ chia) để Điều phối viên chia tay cho CSKH gọi giải
+quyết. Mỗi cờ tham chiếu đơn bằng idempotencyKey trong tệp đơn lịch
+sử, không ghi mã LS trực tiếp vì mã LS theo thứ tự nạp. Cờ chỉ nạp khi
+kho chưa có cờ nào; DB cũ đã có đơn LS- nhưng chưa có cờ thì cờ không
+xuất hiện cho tới khi reset DB.
 
 ## Nâng cấp DB cũ và chạy lại
 

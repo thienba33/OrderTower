@@ -1689,6 +1689,26 @@ describe('OrdersService.routeToCskh', () => {
       services.orders.routeToCskh('DH-9999', COORDINATOR),
     ).rejects.toThrow('Không tìm thấy đơn DH-9999');
   });
+
+  it('route có lý do hạn chế: đơn đã kết thúc, không có lỗi tách vẫn chuyển được, audit ghi lý do', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(createInput('key-route-6'), COORDINATOR);
+    await services.orders.transition(
+      order.id,
+      { to: 'Hủy', reason: 'Khách hủy' },
+      COORDINATOR,
+    );
+    const routed = await services.orders.routeToCskh(order.id, MANAGER, {
+      reason: 'khách vào danh sách hạn chế (cờ HG-1001), cần telesale liên hệ giải quyết',
+    });
+    expect(routed.routedToCskhAt).not.toBeNull();
+    expect(routed.state).toBe('Hủy');
+    const records = (await services.audit.getAll()).filter(
+      (record) => record.action === 'order.routed-to-cskh',
+    );
+    expect(records).toHaveLength(1);
+    expect(records[0]?.detail).toContain('khách vào danh sách hạn chế');
+  });
 });
 
 describe('OrdersService.cancelWithApproval', () => {

@@ -24,6 +24,7 @@ import type {
   ApiInventoryItem,
   ApiOrder,
 } from "../orders/orders-types";
+import type { ApiRestrictedFlagDetail } from "../restricted-list/restricted-list-types";
 import type {
   ContactHistoryRow,
   TicketChannel,
@@ -345,9 +346,28 @@ export default async function CskhPage() {
     telesaleAssignments = assignments.filter((item) => item.kind === "telesale");
     callLogs = logs;
     historyRows = buildHistoryRows(logs, orders, channels);
+    // Cờ hạn chế đang hoạt động, để ghi rõ lý do đơn vào hàng chờ: chỉ
+    // lấy khi đọc được (Điều phối viên không có quyền đọc cờ nên API trả
+    // 403; lỗi thì bỏ qua, lý do mặc định là lỗi phân tách).
+    let restrictedFlags: ApiRestrictedFlagDetail[] = [];
+    try {
+      restrictedFlags =
+        await fetchList<ApiRestrictedFlagDetail>("/restricted-flags");
+    } catch {
+      restrictedFlags = [];
+    }
+    const restrictionNoteByOrder = new Map(
+      restrictedFlags
+        .filter((flag) => flag.status === "Hạn chế")
+        .map((flag) => [
+          flag.orderId,
+          `Khách hạn chế: hoàn ${flag.stats.returnTotal}% (${flag.stats.returnCount}/${flag.stats.ordersTotal} đơn), không nhận ${flag.stats.notReceivedTotal}%`,
+        ]),
+    );
     // Đơn lỗi tách đã chuyển sang hàng chờ CSKH: Điều phối viên chia
     // tay cho nhân viên CSKH cụ thể ở mục Chờ chia trong tab Phân chia
-    // đơn (mục này tự lọc bỏ đơn đã có phân đơn đang hoạt động).
+    // đơn (mục này tự lọc bỏ đơn đã có phân đơn đang hoạt động). Đơn của
+    // khách vừa vào danh sách hạn chế cũng vào đây khi duyệt hạn chế.
     routedOrders = orders
       .filter((order) => order.routedToCskhAt !== null)
       .map((order) => ({
@@ -355,6 +375,8 @@ export default async function CskhPage() {
         customer: order.customer,
         phone: order.phone,
         routedToCskhAt: order.routedToCskhAt as string,
+        reason:
+          restrictionNoteByOrder.get(order.id) ?? "Lỗi phân tách",
       }));
   } catch (error) {
     callsError =

@@ -239,9 +239,12 @@ export class RestrictedFlagsService implements OnModuleInit {
   }
 
   // Duyệt đề xuất hạn chế: khách vào danh sách hạn chế. Chỉ Quản lý hoặc
-  // Quản trị viên, chỉ từ "Chờ duyệt thêm".
+  // Quản trị viên, chỉ từ "Chờ duyệt thêm". Duyệt xong thì đơn gắn cờ
+  // được đưa vào hàng chờ CSKH ở màn Chăm sóc khách hàng (mục Chờ chia)
+  // để Điều phối viên chia tay cho CSKH gọi giải quyết; đơn đã chuyển
+  // rồi thì không chuyển lại.
   async approveRestrict(id: string, caller: Caller): Promise<RestrictedFlag> {
-    return this.changeStatus(
+    const approved = await this.changeStatus(
       id,
       ['Chờ duyệt thêm'],
       'Hạn chế',
@@ -252,6 +255,13 @@ export class RestrictedFlagsService implements OnModuleInit {
       true,
       `Cờ ${id} đã duyệt, khách vào danh sách hạn chế.`,
     );
+    const order = await this.orders.findOne(approved.orderId);
+    if (order.routedToCskhAt === null) {
+      await this.orders.routeToCskh(approved.orderId, caller, {
+        reason: `khách vào danh sách hạn chế (cờ ${id}), cần telesale liên hệ giải quyết`,
+      });
+    }
+    return approved;
   }
 
   // Từ chối đề xuất hạn chế: cờ thành "Đã kiểm tra", khách không vào danh
@@ -276,6 +286,33 @@ export class RestrictedFlagsService implements OnModuleInit {
       APPROVER_ROLES,
       true,
       `Lý do từ chối: ${reason}.`,
+      reason,
+    );
+  }
+
+  // Gỡ hạn chế: khách ra khỏi danh sách hạn chế. Chỉ Quản lý hoặc Quản
+  // trị viên (cùng vai duyệt vào), chỉ từ "Hạn chế" sang "Đã kiểm tra",
+  // bắt buộc có lý do. Trước đây cờ ở "Hạn chế" không có đường chuyển nào
+  // ra nên khách vào rồi thì ở đó vĩnh viễn.
+  async liftRestriction(
+    id: string,
+    input: ReasonInput,
+    caller: Caller,
+  ): Promise<RestrictedFlag> {
+    const reason = requireNonEmpty(
+      input.reason,
+      'Gỡ hạn chế cần có lý do.',
+    ).trim();
+    return this.changeStatus(
+      id,
+      ['Hạn chế'],
+      'Đã kiểm tra',
+      caller,
+      'Gỡ hạn chế',
+      'restricted-flag.restriction-lifted',
+      APPROVER_ROLES,
+      true,
+      `Lý do gỡ hạn chế: ${reason}.`,
       reason,
     );
   }

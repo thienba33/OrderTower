@@ -703,6 +703,12 @@ export default function CskhPage({
       cellClassName: "w-[129px]",
     },
     {
+      key: "reason",
+      header: "Lý do",
+      render: (row) => row.reason ?? "-",
+      cellClassName: "w-[219px]",
+    },
+    {
       key: "routedAt",
       header: "Đã chuyển lúc",
       render: (row) => {

@@ -1377,11 +1377,20 @@ export class OrdersService implements OnModuleInit {
     return copyOrder(order);
   }
 
-  // Chuyển đơn lỗi tách sang hàng chờ CSKH: chỉ ghi nhận thời điểm chuyển,
-  // không đổi trạng thái/tin cậy/lỗi phân tách; việc chia cho nhân viên cụ
-  // thể do Điều phối viên làm sau ở màn Chăm sóc khách hàng. Chỉ Điều phối
+  // Chuyển đơn sang hàng chờ CSKH: chỉ ghi nhận thời điểm chuyển, không
+  // đổi trạng thái/tin cậy/lỗi phân tách; việc chia cho nhân viên cụ thể
+  // do Điều phối viên làm sau ở màn Chăm sóc khách hàng. Chỉ Điều phối
   // viên trở lên (Quản trị viên, Quản lý, Điều phối viên) được chuyển.
-  async routeToCskh(id: string, caller: Caller): Promise<Order> {
+  // Mặc định chỉ đơn lỗi tách mới chuyển được (cần có splitError, đơn
+  // chưa kết thúc). Khi có opts.reason (đơn của khách vừa vào danh sách
+  // hạn chế, gọi từ approveRestrict) thì bỏ qua 2 kiểm tra đó: cuộc gọi
+  // này là về khách, không phải để xử lý tiếp đơn nên đơn đã kết thúc
+  // vẫn chuyển được; lý do ghi vào audit thay cho lỗi phân tách.
+  async routeToCskh(
+    id: string,
+    caller: Caller,
+    opts?: { reason?: string },
+  ): Promise<Order> {
     if (!isDispatcherOrAbove(caller.roles)) {
       throw new ConflictException(
         `Chuyển đơn sang hàng chờ CSKH cần vai Điều phối viên trở lên.`,
@@ -1391,14 +1400,15 @@ export class OrdersService implements OnModuleInit {
     if (!order) {
       throw new NotFoundException(`Không tìm thấy đơn ${id}.`);
     }
-    if (CLOSED_STATES.includes(order.state)) {
+    if (opts?.reason === undefined && CLOSED_STATES.includes(order.state)) {
       throw new ConflictException(
         `Đơn ${id} đã kết thúc ở trạng thái "${order.state}", không chuyển sang hàng chờ CSKH được.`,
       );
     }
     if (
-      order.address?.splitError === undefined ||
-      order.address.splitError === null
+      opts?.reason === undefined &&
+      (order.address?.splitError === undefined ||
+        order.address.splitError === null)
     ) {
       throw new ConflictException(
         `Đơn ${id} không có lỗi phân tách, chỉ đơn lỗi tách mới chuyển sang hàng chờ CSKH.`,
@@ -1420,7 +1430,10 @@ export class OrdersService implements OnModuleInit {
       orderId: id,
       from: null,
       to: now,
-      detail: `Đơn ${id} chuyển sang hàng chờ CSKH (lỗi phân tách: ${order.address.splitError.message}).`,
+      detail:
+        opts?.reason !== undefined
+          ? `Đơn ${id} chuyển sang hàng chờ CSKH (${opts.reason}).`
+          : `Đơn ${id} chuyển sang hàng chờ CSKH (lỗi phân tách: ${order.address?.splitError?.message}).`,
     });
     return copyOrder(order);
   }

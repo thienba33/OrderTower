@@ -125,6 +125,35 @@ cờ. Danh sách xếp ưu tiên Cao lên trước, trong cùng mức giữ nguy
 tự của kho. Mức ưu tiên hiện ở cột "Ưu tiên" trong bảng và trong dialog
 chi tiết.
 
+## Gỡ hạn chế
+
+Cờ ở "Hạn chế" gỡ bằng POST /restricted-flags/:id/lift-restriction:
+chỉ Quản lý hoặc Quản trị viên (cùng vai duyệt vào), chỉ từ "Hạn chế"
+sang "Đã kiểm tra", bắt buộc có lý do (thiếu thì 400), audit
+`restricted-flag.restriction-lifted` (detail ghi lý do, actor ghi người
+gỡ). Sau khi gỡ, khách không còn cờ "Hạn chế" đang hoạt động nên không
+còn bị chặn tạo đơn. Trạng thái khách suy ra từ cờ nên "gỡ" chính là
+chuyển cờ, không thêm trường vào Customer.
+
+## Khách hạn chế thì đưa cho telesale liên hệ
+
+Khi duyệt hạn chế (approveRestrict), đơn gắn cờ được đưa vào hàng chờ
+CSKH ở màn Chăm sóc khách hàng (mục Chờ chia) để Điều phối viên chia
+tay cho CSKH gọi giải quyết, giống luồng đơn lỗi tách: cờ duyệt xong
+thì `OrdersService.routeToCskh` ghi `routedToCskhAt` lên đơn (audit
+`order.routed-to-cskh`, lý do ghi rõ cờ hạn chế), đơn đã chuyển rồi thì
+không chuyển lại. Chọn cách này thay vì tạo sẵn phân đơn telesale cho
+CSKH đã báo cờ, vì: tạo phân đơn cần vai Điều phối viên trong khi người
+duyệt là Quản lý/Quản trị viên; người báo cờ ở seed là tài khoản "seed"
+không phải người thật; đơn gắn cờ thường đã kết thúc (ví dụ đã hoàn)
+nên phân đơn telesale gắn vào đó không hiện được ở thẻ cuộc gọi tiếp
+theo; Điều phối viên vẫn là đầu mối chia việc duy nhất. Mục Chờ chia
+hiện lý do đơn vào hàng chờ: ghi chú hạn chế (tỷ lệ hoàn/không nhận)
+khi đơn của khách đang bị hạn chế, "Lỗi phân tách" khi đơn lỗi tách.
+Cuộc gọi xong ghi nhật ký như bình thường; từ kết quả gọi đi tới hành
+động gỡ hạn chế bằng nút "Gỡ hạn chế" ở màn Danh sách hạn chế, không
+nối sâu hơn.
+
 ## Hạn chế đã biết
 
 - Khách được tính là đang trong danh sách hạn chế khi có cờ ở trạng thái
