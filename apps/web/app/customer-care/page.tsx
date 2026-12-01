@@ -369,6 +369,15 @@ export default async function CskhPage() {
     return <AccessDenied roles={session.roles} screenLabel="Chăm sóc khách hàng" />;
   }
 
+  // CSKH thuần: có vai chăm sóc khách hàng nhưng không kiêm Điều phối
+  // viên hay Quản trị viên (cùng định nghĩa isCskhOnly ở client).
+  // Người này chỉ thấy cuộc gọi của chính mình trong Lịch sử liên hệ;
+  // Điều phối viên, Quản lý và Quản trị viên vẫn thấy toàn bộ.
+  const isCskhOnly =
+    session.roles.includes("Nhân viên chăm sóc khách hàng") &&
+    !session.roles.includes("Điều phối viên") &&
+    !session.roles.includes("Quản trị viên");
+
   let returnChannels: ReturnChannelStat[] = [];
   let pendingReturns: number | null = null;
   let returnsError: ReturnsError | null = null;
@@ -445,7 +454,16 @@ export default async function CskhPage() {
     priorityRows = buildPriorityRows(orders, channels, products, Date.now());
     telesaleAssignments = assignments.filter((item) => item.kind === "telesale");
     callLogs = logs;
-    historyRows = buildHistoryRows(logs, orders, channels);
+    // Lịch sử chỉ gồm cuộc gọi của chính người đăng nhập khi là CSKH
+    // thuần; các vai khác vẫn thấy toàn bộ. Phần "Đã xử lý" trong tab
+    // "Tất cả cuộc gọi" dựng từ cùng historyRows nên cũng đúng theo
+    // role. callLogs giữ nguyên toàn bộ để nhãn phân đơn, số liệu đội
+    // và bảng nhân viên (chỉ các vai giám sát mới thấy các mục đó) vẫn
+    // tính đủ.
+    const historyLogs = isCskhOnly
+      ? logs.filter((log) => log.caller === session.username)
+      : logs;
+    historyRows = buildHistoryRows(historyLogs, orders, channels);
     // Cờ hạn chế đang hoạt động, để ghi rõ lý do đơn vào hàng chờ: chỉ
     // lấy khi đọc được (Điều phối viên không có quyền đọc cờ nên API trả
     // 403; lỗi thì bỏ qua, lý do mặc định là lỗi phân tách).
