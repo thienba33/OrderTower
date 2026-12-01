@@ -7,7 +7,6 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import Link from "next/link";
@@ -29,8 +28,7 @@ import type { Session } from "@/lib/auth";
 // không có cảm giác chờ sau khi thanh đã hiện.
 const BAR_REVEAL_MS = 110;
 const CLOSE_MS = 220;
-const POSITION_KEY = "ot-assistant-widget-position";
-const LAUNCHER_SIZE = 56;
+const PANEL_POSITION_KEY = "ot-assistant-widget-panel-position";
 const LAUNCHER_SIZE_OPEN = 48;
 const PANEL_HEADER_HEIGHT = 56;
 const PANEL_MAX_WIDTH = 420;
@@ -38,153 +36,70 @@ const PANEL_MAX_HEIGHT = 620;
 const PANEL_MIN_HEIGHT = 260;
 const PANEL_GAP = 16;
 const VIEWPORT_MARGIN = 16;
-const DRAG_MARGIN = 8;
 const DRAG_THRESHOLD = 4;
 
 const ACTION_CLASS =
   "flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-1";
 
-type Point = { x: number; y: number };
-type PanelSide = "above" | "below";
 type Viewport = { width: number; height: number };
+type PanelAnchor = { left: number; top: number };
 
 type DragState = {
   pointerId: number;
   startX: number;
   startY: number;
-  origin: Point;
+  origin: PanelAnchor;
   moved: boolean;
-  last: Point;
-  fromLauncher: boolean;
+  last: PanelAnchor;
 };
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
 
-function defaultPoint(size: number): Point {
-  const xMargin = window.innerWidth >= 768 ? 24 : 16;
-  return {
-    x: window.innerWidth - xMargin - size / 2,
-    y: window.innerHeight - 16 - size / 2,
-  };
-}
-
-function clampLauncher(point: Point, size: number, viewport: Viewport): Point {
-  const half = size / 2;
-  return {
-    x: clamp(point.x, half + DRAG_MARGIN, viewport.width - half - DRAG_MARGIN),
-    y: clamp(point.y, half + DRAG_MARGIN, viewport.height - half - DRAG_MARGIN),
-  };
-}
-
-function panelSpace(
-  anchor: Point,
-  size: number,
+function clampPanelAnchor(
+  anchor: PanelAnchor,
+  width: number,
+  height: number,
   viewport: Viewport,
-): { above: number; below: number } {
-  const top = anchor.y - size / 2;
-  const bottom = anchor.y + size / 2;
+): PanelAnchor {
   return {
-    above: top - PANEL_GAP - VIEWPORT_MARGIN,
-    below: viewport.height - bottom - PANEL_GAP - VIEWPORT_MARGIN,
-  };
-}
-
-// Khi panel đang mở, giữ cả panel trong viewport: neo bị kẹp theo chiều cao
-// panel để không kéo panel ra ngoài màn hình.
-function clampAnchor(
-  point: Point,
-  size: number,
-  viewport: Viewport,
-  side?: PanelSide,
-  panelHeight?: number,
-): Point {
-  const half = size / 2;
-  let minY = half + DRAG_MARGIN;
-  let maxY = viewport.height - half - DRAG_MARGIN;
-  if (side !== undefined && panelHeight !== undefined) {
-    if (side === "above") {
-      minY = Math.max(
-        minY,
-        panelHeight + PANEL_GAP + VIEWPORT_MARGIN + half,
-      );
-    } else {
-      maxY = Math.min(
-        maxY,
-        viewport.height -
-          panelHeight -
-          PANEL_GAP -
-          VIEWPORT_MARGIN -
-          half,
-      );
-    }
-  }
-  if (minY > maxY) {
-    minY = half + DRAG_MARGIN;
-    maxY = viewport.height - half - DRAG_MARGIN;
-  }
-  return {
-    x: clamp(point.x, half + DRAG_MARGIN, viewport.width - half - DRAG_MARGIN),
-    y: clamp(point.y, minY, maxY),
-  };
-}
-
-function panelBoxStyle(
-  anchor: Point,
-  size: number,
-  side: PanelSide,
-  panelHeight: number,
-  viewport: Viewport,
-): CSSProperties {
-  const width = Math.min(
-    PANEL_MAX_WIDTH,
-    viewport.width - 2 * VIEWPORT_MARGIN,
-  );
-  const left = clamp(
-    anchor.x - width / 2,
-    VIEWPORT_MARGIN,
-    viewport.width - width - VIEWPORT_MARGIN,
-  );
-  const top = anchor.y - size / 2;
-  const bottom = anchor.y + size / 2;
-  if (side === "above") {
-    const desiredBottom = viewport.height - top + PANEL_GAP;
-    const maxBottom = viewport.height - VIEWPORT_MARGIN - panelHeight;
-    return {
-      left,
-      bottom: Math.min(desiredBottom, maxBottom),
-      width,
-    };
-  }
-  const desiredTop = bottom + PANEL_GAP;
-  const maxTop = viewport.height - VIEWPORT_MARGIN - panelHeight;
-  return {
-    left,
-    top: Math.max(VIEWPORT_MARGIN, Math.min(desiredTop, maxTop)),
-    width,
+    left: clamp(
+      anchor.left,
+      VIEWPORT_MARGIN,
+      Math.max(VIEWPORT_MARGIN, viewport.width - width - VIEWPORT_MARGIN),
+    ),
+    top: clamp(
+      anchor.top,
+      VIEWPORT_MARGIN,
+      Math.max(VIEWPORT_MARGIN, viewport.height - height - VIEWPORT_MARGIN),
+    ),
   };
 }
 
 // Widget nổi để vừa xem trang hiện tại vừa chat. Không dùng modal/backdrop
-// nên người dùng vẫn cuộn và thao tác được trang phía sau. Nút nổi và thanh
-// chức năng đều kéo được; vị trí được nhớ trong localStorage.
+// nên người dùng vẫn cuộn và thao tác được trang phía sau. Icon AI cố định
+// ở góc dưới phải; thanh chức năng kéo panel đi và vị trí panel được nhớ.
 export function AssistantWidget({ session }: { session?: Session | null }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [shown, setShown] = useState(false);
-  const [pos, setPos] = useState<Point | null>(null);
   const [viewport, setViewport] = useState<Viewport>({
     width: 0,
     height: 0,
   });
-  const [panelSide, setPanelSide] = useState<PanelSide>("above");
-  const [panelHeight, setPanelHeight] = useState(PANEL_MAX_HEIGHT);
+  const [customAnchor, setCustomAnchor] = useState<PanelAnchor | null>(null);
   const [dragging, setDragging] = useState(false);
   const chatRef = useRef<AssistantChatHandle>(null);
-  const posRef = useRef<Point | null>(null);
   const dragRef = useRef<DragState | null>(null);
+  const launcherDragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    moved: boolean;
+  } | null>(null);
+  const suppressLauncherClickRef = useRef(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rafRef = useRef<number | null>(null);
 
@@ -209,109 +124,8 @@ export function AssistantWidget({ session }: { session?: Session | null }) {
     }, CLOSE_MS);
   }, [clearPending]);
 
-  // Đọc vị trí đã lưu, cập nhật viewport và giữ nút trong màn hình khi resize.
-  useEffect(() => {
-    const readStored = (): Point | null => {
-      try {
-        const raw = window.localStorage.getItem(POSITION_KEY);
-        if (!raw) {
-          return null;
-        }
-        const parsed = JSON.parse(raw) as Partial<Point>;
-        if (typeof parsed.x === "number" && typeof parsed.y === "number") {
-          return { x: parsed.x, y: parsed.y };
-        }
-      } catch {
-        // Vị trí hỏng thì dùng mặc định.
-      }
-      return null;
-    };
-
-    const nextViewport = {
-      width: window.innerWidth,
-      height: window.innerHeight,
-    };
-    const initial = clampLauncher(
-      readStored() ?? defaultPoint(LAUNCHER_SIZE),
-      LAUNCHER_SIZE,
-      nextViewport,
-    );
-    setViewport(nextViewport);
-    posRef.current = initial;
-    setPos(initial);
-
-    const onResize = () => {
-      const next = {
-        width: window.innerWidth,
-        height: window.innerHeight,
-      };
-      setViewport(next);
-      setPos((current) => {
-        const clamped = clampLauncher(
-          current ?? defaultPoint(LAUNCHER_SIZE),
-          LAUNCHER_SIZE,
-          next,
-        );
-        posRef.current = clamped;
-        return clamped;
-      });
-    };
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
-
-  // Panel đang mở mà viewport đổi kích thước thì tính lại chiều cao vừa chỗ.
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    const onResize = () => {
-      const anchor = posRef.current;
-      if (!anchor) {
-        return;
-      }
-      const nextViewport = {
-        width: window.innerWidth,
-        height: window.innerHeight,
-      };
-      const spaces = panelSpace(anchor, LAUNCHER_SIZE_OPEN, nextViewport);
-      const available =
-        panelSide === "above" ? spaces.above : spaces.below;
-      setPanelHeight(
-        Math.min(
-          PANEL_MAX_HEIGHT,
-          Math.max(PANEL_MIN_HEIGHT, available),
-        ),
-      );
-    };
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, [open, panelSide]);
-
   const openWidget = useCallback(() => {
     clearPending();
-    const currentViewport =
-      viewport.width > 0
-        ? viewport
-        : { width: window.innerWidth, height: window.innerHeight };
-    const anchor =
-      posRef.current ??
-      clampLauncher(
-        defaultPoint(LAUNCHER_SIZE),
-        LAUNCHER_SIZE,
-        currentViewport,
-      );
-    if (posRef.current === null) {
-      posRef.current = anchor;
-      setPos(anchor);
-    }
-    const spaces = panelSpace(anchor, LAUNCHER_SIZE, currentViewport);
-    const side: PanelSide = spaces.above >= spaces.below ? "above" : "below";
-    const available = side === "above" ? spaces.above : spaces.below;
-    setPanelSide(side);
-    setPanelHeight(
-      Math.min(PANEL_MAX_HEIGHT, Math.max(PANEL_MIN_HEIGHT, available)),
-    );
     setOpen(true);
     rafRef.current = requestAnimationFrame(() => {
       setShown(true);
@@ -321,7 +135,43 @@ export function AssistantWidget({ session }: { session?: Session | null }) {
       setExpanded(true);
       timerRef.current = null;
     }, BAR_REVEAL_MS);
-  }, [clearPending, viewport]);
+  }, [clearPending]);
+
+  // Đọc vị trí panel đã lưu và cập nhật viewport khi resize.
+  useEffect(() => {
+    const readStored = (): PanelAnchor | null => {
+      try {
+        const raw = window.localStorage.getItem(PANEL_POSITION_KEY);
+        if (!raw) {
+          return null;
+        }
+        const parsed = JSON.parse(raw) as Partial<PanelAnchor>;
+        if (
+          typeof parsed.left === "number" &&
+          typeof parsed.top === "number"
+        ) {
+          return { left: parsed.left, top: parsed.top };
+        }
+      } catch {
+        // Vị trí hỏng thì dùng vị trí mặc định.
+      }
+      return null;
+    };
+
+    const updateViewport = () => {
+      setViewport({
+        width: window.innerWidth,
+        height: window.innerHeight,
+      });
+    };
+    updateViewport();
+    const stored = readStored();
+    if (stored !== null) {
+      setCustomAnchor(stored);
+    }
+    window.addEventListener("resize", updateViewport);
+    return () => window.removeEventListener("resize", updateViewport);
+  }, []);
 
   useEffect(() => clearPending, [clearPending]);
 
@@ -345,8 +195,6 @@ export function AssistantWidget({ session }: { session?: Session | null }) {
   ) {
     return null;
   }
-
-  const launcherSize = open ? LAUNCHER_SIZE_OPEN : LAUNCHER_SIZE;
 
   const toggle = () => {
     if (open) {
@@ -372,45 +220,90 @@ export function AssistantWidget({ session }: { session?: Session | null }) {
     window.setTimeout(() => chatRef.current?.focusInput(), 120);
   };
 
-  const beginDrag = (
-    event: ReactPointerEvent<HTMLElement>,
-    fromLauncher: boolean,
-  ): void => {
+  const panelWidth =
+    viewport.width > 0
+      ? Math.min(
+          PANEL_MAX_WIDTH,
+          viewport.width - 2 * VIEWPORT_MARGIN,
+        )
+      : PANEL_MAX_WIDTH;
+  // Panel cao tối đa bằng khoảng trống phía trên icon đang mở, để vị trí
+  // mặc định (dưới icon) không đè lên icon.
+  const panelHeight =
+    viewport.height > 0
+      ? Math.min(
+          PANEL_MAX_HEIGHT,
+          Math.max(PANEL_MIN_HEIGHT, viewport.height - 96),
+        )
+      : PANEL_MAX_HEIGHT;
+  const defaultLeft =
+    viewport.width > 0
+      ? viewport.width -
+        (viewport.width >= 768 ? 24 : 16) -
+        panelWidth
+      : 0;
+  const defaultBottomY =
+    viewport.height > 0
+      ? Math.max(
+          viewport.height -
+            16 -
+            LAUNCHER_SIZE_OPEN -
+            PANEL_GAP,
+          panelHeight + VIEWPORT_MARGIN,
+        )
+      : 0;
+  const defaultTop = Math.max(
+    VIEWPORT_MARGIN,
+    defaultBottomY - panelHeight,
+  );
+  const resolvedCustom =
+    customAnchor !== null
+      ? clampPanelAnchor(
+          customAnchor,
+          panelWidth,
+          panelHeight,
+          viewport,
+        )
+      : null;
+  const panelStyle: CSSProperties | undefined =
+    viewport.width > 0
+      ? resolvedCustom !== null
+        ? {
+            left: resolvedCustom.left,
+            top: resolvedCustom.top,
+            width: panelWidth,
+          }
+        : {
+            left: defaultLeft,
+            bottom: viewport.height - defaultBottomY,
+            width: panelWidth,
+          }
+      : undefined;
+
+  const beginDrag = (event: ReactPointerEvent<HTMLElement>): void => {
     if (event.pointerType === "mouse" && event.button !== 0) {
       return;
     }
-    const currentViewport =
-      viewport.width > 0
-        ? viewport
-        : { width: window.innerWidth, height: window.innerHeight };
-    const anchor =
-      posRef.current ??
-      clampLauncher(
-        defaultPoint(LAUNCHER_SIZE),
-        LAUNCHER_SIZE,
-        currentViewport,
-      );
-    if (posRef.current === null) {
-      posRef.current = anchor;
-      setPos(anchor);
+    // Chỉ kéo khi chat đã mở để vị trí thanh không nhảy trong lúc mở.
+    if (!expanded) {
+      return;
     }
+    const origin =
+      resolvedCustom ?? { left: defaultLeft, top: defaultTop };
     dragRef.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
-      origin: anchor,
+      origin,
       moved: false,
-      last: anchor,
-      fromLauncher,
+      last: origin,
     };
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
     } catch {
       // Trình duyệt không hỗ trợ pointer capture thì vẫn kéo bằng move.
     }
-    if (!fromLauncher) {
-      event.preventDefault();
-    }
+    event.preventDefault();
   };
 
   const moveDrag = (event: ReactPointerEvent<HTMLElement>): void => {
@@ -427,16 +320,14 @@ export function AssistantWidget({ session }: { session?: Session | null }) {
       drag.moved = true;
       setDragging(true);
     }
-    const next = clampAnchor(
-      { x: drag.origin.x + dx, y: drag.origin.y + dy },
-      launcherSize,
+    const next = clampPanelAnchor(
+      { left: drag.origin.left + dx, top: drag.origin.top + dy },
+      panelWidth,
+      panelHeight,
       viewport,
-      open ? panelSide : undefined,
-      open ? panelHeight : undefined,
     );
     drag.last = next;
-    posRef.current = next;
-    setPos(next);
+    setCustomAnchor(next);
   };
 
   const finishDrag = (
@@ -454,19 +345,15 @@ export function AssistantWidget({ session }: { session?: Session | null }) {
     } catch {
       // Pointer đã được nhả trước đó.
     }
-    if (drag.moved) {
+    if (drag.moved && !cancelled) {
       try {
         window.localStorage.setItem(
-          POSITION_KEY,
+          PANEL_POSITION_KEY,
           JSON.stringify(drag.last),
         );
       } catch {
         // Không lưu được vị trí thì vẫn giữ vị trí trong phiên.
       }
-      return;
-    }
-    if (!cancelled && drag.fromLauncher) {
-      toggle();
     }
   };
 
@@ -478,28 +365,75 @@ export function AssistantWidget({ session }: { session?: Session | null }) {
     finishDrag(event, true);
   };
 
-  const onLauncherClick = (event: ReactMouseEvent<HTMLButtonElement>) => {
-    // Click bàn phím (Enter/Space) có detail = 0; click chuột/chạm đã xử lý
-    // ở pointerup để phân biệt kéo và bấm.
-    if (event.detail === 0) {
-      toggle();
+  // Icon AI cố định: nếu người dùng kéo icon thì không mở chat ngoài ý muốn.
+  const onLauncherPointerDown = (
+    event: ReactPointerEvent<HTMLButtonElement>,
+  ): void => {
+    if (event.pointerType === "mouse" && event.button !== 0) {
+      return;
+    }
+    suppressLauncherClickRef.current = false;
+    launcherDragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      moved: false,
+    };
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Không hỗ trợ pointer capture thì vẫn bấm được bình thường.
     }
   };
 
-  const panelStyle =
-    pos !== null && viewport.width > 0
-      ? panelBoxStyle(pos, launcherSize, panelSide, panelHeight, viewport)
-      : undefined;
+  const onLauncherPointerMove = (
+    event: ReactPointerEvent<HTMLButtonElement>,
+  ): void => {
+    const drag = launcherDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId || drag.moved) {
+      return;
+    }
+    if (
+      Math.hypot(
+        event.clientX - drag.startX,
+        event.clientY - drag.startY,
+      ) >= DRAG_THRESHOLD
+    ) {
+      drag.moved = true;
+      suppressLauncherClickRef.current = true;
+    }
+  };
 
-  const launcherStyle: CSSProperties | undefined =
-    pos !== null
-      ? {
-          left: pos.x - launcherSize / 2,
-          top: pos.y - launcherSize / 2,
-          width: launcherSize,
-          height: launcherSize,
-        }
-      : undefined;
+  const onLauncherPointerUp = (
+    event: ReactPointerEvent<HTMLButtonElement>,
+  ): void => {
+    const drag = launcherDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) {
+      return;
+    }
+    launcherDragRef.current = null;
+    try {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    } catch {
+      // Pointer đã được nhả trước đó.
+    }
+  };
+
+  const onLauncherPointerCancel = (
+    event: ReactPointerEvent<HTMLButtonElement>,
+  ): void => {
+    const drag = launcherDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) {
+      return;
+    }
+    launcherDragRef.current = null;
+    suppressLauncherClickRef.current = false;
+    try {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    } catch {
+      // Pointer đã được nhả trước đó.
+    }
+  };
 
   return (
     <>
@@ -509,7 +443,9 @@ export function AssistantWidget({ session }: { session?: Session | null }) {
           aria-label="Trợ lý AI"
           style={panelStyle}
           className={`fixed z-40 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none ${
-            panelStyle ? "" : "bottom-20 right-4 w-[min(420px,calc(100vw-2rem))] md:right-6"
+            panelStyle
+              ? ""
+              : "bottom-20 right-4 w-[min(420px,calc(100vw-2rem))] md:right-6"
           } ${
             shown ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"
           }`}
@@ -521,7 +457,7 @@ export function AssistantWidget({ session }: { session?: Session | null }) {
               ) {
                 return;
               }
-              beginDrag(event, false);
+              beginDrag(event);
             }}
             onPointerMove={moveDrag}
             onPointerUp={endDrag}
@@ -616,25 +552,22 @@ export function AssistantWidget({ session }: { session?: Session | null }) {
 
       <button
         type="button"
-        onClick={onLauncherClick}
-        onPointerDown={(event) => beginDrag(event, true)}
-        onPointerMove={moveDrag}
-        onPointerUp={endDrag}
-        onPointerCancel={cancelDrag}
+        onClick={() => {
+          if (suppressLauncherClickRef.current) {
+            suppressLauncherClickRef.current = false;
+            return;
+          }
+          toggle();
+        }}
+        onPointerDown={onLauncherPointerDown}
+        onPointerMove={onLauncherPointerMove}
+        onPointerUp={onLauncherPointerUp}
+        onPointerCancel={onLauncherPointerCancel}
         aria-expanded={open}
         aria-controls="assistant-widget-panel"
         aria-label={open ? "Đóng trợ lý AI" : "Mở trợ lý AI"}
-        title={
-          open
-            ? "Đóng trợ lý AI · kéo để di chuyển"
-            : "Trợ lý AI · kéo để di chuyển"
-        }
-        style={launcherStyle}
-        className={`fixed z-40 flex touch-none select-none items-center justify-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 ${
-          pos === null ? "bottom-4 right-4 md:right-6" : ""
-        } ${
-          dragging ? "scale-105 cursor-grabbing" : "cursor-grab"
-        } ${
+        title={open ? "Đóng trợ lý AI" : "Trợ lý AI"}
+        className={`fixed bottom-4 right-4 z-40 flex touch-none select-none items-center justify-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 md:right-6 ${
           open
             ? "h-12 w-12 border border-slate-200 bg-white text-slate-700 shadow-lg hover:bg-slate-50"
             : "h-14 w-14 bg-primary text-white shadow-xl hover:bg-slate-800"
