@@ -71,3 +71,14 @@ export interface ApiDecideResult {
   failed: { orderId: string; reason: string }[];
   approvalId: string | null;
 }
+
+// Yêu cầu nhận đợt mới của nhân viên kho: nhân viên đóng xong đợt thì gửi
+// để Điều phối viên biết mà chia đợt tiếp.
+export interface ApiWaveRequest {
+  id: string;
+  username: string;
+  status: "Chờ chia" | "Đã xử lý";
+  requestedAt: string;
+  resolvedAt: string | null;
+  resolvedProposalId: string | null;
+}
