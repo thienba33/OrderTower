@@ -98,6 +98,13 @@ export default function WarehouseClient({
   const [restockBusy, setRestockBusy] = useState(false);
   const [restockError, setRestockError] = useState("");
   const [restockDone, setRestockDone] = useState("");
+  // Sửa đơn giá: priceEditSku khóa chế độ sửa theo SKU đang chọn, nên đổi
+  // SKU khác thì ô sửa tự ẩn mà không cần effect.
+  const [priceEditSku, setPriceEditSku] = useState<string | null>(null);
+  const [priceValue, setPriceValue] = useState("");
+  const [priceBusy, setPriceBusy] = useState(false);
+  const [priceError, setPriceError] = useState("");
+  const [priceDone, setPriceDone] = useState("");
   const [addOpen, setAddOpen] = useState(false);
   const [addSku, setAddSku] = useState("");
   const [addName, setAddName] = useState("");
@@ -126,19 +133,26 @@ export default function WarehouseClient({
     setAddDone("");
   };
 
-  // Mở modal chi tiết 1 SKU: form nhập kho về trạng thái trống để không
-  // hiện lại thông báo của SKU trước.
+  // Mở modal chi tiết 1 SKU: form nhập kho và form sửa giá về trạng thái
+  // trống để không hiện lại thông báo của SKU trước.
   const openDetail = (sku: string) => {
     setSelectedSku(sku);
     setRestockQuantity("");
     setRestockReason("");
     setRestockError("");
     setRestockDone("");
+    setPriceEditSku(null);
+    setPriceValue("");
+    setPriceError("");
+    setPriceDone("");
   };
   const closeDetail = () => {
     setSelectedSku(null);
     setRestockError("");
     setRestockDone("");
+    setPriceEditSku(null);
+    setPriceError("");
+    setPriceDone("");
   };
 
   // Hàng đợi phân đơn của nhân viên kho đang đăng nhập: phân đơn kho
@@ -260,6 +274,60 @@ export default function WarehouseClient({
       setRestockError("Không gọi được máy chủ, thử lại sau.");
     } finally {
       setRestockBusy(false);
+    }
+  };
+
+  // Sửa đơn giá cho SKU đang chọn: để trống nghĩa là xóa giá về "chưa
+  // biết giá" (API cũng chặn giá âm/không nguyên). Xong thì tải lại dữ
+  // liệu server để giá mới hiện. Sửa giá không đổi tổng tiền các đơn đã
+  // tạo vì tổng tiền được tính và lưu lúc tạo đơn.
+  const submitPrice = async () => {
+    if (selectedSku === null) {
+      return;
+    }
+    let unitPrice: number | null = null;
+    if (priceValue.trim() !== "") {
+      unitPrice = Number(priceValue);
+      if (!Number.isInteger(unitPrice) || unitPrice < 0) {
+        setPriceError("Đơn giá phải là số nguyên không âm hoặc để trống để xóa giá.");
+        setPriceDone("");
+        return;
+      }
+    }
+    setPriceBusy(true);
+    setPriceError("");
+    setPriceDone("");
+    try {
+      const response = await fetch(
+        `/api/inventory/${encodeURIComponent(selectedSku)}`,
+        {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ unitPrice }),
+        },
+      );
+      if (!response.ok) {
+        const data: unknown = await response.json().catch(() => null);
+        const message = (data as { message?: unknown } | null)?.message;
+        setPriceError(
+          typeof message === "string" && message !== ""
+            ? message
+            : `Thao tác lỗi (${response.status}).`,
+        );
+        return;
+      }
+      setPriceEditSku(null);
+      setPriceValue("");
+      setPriceDone(
+        unitPrice === null
+          ? "Đã xóa đơn giá, SKU này về trạng thái chưa biết giá."
+          : `Đã sửa đơn giá thành ${formatMoney(unitPrice)}.`,
+      );
+      router.refresh();
+    } catch {
+      setPriceError("Không gọi được máy chủ, thử lại sau.");
+    } finally {
+      setPriceBusy(false);
     }
   };
 
@@ -649,7 +717,66 @@ export default function WarehouseClient({
               </div>
               <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-gray-50 p-3">
                 <p className="text-xs text-gray-500">Đơn giá</p>
-                <p className="text-sm font-semibold text-gray-900">{selected.unitPrice === null ? "-" : formatMoney(selected.unitPrice)}</p>
+                {canRestock && priceEditSku === selected.sku ? (
+                  <div className="flex flex-col gap-2">
+                    <input
+                      type="number"
+                      min={0}
+                      step={1}
+                      inputMode="numeric"
+                      value={priceValue}
+                      onChange={(e) => setPriceValue(e.target.value)}
+                      placeholder="Để trống để xóa giá"
+                      aria-label="Đơn giá mới"
+                      className="h-9 w-full rounded-md border border-gray-300 bg-white px-3 text-sm text-gray-900 placeholder:text-gray-500"
+                    />
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void submitPrice()}
+                        disabled={priceBusy}
+                        className="h-9 rounded-md bg-primary px-3 text-sm font-medium text-white disabled:opacity-50"
+                      >
+                        {priceBusy ? "Đang lưu..." : "Lưu"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPriceEditSku(null);
+                          setPriceError("");
+                        }}
+                        disabled={priceBusy}
+                        className="flex h-9 items-center justify-center rounded-md border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                      >
+                        Hủy
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm font-semibold text-gray-900">{selected.unitPrice === null ? "-" : formatMoney(selected.unitPrice)}</p>
+                    {canRestock && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPriceEditSku(selected.sku);
+                          setPriceValue(selected.unitPrice === null ? "" : String(selected.unitPrice));
+                          setPriceError("");
+                          setPriceDone("");
+                        }}
+                        className="flex h-8 items-center justify-center rounded-md border border-gray-300 bg-white px-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                      >
+                        Sửa
+                      </button>
+                    )}
+                  </div>
+                )}
+                {priceError !== "" && (
+                  <p className="text-sm text-red-700">{priceError}</p>
+                )}
+                {priceDone !== "" && (
+                  <p className="text-sm text-green-700">{priceDone}</p>
+                )}
               </div>
             </div>
             {canRestock && (

@@ -17,6 +17,7 @@ import type {
   InventorySeedItem,
   RestockInput,
   StockCheck,
+  UpdatePriceInput,
 } from './inventory.types';
 import type { OrderItem } from '../orders/orders.types';
 import type { Queryable } from '../db/db.types';
@@ -195,6 +196,49 @@ export class InventoryService implements OnModuleInit {
       });
     }
     return item;
+  }
+
+  // Sửa đơn giá của 1 SKU: giá mới là số nguyên không âm, null nghĩa là
+  // xóa giá về "chưa biết giá". Chỉ đổi giá trong kho, không chạm tới tồn
+  // kho hay lượng đã giữ; tổng tiền các đơn đã tạo không đổi vì tổng tiền
+  // được tính và lưu lúc tạo đơn (chỉ tính lại khi sửa mặt hàng của đơn).
+  // SKU không có thì 404; mỗi lần sửa đều ghi audit
+  // (inventory.price-updated) để truy vết giá cũ -> giá mới.
+  async updatePrice(
+    sku: string,
+    input: UpdatePriceInput,
+    caller: Caller,
+  ): Promise<InventoryItem> {
+    if (
+      !input ||
+      input.unitPrice === undefined ||
+      (input.unitPrice !== null &&
+        (!Number.isInteger(input.unitPrice) || input.unitPrice < 0))
+    ) {
+      throw new BadRequestException(
+        'Đơn giá phải là số nguyên không âm hoặc null để xóa giá.',
+      );
+    }
+    const held = await this.store.get(sku);
+    if (!held) {
+      throw new NotFoundException(`Không tìm thấy SKU ${sku} trong kho.`);
+    }
+    const before = held.unitPrice;
+    held.unitPrice = input.unitPrice;
+    await this.store.save(held);
+    if (this.audit) {
+      await this.audit.append({
+        actor: caller.username,
+        role: caller.roles[0] ?? '',
+        action: 'inventory.price-updated',
+        orderId: '',
+        detail:
+          `Sửa đơn giá SKU ${sku} (${held.name}): ` +
+          `${before === null ? 'chưa có giá' : `${before} đồng`} -> ` +
+          `${input.unitPrice === null ? 'chưa có giá' : `${input.unitPrice} đồng`}.`,
+      });
+    }
+    return held;
   }
 
   // Nhập thêm hàng vào kho: tăng tồn kho khả dụng của 1 SKU. Đây là đầu

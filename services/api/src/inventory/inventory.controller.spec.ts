@@ -83,3 +83,81 @@ describe('InventoryController.create vai trò', () => {
     expect(service.create).toHaveBeenCalledWith(input, caller);
   });
 });
+
+// Vai trên endpoint sửa đơn giá kiểm tra qua RolesGuard giống endpoint tạo
+// sản phẩm: cùng 3 vai ghi được qua, Điều phối viên và CSKH bị chặn 403.
+describe('InventoryController.updatePrice vai trò', () => {
+  const guard = new RolesGuard(new Reflector());
+  const controller = new InventoryController(
+    {} as unknown as InventoryService,
+  );
+
+  function contextFor(
+    user: AuthenticatedRequest['user'],
+  ): ExecutionContext {
+    return {
+      getHandler: () => InventoryController.prototype.updatePrice,
+      getClass: () => InventoryController,
+      switchToHttp: () => ({
+        getRequest: () => ({ user }),
+      }),
+    } as unknown as ExecutionContext;
+  }
+
+  it.each([
+    ['Quản trị viên', 'demo.admin'],
+    ['Quản lý', 'demo.manager'],
+    ['Nhân viên kho', 'demo.warehouse-staff'],
+  ])('cho qua vai %s', (role, username) => {
+    expect(
+      guard.canActivate(
+        contextFor({ userId: 'u1', username, roles: [role] }),
+      ),
+    ).toBe(true);
+  });
+
+  it.each([
+    ['Điều phối viên', 'demo.dispatcher'],
+    ['Nhân viên CSKH', 'demo.customer-service'],
+  ])('chặn 403 vai %s', (role, username) => {
+    expect(() =>
+      guard.canActivate(
+        contextFor({ userId: 'u1', username, roles: [role] }),
+      ),
+    ).toThrow(ForbiddenException);
+  });
+
+  it('chuyển sku và body sửa giá sang service và trả đúng item', async () => {
+    const updated = {
+      sku: 'NM-25',
+      name: 'Nước mắm 25 độ 500ml',
+      unit: 'chai',
+      unitPrice: 100000,
+      stock: 496,
+      reserved: 0,
+    };
+    const service = {
+      updatePrice: jest.fn().mockResolvedValue(updated),
+    };
+    const updateController = new InventoryController(
+      service as unknown as InventoryService,
+    );
+    const caller = {
+      userId: 'u1',
+      username: 'demo.warehouse-staff',
+      roles: ['Nhân viên kho'],
+    };
+    await expect(
+      updateController.updatePrice(
+        'NM-25',
+        { unitPrice: 100000 },
+        { user: caller } as unknown as AuthenticatedRequest,
+      ),
+    ).resolves.toEqual(updated);
+    expect(service.updatePrice).toHaveBeenCalledWith(
+      'NM-25',
+      { unitPrice: 100000 },
+      caller,
+    );
+  });
+});
