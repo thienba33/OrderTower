@@ -272,12 +272,9 @@ export class HistoricalSeedService implements OnApplicationBootstrap {
           );
         }
       }
-      if (
-        item.channelId !== undefined &&
-        !isNonEmptyString(item.channelId)
-      ) {
+      if (!isNonEmptyString(item.channelId)) {
         throw new Error(
-          `Tệp seed đơn lịch sử tại ${path} không hợp lệ: channelId của ${String(item.idempotencyKey)} phải là dạng chuỗi khi có.`,
+          `Tệp seed đơn lịch sử tại ${path} không hợp lệ: channelId của ${String(item.idempotencyKey)} bắt buộc, phải là chuỗi không rỗng.`,
         );
       }
       if (item.address !== undefined) {
@@ -539,9 +536,7 @@ export class HistoricalSeedService implements OnApplicationBootstrap {
         customer: item.customer,
         ...(item.phone !== undefined ? { phone: item.phone } : {}),
         items: item.items,
-        ...(item.channelId !== undefined
-          ? { channelId: item.channelId }
-          : {}),
+        channelId: item.channelId,
         ...(item.address !== undefined ? { address: item.address } : {}),
         ...(item.deadline !== undefined ? { deadline: item.deadline } : {}),
       },

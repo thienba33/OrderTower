@@ -230,6 +230,7 @@ export default function OrdersClient({
   const canCreate =
     form.customer.trim() !== "" &&
     form.phone.trim() !== "" &&
+    form.channel !== "" &&
     form.rawAddress.trim() !== "" &&
     form.product !== "";
 
@@ -264,10 +265,10 @@ export default function OrdersClient({
           address: {
             raw: form.rawAddress.trim(),
           },
-          ...(form.channel !== "" ? { channelId: form.channel } : {}),
           ...(form.deadline !== ""
             ? { deadline: new Date(form.deadline).toISOString() }
             : {}),
+          channelId: form.channel,
         }),
       });
       if (!response.ok) {
@@ -573,7 +574,6 @@ export default function OrdersClient({
                 ariaLabel="Chọn kênh"
                 className="w-full"
               >
-                <option value="">Không chọn kênh</option>
                 {channels.map((channel) => (
                   <option key={channel.id} value={channel.id}>
                     {channel.name}

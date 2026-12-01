@@ -231,9 +231,9 @@ function buildHistoryRows(
         ? undefined
         : channelNameById.get(order.channelId);
     if (
-      channelName !== "Điện thoại" &&
-      channelName !== "Chat" &&
-      channelName !== "Web"
+      channelName !== "Nhắn tin" &&
+      channelName !== "Tự đặt trên website" &&
+      channelName !== "Trực tiếp tại cửa hàng"
     ) {
       continue;
     }

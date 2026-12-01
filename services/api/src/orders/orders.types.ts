@@ -84,7 +84,8 @@ export interface CreateOrderInput {
   // khoảng trắng cũng về null.
   phone?: string;
   items: OrderItem[];
-  channelId?: string;
+  // Kênh nguồn đơn, bắt buộc: đơn mới luôn phải có kênh.
+  channelId: string;
   customerId?: string;
   address?: AddressInput;
   // Mốc giao hẹn, chuỗi Date.parse được; chuỗi rỗng về null, không parse
@@ -101,7 +102,9 @@ export interface OrderSeedItem {
   customer: string;
   phone?: string;
   items: OrderItem[];
-  channelId?: string;
+  // Kênh bắt buộc: đơn tạo qua API cũng bắt buộc channelId nên seed
+  // không có đơn chưa có kênh.
+  channelId: string;
   address?: AddressInput;
   deadline?: string;
   targetState:
@@ -129,7 +132,9 @@ export interface UpdateOrderInput {
   // Gửi null thì gỡ số điện thoại khỏi đơn.
   phone?: string | null;
   items?: OrderItem[];
-  channelId?: string | null;
+  // Đổi kênh: phải là kênh thật và đang hoạt động; gửi null thì 400 vì
+  // không được gỡ kênh khỏi đơn.
+  channelId?: string;
   customerId?: string | null;
   address?: AddressInput;
   // Gửi null thì gỡ mốc giao hẹn khỏi đơn; chuỗi phải Date.parse được.

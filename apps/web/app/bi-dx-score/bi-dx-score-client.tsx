@@ -31,7 +31,7 @@ const VN_TIMEZONE = "Asia/Ho_Chi_Minh";
 // BI, giữ nguyên như màn đóng băng.
 const BI_TODOS = [
   { rank: 1, text: "Chuẩn bị nhập lô L-118", button: "Xem tồn kho", href: "/warehouse" },
-  { rank: 2, text: "Xem đơn hoàn kênh Chat", button: "Xem đơn hoàn", href: "/customer-care" },
+  { rank: 2, text: "Xem đơn hoàn kênh Nhắn tin", button: "Xem đơn hoàn", href: "/customer-care" },
   { rank: 3, text: "Duyệt đề xuất đổi xe DH-1051", button: "Xem đề xuất", href: "/approval-queue" },
 ];
 

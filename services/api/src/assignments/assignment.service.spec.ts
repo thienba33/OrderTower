@@ -5,6 +5,8 @@ import { ApprovalService } from '../approvals/approval.service';
 import { InMemoryApprovalStore } from '../approvals/approval.store';
 import { AuditService } from '../audit/audit.service';
 import type { Caller } from '../auth/auth.types';
+import { ChannelsService } from '../channels/channel.service';
+import { InMemoryChannelStore } from '../channels/channel.store';
 import { InventoryService } from '../inventory/inventory.service';
 import { OrdersService } from '../orders/orders.service';
 import type { OrderShipmentEvidence } from '../orders/order-shipment-gate';
@@ -39,6 +41,8 @@ async function buildServices(): Promise<{
     new InMemoryWorkflowInstanceStore(),
   );
   const approvals = new ApprovalService(audit, new InMemoryApprovalStore());
+  const channels = new ChannelsService(audit, new InMemoryChannelStore());
+  await channels.onModuleInit();
   // Cổng bằng chứng shipment giả: test đẩy bằng chứng vào mảng evidence
   // để đưa đơn tới Đang giao/Đã giao, giống orders.service.spec.ts. Mặc
   // định rỗng nên các test không chuyển giao không bị ảnh hưởng.
@@ -55,6 +59,7 @@ async function buildServices(): Promise<{
     approvals,
     undefined,
     shipmentGate,
+    channels,
   );
   // CallLogsService dùng chung kho phân đơn với AssignmentsService, để
   // trạng thái phân đơn đổi khi ghi nhật ký được cả 2 service cùng thấy.
@@ -126,6 +131,7 @@ async function createOrder(
     {
       idempotencyKey: key,
       customer: 'Hộ nước mắm A',
+      channelId: 'K-1001',
       items: [{ sku: 'NM-40', quantity: 1 }],
       address: ORDER_ADDRESS,
     },

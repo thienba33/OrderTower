@@ -22,8 +22,11 @@ export interface CreateChannelInput {
   description?: string;
 }
 
-// Một mục trong tệp seed kênh bán (channels.seed.json).
+// Một mục trong tệp seed kênh bán (channels.seed.json). Mã kênh ghi rõ
+// trong tệp, không đánh theo thứ tự, để mã cũ (vd. K-1003) trống khi
+// kênh đó gộp vào kênh khác mà không phải đổi mã các kênh còn lại.
 export interface ChannelSeedItem {
+  id: string;
   name: string;
   description: string;
 }

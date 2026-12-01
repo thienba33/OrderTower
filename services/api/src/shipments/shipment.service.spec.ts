@@ -4,6 +4,8 @@ import { ApprovalService } from '../approvals/approval.service';
 import { InMemoryApprovalStore } from '../approvals/approval.store';
 import { AuditService } from '../audit/audit.service';
 import type { Caller } from '../auth/auth.types';
+import { ChannelsService } from '../channels/channel.service';
+import { InMemoryChannelStore } from '../channels/channel.store';
 import { InventoryService } from '../inventory/inventory.service';
 import { OrdersService } from '../orders/orders.service';
 import { WorkflowInstanceService } from '../workflow/instance.service';
@@ -48,6 +50,8 @@ async function buildServices(options: {
     new InMemoryWorkflowInstanceStore(),
   );
   const approvals = new ApprovalService(audit, new InMemoryApprovalStore());
+  const channels = new ChannelsService(audit, new InMemoryChannelStore());
+  await channels.onModuleInit();
   // Cổng đọc shipment dùng chung kho với ShipmentsService, để rào chắn
   // bằng chứng shipment ở chuyển đơn thấy đúng trạng thái vừa lưu.
   const shipmentStore = new InMemoryShipmentStore();
@@ -61,6 +65,7 @@ async function buildServices(options: {
     approvals,
     undefined,
     gate,
+    channels,
   );
   // Xe và tài xế dùng chung cho ShipmentsService: dispatch chỉ nhận
   // xe thật và tài xế thật nên kiểm thử điều xe phải tạo xe và tài xế
@@ -148,6 +153,7 @@ async function createOrderReady(orders: OrdersService, key: string) {
     {
       idempotencyKey: key,
       customer: 'Hộ nước mắm A',
+      channelId: 'K-1001',
       items: [{ sku: 'NM-40', quantity: 2 }],
       address: ORDER_ADDRESS,
     },
@@ -248,6 +254,7 @@ describe('ShipmentsService', () => {
       {
         idempotencyKey: 'key-1',
         customer: 'Hộ nước mắm A',
+        channelId: 'K-1001',
         items: [{ sku: 'NM-40', quantity: 2 }],
         address: ORDER_ADDRESS,
       },
@@ -431,6 +438,7 @@ describe('ShipmentsService', () => {
       {
         idempotencyKey: 'key-1',
         customer: 'Hộ nước mắm A',
+        channelId: 'K-1001',
         items: [{ sku: 'NM-40', quantity: 2 }],
         address: ORDER_ADDRESS,
       },

@@ -6,6 +6,7 @@ import type { InventoryItem } from '../inventory/inventory.types';
 import type { Order } from '../orders/orders.types';
 import type { Return } from '../returns/return.types';
 import { BiService } from './bi.service';
+import { NO_CHANNEL_ID } from './bi.compute';
 import { InMemoryBiStore } from './bi.store';
 import type { Anomaly } from './bi.types';
 
@@ -166,6 +167,55 @@ describe('BiService forecast', () => {
     expect(skuRow?.status).toBe('binh-thuong');
     const channelRow = rows.find((row) => row.channelId === 'K-1001');
     expect(channelRow?.forecast7d).toBe(17);
+  });
+
+  it('đơn chưa có kênh gom vào dòng (không kênh), tổng dòng kênh khớp dòng tổng', async () => {
+    const service = buildService({
+      orders: [
+        makeOrder({
+          id: 'LS-1',
+          items: [{ sku: 'NM-35', quantity: 17 }],
+          createdAt: '2026-11-20T10:00:00.000Z',
+          state: 'Hoàn',
+        }),
+        {
+          // makeOrder mặc định kênh K-1001 nên đơn chưa có kênh phải ghi
+          // đè channelId null sau khi tạo.
+          ...makeOrder({
+            id: 'LS-2',
+            items: [{ sku: 'NM-35', quantity: 5 }],
+            createdAt: '2026-11-20T10:00:00.000Z',
+            state: 'Hoàn',
+          }),
+          channelId: null,
+        },
+        makeOrder({
+          id: 'LS-3',
+          channelId: 'K-1002',
+          items: [{ sku: 'NM-35', quantity: 3 }],
+          createdAt: '2026-11-20T10:00:00.000Z',
+          state: 'Hoàn',
+        }),
+      ],
+      inventory: [makeInventory({ sku: 'NM-35', stock: 5 })],
+    });
+    const { rows } = await service.forecast();
+    // Dòng tổng hợp vẫn tính mọi đơn đã giao, kể cả đơn chưa có kênh.
+    const skuRow = rows.find((row) => row.channelId === null);
+    expect(skuRow?.salesLast7d).toBe(25);
+    // Đơn chưa có kênh có dòng riêng, không bị bỏ qua nữa.
+    const noChannelRow = rows.find(
+      (row) => row.channelId === NO_CHANNEL_ID,
+    );
+    expect(noChannelRow?.salesLast7d).toBe(5);
+    expect(noChannelRow?.forecast7d).toBe(5);
+    const channelRows = rows.filter((row) => row.channelId !== null);
+    expect(channelRows).toHaveLength(3);
+    const channelTotal = channelRows.reduce(
+      (sum, row) => sum + row.salesLast7d,
+      0,
+    );
+    expect(channelTotal).toBe(skuRow?.salesLast7d);
   });
 
   it('tốc độ 0 thì ghi không bán, không tính số ngày tồn kho', async () => {
@@ -346,8 +396,9 @@ describe('BiService anomalies', () => {
   it('phát hiện tỷ lệ hoàn kênh vượt chung hơn 10 điểm phần trăm', async () => {
     const orders: Order[] = [];
     const returns: Return[] = [];
-    // Kênh Chat: 20 đơn đã giao, 9 đơn hoàn (45%). Kênh Web: 20 đơn đã
-    // giao, 1 đơn hoàn (5%). Tỷ lệ chung 10/40 = 25%, Chat vượt 20 điểm.
+    // Kênh Nhắn tin: 20 đơn đã giao, 9 đơn hoàn (45%). Kênh Tự đặt trên
+    // website: 20 đơn đã giao, 1 đơn hoàn (5%). Tỷ lệ chung 10/40 = 25%,
+    // Nhắn tin vượt 20 điểm.
     for (let i = 1; i <= 20; i += 1) {
       orders.push(
         makeOrder({

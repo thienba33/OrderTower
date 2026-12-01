@@ -26,6 +26,10 @@ export const MIN_CHANNEL_RETURNS = 3;
 export const SPIKE_MULTIPLIER = 2;
 export const MIN_BASELINE_UNITS = 5;
 
+// Đơn chưa có kênh nguồn đơn gom vào một dòng riêng để tổng các dòng kênh
+// khớp tổng chung; mọi đơn đã giao đều thuộc đúng một dòng kênh.
+export const NO_CHANNEL_ID = '(không kênh)';
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const CLOSED_STATES = ['Hoàn', 'Hủy'];
 // Đơn đã giao = đơn từng đạt trạng thái 'Đã giao' (đang ở 'Đã giao' hoặc
@@ -138,12 +142,13 @@ function salesInWindow(
         sales.set(item.sku, entry);
       }
       entry.total += item.quantity;
-      if (order.channelId !== null) {
-        entry.byChannel.set(
-          order.channelId,
-          (entry.byChannel.get(order.channelId) ?? 0) + item.quantity,
-        );
-      }
+      // Đơn chưa có kênh gom vào dòng '(không kênh)' thay vì bỏ qua, để
+      // tổng các dòng kênh khớp tổng chung của SKU.
+      const channelId = order.channelId ?? NO_CHANNEL_ID;
+      entry.byChannel.set(
+        channelId,
+        (entry.byChannel.get(channelId) ?? 0) + item.quantity,
+      );
     }
   }
   return sales;
