@@ -71,6 +71,38 @@ export default function MyWorkClient({
   const [queueBusyId, setQueueBusyId] = useState<string | null>(null);
   const [queueErrorText, setQueueErrorText] = useState("");
 
+  // Tick chọn theo lô: giữ theo mã phân đơn, chọn được cả dòng ở trang
+  // khác (chọn tất cả là chọn toàn bộ hàng đợi, không chỉ trang hiện
+  // tại). Mở tab in hay tải lại dữ liệu cũng không mất lựa chọn.
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const selectedRows = useMemo(
+    () => myQueue.filter((row) => selectedIds.has(row.assignment.id)),
+    [myQueue, selectedIds],
+  );
+  const allSelected =
+    myQueue.length > 0 && myQueue.every((row) => selectedIds.has(row.assignment.id));
+  const someSelected = selectedRows.length > 0 && !allSelected;
+  const toggleSelected = (assignmentId: string) => {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(assignmentId)) {
+        next.delete(assignmentId);
+      } else {
+        next.add(assignmentId);
+      }
+      return next;
+    });
+  };
+  const toggleSelectAll = () => {
+    if (allSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(myQueue.map((row) => row.assignment.id)));
+    }
+  };
+  // Mã đơn đã tick, giữ đúng thứ tự hàng đợi, để mở trang in gộp.
+  const selectedOrderIds = selectedRows.map((row) => row.assignment.orderId);
+
   // Yêu cầu nhận đợt mới: chỉ hiện khi không còn phân đơn nào đang hoạt
   // động (đã đóng xong đợt). Đã gửi yêu cầu đang chờ thì hiện trạng thái
   // chờ, không gửi thêm được.
@@ -157,6 +189,33 @@ export default function MyWorkClient({
   };
 
   const queueColumns: TableColumn<PackingQueueRow>[] = [
+    {
+      key: "select",
+      header: (
+        <input
+          type="checkbox"
+          aria-label="Chọn tất cả đơn được phân công"
+          checked={allSelected}
+          ref={(element) => {
+            if (element) {
+              element.indeterminate = someSelected;
+            }
+          }}
+          onChange={toggleSelectAll}
+          className="h-4 w-4 align-middle accent-slate-900"
+        />
+      ),
+      render: (row) => (
+        <input
+          type="checkbox"
+          aria-label={`Chọn đơn ${row.assignment.orderId}`}
+          checked={selectedIds.has(row.assignment.id)}
+          onChange={() => toggleSelected(row.assignment.id)}
+          className="h-4 w-4 align-middle accent-slate-900"
+        />
+      ),
+      cellClassName: "w-[44px]",
+    },
     {
       key: "id",
       header: "Mã đơn",
@@ -299,6 +358,25 @@ export default function MyWorkClient({
           </p>
         ) : (
           <>
+            <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 px-4 py-2">
+              <p className="flex-1 text-sm text-gray-700">
+                Đã chọn {selectedRows.length} trên tổng {myQueue.length} đơn
+              </p>
+              {selectedRows.length > 0 ? (
+                <Link
+                  href={`/warehouse/my-work/print?orders=${encodeURIComponent(selectedOrderIds.join(","))}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex h-8 items-center rounded-md border border-gray-300 bg-white px-2.5 text-[13px] font-medium text-gray-700 hover:bg-gray-100"
+                >
+                  In phiếu đã chọn
+                </Link>
+              ) : (
+                <span className="flex h-8 cursor-not-allowed items-center rounded-md border border-gray-300 bg-white px-2.5 text-[13px] font-medium text-gray-400 opacity-50">
+                  In phiếu đã chọn
+                </span>
+              )}
+            </div>
             <Table
               bare
               columns={queueColumns}
