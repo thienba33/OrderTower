@@ -285,6 +285,11 @@ export default function CskhPage({
   // ---- Mục Cuộc gọi (gộp từ màn Telesale cũ) ----
   const isDispatcher = roles.includes("Điều phối viên");
   const isCskh = roles.includes("Nhân viên chăm sóc khách hàng");
+  const isAdmin = roles.includes("Quản trị viên");
+  const isCskhOnly = isCskh && !isDispatcher && !isAdmin;
+  // CSKH thuần (không kiêm Điều phối viên/Quản trị viên) chỉ thấy
+  // "Công việc của tôi" và "Lịch sử cuộc gọi"; Điều phối viên và Quản
+  // trị viên giữ nguyên toàn bộ màn như cũ.
   // Ghi ticket (tạo mới, đổi trạng thái): chỉ CSKH, Quản lý và Quản trị
   // viên; điều phối viên chỉ xem bảng ticket để chia đơn gọi điện.
   const canWriteTicket =
@@ -541,20 +546,22 @@ export default function CskhPage({
     Record<string, string>
   >({});
 
-  // 3 tab cấp trang: Yêu cầu hỗ trợ, Cuộc gọi, Lịch sử liên hệ. Tab
-  // mặc định là Yêu cầu hỗ trợ (mục đầu tiên như hiện tại); một tab
-  // hiện tại một thời điểm, bấm tab thì hiện nội dung thay vì kéo xuống.
+  // 3 tab cấp trang: Yêu cầu hỗ trợ, Cuộc gọi, Lịch sử liên hệ. Mặc định
+  // là Yêu cầu hỗ trợ (mục đầu tiên như hiện tại); CSKH thuần mở màn
+  // vào thẳng Cuộc gọi (tab Công việc). Một tab hiện tại một thời điểm,
+  // bấm tab thì hiện nội dung thay vì kéo xuống.
   type PageTab = "tickets" | "calls" | "history";
   const PAGE_TABS: { key: PageTab; label: string }[] = [
     { key: "tickets", label: "Yêu cầu hỗ trợ" },
     { key: "calls", label: "Cuộc gọi" },
     { key: "history", label: "Lịch sử liên hệ" },
   ];
-  const [pageTab, setPageTab] = useState<PageTab>("tickets");
+  const [pageTab, setPageTab] = useState<PageTab>(isCskhOnly ? "calls" : "tickets");
 
   // 4 tab của mục Cuộc gọi, theo 4 chế độ xem của màn Telesale cũ:
   // Tổng quan, Phân chia đơn, Công việc, Nhân viên. Tab mặc định là
-  // Tổng quan; tab Công việc chỉ hiện với vai CSKH.
+  // Tổng quan; tab Công việc chỉ hiện với vai CSKH. CSKH thuần mở màn
+  // vào thẳng tab Công việc.
   type CallTab = "overview" | "assign" | "work" | "staff";
   const CALL_TABS: { key: CallTab; label: string }[] = [
     { key: "overview", label: "Tổng quan" },
@@ -562,7 +569,7 @@ export default function CskhPage({
     { key: "work", label: "Công việc" },
     { key: "staff", label: "Nhân viên" },
   ];
-  const [callTab, setCallTab] = useState<CallTab>("overview");
+  const [callTab, setCallTab] = useState<CallTab>(isCskhOnly ? "work" : "overview");
 
   // Bảng đơn ưu tiên ở tab Tổng quan: giữ nguyên cột và bộ lọc của màn
   // Telesale cũ (tìm kiếm, sắp xếp ETA, 7 dòng 1 trang).
@@ -904,7 +911,7 @@ export default function CskhPage({
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-2">
         <h1 className="flex-1 text-xl font-bold text-slate-900">Chăm sóc khách hàng</h1>
-        {canWriteTicket && (
+        {canWriteTicket && !isCskhOnly && (
           <button
             type="button"
             onClick={openForm}
@@ -915,6 +922,7 @@ export default function CskhPage({
         )}
       </div>
 
+      {!isCskhOnly && (
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {kpis.map((kpi) => (
           <div key={kpi.label} className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-5">
@@ -923,9 +931,10 @@ export default function CskhPage({
           </div>
         ))}
       </div>
+      )}
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Mục chăm sóc khách hàng">
-        {PAGE_TABS.map((item) => (
+        {PAGE_TABS.filter((item) => !isCskhOnly || item.key !== "tickets").map((item) => (
           <button
             key={item.key}
             type="button"
@@ -1130,7 +1139,9 @@ export default function CskhPage({
         ) : (
           <>
             <div className="flex flex-wrap gap-2" role="tablist" aria-label="Chế độ xem cuộc gọi">
-              {CALL_TABS.filter((item) => item.key !== "work" || isCskh).map((item) => (
+              {CALL_TABS.filter((item) =>
+                isCskhOnly ? item.key === "work" : item.key !== "work" || isCskh,
+              ).map((item) => (
                 <button
                   key={item.key}
                   type="button"
