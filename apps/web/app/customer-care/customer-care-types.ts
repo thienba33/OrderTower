@@ -292,6 +292,35 @@ export interface RoutedOrder {
 // ReturnsError của panel hoàn hàng.
 export type CallsError = "unauthorized" | "load-failed";
 
+// Thống kê cuộc gọi 1 ngày, tính sẵn ở server từ nhật ký cuộc gọi thật
+// (khớp CallStats của API): số liệu cả ngày + từng nhân viên CSKH.
+// avgWaitSeconds luôn null ở phiên bản này vì chưa có thời điểm bắt đầu
+// gọi để tính thời gian chờ; waitNote là câu giải thích hiện trên màn
+// hình thay vì bịa số.
+export interface CallStatsBucket {
+  total: number;
+  success: number;
+  failed: number;
+  noAnswer: number;
+  callback: number;
+  avgDurationSeconds: number;
+  avgWaitSeconds: number | null;
+}
+
+export interface CallStatsAgentRow extends CallStatsBucket {
+  caller: string;
+}
+
+export interface ApiCallStats {
+  date: string;
+  day: CallStatsBucket;
+  byAgent: CallStatsAgentRow[];
+  waitNote: string;
+}
+
+// Lỗi tải thống kê cuộc gọi: cùng quy ước như CallsError.
+export type CallStatsError = "unauthorized" | "load-failed";
+
 // Trạng thái nhận cuộc gọi của nhân viên CSKH (khớp API
 // /cskh-agent-status): sẵn sàng nhận cuộc mới, đang gọi, tạm dừng.
 export type CskhAgentStatusValue = "Sẵn sàng" | "Đang gọi" | "Tạm dừng";

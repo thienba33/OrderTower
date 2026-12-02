@@ -29,12 +29,15 @@ import {
   callOrderActionText,
   type ApiAssignment,
   type ApiCallLog,
+  type ApiCallStats,
   type ApiNextCall,
   type ApiTicketKpis,
   type AssignmentStatus,
   type CallOrderAction,
   type CallOrderInfo,
   type CallResult,
+  type CallStatsAgentRow,
+  type CallStatsError,
   type CallsError,
   type CreateCallLogResponse,
   type CskhAgentStatus,
@@ -62,6 +65,10 @@ interface CskhClientProps {
   historyRows: ContactHistoryRow[];
   routedOrders: RoutedOrder[];
   callsError: CallsError | null;
+  // Thống kê cuộc gọi hôm nay tính sẵn ở server (null khi tải lỗi,
+  // lỗi đi kèm ở callStatsError để chỉ báo lỗi ở khối thống kê).
+  callStats: ApiCallStats | null;
+  callStatsError: CallStatsError | null;
   username: string;
   roles: string[];
   // Trạng thái nhận cuộc gọi lúc mở màn (server); null khi không tải
@@ -231,6 +238,8 @@ export default function CskhPage({
   historyRows,
   routedOrders,
   callsError,
+  callStats: initialCallStats,
+  callStatsError,
   username,
   roles,
   initialAgentStatus,
@@ -1097,6 +1106,59 @@ export default function CskhPage({
           total: filteredAllCalls.length,
         };
 
+  // Thống kê cuộc gọi theo ngày và theo nhân viên, tính sẵn ở server
+  // từ nhật ký cuộc gọi thật: mặc định là hôm nay theo ngày hiện tại
+  // của hệ thống, đổi ô ngày thì tải lại từ /api/call-stats?date=...
+  // Thời gian chờ trung bình chưa tính được (xem ghi chú của API) nên
+  // hiện "Chưa tính được", không bịa số.
+  const [callStats, setCallStats] = useState<ApiCallStats | null>(initialCallStats);
+  const [statsDate, setStatsDate] = useState(initialCallStats?.date ?? "");
+  const [statsBusy, setStatsBusy] = useState(false);
+  const [statsErrorText, setStatsErrorText] = useState("");
+  const fetchCallStats = async (date: string) => {
+    setStatsBusy(true);
+    setStatsErrorText("");
+    try {
+      const response = await fetch(
+        date === "" ? "/api/call-stats" : `/api/call-stats?date=${encodeURIComponent(date)}`,
+      );
+      if (!response.ok) {
+        const data: unknown = await response.json().catch(() => null);
+        const message = (data as { message?: unknown } | null)?.message;
+        setStatsErrorText(
+          typeof message === "string" && message !== ""
+            ? message
+            : `Không tải được thống kê cuộc gọi (${response.status}).`,
+        );
+        return;
+      }
+      const data = (await response.json()) as ApiCallStats;
+      setCallStats(data);
+      setStatsDate(data.date);
+    } catch {
+      setStatsErrorText("Không gọi được máy chủ, thử lại sau.");
+    } finally {
+      setStatsBusy(false);
+    }
+  };
+
+  // Ngày YYYY-MM-DD thành DD/MM/YYYY để hiện tiêu đề, sai thì giữ nguyên.
+  const formatStatsDate = (date: string): string => {
+    const parts = date.split("-");
+    return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : date;
+  };
+
+  const statsAgentColumns: TableColumn<CallStatsAgentRow>[] = [
+    { key: "caller", header: "Nhân viên", render: (row) => <span className="font-medium text-gray-900">{row.caller}</span>, cellClassName: "w-[180px]" },
+    { key: "total", header: "Tổng cuộc gọi", render: (row) => row.total, cellClassName: "w-[120px]" },
+    { key: "success", header: "Thành công", render: (row) => row.success, cellClassName: "w-[110px]" },
+    { key: "failed", header: "Thất bại", render: (row) => row.failed, cellClassName: "w-[110px]" },
+    { key: "noAnswer", header: "Không nghe máy", render: (row) => row.noAnswer, cellClassName: "w-[130px]" },
+    { key: "callback", header: "Hẹn gọi lại", render: (row) => row.callback, cellClassName: "w-[120px]" },
+    { key: "avgDurationSeconds", header: "Thời lượng TB (giây)", render: (row) => row.avgDurationSeconds, cellClassName: "w-[150px]" },
+    { key: "avgWaitSeconds", header: "Thời gian chờ TB", render: (row) => (row.avgWaitSeconds === null ? "Chưa tính được" : `${row.avgWaitSeconds} giây`), cellClassName: "w-[150px]" },
+  ];
+
   const allCallsColumns: TableColumn<AllCallsRow>[] = [
     { key: "orderId", header: "Mã đơn", render: (row) => <span className="font-medium text-gray-900">{row.orderId}</span>, cellClassName: "w-[109px]" },
     { key: "customer", header: "Khách hàng", render: (row) => row.customer, cellClassName: "w-[149px]" },
@@ -1519,6 +1581,102 @@ export default function CskhPage({
 
             {callTab === "overview" && (
               <div>
+                <div className="mb-4">
+                  <p className="mb-2 text-sm font-semibold text-gray-900">
+                    THỐNG KÊ CUỘC GỌI
+                    {callStats !== null ? ` (${formatStatsDate(callStats.date)})` : ""}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label htmlFor="call-stats-date" className="text-sm text-gray-700">
+                      Ngày
+                    </label>
+                    <input
+                      id="call-stats-date"
+                      type="date"
+                      value={statsDate}
+                      disabled={statsBusy}
+                      onChange={(e) => {
+                        const date = e.target.value;
+                        setStatsDate(date);
+                        if (date !== "") void fetchCallStats(date);
+                      }}
+                      aria-label="Ngày thống kê cuộc gọi"
+                      className="h-9 rounded-md border border-gray-300 px-2 text-sm text-gray-900"
+                    />
+                    <button
+                      type="button"
+                      disabled={statsBusy}
+                      onClick={() => void fetchCallStats("")}
+                      className="flex h-9 items-center justify-center rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                    >
+                      {statsBusy ? "Đang tải..." : "Hôm nay"}
+                    </button>
+                  </div>
+                  {callStatsError !== null ? (
+                    <p className="mt-2 text-sm text-gray-700">
+                      {callStatsError === "unauthorized" ? (
+                        <>
+                          Phiên đăng nhập đã hết hạn.{" "}
+                          <Link href="/api/auth/login" className="font-medium text-red-700 underline">
+                            Đăng nhập lại
+                          </Link>{" "}
+                          để xem thống kê cuộc gọi từ API.
+                        </>
+                      ) : (
+                        "Không tải được thống kê cuộc gọi. Tải lại trang để thử lại."
+                      )}
+                    </p>
+                  ) : statsErrorText !== "" ? (
+                    <p className="mt-2 text-sm text-red-700">{statsErrorText}</p>
+                  ) : callStats === null ? (
+                    <p className="mt-2 text-sm text-gray-500">Chưa có thống kê cuộc gọi.</p>
+                  ) : (
+                    <>
+                      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                        <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
+                          <p className="text-sm font-medium text-gray-600">Tổng cuộc gọi</p>
+                          <p className="text-xl font-bold text-slate-900">{callStats.day.total} cuộc</p>
+                        </div>
+                        <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
+                          <p className="text-sm font-medium text-gray-600">Thành công</p>
+                          <p className="text-xl font-bold text-slate-900">{callStats.day.success}</p>
+                        </div>
+                        <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
+                          <p className="text-sm font-medium text-gray-600">Thất bại</p>
+                          <p className="text-xl font-bold text-slate-900">{callStats.day.failed}</p>
+                        </div>
+                        <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
+                          <p className="text-sm font-medium text-gray-600">Không nghe máy</p>
+                          <p className="text-xl font-bold text-slate-900">{callStats.day.noAnswer}</p>
+                        </div>
+                        <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
+                          <p className="text-sm font-medium text-gray-600">Hẹn gọi lại</p>
+                          <p className="text-xl font-bold text-slate-900">{callStats.day.callback}</p>
+                        </div>
+                        <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
+                          <p className="text-sm font-medium text-gray-600">Thời lượng TB</p>
+                          <p className="text-xl font-bold text-slate-900">{callStats.day.avgDurationSeconds} giây</p>
+                        </div>
+                        <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
+                          <p className="text-sm font-medium text-gray-600">Thời gian chờ TB</p>
+                          <p className="text-xl font-bold text-slate-900">
+                            {callStats.day.avgWaitSeconds === null ? "Chưa tính được" : `${callStats.day.avgWaitSeconds} giây`}
+                          </p>
+                        </div>
+                      </div>
+                      <p className="mt-2 text-xs text-gray-500">{callStats.waitNote}</p>
+                      <div className="mt-3 overflow-x-auto">
+                        <Table
+                          columns={statsAgentColumns}
+                          rows={callStats.byAgent}
+                          rowKey={(row) => row.caller}
+                          emptyText="Chưa có cuộc gọi nào trong ngày này"
+                          bare
+                        />
+                      </div>
+                    </>
+                  )}
+                </div>
                 <p className="mb-2 text-sm font-semibold text-gray-900">
                   TẤT CẢ CUỘC GỌI ({filteredAllCalls.length})
                 </p>

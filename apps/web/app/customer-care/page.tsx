@@ -9,10 +9,12 @@ import { callOrderActionText } from "./customer-care-types";
 import type {
   ApiAssignment,
   ApiCallLog,
+  ApiCallStats,
   ApiReturn,
   ApiTicket,
   ApiTicketKpis,
   CallOrderInfo,
+  CallStatsError,
   CallsError,
   CskhAgentStatus,
   PriorityRow,
@@ -553,6 +555,21 @@ export default async function CskhPage() {
     }
   }
 
+  // Thống kê cuộc gọi hôm nay (theo ngày hiện tại của hệ thống): tải
+  // riêng khỏi khối cuộc gọi, lỗi tải chỉ báo lỗi ở khối thống kê, mục
+  // cuộc gọi vẫn hiện như thường. Mặc định là hôm nay, đổi ngày khác
+  // thì client tự gọi /api/call-stats?date=... để tải lại.
+  let callStats: ApiCallStats | null = null;
+  let callStatsError: CallStatsError | null = null;
+  try {
+    callStats = await fetchObject<ApiCallStats>("/call-stats");
+  } catch (error) {
+    callStatsError =
+      error instanceof ApiError && error.status === 401
+        ? "unauthorized"
+        : "load-failed";
+  }
+
   return (
     <CskhClient
       tickets={tickets}
@@ -568,6 +585,8 @@ export default async function CskhPage() {
       historyRows={historyRows}
       routedOrders={routedOrders}
       callsError={callsError}
+      callStats={callStats}
+      callStatsError={callStatsError}
       username={session.username}
       roles={session.roles}
       initialAgentStatus={initialAgentStatus}
