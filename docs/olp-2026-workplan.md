@@ -81,7 +81,7 @@
 > Phase 3n đã có profile TLS/mTLS + OpenBao production-like;
 > Phase 3o đã có bộ test bảo mật/PII; Phase 3 đạt exit criteria.
 > Phase 4 đã có workspace độc lập + H/P/D/I mở rộng;
-> Phase 5 đã có MQTT/PostGIS + backup manifest; Phase 6-7 còn tiếp.
+> Phase 5 đã có MQTT/PostGIS/DuckDB + restore drill; Phase 6-7 còn tiếp.
 
 ### Phase 0 — Baseline và phát hành (1–2 ngày)
 
@@ -503,18 +503,18 @@
 
 ### Phase 5 — Bốn nguyên lý (đang làm, phần lớn đã có)
 
-- (i) Archive/purge/retention + Parquet cold query + lineage đã có; DuckDB
-  native chưa tích hợp.
+- (i) Archive/purge/retention + Parquet cold query + lineage đã có; thêm
+  DuckDB CLI trong API image và endpoint `/api/archive/orders/duckdb`.
 - (ii) HTTP telemetry/twin/NGSI-LD đã có; thêm MQTT Mosquitto + subscriber,
   PostGIS extension + `geom Point(4326)` + GIST index, endpoint
   `/api/telemetry/map` GeoJSON và bản đồ đội xe trên workspace.
 - (iii) Catalog, quality rules, data contract (`packages/contracts`) và
   lineage BI đã có.
 - (iv) TLS profile, OpenBao production-like, NetworkPolicy, PII, ArgoCD đã có;
-  thêm manifest Velero/pgBackRest + `docs/backup-restore.md`; còn
-  cert-manager/CA thật và chạy restore drill thật.
-- **Exit:** mỗi nguyên lý có demo script + test + số liệu. Hiện (i)–(iii) đạt
-  phần lớn; (iv) còn DR/drill thực tế.
+  thêm manifest Velero/pgBackRest/cert-manager + `docs/backup-restore.md`;
+  `scripts/restore-drill.sh` chạy pass trên compose (core/oms, không downtime).
+- **Exit:** mỗi nguyên lý có demo script + test + số liệu. Còn CA/ClusterIssuer
+  áp dụng thật, Velero/pgBackRest chạy trên cluster và DR drill định kỳ.
 - **Exit:** mỗi nguyên lý có demo script + test + số liệu.
 
 ### Phase 6 — PoF và release (1 tuần)

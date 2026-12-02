@@ -34,7 +34,7 @@ workspace Tier 2 độc lập):
 - Hạ tầng Docker Compose 18 service: PostgreSQL + PostGIS, Keycloak, APISIX,
   WAF, SeaweedFS, ClamAV, OpenBao, Mosquitto, core-api, oms-api, workspace,
   db-migrate, postgrest-core, postgrest-oms, web, Prometheus, Grafana.
-- 53 migration SQL (001-050); 90 suite / 820 test API; web typecheck/lint/
+- 53 migration SQL (001-050); 91 suite / 822 test API; web typecheck/lint/
   build pass.
 
 Đây là bước tách 3 tầng: **core-api không còn chứa OMS**, UI Tier 2/3 đã
@@ -254,7 +254,7 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 
 ## 8. Kiểm thử và build
 
-- `services/api`: 90 suite / 820 test pass (bao gồm persistence, RLS,
+- `services/api`: 91 suite / 822 test pass (bao gồm persistence, RLS,
   assistant, workflow, archive, telemetry, compensation, auth/PII/TLS,
   contract snapshot, APP_MODE, forms/OCR).
 - `npm run lint:deps`: 302 module, 0 vi phạm core → OMS.
@@ -263,7 +263,7 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 - `apps/web`: typecheck, lint (1 warning hook deps), build pass.
 - `apps/workspace`: typecheck, lint, build pass; 6 trang H/P/D/I mới render 200
   với token; smoke workspace 307.
-- `reuse lint`: 824/824 file compliant.
+- `reuse lint`: 826/826 file compliant.
 - `docker compose config -q`: pass; 18 service (core-api + oms-api +
   workspace + db-migrate + postgrest-core/oms).
 - `kubectl kustomize infra/gitops/app`: pass.

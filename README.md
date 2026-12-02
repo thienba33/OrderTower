@@ -112,7 +112,7 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 | **Lưu trữ file kiểm dịch** | Ảnh bằng chứng giao hàng và chứng từ tải qua API lưu trên SeaweedFS S3, quét ClamAV qua giao thức `INSTREAM`; versioning theo `documentId`, signed URL ngắn hạn và retention xóa mềm + xóa object |
 | **Hợp đồng API** | Snapshot OpenAPI Tier 1/Tier 3 + JSON Schema audit/order/workflow/file trong `packages/contracts`; test so spec với snapshot, cập nhật có kiểm soát |
 | **Nguồn mở chuẩn PoF** | Giấy phép Apache 2.0, kiểm tra REUSE/SPDX trong CI, đầy đủ `CHANGELOG.md`, `LICENSES.md` và SBOM CycloneDX 1.7 |
-| **Kiểm thử & CI** | 90 suite / 820 test API (gồm persistence, RLS, assistant, auth/PII/TLS), typecheck/build/lint web; CI chạy reuse, API, web, docker build và compose |
+| **Kiểm thử & CI** | 91 suite / 822 test API (gồm persistence, RLS, assistant, auth/PII/TLS), typecheck/build/lint web; CI chạy reuse, API, web, docker build và compose |
 
 ---
 
@@ -189,7 +189,7 @@ Xem phân tích chi tiết các mô-đun, migration và giới hạn đã biết
   chuyển task theo trạng thái.
 - **D — Phân tích và quản trị:** `/workspace/analytics` (BI/DX-Score),
   `/workspace/catalog` (catalog bảng + quality checks),
-  `/workspace/cold-data` (Parquet/S3, cold query) và `/workspace/map` (phủ
+  `/workspace/cold-data` (Parquet/S3, cold query, DuckDB) và `/workspace/map` (phủ
   đơn theo tỉnh/phường + bản đồ telemetry đội xe).
 - **I — Trợ lý AI:** `/workspace/assistant` hoặc widget nổi, có citation,
   guardrail và fallback luật; `/workspace/search` tìm đơn/tài liệu/audit;

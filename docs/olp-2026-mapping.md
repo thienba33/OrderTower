@@ -62,7 +62,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Tiêu chí | Hiện trạng | Trạng thái | Hành động |
 |---|---|---|---|
-| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 824/824 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
+| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 826/826 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
 | Bản sao toàn văn license | `LICENSES/Apache-2.0.txt`; `LICENSES.md` liệt kê thành phần | **Đạt một phần** | Thêm bản toàn văn MIT/ISC/OFL/MPL/GPL/PostgreSQL/AGPL; `THIRD_PARTY_NOTICES.md` |
 | Source management public | GitHub public, issues/PR template | **Đạt** | `main` cũ 123 commit; merge/release |
 | Build from source | Dockerfile API/web, compose, Makefile; local build pass; CI typecheck/build/test + docker build | **Đạt phần lớn** | Cần clean-clone test và release artifact trên `main` |
@@ -83,10 +83,10 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Kiểm tra | Kết quả |
 |---|---|
-| `npm test -- --runInBand` (services/api) | 90/90 suite, 820/820 test pass |
+| `npm test -- --runInBand` (services/api) | 91/91 suite, 822/822 test pass |
 | `npm run typecheck` + `build` (API) | Pass |
 | `npm run typecheck` + `lint` + `build` (web) | Pass (1 warning hook deps) |
-| `reuse lint` | 824/824 file compliant |
+| `reuse lint` | 826/826 file compliant |
 | `docker compose config -q` | Pass, 18 service |
 | `kubectl kustomize infra/gitops/app` | Pass |
 | Core API health / OMS API health | 200/200 |
@@ -109,6 +109,8 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 | Workspace độc lập | `apps/workspace` build/typecheck pass, chạy `:3006`, ẩn OMS; 6 trang mới (drive/wiki/calendar/search/map/agents) render 200 với token; smoke workspace 307 |
 | PostGIS/MQTT | PostGIS extension + `geom Point(4326)`/GIST; 131 reading có geom; publish MQTT tạo reading `source=device`; `/telemetry/map` trả 5 feature GeoJSON |
 | Backup/DR | Manifest Velero Schedule + pgBackRest CronJob; `docs/backup-restore.md` checklist; script backup/restore compose có SHA-256 |
+| DuckDB cold query | `/api/archive/orders/duckdb` trả `source=duckdb`, run `AR-1005`, group theo state |
+| Restore drill | `scripts/restore-drill.sh` pass: core `audit_log` 1515 dòng, OMS `orders` 144 dòng, DB tạm đã xóa |
 | Audit search | OMS gọi `/api/audit/search?q=DH-1031` qua `CoreClient.searchAudit` → core internal search; trả total=3, items đúng; `from` sai trả 400 |
 | PostgREST core | `:3004/workflow_summary` trả JSON tổng hợp; `:3004/audit_recent` không có detail/PII; OpenAPI 200 |
 | PostgREST OMS | `:3005/order_summary` và `:3005/inventory_status` trả JSON; role `ordertower_read` chỉ SELECT, POST vào view bị từ chối quyền |

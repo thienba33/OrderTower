@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 import {
   BadRequestException,
   Inject,
@@ -30,6 +32,7 @@ import type {
   ArchiveRunResult,
   ArchiveSummary,
   ColdAnalytics,
+  ColdDuckDbResult,
   ColdGroup,
   ColdOrderRow,
 } from './archive.types';
@@ -44,6 +47,38 @@ const MAX_LIMIT = 1000;
 const DEFAULT_SAMPLE = 20;
 const MAX_SAMPLE = 100;
 const PARQUET_CONTENT_TYPE = 'application/vnd.apache.parquet';
+const execFileAsync = promisify(execFile);
+
+function escapeSql(value: string): string {
+  return value.replace(/'/g, "''");
+}
+
+export function buildDuckDbQuery(
+  file: string,
+  filters: {
+    from: string | null;
+    to: string | null;
+    channelId: string | null;
+    limit: number;
+  },
+): string {
+  const where = ['1=1'];
+  if (filters.from) {
+    where.push(`created_at >= '${escapeSql(filters.from)}'`);
+  }
+  if (filters.to) {
+    where.push(`created_at <= '${escapeSql(filters.to)} 23:59:59'`);
+  }
+  if (filters.channelId) {
+    where.push(`channel_id = '${escapeSql(filters.channelId)}'`);
+  }
+  return `SELECT state, count(*) AS count, coalesce(sum(total), 0) AS revenue
+FROM read_parquet('${escapeSql(file)}')
+WHERE ${where.join(' AND ')}
+GROUP BY state
+ORDER BY count DESC
+LIMIT ${filters.limit}`;
+}
 
 function parseNonNegativeInt(
   value: unknown,
@@ -321,6 +356,71 @@ export class ArchiveService {
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
         .slice(0, sampleLimit),
     };
+  }
+
+  async duckdbQuery(filters: {
+    from?: unknown;
+    to?: unknown;
+    channelId?: unknown;
+    limit?: unknown;
+  }): Promise<ColdDuckDbResult> {
+    const from = parseDate(filters.from, 'from');
+    const to = parseDate(filters.to, 'to');
+    if (from && to && from > to) {
+      throw new BadRequestException('from không được sau to.');
+    }
+    const channelId =
+      typeof filters.channelId === 'string' &&
+      filters.channelId.trim() !== ''
+        ? filters.channelId.trim().slice(0, 80)
+        : null;
+    const limit = parsePositiveInt(filters.limit, 'limit', 50, 100);
+    const runs = await this.store.listCompletedRuns();
+    const run = [...runs].reverse().find((item) => item.objectKey !== null);
+    if (!run || !run.objectKey) {
+      throw new BadRequestException('Chưa có archive run hoàn tất để query.');
+    }
+
+    const object = await this.objects.get(run.objectKey);
+    const dir = await mkdtemp(join(tmpdir(), 'ordertower-duckdb-'));
+    const file = join(dir, 'orders.parquet');
+    try {
+      await writeFile(file, object.body);
+      const sql = buildDuckDbQuery(file, { from, to, channelId, limit });
+      const { stdout } = await execFileAsync(
+        'duckdb',
+        ['-json', '-c', sql],
+        { timeout: 30000, maxBuffer: 10 * 1024 * 1024 },
+      );
+      const parsed = JSON.parse(stdout || '[]') as Array<{
+        state?: unknown;
+        count?: unknown;
+        revenue?: unknown;
+      }>;
+      return {
+        source: 'duckdb',
+        runId: run.id,
+        objectKey: run.objectKey,
+        rows: parsed.map((row) => ({
+          key: String(row.state ?? ''),
+          count: Number(row.count ?? 0),
+          revenue: Number(row.revenue ?? 0),
+        })),
+      };
+    } catch (error) {
+      if ((error as { code?: string }).code === 'ENOENT') {
+        throw new ServiceUnavailableException(
+          'DuckDB CLI chưa được cài trong image API.',
+        );
+      }
+      throw new ServiceUnavailableException(
+        `DuckDB query lỗi: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   }
 
   private async writeParquet(
