@@ -15,6 +15,7 @@ import type {
   WorkflowDefinition,
   WorkflowTransition,
 } from './workflow.types';
+import { transitionRoles } from './workflow.types';
 import {
   WORKFLOW_VERSION_STORE,
   type WorkflowVersionStore,
@@ -215,12 +216,25 @@ export class WorkflowService implements OnModuleInit, OnApplicationBootstrap {
         reason: `Chuyển từ "${from}" sang "${to}" không có trong định nghĩa ${definition.definitionId} v${definition.version}.`,
       };
     }
-    if (roles !== undefined && !roles.includes(transition.role)) {
-      return {
-        allowed: false,
-        requiredRole: transition.role,
-        reason: `Chuyển này yêu cầu vai "${transition.role}", người gọi không có vai này.`,
-      };
+    // Vai kiểm theo danh sách đầy đủ của chuyển (1 vai thì như cũ).
+    // requiredRole khi được phép là vai của người gọi đã khớp, để lịch
+    // sử ghi đúng vai đã thực thi khi 1 chuyển mở cho nhiều vai.
+    const allowedRoles = transitionRoles(transition);
+    if (roles !== undefined) {
+      const matched = allowedRoles.find((role) => roles.includes(role));
+      if (matched === undefined) {
+        return {
+          allowed: false,
+          requiredRole: transition.role,
+          reason:
+            allowedRoles.length === 1
+              ? `Chuyển này yêu cầu vai "${transition.role}", người gọi không có vai này.`
+              : `Chuyển này yêu cầu một trong các vai ${allowedRoles
+                  .map((role) => `"${role}"`)
+                  .join(', ')}, người gọi không có vai nào trong số này.`,
+        };
+      }
+      return { allowed: true, requiredRole: matched, reason: null };
     }
     return { allowed: true, requiredRole: transition.role, reason: null };
   }
@@ -336,6 +350,21 @@ function validateDefinition(
     }
     if (!isNonEmptyString(transition.role)) {
       fail('mỗi transition cần role dạng chuỗi.');
+    }
+    // Danh sách vai mở rộng (không bắt buộc): khi có thì phải là mảng
+    // chuỗi không rỗng và chứa role chính, để vai chính vẫn là 1 vai
+    // được phép và các chỗ hiển thị vai chính không lệch.
+    if (transition.roles !== undefined) {
+      if (!isStringArray(transition.roles)) {
+        fail('roles của transition phải là mảng chuỗi khi có.');
+      }
+      const roles = transition.roles as string[];
+      if (roles.length === 0) {
+        fail('roles của transition phải là mảng không rỗng khi có.');
+      }
+      if (!roles.includes(transition.role as string)) {
+        fail('roles của transition phải chứa role chính.');
+      }
     }
     if (!isNonEmptyString(transition.guard)) {
       fail('mỗi transition cần guard dạng chuỗi.');

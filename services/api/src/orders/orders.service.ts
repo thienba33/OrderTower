@@ -41,6 +41,7 @@ import { WorkflowInstanceService } from '../workflow/instance.service';
 import type { WorkflowInstance } from '../workflow/instance.types';
 import { WorkflowTransitionDeniedError } from '../workflow/instance.types';
 import { WorkflowService } from '../workflow/workflow.service';
+import { transitionRoles } from '../workflow/workflow.types';
 import { InMemoryOrderStore, ORDER_STORE } from './orders.store';
 import type { OrderStore } from './orders.types';
 import {
@@ -844,11 +845,13 @@ export class OrdersService implements OnModuleInit {
         `Không tìm thấy workflow instance của đơn ${id}.`,
       );
     }
+    // Kiểm tra chuyển có trong định nghĩa theo bản đã pin của đơn (không
+    // truyền roles nên chỉ kiểm tra chuyển có tồn tại, không kiểm tra vai).
     const check = this.workflow.canTransition(
       'order-flow',
       order.state,
       input.to,
-      checkRole ? caller.roles : undefined,
+      undefined,
       instance.definitionVersion,
     );
     if (!check.allowed) {
@@ -861,6 +864,28 @@ export class OrdersService implements OnModuleInit {
       input.to,
       instance.definitionVersion,
     );
+    // Vai kiểm theo bản active đã duyệt, không theo bản đã pin của đơn:
+    // quyền mở rộng (ví dụ thêm vai cho 2 chuyển xác nhận địa chỉ ở v3)
+    // áp dụng cho cả đơn đang chạy, trong khi trạng thái và rào chắn vẫn
+    // theo bản đã pin. Bản active không có chuyển này thì dùng vai của
+    // bản đã pin. Đường shipment (checkRole = false) vẫn bỏ qua vai như cũ.
+    if (checkRole && transition) {
+      const activeTransition = this.workflow.getTransition(
+        'order-flow',
+        order.state,
+        input.to,
+      );
+      const allowedRoles = transitionRoles(activeTransition ?? transition);
+      if (!caller.roles.some((role) => allowedRoles.includes(role))) {
+        deny(
+          allowedRoles.length === 1
+            ? `Chuyển này yêu cầu vai "${allowedRoles[0]}", người gọi không có vai này.`
+            : `Chuyển này yêu cầu một trong các vai ${allowedRoles
+                .map((role) => `"${role}"`)
+                .join(', ')}, người gọi không có vai nào trong số này.`,
+        );
+      }
+    }
     let consumeStock = false;
     // Hướng xử lý dùng cho phần còn lại của luồng: chuỗi tự gõ, hoặc
     // suy ra từ trả hàng đã duyệt khi đóng đơn bằng returnId.
