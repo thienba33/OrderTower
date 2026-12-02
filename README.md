@@ -111,7 +111,7 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 | **Lưu trữ file kiểm dịch** | Ảnh bằng chứng giao hàng và chứng từ tải qua API lưu trên SeaweedFS S3, quét ClamAV qua giao thức `INSTREAM`; versioning theo `documentId`, signed URL ngắn hạn và retention xóa mềm + xóa object |
 | **Hợp đồng API** | Snapshot OpenAPI Tier 1/Tier 3 + JSON Schema audit/order/workflow/file trong `packages/contracts`; test so spec với snapshot, cập nhật có kiểm soát |
 | **Nguồn mở chuẩn PoF** | Giấy phép Apache 2.0, kiểm tra REUSE/SPDX trong CI, đầy đủ `CHANGELOG.md`, `LICENSES.md` và SBOM CycloneDX 1.7 |
-| **Kiểm thử & CI** | 87 suite / 810 test API (gồm persistence, RLS, assistant, auth/PII/TLS), typecheck/build/lint web; CI chạy reuse, API, web, docker build và compose |
+| **Kiểm thử & CI** | 89 suite / 816 test API (gồm persistence, RLS, assistant, auth/PII/TLS), typecheck/build/lint web; CI chạy reuse, API, web, docker build và compose |
 
 ---
 
@@ -183,14 +183,17 @@ Xem phân tích chi tiết các mô-đun, migration và giới hạn đã biết
   knowledge base; `/workspace/calendar` xem task theo hạn SLA.
 - **P — e-Office:** `/workspace/documents` upload tài liệu → ClamAV →
   SeaweedFS → tạo approval `document.publish`; người duyệt xử lý ở
-  `/workspace/approvals`; `/workspace/processes` xem BPMN.
+  `/workspace/approvals`; `/workspace/processes` xem BPMN;
+  `/workspace/forms` thiết kế form động + submission; `/workspace/kanban`
+  chuyển task theo trạng thái.
 - **D — Phân tích và quản trị:** `/workspace/analytics` (BI/DX-Score),
   `/workspace/catalog` (catalog bảng + quality checks),
   `/workspace/cold-data` (Parquet/S3, cold query) và `/workspace/map` (phủ
-  đơn theo tỉnh/phường).
+  đơn theo tỉnh/phường + bản đồ telemetry đội xe).
 - **I — Trợ lý AI:** `/workspace/assistant` hoặc widget nổi, có citation,
   guardrail và fallback luật; `/workspace/search` tìm đơn/tài liệu/audit;
-  `/workspace/agents` xem registry tool/agent.
+  `/workspace/agents` xem registry tool/agent; `/workspace/ocr` OCR ảnh/PDF
+  bằng tesseract.
 - **App riêng:** `apps/workspace` chạy `:3006`, SSO Keycloak, ẩn OMS khỏi
   menu; tái dùng page/component `apps/web` trong giai đoạn tách app.
 
@@ -265,7 +268,7 @@ OrderTower/
 │           ├── assistant/         # Trợ lý AI RAG nhẹ, citation, fallback luật
 │           ├── notifications/     # Hộp thư theo vai + đánh dấu đã đọc
 │           ├── seed/              # Nạp dữ liệu lịch sử 112 đơn
-│           └── db/                # Kết nối Postgres + 51 SQL migrations (001..048)
+│           └── db/                # Kết nối Postgres + 52 SQL migrations (001..049)
 ├── packages/
 │   └── shared/                    # Khung kiểu dùng chung (chưa tách ở bản 0.1.0)
 ├── infra/                         # Keycloak realm, APISIX standalone, Postgres init, GitOps

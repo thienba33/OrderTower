@@ -137,8 +137,10 @@
   `dependency-cruiser` rule `core-no-oms`; `APP_MODE=all|core|oms` qua
   `main.ts`/`bootstrap.ts`, dùng chung TLS.
 - Phase 4 workspace: `apps/workspace` Next.js riêng cổng 3006, SSO Keycloak,
-  ẩn OMS; thêm drive/wiki/calendar/search/map/agents; compose 17 service;
-  web/workspace typecheck/build pass.
+  ẩn OMS; thêm drive/wiki/calendar/search/map/agents/forms/kanban/OCR;
+  migration 049 `core.form_definitions`/`core.form_submissions`; OCR
+  tesseract trong API image; compose 17 service; web/workspace
+  typecheck/lint/build pass.
 - `scripts/smoke-test.sh` + `make smoke` kiểm tra health, gateway, OpenAPI,
   public tracking và protected 401.
 - CI jobs: reuse, API typecheck/build/test, web typecheck/lint/build,
@@ -149,12 +151,12 @@
   và audit đổi địa chỉ.
 - `LICENSES.md` bổ sung thành phần hạ tầng/observability còn thiếu;
   `THIRD_PARTY_NOTICES.md` cho license third-party.
-- Bộ test API tăng lên 87 suite / 810 test (thêm PII helper, catalog, audit outbox, notifications/approvals/storage/workflow HTTP, OmsClient, saga-lite, compensation queue, audit search, signed URL/retention, BPMN, contract snapshot, APP_MODE).
+- Bộ test API tăng lên 89 suite / 816 test (thêm PII helper, catalog, audit outbox, notifications/approvals/storage/workflow HTTP, OmsClient, saga-lite, compensation queue, audit search, signed URL/retention, BPMN, contract snapshot, APP_MODE, forms/OCR).
 
 ### Changed
 
 - README định vị **3 tầng** (Tier 1 core, Tier 2 workspace H-P-D-I, Tier 3
-  OMS), cập nhật 51 migration/810 test/16 service.
+  OMS), cập nhật 52 migration/816 test/17 service.
 - `make down` không còn xóa volume; dùng `make reset` khi muốn seed lại.
 - Prometheus scrape cả `core-api:3001` và `oms-api:3002`; K8s tách target
   `ordertower-core-api`/`ordertower-oms-api`.

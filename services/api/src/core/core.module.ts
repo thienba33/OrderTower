@@ -5,8 +5,10 @@ import { ApprovalsModule } from '../approvals/approval.module';
 import { AuditModule } from '../audit/audit.module';
 import { AuthModule } from '../auth/auth.module';
 import { DbModule } from '../db/db.module';
+import { FormsModule } from '../forms/form.module';
 import { NotificationsModule } from '../notifications/notification.module';
 import { ObservabilityModule } from '../observability/observability.module';
+import { OcrModule } from '../ocr/ocr.module';
 import { OutboxModule } from '../outbox/outbox.module';
 import { StorageModule } from '../storage/storage.module';
 import { TenantModule } from '../tenant/tenant.module';
@@ -23,8 +25,10 @@ import { WorkflowModule } from '../workflow/workflow.module';
     AuditModule,
     AuthModule,
     DbModule,
+    FormsModule,
     NotificationsModule,
     ObservabilityModule,
+    OcrModule,
     OutboxModule,
     StorageModule,
     TenantModule,
@@ -36,8 +40,10 @@ import { WorkflowModule } from '../workflow/workflow.module';
     AuditModule,
     AuthModule,
     DbModule,
+    FormsModule,
     NotificationsModule,
     ObservabilityModule,
+    OcrModule,
     OutboxModule,
     StorageModule,
     TenantModule,

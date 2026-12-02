@@ -34,7 +34,7 @@ workspace Tier 2 độc lập):
 - Hạ tầng Docker Compose 17 service: PostgreSQL, Keycloak, APISIX, WAF,
   SeaweedFS, ClamAV, OpenBao, core-api, oms-api, workspace, db-migrate,
   postgrest-core, postgrest-oms, web, Prometheus, Grafana.
-- 51 migration SQL (001-048); 87 suite / 810 test API; web typecheck/lint/
+- 52 migration SQL (001-049); 89 suite / 816 test API; web typecheck/lint/
   build pass.
 
 Đây là bước tách 3 tầng: **core-api không còn chứa OMS**, UI Tier 2/3 đã
@@ -157,7 +157,7 @@ Browser
   lần cho từng DB; API đặt `DB_RUN_MIGRATIONS=false`.
   `DB_MIGRATION_SCOPE=core|oms` lọc migration theo token `_oms_` trong tên;
   baseline nằm trong `infra/postgres/init/baseline/`.
-  Test pg-mem bỏ qua 031–048 vì không hỗ trợ `ALTER TABLE ... SET SCHEMA`,
+  Test pg-mem bỏ qua 031–049 vì không hỗ trợ `ALTER TABLE ... SET SCHEMA`,
   grant và policy nâng cao.
 - Role DB: `ordertower_app` sở hữu schema/migration và bật RLS;
   `ordertower_oms` chỉ có `SELECT/INSERT/UPDATE/DELETE` trên schema `oms`,
@@ -252,16 +252,16 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 
 ## 8. Kiểm thử và build
 
-- `services/api`: 87 suite / 810 test pass (bao gồm persistence, RLS,
+- `services/api`: 89 suite / 816 test pass (bao gồm persistence, RLS,
   assistant, workflow, archive, telemetry, compensation, auth/PII/TLS,
-  contract snapshot, APP_MODE).
-- `npm run lint:deps`: 291 module, 0 vi phạm core → OMS.
+  contract snapshot, APP_MODE, forms/OCR).
+- `npm run lint:deps`: 302 module, 0 vi phạm core → OMS.
 - `compose.tls.yaml`: `make tls-smoke` 8/8 pass (APISIX TLS, core/oms mTLS,
   OpenBao TLS + AppRole, từ chối client không cert).
 - `apps/web`: typecheck, lint (1 warning hook deps), build pass.
 - `apps/workspace`: typecheck, lint, build pass; 6 trang H/P/D/I mới render 200
   với token; smoke workspace 307.
-- `reuse lint`: 791/791 file compliant.
+- `reuse lint`: 812/812 file compliant.
 - `docker compose config -q`: pass; 17 service (core-api + oms-api +
   workspace + db-migrate + postgrest-core/oms).
 - `kubectl kustomize infra/gitops/app`: pass.

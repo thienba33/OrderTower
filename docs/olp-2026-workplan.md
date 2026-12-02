@@ -99,13 +99,13 @@
   với spec hiện tại, cập nhật bằng `UPDATE_CONTRACTS=1`.
 - `libs/core` và `libs/oms`: barrel boundary công khai; module giữ nguyên vị
   trí để tránh refactor lớn.
-- `dependency-cruiser` rule `core-no-oms`: 291 module, 0 vi phạm; CI chạy
+- `dependency-cruiser` rule `core-no-oms`: 302 module, 0 vi phạm; CI chạy
   `npm run lint:deps`.
 - `APP_MODE=all|core|oms` qua `main.ts`/`bootstrap.ts`; `main.core`/`main.oms`
   vẫn giữ cho compose/K8s; HTTPS/TLS dùng chung.
 - Schema `core`/`oms` đã tách từ Phase 2; role DB riêng đã xong (2b.1).
 - **Đã kiểm:** `APP_MODE=core` và `APP_MODE=oms` health 200 từ cùng image;
-  contract snapshot khớp; `depcruise` 291 module/0 vi phạm; full test
+  contract snapshot khớp; `depcruise` 302 module/0 vi phạm; full test
   87 suite/810 test pass.
 - **Exit:** cùng codebase chạy được core không OMS và OMS; test cũ pass.
 
@@ -482,21 +482,23 @@
   smoke đạt.
 - **Còn lại:** DAST/pen-test độc lập, test tải/rate limit, audit định kỳ.
 
-### Phase 4 — Tier 2 Workspace (đã xong phần lớn)
+### Phase 4 — Tier 2 Workspace (đã xong)
 
 - `apps/workspace` Next.js riêng, SSO Keycloak, role menu; compose `:3006`;
   tái dùng page/component `apps/web` qua `experimental.externalDir` để tránh
   sao chép, sẽ chuyển sang package chung khi ổn định.
 - H: My Work, notification, drive, wiki, calendar.
-- P: approval center, BPMN processes, e-Office documents; form designer chưa.
-- D: BI/DX-Score, cold data, lineage, quality, catalog, map phủ địa lý;
-  WebGIS/PostGIS chưa.
-- I: assistant, search hợp nhất, agent registry; OCR chưa.
+- P: approval center, BPMN processes, e-Office documents, form designer,
+  Kanban task.
+- D: BI/DX-Score, cold data, lineage, quality, catalog, map phủ địa lý +
+  bản đồ telemetry đội xe; PostGIS/WebGIS backend thật còn ở Phase 5.
+- I: assistant, search hợp nhất, agent registry, OCR ảnh/PDF (tesseract).
 - Flagship e-Office + notification + audit + AI + lineage có sẵn.
-- **Đã kiểm:** workspace typecheck/build pass; 6 trang mới render 200 với
-  token; workspace ẩn OMS; smoke workspace 307; web/workspace build pass.
+- **Đã kiểm:** workspace typecheck/lint/build pass; forms/OCR/kanban/map
+  render 200 với token; forms API tạo/publish/submit OK; OCR trả text;
+  smoke workspace 307; web/workspace build pass.
 - **Exit:** workspace chạy độc lập với OMS ở cổng 3006; flagship pass. Còn
-  form designer, OCR, WebGIS/PostGIS, Kanban.
+  PostGIS/WebGIS backend thật.
 
 ### Phase 5 — Bốn nguyên lý (2–3 tuần)
 

@@ -12,6 +12,12 @@ interface OrderItem {
   address?: { province?: string; ward?: string } | null;
 }
 
+interface VehicleTwin {
+  vehicle: { id: string; plate: string; type: string; status: string };
+  status: "online" | "stale" | "offline";
+  lastReading: { lat: number; lng: number; recordedAt: string } | null;
+}
+
 async function fetchOrders(): Promise<OrderItem[]> {
   try {
     const response = await apiFetch("/orders");
@@ -19,6 +25,18 @@ async function fetchOrders(): Promise<OrderItem[]> {
       return [];
     }
     return (await response.json()) as OrderItem[];
+  } catch {
+    return [];
+  }
+}
+
+async function fetchTwins(): Promise<VehicleTwin[]> {
+  try {
+    const response = await apiFetch("/twins/vehicles");
+    if (!response.ok) {
+      return [];
+    }
+    return (await response.json()) as VehicleTwin[];
   } catch {
     return [];
   }
@@ -33,6 +51,7 @@ export default async function MapPage() {
     return <AccessDenied roles={session.roles} screenLabel="Bản đồ" />;
   }
   const orders = await fetchOrders();
+  const twins = await fetchTwins();
   const provinces = new Map<string, number>();
   const wards = new Map<string, number>();
   let unknown = 0;
@@ -53,6 +72,26 @@ export default async function MapPage() {
   const topWards = Array.from(wards.entries())
     .sort((a, b) => b[1] - a[1])
     .slice(0, 8);
+  // Bounding box Việt Nam (xấp xỉ) để chiếu lat/lng lên SVG.
+  const W = 620;
+  const H = 720;
+  const points = twins
+    .filter((twin) => twin.lastReading)
+    .map((twin) => {
+      const reading = twin.lastReading as { lat: number; lng: number };
+      const x = ((reading.lng - 102) / (110.5 - 102)) * W;
+      const y = ((23.5 - reading.lat) / (23.5 - 8.5)) * H;
+      return { twin, x, y };
+    })
+    .filter(
+      (point) =>
+        Number.isFinite(point.x) &&
+        Number.isFinite(point.y) &&
+        point.x >= 0 &&
+        point.x <= W &&
+        point.y >= 0 &&
+        point.y <= H,
+    );
 
   return (
     <div className="flex flex-col gap-4">
@@ -71,6 +110,80 @@ export default async function MapPage() {
           xác định địa chỉ
         </p>
       </header>
+
+      <section className="rounded-xl border border-slate-200 bg-white p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-gray-900">
+            Bản đồ đội xe (telemetry)
+          </h2>
+          <span className="text-xs text-gray-500">
+            {points.length}/{twins.length} xe có toạ độ
+          </span>
+        </div>
+        <div className="mt-3 overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+          <svg
+            viewBox={`0 0 ${W} ${H}`}
+            role="img"
+            aria-label="Bản đồ vị trí đội xe"
+            className="h-[520px] w-full"
+          >
+            <defs>
+              <pattern
+                id="grid"
+                width="62"
+                height="72"
+                patternUnits="userSpaceOnUse"
+              >
+                <path
+                  d="M 62 0 L 0 0 0 72"
+                  fill="none"
+                  stroke="#e2e8f0"
+                  strokeWidth="1"
+                />
+              </pattern>
+            </defs>
+            <rect width={W} height={H} fill="url(#grid)" />
+            {points.map(({ twin, x, y }) => (
+              <g key={twin.vehicle.id}>
+                <circle
+                  cx={x}
+                  cy={y}
+                  r={twin.status === "online" ? 9 : 7}
+                  fill={
+                    twin.status === "online"
+                      ? "#dc2626"
+                      : twin.status === "stale"
+                        ? "#f59e0b"
+                        : "#94a3b8"
+                  }
+                  opacity="0.9"
+                />
+                <text
+                  x={x + 12}
+                  y={y + 4}
+                  fontSize="11"
+                  fill="#334155"
+                  fontFamily="monospace"
+                >
+                  {twin.vehicle.plate}
+                </text>
+              </g>
+            ))}
+          </svg>
+        </div>
+        <div className="mt-2 flex flex-wrap gap-3 text-[11px] text-gray-500">
+          <span className="inline-flex items-center gap-1">
+            <span className="h-2 w-2 rounded-full bg-red-600" /> online
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="h-2 w-2 rounded-full bg-amber-500" /> stale
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="h-2 w-2 rounded-full bg-slate-400" /> offline
+          </span>
+          <span>Toạ độ lấy từ reading telemetry mới nhất; PostGIS là hạng mục mở rộng.</span>
+        </div>
+      </section>
 
       <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
         <section className="rounded-xl border border-slate-200 bg-white p-4">

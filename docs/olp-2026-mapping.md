@@ -27,7 +27,7 @@
 |---|---|---|---|
 | Identity/SSO | Keycloak 26.8.1, PKCE S256, JWT JWKS, RBAC 7 vai, MFA TOTP admin/manager, tenant claim, service account client_credentials, standard token exchange V2, user admin API | **Đạt** | User self-service admin UI (tùy chọn) |
 | API Gateway | APISIX 3.19 standalone, OIDC, rate limit, security headers; WAF Coraza/CRS; profile TLS/mTLS nội bộ | **Đạt** | TLS ingress production, route theo tầng, public OpenAPI |
-| Dữ liệu cấu trúc | Postgres 16, 51 migration, database `ordertower_core`/`ordertower_oms`, schema `core`/`oms`, transaction, RLS, audit hash chain + WORM trigger, search, outbox, PostgREST read-only views + APISIX JWT/tenant | **Đạt** | Temporal, semantic layer |
+| Dữ liệu cấu trúc | Postgres 16, 52 migration, database `ordertower_core`/`ordertower_oms`, schema `core`/`oms`, transaction, RLS, audit hash chain + WORM trigger, search, outbox, PostgREST read-only views + APISIX JWT/tenant | **Đạt** | Temporal, semantic layer |
 | Dữ liệu phi cấu trúc | SeaweedFS S3, ClamAV INSTREAM, metadata/hash, file API, proof photo, versioning, signed URL, retention | **Đạt** | Full-text, e-Office |
 | Workflow | Engine JSON tự viết, 9 trạng thái/10 chuyển, version pinning, task inbox, SLA, approval, deployment, BPMN 2.0 export/import persist, BPMN runtime `bpmn-engine`, đồng bộ OMS, uỷ quyền task | **Đạt phần lớn** | Form designer, tích hợp order-flow sang BPMN |
 | Headless/PaaS | `core-api` không UI, chạy độc lập; `APP_MODE=all\|core\|oms` cùng image; `libs/core`/`libs/oms` + dependency-cruiser; OpenAPI core chỉ có path lõi; OMS là deployable riêng; database vật lý tách `ordertower_core`/`ordertower_oms` | **Đạt** | SDK, HTTP client/outbox |
@@ -62,7 +62,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Tiêu chí | Hiện trạng | Trạng thái | Hành động |
 |---|---|---|---|
-| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 791/791 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
+| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 812/812 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
 | Bản sao toàn văn license | `LICENSES/Apache-2.0.txt`; `LICENSES.md` liệt kê thành phần | **Đạt một phần** | Thêm bản toàn văn MIT/ISC/OFL/MPL/GPL/PostgreSQL/AGPL; `THIRD_PARTY_NOTICES.md` |
 | Source management public | GitHub public, issues/PR template | **Đạt** | `main` cũ 123 commit; merge/release |
 | Build from source | Dockerfile API/web, compose, Makefile; local build pass; CI typecheck/build/test + docker build | **Đạt phần lớn** | Cần clean-clone test và release artifact trên `main` |
@@ -83,10 +83,10 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Kiểm tra | Kết quả |
 |---|---|
-| `npm test -- --runInBand` (services/api) | 87/87 suite, 810/810 test pass |
+| `npm test -- --runInBand` (services/api) | 89/89 suite, 816/816 test pass |
 | `npm run typecheck` + `build` (API) | Pass |
 | `npm run typecheck` + `lint` + `build` (web) | Pass (1 warning hook deps) |
-| `reuse lint` | 791/791 file compliant |
+| `reuse lint` | 812/812 file compliant |
 | `docker compose config -q` | Pass, 17 service |
 | `kubectl kustomize infra/gitops/app` | Pass |
 | Core API health / OMS API health | 200/200 |
@@ -105,7 +105,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 | OpenBao production-like | Raft + TLS + audit file declarative; AppRole `ordertower-api` login OK; KV `secret/ordertower`; API entrypoint đọc secret qua AppRole (không dùng root token) |
 | Bảo mật/PII | Auth guard (public/thiếu token/token sai), internal token timing-safe (503/401/đúng), roles guard, PII address mask, public tracking không street/raw, assistant redaction/guard, tenant RLS, TLS helper |
 | Contract API | `packages/contracts` snapshot OpenAPI core/oms + 4 JSON Schema; `contracts.spec` so khớp, cập nhật bằng `UPDATE_CONTRACTS=1` |
-| Ranh giới module | `libs/core`/`libs/oms` + `dependency-cruiser` rule `core-no-oms`: 291 module, 0 vi phạm; `APP_MODE=core`/`oms` chạy cùng image |
+| Ranh giới module | `libs/core`/`libs/oms` + `dependency-cruiser` rule `core-no-oms`: 302 module, 0 vi phạm; `APP_MODE=core`/`oms` chạy cùng image |
 | Workspace độc lập | `apps/workspace` build/typecheck pass, chạy `:3006`, ẩn OMS; 6 trang mới (drive/wiki/calendar/search/map/agents) render 200 với token; smoke workspace 307 |
 | Audit search | OMS gọi `/api/audit/search?q=DH-1031` qua `CoreClient.searchAudit` → core internal search; trả total=3, items đúng; `from` sai trả 400 |
 | PostgREST core | `:3004/workflow_summary` trả JSON tổng hợp; `:3004/audit_recent` không có detail/PII; OpenAPI 200 |
@@ -135,7 +135,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 | Compensation bền vững | `DH-1031` tạo `WF-1143`; probe `WF-999998` vào `oms.workflow_compensations` được scheduler xử lý status `processed`, attempts=1 |
 | Luồng thật sau tách DB | `DH-1031` tạo/transition qua `ordertower_oms` + `ordertower_core`; state và workflow instance đồng bộ |
 | `origin/main` vs `origin/dev` | `0a636ef` (26/11) vs `450d9ec` (01/12), main lệch 123 commit |
-| Migration | 51 file SQL (001-048) |
+| Migration | 52 file SQL (001-049) |
 
 ## 9. Tóm tắt khoảng trống ưu tiên
 
@@ -146,7 +146,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 2. CI typecheck/build/test + clean clone build (CI đã thêm; cần chạy trên PR).
 3. Runbook demo 15 phút (đã có); slide/video/public URL còn thiếu.
 4. `/workspace/*` H-P-D-I + nhãn UI (đã có app riêng và mở rộng
-   drive/wiki/calendar/search/map/agents; còn form designer/OCR).
+   drive/wiki/calendar/search/map/agents/forms/kanban/OCR; còn PostGIS).
 5. Cookie Secure, public OpenAPI, PII public tracking/audit (đã sửa trong
    nhánh này).
 
@@ -156,8 +156,8 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
    kernel còn in-process nhưng audit/notification/approval/storage/workflow
    đã có CoreClient/outbox; còn SDK/contract client.
 2. UI `/workspace/*` + `apps/workspace` đã có; H/P/D/I đã mở rộng
-   drive/wiki/calendar/search/map/agents; còn form designer, OCR,
-   WebGIS/PostGIS, Kanban.
+   drive/wiki/calendar/search/map/agents/forms/kanban/OCR; còn WebGIS/PostGIS
+   backend thật.
 3. BPMN 2.0 + designer + runtime, PostgREST đã có; còn search/vector/OCR.
 4. (iii) catalog/quality đã có bản custom; (iv) TLS/mTLS + OpenBao
    production-like đã có profile; còn Velero/DR tự động.

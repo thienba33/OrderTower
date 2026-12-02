@@ -28,10 +28,10 @@ Keycloak cần client `ordertower-workspace` với redirect URI
 
 ## Phạm vi
 
-- H: My Work, notifications, documents (e-Office), assistant widget.
-- P: approvals, BPMN processes, documents.
-- D: analytics/BI/DX-Score, catalog/quality, cold data.
-- I: assistant.
+- H: My Work, notifications, drive, wiki, calendar.
+- P: approvals, BPMN processes, documents (e-Office), forms, Kanban.
+- D: analytics/BI/DX-Score, catalog/quality, cold data, map.
+- I: assistant, search, agents, OCR.
 
 Các trang đang re-export từ `apps/web/app/workspace/*`; khi ổn định sẽ chuyển
 sang package dùng chung để bỏ phụ thuộc chéo app.
