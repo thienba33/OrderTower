@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Bell, ChevronDown, LogOut, Menu, PanelLeft } from "lucide-react";
 import { SearchInput } from "@/components/ui/SearchInput";
 import type { Session } from "@/lib/auth";
@@ -18,9 +19,19 @@ export function Header({
   session?: Session | null;
   unreadCount?: number;
 }) {
+  const router = useRouter();
   const [query, setQuery] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  // Tìm trên header: bấm Enter thì sang màn Đơn hàng với từ khóa đã lọc.
+  // Từ khóa rỗng thì sang màn Đơn hàng không lọc.
+  const submitSearch = (value: string) => {
+    const keyword = value.trim();
+    router.push(
+      keyword === "" ? "/orders" : `/orders?q=${encodeURIComponent(keyword)}`,
+    );
+  };
 
   useEffect(() => {
     if (!menuOpen) {
@@ -69,6 +80,7 @@ export function Header({
         <SearchInput
           value={query}
           onChange={setQuery}
+          onSubmit={submitSearch}
           placeholder="Tìm mã đơn, khách hàng"
           ariaLabel="Tìm mã đơn, khách hàng"
         />
