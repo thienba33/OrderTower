@@ -143,8 +143,8 @@
   typecheck/lint/build pass.
 - Phase 5a: Mosquitto MQTT + subscriber telemetry; Postgres PostGIS
   (`geom Point(4326)`, GIST) + GeoJSON `/api/telemetry/map`; DuckDB CLI +
-  `/api/archive/orders/duckdb`; manifest Velero/pgBackRest/cert-manager;
-  `scripts/restore-drill.sh` pass không downtime.
+  `/api/archive/orders/duckdb`; PKI 2 tầng, manifest Velero/pgBackRest/
+  cert-manager; `scripts/restore-drill.sh` + workflow `dr-drill.yml`.
 - `scripts/smoke-test.sh` + `make smoke` kiểm tra health, gateway, OpenAPI,
   public tracking và protected 401.
 - CI jobs: reuse, API typecheck/build/test, web typecheck/lint/build,

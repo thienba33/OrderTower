@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Các lệnh vận hành dự án.
-.PHONY: up up-build down reset build logs smoke lint release backup restore restore-drill db-roles db-split db-migrate keycloak-service-role tls-certs tls-up tls-down tls-reset tls-smoke test-security lint-deps contracts-update
+.PHONY: up up-build down reset build logs smoke lint release backup restore restore-drill db-roles db-split db-migrate keycloak-service-role tls-certs tls-pki tls-up tls-down tls-reset tls-smoke test-security lint-deps contracts-update
 
 up:
 	docker compose up -d
@@ -60,6 +60,9 @@ keycloak-service-role:
 tls-certs:
 	bash ./scripts/gen-dev-certs.sh
 	bash ./scripts/gen-apisix-tls-config.sh
+
+tls-pki:
+	bash ./scripts/gen-pki.sh
 
 tls-up: tls-certs
 	docker compose -f compose.yaml -f compose.tls.yaml up -d --build

@@ -81,7 +81,7 @@
 > Phase 3n đã có profile TLS/mTLS + OpenBao production-like;
 > Phase 3o đã có bộ test bảo mật/PII; Phase 3 đạt exit criteria.
 > Phase 4 đã có workspace độc lập + H/P/D/I mở rộng;
-> Phase 5 đã có MQTT/PostGIS/DuckDB + restore drill; Phase 6-7 còn tiếp.
+> Phase 5 đã có MQTT/PostGIS/DuckDB + PKI/restore drill; Phase 6-7 còn tiếp.
 
 ### Phase 0 — Baseline và phát hành (1–2 ngày)
 
@@ -501,20 +501,19 @@
 - **Exit:** workspace chạy độc lập với OMS ở cổng 3006; flagship pass. Còn
   PostGIS/WebGIS backend thật.
 
-### Phase 5 — Bốn nguyên lý (đang làm, phần lớn đã có)
+### Phase 5 — Bốn nguyên lý (đã xong phần lớn)
 
-- (i) Archive/purge/retention + Parquet cold query + lineage đã có; thêm
-  DuckDB CLI trong API image và endpoint `/api/archive/orders/duckdb`.
-- (ii) HTTP telemetry/twin/NGSI-LD đã có; thêm MQTT Mosquitto + subscriber,
-  PostGIS extension + `geom Point(4326)` + GIST index, endpoint
-  `/api/telemetry/map` GeoJSON và bản đồ đội xe trên workspace.
+- (i) Archive/purge/retention + Parquet cold query + lineage; DuckDB CLI
+  trong API image + `/api/archive/orders/duckdb`.
+- (ii) HTTP telemetry/twin/NGSI-LD; MQTT Mosquitto + subscriber, PostGIS
+  `geom Point(4326)`/GIST, `/api/telemetry/map` GeoJSON + bản đồ đội xe.
 - (iii) Catalog, quality rules, data contract (`packages/contracts`) và
-  lineage BI đã có.
-- (iv) TLS profile, OpenBao production-like, NetworkPolicy, PII, ArgoCD đã có;
-  thêm manifest Velero/pgBackRest/cert-manager + `docs/backup-restore.md`;
-  `scripts/restore-drill.sh` chạy pass trên compose (core/oms, không downtime).
-- **Exit:** mỗi nguyên lý có demo script + test + số liệu. Còn CA/ClusterIssuer
-  áp dụng thật, Velero/pgBackRest chạy trên cluster và DR drill định kỳ.
+  lineage BI.
+- (iv) TLS profile, PKI 2 tầng (`scripts/gen-pki.sh`), OpenBao
+  production-like, NetworkPolicy, PII, ArgoCD; manifest Velero/pgBackRest/
+  cert-manager; `restore-drill.sh` pass + workflow `dr-drill.yml`.
+- **Exit:** (i)–(iii) có demo/test; (iv) có manifest + drill local. Còn áp
+  dụng CA/Velero/pgBackRest trên cluster thật và DR drill định kỳ.
 - **Exit:** mỗi nguyên lý có demo script + test + số liệu.
 
 ### Phase 6 — PoF và release (1 tuần)

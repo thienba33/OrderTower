@@ -36,6 +36,13 @@ Checklist:
    `DATABASE_URL` sang bản pgBackRest restore, chạy smoke trước khi cutover.
 4. Không restore đè production khi chưa có xác nhận và backup mới.
 
+## CI drill
+
+Workflow `.github/workflows/dr-drill.yml` (`workflow_dispatch`) dựng Postgres
+sạch + migration rồi chạy `scripts/restore-drill.sh`; có thể bật `schedule`
+hằng tuần khi runner CI đã ổn định. Trên cluster thật, thay bằng Velero/
+pgBackRest drill vào namespace tạm.
+
 ## Lưu ý
 
 - Compose dùng script backup hiện có; manifest K8s là mẫu, cần S3/StorageClass

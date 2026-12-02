@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: Apache-2.0
+# Drill restore định kỳ trên runner sạch: dựng Postgres + migration, chạy
+# restore-drill (dump -> DB tạm -> so số dòng -> xóa). Chạy tay hoặc bật
+# schedule khi hạ tầng CI đã ổn định.
+name: DR drill
+
+on:
+  workflow_dispatch:
+
+jobs:
+  restore-drill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tạo .env CI
+        run: |
+          cat > .env <<'EOF'
+          POSTGRES_ADMIN_PASSWORD=ci-admin
+          ORDERTOWER_DB_PASSWORD=ci-app
+          ORDERTOWER_OMS_DB_PASSWORD=ci-oms
+          ORDERTOWER_READ_DB_PASSWORD=ci-read
+          KEYCLOAK_DB_PASSWORD=ci-keycloak-db
+          KEYCLOAK_ADMIN_USERNAME=ci-admin
+          KEYCLOAK_ADMIN_PASSWORD=ci-admin-password
+          ORDERTOWER_DEMO_PASSWORD=ci-demo-password
+          ORDERTOWER_SERVICE_CLIENT_SECRET=ci-service-secret
+          INTERNAL_API_TOKEN=ci-internal-token
+          S3_ACCESS_KEY=ci-s3
+          S3_SECRET_KEY=ci-s3-secret
+          S3_BUCKET=ci-bucket
+          DATABASE_URL=postgres://ordertower_app:ci-app@postgres:5432/ordertower_core
+          OMS_DATABASE_URL=postgres://ordertower_oms:ci-oms@postgres:5432/ordertower_oms
+          OMS_MIGRATIONS_DATABASE_URL=postgres://ordertower_app:ci-app@postgres:5432/ordertower_oms
+          EOF
+      - name: Dựng Postgres + migration
+        run: |
+          docker compose up -d postgres
+          docker compose run --rm db-migrate
+      - name: Restore drill
+        run: bash ./scripts/restore-drill.sh
+      - name: Dọn dẹp
+        if: always()
+        run: docker compose down -v

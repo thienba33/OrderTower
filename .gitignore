@@ -14,6 +14,7 @@ backups/
 next-env.d.ts
 target/
 infra/tls/certs/
+infra/tls/pki/
 infra/apisix/apisix.tls.yaml
 AGENTS.md
 docs/agent-guides/
