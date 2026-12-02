@@ -2,7 +2,6 @@
 
 // SPDX-License-Identifier: Apache-2.0
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   RefreshCw,
@@ -217,32 +216,6 @@ export default function FleetTwinClient({
                         <p className="text-xs text-gray-500">
                           Trạng thái: {twin.driver.status}
                         </p>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className={
-                              twin.driver.source === "shipment"
-                                ? "rounded bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-800"
-                                : "rounded bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700"
-                            }
-                          >
-                            {twin.driver.source === "shipment"
-                              ? "Gán theo chuyến"
-                              : "Gán thường lái"}
-                          </span>
-                          {twin.driver.shipmentId ? (
-                            <span className="text-xs text-gray-500">
-                              {twin.driver.shipmentId}
-                            </span>
-                          ) : null}
-                          {twin.driver.orderId ? (
-                            <Link
-                              href={`/orders/${twin.driver.orderId}`}
-                              className="text-xs font-medium text-primary hover:underline"
-                            >
-                              {twin.driver.orderId}
-                            </Link>
-                          ) : null}
-                        </div>
                       </div>
                     ) : (
                       <span className="text-gray-400">Chưa gán</span>
