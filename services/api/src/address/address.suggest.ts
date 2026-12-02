@@ -27,8 +27,10 @@ const ADMIN_PREFIXES = [
   'tinh ',
   'quan ',
   'huyen ',
+  'thi xa ',
   'phuong ',
   'xa ',
+  'thi tran ',
   'tp. ',
   'tp ',
   'p. ',
@@ -60,6 +62,39 @@ export function normalizeForMatch(value: string): string {
     }
   }
   return s.trim().replace(/^[.\s]+|[.\s]+$/g, '');
+}
+
+// Tên phường giữ dấu để so khớp chính xác: chữ thường, gọn khoảng
+// trắng, viết tắt tiền tố (p./q./tp./tx./tt.) mở rộng thành tên đầy
+// đủ. Dùng để phân biệt hai phường chỉ khác nhau ở dấu hoặc ở
+// xã/phường ("Xã Đông Xuân" khác "Phường Đồng Xuân", "Xã Văn Lang"
+// khác "Xã Văn Lăng"), vì khớp chuẩn hóa bỏ dấu + bỏ tiền tố nên gộp
+// hai tên này thành một rồi lấy tên đầu tiên tìm được, đề xuất sai.
+const PREFIX_FULL: Record<string, string> = {
+  'p.': 'phường',
+  p: 'phường',
+  'q.': 'quận',
+  q: 'quận',
+  'tp.': 'thành phố',
+  tp: 'thành phố',
+  'tx.': 'thị xã',
+  tx: 'thị xã',
+  'tt.': 'thị trấn',
+  tt: 'thị trấn',
+};
+
+export function canonicalWardName(value: string): string {
+  const lower = value.trim().replace(/\s+/g, ' ').toLowerCase();
+  const spaced = lower.match(/^(\S+)\s+(.*)$/);
+  if (spaced && PREFIX_FULL[spaced[1]]) {
+    return `${PREFIX_FULL[spaced[1]]} ${spaced[2]}`;
+  }
+  const glued = lower.match(/^(p\.|q\.|tp\.|tx\.|tt\.)(.*)$/);
+  if (glued) {
+    const key = glued[1].replace(/\./g, '');
+    return `${PREFIX_FULL[glued[1]] ?? key} ${glued[2]}`.trim();
+  }
+  return lower;
 }
 
 // Bỏ tiền tố tỉnh/thành phố ở tên chính thức để hiển thị dạng tên ngắn
@@ -240,10 +275,88 @@ function hasWardOrDistrictPrefix(seg: string): boolean {
     return false;
   }
   const isWardPrefixed =
-    /^(phường|phuong|xã|xa|p\.)\s?/.test(lowerSeg) || /^p\s/.test(lowerSeg);
+    /^(phường|phuong|xã|xa|thị trấn|thi tran|p\.)\s?/.test(lowerSeg) ||
+    /^p\s/.test(lowerSeg);
   const isDistrictPrefixed =
-    /^(quận|quan|huyện|huyen|q\.)\s?/.test(lowerSeg) || /^q\s/.test(lowerSeg);
+    /^(quận|quan|huyện|huyen|thị xã|thi xa|q\.)\s?/.test(lowerSeg) ||
+    /^q\s/.test(lowerSeg);
   return isWardPrefixed || isDistrictPrefixed;
+}
+
+// Một phần mang tiền tố hành chính (tỉnh/thành phố/phường/xã/quận/
+// huyện/thị xã/thị trấn) thì có vai hành chính, không phải đường.
+function hasAdminPrefix(seg: string): boolean {
+  const lowerSeg = seg.toLowerCase();
+  if (lowerSeg.startsWith('xa lộ') || lowerSeg.startsWith('xa lo')) {
+    return false;
+  }
+  return (
+    /^(tỉnh|tinh|thành phố|thanh pho|tp\.)\s?/.test(lowerSeg) ||
+    /^tp\s/.test(lowerSeg) ||
+    hasWardOrDistrictPrefix(seg)
+  );
+}
+
+// Tách tiếp 1 phần duy nhất (không dấu phẩy) theo biên từ khóa hành
+// chính: "yên ngô phường an bình huyện thuận thành tỉnh bắc ninh" cắt
+// thành ["yên ngô", "phường an bình", "huyện thuận thành",
+// "tỉnh bắc ninh"]. Từ khóa 2 từ ("thanh pho", "thi xa", "thi tran")
+// phải khớp cả 2 từ. "Xa lộ"/"Tỉnh lộ" là tên đường nên "xa"/"tỉnh" ở
+// đó không tính là từ khóa. Chỉ tách khi có biên từ khóa; phần đường
+// trước từ khóa đầu tiên giữ nguyên.
+export function splitSingleSegment(segment: string): string[] {
+  const words = segment.split(/\s+/).filter((w) => w.length > 0);
+  const keyOf = (w: string) =>
+    w
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd');
+  const keys = words.map(keyOf);
+  const cuts: number[] = [];
+  for (let i = 0; i < keys.length; i++) {
+    if (i + 1 < keys.length) {
+      const two = `${keys[i]} ${keys[i + 1]}`;
+      if (two === 'thanh pho' || two === 'thi xa' || two === 'thi tran') {
+        cuts.push(i);
+        i += 1;
+        continue;
+      }
+    }
+    const one = keys[i];
+    if (one === 'xa' && keys[i + 1] === 'lo') continue;
+    if (one === 'tinh' && keys[i + 1] === 'lo') continue;
+    // Từ viết tắt dính liền tên ("p.Cửa Nam", "q.Hoàn Kiếm",
+    // "tp.Hà Nội"): từ bắt đầu bằng "p."/"q."/"tp." cũng là biên
+    // cắt, nếu không cả chuỗi không dấu phẩy sẽ thành đường. Dấu chấm
+    // cuối từ ("phuong.") cũng bỏ qua khi so từ khóa.
+    const bare = one.replace(/\.+$/, '');
+    if (
+      bare === 'tinh' ||
+      bare === 'tp' ||
+      bare === 'phuong' ||
+      bare === 'xa' ||
+      bare === 'p' ||
+      bare === 'quan' ||
+      bare === 'huyen' ||
+      bare === 'q' ||
+      ((one.startsWith('p.') ||
+        one.startsWith('q.') ||
+        one.startsWith('tp.')) &&
+        one.length > 2)
+    ) {
+      cuts.push(i);
+    }
+  }
+  if (cuts.length === 0) return [segment];
+  const out: string[] = [];
+  let start = 0;
+  for (const cut of cuts) {
+    if (cut > start) out.push(words.slice(start, cut).join(' '));
+    start = cut;
+  }
+  if (start < words.length) out.push(words.slice(start).join(' '));
+  return out.filter((s) => s.length > 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -251,16 +364,16 @@ function hasWardOrDistrictPrefix(seg: string): boolean {
 // DUNG, không theo vị trí: tỉnh tìm trước (chuỗi có thể ghi tỉnh trước
 // hoặc sau), rồi phường khớp chính xác trong tỉnh đó, phần quận/huyện cũ
 // chỉ để tra bảng ánh xạ, phần còn lại nối lại thành đường. 1 phần duy
-// nhất, không có dấu phẩy, thì toàn bộ là đường, tỉnh/phường chưa biết.
-// ---------------------------------------------------------------------------
-
+// nhất, không có dấu phẩy, thì tách tiếp theo biên từ khóa hành chính
+// (splitSingleSegment); chỉ khi không tách được thì toàn bộ mới là đường,
+// tỉnh/phường chưa biết.
 export function splitRawAddress(
   raw: string,
   gazetteer: GazetteerProvince[],
   legacyMap: LegacyWardMapping[],
 ): { parts: AddressParts; notes: string[] } {
   const notes: string[] = [];
-  const segments = raw
+  let segments = raw
     .split(',')
     .map((s) => s.trim())
     .filter((s) => s.length > 0);
@@ -268,13 +381,79 @@ export function splitRawAddress(
     return { parts: { street: '' }, notes: ['Chuỗi rỗng, không có phần nào.'] };
   }
   if (segments.length === 1) {
-    notes.push(
-      'Chỉ có 1 phần, không có dấu phẩy: coi toàn bộ là số nhà/đường, tỉnh/phường chưa biết.',
-    );
-    return { parts: { street: segments[0] }, notes };
+    const sub = splitSingleSegment(segments[0]);
+    if (sub.length > 1 && sub.some((s) => hasAdminPrefix(s))) {
+      notes.push(
+        'Không có dấu phẩy: tách tiếp theo biên từ khóa hành chính (tỉnh/phường/quận).',
+      );
+      segments = sub;
+    } else {
+      // Một phần duy nhất vẫn chạy tiếp các lượt khớp tỉnh/phường bên
+      // dưới (ví dụ chỉ gõ "Hà Nội" hay "Phường Cửa Nam") thay vì coi
+      // luôn là đường; không khớp gì thì vẫn rơi về đường.
+      notes.push(
+        'Chỉ có 1 phần, không có dấu phẩy: thử khớp tỉnh/phường, không khớp thì coi là đường.',
+      );
+      segments = sub;
+    }
   }
 
   const provinceNames = gazetteer.map((p) => p.name);
+
+  // Tách tỉnh trần dính cuối phần phường/quận ("p.cửa nam hà nội"):
+  // không dấu phẩy mà tỉnh đứng ngay sau phần phường/quận, không có từ
+  // khóa "tỉnh"/"tp.", thì tỉnh dính vào cuối phần đó. Chỉ tách khi
+  // phần còn lại vẫn khớp đúng 1 phường (hoặc quận cũ) của tỉnh đó, để
+  // tên phường trùng tên tỉnh ("Phường Hà Tĩnh") không bị cắt nhầm.
+  const peeledSegments: string[] = [];
+  for (const seg of segments) {
+    const lowerSeg = seg.toLowerCase();
+    const isHighway =
+      lowerSeg.startsWith('xa lộ') || lowerSeg.startsWith('xa lo');
+    const isWard =
+      !isHighway &&
+      (/^(phường|phuong|xã|xa|thị trấn|thi tran|p\.)\s?/.test(lowerSeg) ||
+        /^p\s/.test(lowerSeg));
+    const isDistrict =
+      /^(quận|quan|huyện|huyen|thị xã|thi xa|q\.)\s?/.test(lowerSeg) ||
+      /^q\s/.test(lowerSeg);
+    if (!isWard && !isDistrict) {
+      peeledSegments.push(seg);
+      continue;
+    }
+    const words = seg.split(/\s+/).filter((w) => w.length > 0);
+    let peeled = false;
+    for (let k = 1; k < words.length; k++) {
+      const tail = words.slice(k).join(' ');
+      const provMatch = matchCandidate(tail, provinceNames);
+      if (!provMatch.name || provMatch.ambiguous) continue;
+      const head = words.slice(0, k).join(' ');
+      const prov = gazetteer.find((p) => p.name === provMatch.name)!;
+      const rowsOfProvince = legacyMap.filter(
+        (row) =>
+          normalizeForMatch(row.oldProvince) ===
+          normalizeForMatch(shortProvinceName(prov.name)),
+      );
+      const headOk = isWard
+        ? matchExact(head, prov.wards.map((w) => w.name)) !== null ||
+          matchExact(
+            head,
+            rowsOfProvince.map((row) => row.oldWard),
+          ) !== null
+        : matchExact(
+            head,
+            [...new Set(rowsOfProvince.map((row) => row.oldDistrict))],
+          ) !== null;
+      if (headOk) {
+        peeledSegments.push(head, tail);
+        peeled = true;
+        break;
+      }
+    }
+    if (!peeled) peeledSegments.push(seg);
+  }
+  segments = peeledSegments;
+
   let provincePart: string | undefined;
   let provincePartIndex = -1;
   let province: GazetteerProvince | undefined;
@@ -421,9 +600,11 @@ export function splitRawAddress(
     const isHighway = lowerSeg.startsWith('xa lộ') || lowerSeg.startsWith('xa lo');
     const isWardPrefixed =
       !isHighway &&
-      (/^(phường|phuong|xã|xa|p\.)\s?/.test(lowerSeg) || /^p\s/.test(lowerSeg));
+      (/^(phường|phuong|xã|xa|thị trấn|thi tran|p\.)\s?/.test(lowerSeg) ||
+        /^p\s/.test(lowerSeg));
     const isDistrictPrefixed =
-      /^(quận|quan|huyện|huyen|q\.)\s?/.test(lowerSeg) || /^q\s/.test(lowerSeg);
+      /^(quận|quan|huyện|huyen|thị xã|thi xa|q\.)\s?/.test(lowerSeg) ||
+      /^q\s/.test(lowerSeg);
     const isProvincePrefixed =
       /^(tỉnh|tinh|thành phố|thanh pho|tp\.)\s?/.test(lowerSeg) ||
       /^tp\s/.test(lowerSeg);
@@ -661,7 +842,27 @@ export function suggest(
 
   if (parts.ward) {
     if (province) {
-      const exactWard = matchExact(parts.ward, province.wards.map((w) => w.name));
+      const wardNames = province.wards.map((w) => w.name);
+      // Ưu tiên khớp giữ dấu: "Xã Văn Lang" khác "Xã Văn Lăng", "Xã
+      // Đồng Tiến" khác "Phường Đông Tiến". Khớp chuẩn hóa bỏ dấu nên
+      // gộp hai tên này thành một rồi lấy tên đầu tiên, đề xuất sai.
+      // Không khớp giữ dấu được mà tên chuẩn hóa trùng nhiều phường
+      // (nhập không dấu) thì báo mơ hồ, không đoán.
+      const rawWard = parts.ward;
+      const strictWard =
+        wardNames.find(
+          (n) => canonicalWardName(n) === canonicalWardName(rawWard),
+        ) ?? null;
+      const normWardHits = wardNames.filter(
+        (n) => normalizeForMatch(n) === normalizeForMatch(rawWard),
+      );
+      const exactWard =
+        strictWard ?? (normWardHits.length === 1 ? normWardHits[0] : null);
+      if (!strictWard && normWardHits.length > 1) {
+        wardAmbiguousMessage = `Tên "${parts.ward}" trùng nhiều phường (khác nhau ở dấu hoặc ở xã/phường), cần ghi rõ tên đầy đủ có dấu.`;
+        ambiguous.push(wardAmbiguousMessage);
+        reasons.push(wardAmbiguousMessage);
+      }
       if (exactWard) {
         wardName = exactWard;
         wardKnown = true;
@@ -685,15 +886,44 @@ export function suggest(
               .map((row) => row.oldWard),
           ),
         ];
-        const resolvedOldName: string | null = matchExact(parts.ward, oldWardNames);
+        // Khớp tên cũ giữ dấu trước: "Xã Đông Xuân" khác "Phường Đồng
+        // Xuân" (hai đơn vị khác nhau, chỉ giống nhau sau khi bỏ dấu +
+        // bỏ tiền tố). Khớp chuẩn hóa gộp hai tên này thành một, lấy
+        // tên đầu tiên (Đồng Xuân) rồi đề xuất phần chủ yếu của nó
+        // (Hoàn Kiếm) cho đơn ghi Đông Xuân là sai. Không khớp giữ
+        // dấu được mà tên chuẩn hóa trùng nhiều tên cũ khác nhau (nhập
+        // không dấu) thì báo mơ hồ, không đoán.
+        const strictOldName =
+          oldWardNames.find(
+            (n) => canonicalWardName(n) === canonicalWardName(rawWard),
+          ) ?? null;
+        let resolvedOldName: string | null = null;
+        let oldNameAmbiguous = false;
+        if (strictOldName) {
+          resolvedOldName = strictOldName;
+        } else {
+          const normHits = oldWardNames.filter(
+            (n) => normalizeForMatch(n) === normalizeForMatch(rawWard),
+          );
+          if (normHits.length === 1) resolvedOldName = normHits[0];
+          else if (normHits.length > 1) oldNameAmbiguous = true;
+        }
         const rowsForWard: LegacyWardMapping[] = resolvedOldName
           ? legacyMap.filter(
               (row) =>
-                normalizeForMatch(row.oldWard) ===
-                  normalizeForMatch(resolvedOldName) &&
+                (strictOldName
+                  ? canonicalWardName(row.oldWard) ===
+                    canonicalWardName(resolvedOldName!)
+                  : normalizeForMatch(row.oldWard) ===
+                    normalizeForMatch(resolvedOldName!)) &&
                 normalizeForMatch(row.oldProvince) === normProvince,
             )
           : [];
+        if (oldNameAmbiguous) {
+          wardAmbiguousMessage = `Tên "${parts.ward}" trùng nhiều đơn vị cũ (khác nhau ở dấu hoặc ở xã/phường), cần ghi rõ tên đầy đủ có dấu.`;
+          ambiguous.push(wardAmbiguousMessage);
+          reasons.push(wardAmbiguousMessage);
+        }
         let rows = rowsForWard;
         if (parts.district) {
           const withDistrict = rowsForWard.filter(
@@ -703,7 +933,7 @@ export function suggest(
           );
           if (withDistrict.length > 0) rows = withDistrict;
         }
-        mapRowsFound = rows.length > 0;
+        mapRowsFound = rows.length > 0 || oldNameAmbiguous;
         const distinctNew = [...new Set(rows.map((r) => r.newWard))];
         const wardExists = (name: string) =>
           province!.wards.some(
@@ -750,8 +980,12 @@ export function suggest(
           );
         }
       }
-      if (!wardKnown) {
-        // 2b. Khớp mờ phường hiện tại, chỉ khi không phải phường cũ.
+      if (!wardKnown && !mapRowsFound && !wardAmbiguousMessage) {
+        // 2b. Khớp mờ phường hiện tại, chỉ khi không phải phường cũ:
+        // phường cũ đã tra được trong bảng ánh xạ mà không giải quyết
+        // được (tách nhiều phường mới, không có phần chủ yếu) thì phải
+        // báo mơ hồ, không được khớp mờ sang phường hiện tại khác
+        // (ví dụ Phú Cường cũ khớp mờ thành Phú Lương là sai).
         const { ward, result } = matchWardIn(province, parts.ward);
         if (ward) {
           wardName = ward;
@@ -762,12 +996,12 @@ export function suggest(
           );
         }
       }
-      if (!wardKnown) {
+      if (!wardKnown && !mapRowsFound && !wardAmbiguousMessage) {
         // 2c. Viết tắt theo chữ cái đầu (ví dụ "p. HK" -> "Hoàn Kiếm"):
         // chỉ khi phần phường rất ngắn (<= 3 ký tự sau chuẩn hóa) và
-        // không khớp bằng cách nào khác. Chỉ nhận khi duy nhất 1 phường
-        // trong tỉnh có chữ cái đầu trùng khớp; trùng nhiều phường thì
-        // mơ hồ, không chọn.
+        // không khớp bằng cách nào khác (kể cả bảng ánh xạ cũ -> mới).
+        // Chỉ nhận khi duy nhất 1 phường trong tỉnh có chữ cái đầu
+        // trùng khớp; trùng nhiều phường thì mơ hồ, không chọn.
         const initials = matchWardByInitials(
           parts.ward,
           province.wards.map((w) => w.name),
@@ -785,19 +1019,34 @@ export function suggest(
           reasons.push(wardAmbiguousMessage);
         }
       }
-      if (!wardKnown && !mapRowsFound) {
+      if (!wardKnown && !mapRowsFound && !wardAmbiguousMessage) {
         reasons.push(
           `Phường "${parts.ward}" không có trong danh mục tỉnh "${shortProvinceName(province.name)}" và không tra được trong bảng ánh xạ, nhập tay.`,
         );
       }
     } else {
+      // Suy tỉnh từ phường: khớp giữ dấu trước từng tỉnh, vì tên
+      // chuẩn hóa có thể trùng nhiều phường trong cùng 1 tỉnh ("Văn
+      // Lang" / "Văn Lăng" đều ở Thái Nguyên) mà khớp chuẩn hóa lấy
+      // tên đầu tiên sẽ suy sai phường.
       const exactMatches = gazetteer
-        .map((p) => ({
-          province: p,
-          ward: matchExact(parts.ward!, p.wards.map((w) => w.name)),
-        }))
-        .filter((m) => m.ward);
-      if (exactMatches.length === 1) {
+        .map((p) => {
+          const names = p.wards.map((w) => w.name);
+          const strict =
+            names.find(
+              (n) => canonicalWardName(n) === canonicalWardName(parts.ward!),
+            ) ?? null;
+          const normHits = names.filter(
+            (n) => normalizeForMatch(n) === normalizeForMatch(parts.ward!),
+          );
+          return {
+            province: p,
+            ward: strict ?? (normHits.length === 1 ? normHits[0] : null),
+            ambiguousInProvince: !strict && normHits.length > 1,
+          };
+        })
+        .filter((m) => m.ward || m.ambiguousInProvince);
+      if (exactMatches.length === 1 && !exactMatches[0].ambiguousInProvince) {
         province = exactMatches[0].province;
         provinceKnown = true;
         wardName = exactMatches[0].ward!;
@@ -805,6 +1054,10 @@ export function suggest(
         reasons.push(
           `Suy ra tỉnh "${shortProvinceName(province.name)}" từ phường "${wardName}" vì phường này chỉ có ở tỉnh đó.`,
         );
+      } else if (exactMatches.some((m) => m.ambiguousInProvince)) {
+        wardAmbiguousMessage = `Tên "${parts.ward}" trùng nhiều phường (khác nhau ở dấu hoặc ở xã/phường), cần ghi rõ tên đầy đủ có dấu.`;
+        ambiguous.push(wardAmbiguousMessage);
+        reasons.push(wardAmbiguousMessage);
       } else if (exactMatches.length > 1) {
         wardAmbiguousMessage = `Phường "${parts.ward}" có ở nhiều tỉnh (${exactMatches.map((m) => shortProvinceName(m.province.name)).join(', ')}), cần ghi rõ tỉnh.`;
         ambiguous.push(wardAmbiguousMessage);

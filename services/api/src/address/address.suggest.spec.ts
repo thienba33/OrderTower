@@ -122,6 +122,44 @@ describe('splitRawAddress', () => {
     expect(notes.join(' ')).toContain('1 phần');
   });
 
+  it('1 phần, không dấu phẩy: tách theo biên từ khóa hành chính (DH-1009)', () => {
+    const { parts } = splitRawAddress(
+      'yên ngô phường an bình huyện thuận thành tỉnh bắc ninh',
+      gazetteer,
+      legacyMap,
+    );
+    expect(parts.province).toBe('tỉnh bắc ninh');
+    expect(parts.ward).toBe('phường an bình');
+    expect(parts.district).toBe('huyện thuận thành');
+    expect(parts.street).toBe('yên ngô');
+  });
+
+  it('không dấu phẩy và có dấu phẩy cho cùng kết quả tách (DH-1009 / DH-1010)', () => {
+    const noComma = splitRawAddress(
+      'yên ngô phường an bình huyện thuận thành tỉnh bắc ninh',
+      gazetteer,
+      legacyMap,
+    ).parts;
+    const withComma = splitRawAddress(
+      'yên ngô, phường an bình,huyện thuận thành, tỉnh bắc ninh',
+      gazetteer,
+      legacyMap,
+    ).parts;
+    expect(withComma).toEqual(noComma);
+  });
+
+  it('quận cũ ghi "thị xã" vẫn nhận là quận (Thuận Thành cũ là thị xã)', () => {
+    const { parts } = splitRawAddress(
+      'yên ngô phường an bình thị xã thuận thành tỉnh bắc ninh',
+      gazetteer,
+      legacyMap,
+    );
+    expect(parts.province).toBe('tỉnh bắc ninh');
+    expect(parts.ward).toBe('phường an bình');
+    expect(parts.district).toBe('thị xã thuận thành');
+    expect(parts.street).toBe('yên ngô');
+  });
+
   it('phần đường chứa tên phường không bị nhận thành phường', () => {
     const { parts } = splitRawAddress(
       'Số 5 phố Trần Hưng Đạo, Hà Nội',
@@ -565,5 +603,51 @@ describe('bộ 20 trường hợp (bản dự thảo mục 7)', () => {
     ],
   ])('tỉnh viết trước: %s', (provinceFirst, normal) => {
     expect(runRaw(provinceFirst)).toEqual(runRaw(normal));
+  });
+
+  // Địa chỉ cũ (trước sáp nhập 01/07/2025) phải tách đúng chỉ bằng luật,
+  // kể cả khi không có dấu phẩy (DH-1009/DH-1010, Sơn báo từ máy thật).
+  it.each([
+    [
+      'DH-1009, không dấu phẩy: phường An Bình cũ -> Mão Điền mới',
+      'yên ngô phường an bình huyện thuận thành tỉnh bắc ninh',
+    ],
+    [
+      'DH-1010, có dấu phẩy: phường An Bình cũ -> Mão Điền mới',
+      'yên ngô, phường an bình,huyện thuận thành, tỉnh bắc ninh',
+    ],
+  ])('%s', (_name, raw) => {
+    const outcome = runRaw(raw as string);
+    expect(outcome.province).toBe('Bắc Ninh');
+    expect(outcome.ward).toBe('Phường Mão Điền');
+    expect(outcome.street).toBe('yên ngô');
+    expect(outcome.trust).toBe(100);
+    expect(outcome.splitError).toBeUndefined();
+  });
+
+  it('phường cũ Trí Quả: xã Đình Tổ cũ -> phường Trí Quả mới, tin cậy 100', () => {
+    const outcome = runRaw(
+      'số 5 đường làng, xã đình tổ, thị xã thuận thành, tỉnh bắc ninh',
+    );
+    expect(outcome.province).toBe('Bắc Ninh');
+    expect(outcome.ward).toBe('Phường Trí Quả');
+    expect(outcome.trust).toBe(100);
+    expect(outcome.splitError).toBeUndefined();
+  });
+
+  it('phường cũ ở tỉnh khác cũng tra được (An Bình ở Đắk Lắk -> Buôn Hồ)', () => {
+    const outcome = runRaw(
+      'số 1 đường trần hưng đạo, phường an bình, tỉnh đắk lắk',
+    );
+    expect(outcome.province).toBe('Đắk Lắk');
+    expect(outcome.ward).toBe('Phường Buôn Hồ');
+    expect(outcome.trust).toBe(100);
+    expect(outcome.splitError).toBeUndefined();
+  });
+
+  it('phường cũ có ở nhiều tỉnh mà không ghi tỉnh thì lỗi mơ hồ (An Bình)', () => {
+    const outcome = runRaw('số 1 đường trần hưng đạo, phường an bình');
+    expect(outcome.ward).toBe('');
+    expect(outcome.splitError).toBe('ambiguous-ward');
   });
 });

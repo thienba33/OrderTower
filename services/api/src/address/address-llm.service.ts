@@ -16,7 +16,8 @@ const LLM_SYSTEM_PROMPT = [
   '- "ward": xã/phường, ví dụ "Phường Cửa Nam".',
   '- "street": số nhà, ngõ, đường, ví dụ "Số 12 ngõ 34 phố Hàng Bè".',
   'Giữ nguyên tên như trong chuỗi, chỉ sửa lỗi gõ nhẹ (ví dụ "Cua Nma" thành "Cửa Nam"). Không bịa thêm phường hay tỉnh không có trong chuỗi.',
-  'Bỏ qua quận/huyện cũ (q., quận, huyện): đó không phải phường, không lấy tên quận làm phường.',
+  'Ngoại lệ sáp nhập 01/07/2025: nếu chuỗi ghi phường/xã hoặc quận/huyện cũ trước đợt sáp nhập thì trả phường mới sau sáp nhập theo kiến thức của bạn (kèm tỉnh mới), ví dụ phường An Bình cũ ở Thuận Thành, Bắc Ninh nay là phường Mão Điền. Chỉ trả phường mới khi bạn biết chắc; không chắc thì giữ nguyên tên trong chuỗi.',
+  'Quận/huyện cũ trong chuỗi là tín hiệu để phân biệt khi tên phường trùng ở nhiều tỉnh (ví dụ phường An Bình có ở nhiều tỉnh, huyện Thuận Thành mới buộc ra Bắc Ninh), không lấy tên quận làm phường.',
   'Trả đúng dạng: {"province": "...", "ward": "...", "street": "..."}.',
 ].join('\n');
 

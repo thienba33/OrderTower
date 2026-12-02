@@ -676,6 +676,58 @@ describe('AddressProposalService.suggest (LLM lai)', () => {
     expect(response.splitError).toBeUndefined();
   });
 
+  it('LLM tham chiếu phường cũ sang phường mới khi luật không xác định được (Đình Tổ không ghi tỉnh)', async () => {
+    // Xã Đình Tổ cũ chỉ có ở Thuận Thành, Bắc Ninh nhưng chuỗi không ghi
+    // tỉnh nên luật không tra được bảng ánh xạ (bảng lọc theo tỉnh); LLM
+    // trả phường Trí Quả mới ở Bắc Ninh. Phường Trí Quả chỉ có ở đúng 1
+    // tỉnh nên qua cổng đối chiếu, rồi qua kiểm tra danh mục thì tự áp dụng.
+    const llm = buildLlmStub(() => ({
+      province: 'Bắc Ninh',
+      ward: 'Phường Trí Quả',
+      street: 'số 5 đường làng',
+    }));
+    const { service, auditAppend } = await buildService(llm);
+    const response = await service.suggest(CALLER, {
+      orderId: 'DH-1001',
+      raw: 'số 5 đường làng, xã đình tổ, thị xã thuận thành',
+    });
+    expect(llm.parseAddress).toHaveBeenCalledWith(
+      'số 5 đường làng, xã đình tổ, thị xã thuận thành',
+    );
+    expect(response.source).toBe('llm');
+    expect(response.applied).toBe(true);
+    expect(response.after.address.ward).toBe('Phường Trí Quả');
+    expect(response.after.address.province).toBe('Bắc Ninh');
+    expect(response.after.trust).toBe(100);
+    expect(response.splitError).toBeUndefined();
+    expect(auditAppend).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'address-proposal.llm-suggested',
+        orderId: 'DH-1001',
+      }),
+    );
+  });
+
+  it('DH-1010 đủ tỉnh thì luật đã ra Mão Điền ở trust 100, không gọi LLM', async () => {
+    const llm = buildLlmStub(() => ({
+      province: 'Bắc Ninh',
+      ward: 'Phường Mão Điền',
+      street: 'yên ngô',
+    }));
+    const { service } = await buildService(llm);
+    const response = await service.suggest(CALLER, {
+      orderId: 'DH-1001',
+      raw: 'yên ngô, phường an bình,huyện thuận thành, tỉnh bắc ninh',
+    });
+    expect(llm.parseAddress).not.toHaveBeenCalled();
+    expect(response.source).toBe('rules');
+    expect(response.applied).toBe(true);
+    expect(response.after.address.ward).toBe('Phường Mão Điền');
+    expect(response.after.address.province).toBe('Bắc Ninh');
+    expect(response.after.trust).toBe(100);
+    expect(response.splitError).toBeUndefined();
+  });
+
   it('phường ghi rõ mà không có trong tỉnh thì lỗi phân tách, không tự áp dụng (Láng Tròn)', async () => {
     const { service } = await buildService();
     const response = await service.suggest(CALLER, {

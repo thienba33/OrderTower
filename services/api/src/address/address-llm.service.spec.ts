@@ -113,7 +113,7 @@ describe('AddressLlmService', () => {
     ).toContain('Số 12 ngõ 34 phố Hàng Bè');
   });
 
-  it('prompt hệ thống dặn bỏ qua quận/huyện cũ, không lấy tên quận làm phường', async () => {
+  it('prompt hệ thống cho phép trả phường mới sau sáp nhập, quận cũ làm tín hiệu phân biệt', async () => {
     const service = buildService();
     fetchMock.mockResolvedValue(
       fakeResponse(
@@ -127,8 +127,10 @@ describe('AddressLlmService', () => {
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     const body = JSON.parse(init.body as string) as Record<string, unknown>;
     const system = (body.messages as Array<{ content: string }>)[0].content;
-    expect(system).toContain('Bỏ qua quận/huyện cũ');
+    expect(system).toContain('Ngoại lệ sáp nhập 01/07/2025');
+    expect(system).toContain('phường An Bình cũ ở Thuận Thành, Bắc Ninh nay là phường Mão Điền');
     expect(system).toContain('không lấy tên quận làm phường');
+    expect(system).not.toContain('Bỏ qua quận/huyện cũ');
   });
 
   it('phân tích được JSON dạng result.choices', async () => {
