@@ -242,9 +242,12 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
     expect(current.state).toBe('Hoàn');
     expect(current.history).toHaveLength(8);
     expect((await audit.verify()).valid).toBe(true);
+    // Giữ hàng từ lúc tạo, chuyển thành xuất kho lúc đóng gói: tới Hoàn
+    // thì kho đã trừ 2 và không còn giữ cho đơn này nữa (trước đây
+    // reserved vẫn giữ 2 vì chưa bao giờ trừ, nay đã trừ lúc đóng gói).
     expect(await inventory.get('NM-40')).toMatchObject({
       stock: 450,
-      reserved: 2,
+      reserved: 0,
     });
     expect(
       (await instances.findByBusinessKey('order-flow', 'DH-1009'))?.status,
@@ -303,7 +306,7 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
     expect((await secondAudit.verify()).valid).toBe(true);
     expect(await secondInventory.get('NM-40')).toMatchObject({
       stock: 450,
-      reserved: 2,
+      reserved: 0,
     });
     // Xe vẫn còn sau khi khởi động lại, ở trạng thái cuối luồng.
     expect((await secondVehicles.get('XE-1006')).status).toBe('Sẵn sàng');

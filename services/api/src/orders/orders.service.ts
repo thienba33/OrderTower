@@ -69,8 +69,11 @@ import type {
 // Trạng thái đóng: không còn chuyển nào đi ra, mọi thao tác đều bị chặn.
 export const CLOSED_STATES = ['Hoàn', 'Hủy'];
 
-// Trạng thái chưa giữ hàng: còn sửa được mặt hàng. Từ "Đang đóng gói" trở đi
-// kho đã giữ hàng cho đơn nên mặt hàng bị khóa, chỉ sửa được khách và địa chỉ.
+// Trạng thái còn sửa được mặt hàng: Mới tạo, Đã kiểm tra, Chờ kho.
+// Đơn giữ hàng từ lúc tạo nên sửa mặt hàng sẽ trả phần giữ cũ (đơn giữ
+// lại từ đầu lúc đóng gói theo mặt hàng mới); từ "Đang đóng gói" trở đi
+// kho đã giữ hàng cho đơn nên mặt hàng bị khóa, chỉ sửa được khách và
+// địa chỉ.
 const EDITABLE_ITEMS_STATES = ['Mới tạo', 'Đã kiểm tra', 'Chờ kho'];
 
 // Tên tệp seed mặc định. Đổi tệp seed rồi khởi động lại thì đơn mẫu mới có hiệu lực.
@@ -247,6 +250,9 @@ export class OrdersService implements OnModuleInit {
               : {}),
           },
           SEED_CALLER,
+          // Đơn demo là dữ liệu cũ (xem chú thích skipReserve ở
+          // create()): giữ như đơn cũ lúc đóng gói, không giữ lúc tạo.
+          { skipReserve: true },
         );
         for (const to of SEED_TARGET_TRANSITIONS[item.targetState]) {
           await this.transition(created.id, { to }, SEED_CALLER);
@@ -566,8 +572,13 @@ export class OrdersService implements OnModuleInit {
     // Thời điểm ghi cho bản ghi: chỉ đường seed lịch sử dùng để lùi
     // thời gian, vắng thì lấy thời điểm hiện tại. idPrefix LS- cũng chỉ
     // đường seed lịch sử dùng, để đơn lịch sử mang mã LS-1001 trở đi mà
-    // không làm lệch dãy DH- của đơn tạo tay và đơn demo.
-    opts?: { at?: string; idPrefix?: 'LS' },
+    // không làm lệch dãy DH- của đơn tạo tay và đơn demo. skipReserve
+    // chỉ 2 đường seed dùng: đơn seed là dữ liệu cũ đã có từ trước khi
+    // có giữ lúc tạo (tổng lượng đặt của 3 SKU NM-35/NM-RUOC/NM-20 vượt
+    // tồn đầu kỳ vì chỉ đơn tới bước đóng gói mới trừ kho), nên chúng
+    // giữ như đơn cũ (giữ lúc đóng gói) để số tồn cuối sau seed không
+    // đổi; đơn tạo mới sau này luôn giữ lúc tạo.
+    opts?: { at?: string; idPrefix?: 'LS'; skipReserve?: boolean },
   ): Promise<Order> {
     if (
       typeof input.idempotencyKey !== 'string' ||
@@ -651,13 +662,13 @@ export class OrdersService implements OnModuleInit {
       }
     }
     // Rào chắn: hết tồn kho thì chặn ngay lúc tạo đơn, đừng để đơn đi
-    // tới bước đóng hàng mới báo lỗi. Chỉ kiểm tra, chưa giữ hàng (giữ
-    // hàng vẫn ở chuyển Chờ kho -> Đang đóng gói), nên guard "tồn kho đủ"
-    // ở đó giữ nguyên làm rào chắn dự phòng cho trường hợp đua: 2 đơn
-    // cùng tạo lúc kho chỉ đủ cho 1 đơn thì đơn đóng hàng sau vẫn bị
-    // chặn. Không ghi audit vì đây là lỗi lúc tạo, giống đơn trùng
-    // idempotencyKey. Câu chữ giống hệt guard để nhân viên kho và người
-    // tạo đơn thấy cùng 1 lý do.
+    // tới bước đóng hàng mới báo lỗi. Kiểm tra ở trên so theo khả dụng
+    // (stock - reserved) nên đơn tạo sau khi kho đã giữ hết cho đơn
+    // khác cũng bị chặn; reserve trong transaction dưới đây khóa hàng
+    // rồi kiểm tra lại nên 2 đơn cùng tạo lúc kho chỉ đủ cho 1 thì đơn
+    // sau bị chặn ngay lúc tạo. Không ghi audit vì đây là lỗi lúc tạo,
+    // giống đơn trùng idempotencyKey. Câu chữ giống hệt guard để nhân
+    // viên kho và người tạo đơn thấy cùng 1 lý do.
     const stock = await this.inventory.checkSufficient(input.items);
     if (!stock.sufficient) {
       throw new BadRequestException(
@@ -669,6 +680,23 @@ export class OrdersService implements OnModuleInit {
     // Order, instance, audit và outbox nằm trong 1 transaction: lỗi ở bất kỳ
     // bước nào cũng không để lại đơn/instance/audit dở dang.
     const created = await this.withTransaction(async (client) => {
+      // Giữ hàng ngay trong cùng transaction với tạo đơn: reserve chỉ
+      // tăng reserved (chưa trừ stock) nên số tồn cuối sau seed không
+      // đổi; tạo đơn lỗi (kể cả reserve lỗi vì kho tụt giữa lúc kiểm
+      // tra và lúc giữ) thì transaction lăn lại, không để lại hàng đã
+      // giữ dở dang. Đường seed bỏ qua bước này (skipReserve) vì đơn
+      // seed là dữ liệu cũ, giữ như đơn cũ lúc đóng gói.
+      if (opts?.skipReserve !== true) {
+        try {
+          await this.inventory.reserve(input.items, client);
+        } catch (error) {
+          const reason =
+            error instanceof Error
+              ? error.message.replace(/^Không giữ được hàng: /, '')
+              : '';
+          throw new BadRequestException(`Tồn kho không đủ: ${reason}`);
+        }
+      }
       const id = await this.nextOrderId(
         opts?.idPrefix === 'LS' ? 'LS' : 'DH',
         client,
@@ -711,6 +739,11 @@ export class OrdersService implements OnModuleInit {
         addressLongitude: null,
         // Đơn mới chưa chuyển sang hàng chờ CSKH.
         routedToCskhAt: null,
+        // Hàng của đơn đã giữ từ lúc tạo (reserve trong transaction ở
+        // trên): lúc đóng gói chỉ chuyển giữ thành xuất kho. Đơn seed
+        // (skipReserve) không giữ lúc tạo nên cờ false, đóng gói giữ
+        // như đơn cũ.
+        stockReserved: opts?.skipReserve !== true,
         workflowInstanceId: instance.id,
         state: 'Mới tạo',
         history: [
@@ -977,6 +1010,10 @@ export class OrdersService implements OnModuleInit {
       matchedRole = roleCheck.requiredRole;
     }
     let consumeStock = false;
+    // Đơn đã giữ hàng từ lúc tạo hay chưa: cờ này quyết định đóng gói
+    // chuyển giữ thành xuất kho (đơn mới) hay giữ như cũ (đơn cũ), và
+    // hủy đơn có trả hàng hay không. Đơn cũ không có cờ về false.
+    const alreadyReserved = order.stockReserved === true;
     // Hướng xử lý dùng cho phần còn lại của luồng: chuỗi tự gõ, hoặc
     // suy ra từ trả hàng đã duyệt khi đóng đơn bằng returnId.
     let handling = input.handling;
@@ -1028,16 +1065,23 @@ export class OrdersService implements OnModuleInit {
         }
       }
       if (transition.guard.includes('tồn kho')) {
-        const stock = await this.inventory.checkSufficient(
-          order.items,
-          client,
-        );
-        if (!stock.sufficient) {
-          deny(
-            `Tồn kho không đủ: ${stock.lacking.map((item) => item.reason).join(' ')}`,
+        if (alreadyReserved) {
+          // Đơn đã giữ hàng từ lúc tạo: khả dụng (stock - reserved)
+          // đang tính cả phần giữ của chính đơn này nên kiểm lại sẽ
+          // chặn oan; lúc đóng gói chỉ chuyển giữ thành xuất kho.
+          consumeStock = true;
+        } else {
+          const stock = await this.inventory.checkSufficient(
+            order.items,
+            client,
           );
+          if (!stock.sufficient) {
+            deny(
+              `Tồn kho không đủ: ${stock.lacking.map((item) => item.reason).join(' ')}`,
+            );
+          }
+          consumeStock = true;
         }
-        consumeStock = true;
       }
       // Rào chắn bằng chứng shipment: chuyển sang Đang giao cần có shipment
       // đang giao, chuyển sang Đã giao cần có shipment đã giao kèm ảnh bằng
@@ -1128,6 +1172,18 @@ export class OrdersService implements OnModuleInit {
       ...(input.sourceRef ? { sourceRef: input.sourceRef } : {}),
       ...(handling ? { handling } : {}),
     });
+    // Cờ stockReserved nghĩa là "phần giữ của đơn đang nằm trong
+    // reserved của kho" (hàng còn trên kệ, đơn chưa đóng gói): hủy đơn
+    // đã giữ thì trả phần giữ (cờ về false); đóng gói đơn đã giữ thì
+    // chuyển giữ thành xuất kho (cờ về false). Đơn cũ không có cờ thì
+    // đóng gói chỉ trừ stock, không động reserved (hàng của đơn cũ
+    // chưa từng nằm trong reserved). Giao xong không động kho: đơn mới
+    // đã chuyển giữ thành xuất kho lúc đóng gói, đơn cũ đã trừ stock
+    // lúc đóng gói; hàng đã trừ thì không trừ lần nữa.
+    const releaseReserved = input.to === 'Hủy' && alreadyReserved;
+    if (releaseReserved || (consumeStock && alreadyReserved)) {
+      order.stockReserved = false;
+    }
     // Lưu đơn trước khi giữ hàng: giống bản bộ nhớ cũ, thay đổi trạng thái
     // đã nằm trong kho thì mới chạm tới kho hàng.
     await this.store.save(order, client);
@@ -1152,7 +1208,11 @@ export class OrdersService implements OnModuleInit {
       client,
     );
     if (consumeStock) {
-      await this.inventory.reserve(order.items, client);
+      if (alreadyReserved) {
+        await this.inventory.consumeReserved(order.items, client);
+      } else {
+        await this.inventory.deductForPacking(order.items, client);
+      }
       await this.outbox?.append(
         {
           type: 'inventory.reserved',
@@ -1166,6 +1226,9 @@ export class OrdersService implements OnModuleInit {
         },
         client,
       );
+    }
+    if (releaseReserved) {
+      await this.inventory.release(order.items, client);
     }
     return copyOrder(order);
   }
@@ -1427,7 +1490,20 @@ export class OrdersService implements OnModuleInit {
     if (newPhone !== undefined) {
       order.phone = newPhone;
     }
+    // Mặt hàng cũ cần trả giữ khi đổi mặt hàng trên đơn đã giữ hàng
+    // (xem dưới): giữ trong biến cục bộ, không gắn lên đơn để không
+    // lọt ra ngoài qua copyOrder.
+    let releasePreviousItems: OrderItem[] | null = null;
     if (input.items !== undefined) {
+      // Đổi mặt hàng trên đơn đã giữ hàng: phần giữ cũ theo mặt hàng cũ
+      // nên phải trả lại, đơn giữ lại từ đầu lúc đóng gói theo mặt hàng
+      // mới (cờ về false để đóng gói đi đường giữ như cũ). Trả sau khi
+      // lưu đơn để lưu đơn lỗi thì phần giữ cũ còn nguyên, đơn không rơi
+      // vào trạng thái đã đổi mặt hàng nhưng mất giữ.
+      if (order.stockReserved === true) {
+        releasePreviousItems = order.items;
+        order.stockReserved = false;
+      }
       order.items = input.items.map((item) => ({
         sku: item.sku,
         quantity: item.quantity,
@@ -1500,6 +1576,9 @@ export class OrdersService implements OnModuleInit {
       ...(input.reason ? { reason: input.reason } : {}),
     });
     await this.store.save(order);
+    if (releasePreviousItems !== null) {
+      await this.inventory.release(releasePreviousItems);
+    }
     await this.audit.append({
       actor: caller.username,
       role: caller.roles[0] ?? '',

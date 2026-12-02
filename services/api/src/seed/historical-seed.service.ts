@@ -560,7 +560,7 @@ export class HistoricalSeedService implements OnApplicationBootstrap {
         ...(item.deadline !== undefined ? { deadline: item.deadline } : {}),
       },
       SEED_CALLER,
-      { at: item.createdAt, idPrefix: 'LS' },
+      { at: item.createdAt, idPrefix: 'LS', skipReserve: true },
     );
     const orderId = created.id;
     const move = async (
