@@ -96,15 +96,6 @@ async function buildServices(): Promise<{
     agentStatus,
   );
   await assignments.onModuleInit();
-  const telesale = new TelesaleService(
-    orders,
-    assignments,
-    audit,
-    agentStatus,
-  );
-  (
-    agentStatus as unknown as { telesale: TelesaleService | null }
-  ).telesale = telesale;
   const callLogs = new CallLogsService(
     orders,
     audit,
@@ -114,6 +105,16 @@ async function buildServices(): Promise<{
     agentStatus,
   );
   await callLogs.onModuleInit();
+  const telesale = new TelesaleService(
+    orders,
+    assignments,
+    audit,
+    agentStatus,
+    callLogs,
+  );
+  (
+    agentStatus as unknown as { telesale: TelesaleService | null }
+  ).telesale = telesale;
   return {
     orders,
     audit,
@@ -397,5 +398,34 @@ describe('Telesale auto-assign (mục 10)', () => {
     expect(
       await services.assignments.list({ kind: 'telesale' }),
     ).toHaveLength(0);
+  });
+
+  it('đơn vừa ghi Thành công thì chuyển Sẵn sàng cũng không tự gán lại đơn đó', async () => {
+    const services = await buildServices();
+    const order = await createOrder(
+      services.orders,
+      'key-auto-done',
+      isoFromNow(-60 * 60 * 1000),
+    );
+    const next = await services.telesale.next(CSKH_LAN);
+    expect(next.assignment?.orderId).toBe(order.id);
+    const assignmentId = next.assignment?.id as string;
+    await services.assignments.start(assignmentId, CSKH_LAN);
+    await services.callLogs.create(
+      { assignmentId, result: 'Thành công', durationSeconds: 90 },
+      CSKH_LAN,
+    );
+    expect(
+      (await services.assignments.get(assignmentId)).status,
+    ).toBe('Hoàn thành');
+    // Ghi xong đã tự về Sẵn sàng và tự gán (không có đơn nào khác nên
+    // không tạo gì); chuyển Sẵn sàng lại cũng không gán lại đơn vừa gọi.
+    await services.agentStatus.setOwnStatus(CSKH_LAN, 'Sẵn sàng');
+    expect(
+      await services.assignments.list({ kind: 'telesale' }),
+    ).toHaveLength(1);
+    const result = await services.telesale.autoAssign(CSKH_LAN);
+    expect(result?.assignment).toBeNull();
+    expect(result?.reason).toBe('Đã hết đơn cần ưu tiên gọi.');
   });
 });

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import type { CallResult } from '../assignments/assignment.types';
 import type { Order } from '../orders/orders.types';
 
 // Luật ưu tiên cuộc gọi telesale, nhân đôi từ web để API tự tính được
@@ -147,4 +148,36 @@ export function sortPriorityRows(
     if (b.etaMinutes === null) return -1;
     return a.etaMinutes - b.etaMinutes;
   });
+}
+
+// Nhật ký cuộc gọi (chỉ lấy trường cần để tính): kết quả gọi gần nhất
+// của 1 đơn nằm ở nhật ký, không suy được từ phân đơn telesale đã Hoàn
+// thành vì phân đơn chỉ giữ trạng thái, không giữ kết quả gọi.
+export interface CallLogLike {
+  id: string;
+  orderId: string;
+  result: CallResult;
+  createdAt: string;
+}
+
+// Mã đơn đã gọi xong: kết quả gần nhất không phải 'Hẹn gọi lại' thì đơn
+// đánh hoàn thành, không nhảy lại vào hàng đợi gọi (next tay và tự gán
+// đều loại). Đơn có kết quả gần nhất là 'Hẹn gọi lại' hoặc chưa từng
+// gọi thì không có trong tập này. Mới nhất theo createdAt, hòa thì id
+// lớn hơn (tạo sau) lên trước, giống buildHistoryRows ở web.
+export function doneOrderIds(logs: CallLogLike[]): Set<string> {
+  const sorted = [...logs].sort(
+    (a, b) =>
+      Date.parse(b.createdAt) - Date.parse(a.createdAt) ||
+      b.id.localeCompare(a.id),
+  );
+  const latest = new Map<string, CallResult>();
+  for (const log of sorted) {
+    if (!latest.has(log.orderId)) latest.set(log.orderId, log.result);
+  }
+  const done = new Set<string>();
+  for (const [orderId, result] of latest) {
+    if (result !== 'Hẹn gọi lại') done.add(orderId);
+  }
+  return done;
 }

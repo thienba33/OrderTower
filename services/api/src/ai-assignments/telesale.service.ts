@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 import { ConflictException, Injectable, Optional } from '@nestjs/common';
-import { AssignmentsService } from '../assignments/assignment.service';
+import {
+  AssignmentsService,
+  CallLogsService,
+} from '../assignments/assignment.service';
 import type { Assignment } from '../assignments/assignment.types';
 import { AuditService } from '../audit/audit.service';
 import type { Caller } from '../auth/auth.types';
 import { CskhAgentStatusService } from '../cskh-agent-status/cskh-agent-status.service';
 import { OrdersService } from '../orders/orders.service';
 import {
+  doneOrderIds,
   sortPriorityRows,
   toDisplayRow,
   toPriorityRow,
@@ -38,6 +42,11 @@ export class TelesaleService {
     // không có thì bỏ qua (test cũ không truyền).
     @Optional()
     private readonly agentStatus?: CskhAgentStatusService | null,
+    // Tùy chọn: có thì loại đơn vừa gọi xong khỏi ứng viên (kết quả gần
+    // nhất không phải 'Hẹn gọi lại'), không có thì bỏ qua (test cũ và
+    // đường gọi không có nhật ký không truyền).
+    @Optional()
+    private readonly callLogs?: CallLogsService | null,
   ) {}
 
   // Tự động gán cuộc cho nhân viên đang 'Sẵn sàng' mà chưa cầm cuộc nào:
@@ -112,7 +121,12 @@ export class TelesaleService {
     }
 
     // 2. Không có thì lấy đơn ưu tiên đầu tiên chưa có phân đơn telesale
-    // đang hoạt động, tạo phân đơn telesale cho chính người gọi.
+    // đang hoạt động, tạo phân đơn telesale cho chính người gọi. Đơn vừa
+    // gọi xong (kết quả gần nhất không phải 'Hẹn gọi lại') thì đánh hoàn
+    // thành, không nhảy lại: loại khỏi ứng viên. Đơn có kết quả gần nhất
+    // là 'Hẹn gọi lại' thì ở lại hàng đợi cho lần gọi sau; đơn chưa từng
+    // gọi thì không ảnh hưởng. autoAssign ủy quyền toàn bộ cho next()
+    // nên tự gán cũng loại trừ theo đúng luật này.
     const allOrders = await this.orders.list();
     const activeTelesale = await this.assignments.list({
       kind: 'telesale',
@@ -125,9 +139,16 @@ export class TelesaleService {
         )
         .map((item) => item.orderId),
     );
+    const doneIds =
+      this.callLogs === undefined || this.callLogs === null
+        ? new Set<string>()
+        : doneOrderIds(await this.callLogs.list());
     const ranked = sortPriorityRows(
       allOrders
-        .filter((order) => !activeOrderIds.has(order.id))
+        .filter(
+          (order) =>
+            !activeOrderIds.has(order.id) && !doneIds.has(order.id),
+        )
         .map((order) => toPriorityRow(order, now))
         .filter((row): row is TelesalePriorityRow => row !== null),
     );

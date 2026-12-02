@@ -50,6 +50,7 @@ async function buildServices(): Promise<{
   orders: OrdersService;
   audit: AuditService;
   assignments: AssignmentsService;
+  callLogs: CallLogsService;
   telesale: TelesaleService;
   agentStatus: CskhAgentStatusService;
 }> {
@@ -105,8 +106,9 @@ async function buildServices(): Promise<{
     assignments,
     audit,
     agentStatus,
+    callLogs,
   );
-  return { orders, audit, assignments, telesale, agentStatus };
+  return { orders, audit, assignments, callLogs, telesale, agentStatus };
 }
 
 async function createOrder(
@@ -130,6 +132,22 @@ async function createOrder(
 // Mốc giao tính theo giờ thật lúc chạy test, để test xác định dù chạy lúc nào.
 function isoFromNow(ms: number): string {
   return new Date(Date.now() + ms).toISOString();
+}
+
+// Gọi xong 1 cuộc cho phân đơn: bắt đầu xử lý rồi ghi nhật ký kết quả.
+// Ghi xong thì phân đơn sang Hoàn thành (và trạng thái nhân viên về
+// Sẵn sàng để nhận cuộc tiếp theo).
+async function completeCall(
+  services: Awaited<ReturnType<typeof buildServices>>,
+  assignmentId: string,
+  caller: Caller,
+  result: 'Thành công' | 'Thất bại' | 'Không nghe máy' | 'Hẹn gọi lại',
+): Promise<void> {
+  await services.assignments.start(assignmentId, caller);
+  await services.callLogs.create(
+    { assignmentId, result, durationSeconds: 60 },
+    caller,
+  );
 }
 
 describe('TelesaleService.next', () => {
@@ -365,5 +383,116 @@ describe('TelesaleService.next', () => {
       DISPATCHER,
     );
     expect(assigned.assignedTo).toBe('hoa');
+  });
+
+  it('đơn ghi Thành công xong thì next không chọn lại mà chọn đơn khác chưa gọi', async () => {
+    const services = await buildServices();
+    const first = await createOrder(
+      services.orders,
+      'key-done-first',
+      isoFromNow(-2 * 60 * 60 * 1000),
+    );
+    const second = await createOrder(
+      services.orders,
+      'key-done-second',
+      isoFromNow(-60 * 60 * 1000),
+    );
+    const picked = await services.telesale.next(CSKH_LAN);
+    expect(picked.assignment?.orderId).toBe(first.id);
+    await completeCall(
+      services,
+      picked.assignment?.id as string,
+      CSKH_LAN,
+      'Thành công',
+    );
+    const again = await services.telesale.next(CSKH_LAN);
+    expect(again.existing).toBe(false);
+    expect(again.assignment?.orderId).toBe(second.id);
+  });
+
+  it('đơn ghi Hẹn gọi lại thì next vẫn chọn được đơn đó', async () => {
+    const services = await buildServices();
+    const order = await createOrder(
+      services.orders,
+      'key-callback',
+      isoFromNow(-60 * 60 * 1000),
+    );
+    const first = await services.telesale.next(CSKH_LAN);
+    expect(first.assignment?.orderId).toBe(order.id);
+    await completeCall(
+      services,
+      first.assignment?.id as string,
+      CSKH_LAN,
+      'Hẹn gọi lại',
+    );
+    const again = await services.telesale.next(CSKH_LAN);
+    expect(again.existing).toBe(false);
+    expect(again.assignment?.orderId).toBe(order.id);
+    expect(again.assignment?.id).not.toBe(first.assignment?.id);
+  });
+
+  it('2 cuộc gọi: Thành công rồi Hẹn gọi lại thì kết quả gần nhất quyết định, next vẫn chọn được', async () => {
+    const services = await buildServices();
+    const order = await createOrder(
+      services.orders,
+      'key-two-calls-callback',
+      isoFromNow(-60 * 60 * 1000),
+    );
+    const first = await services.telesale.next(CSKH_LAN);
+    await completeCall(
+      services,
+      first.assignment?.id as string,
+      CSKH_LAN,
+      'Thành công',
+    );
+    // Gọi xong thì đơn đánh hoàn thành, next không chọn lại nữa.
+    expect(await services.telesale.next(CSKH_LAN)).toEqual({
+      assignment: null,
+      order: null,
+      reason: 'Đã hết đơn cần ưu tiên gọi.',
+      existing: false,
+    });
+    // Điều phối viên chia tay lại cho Lan (gán tay vẫn được), Lan gọi
+    // lại lần 2 và hẹn gọi lại: kết quả gần nhất đổi, đơn lại là ứng viên.
+    const manual = await services.assignments.create(
+      { orderId: order.id, kind: 'telesale', assignedTo: 'lan' },
+      DISPATCHER,
+    );
+    await completeCall(services, manual.id, CSKH_LAN, 'Hẹn gọi lại');
+    const again = await services.telesale.next(CSKH_LAN);
+    expect(again.existing).toBe(false);
+    expect(again.assignment?.orderId).toBe(order.id);
+    expect(again.assignment?.id).not.toBe(manual.id);
+  });
+
+  it('2 cuộc gọi: Hẹn gọi lại rồi Thành công thì kết quả gần nhất quyết định, next không chọn lại', async () => {
+    const services = await buildServices();
+    const order = await createOrder(
+      services.orders,
+      'key-two-calls-done',
+      isoFromNow(-60 * 60 * 1000),
+    );
+    const first = await services.telesale.next(CSKH_LAN);
+    await completeCall(
+      services,
+      first.assignment?.id as string,
+      CSKH_LAN,
+      'Hẹn gọi lại',
+    );
+    const second = await services.telesale.next(CSKH_LAN);
+    expect(second.assignment?.orderId).toBe(order.id);
+    expect(second.assignment?.id).not.toBe(first.assignment?.id);
+    await completeCall(
+      services,
+      second.assignment?.id as string,
+      CSKH_LAN,
+      'Thành công',
+    );
+    expect(await services.telesale.next(CSKH_LAN)).toEqual({
+      assignment: null,
+      order: null,
+      reason: 'Đã hết đơn cần ưu tiên gọi.',
+      existing: false,
+    });
   });
 });

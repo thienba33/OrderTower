@@ -274,20 +274,38 @@ function buildCallOrderInfo(
 // thúc mà mốc giao đã qua hoặc trong 24 giờ tới, hoặc địa chỉ tin cậy thấp,
 // hoặc chưa tách địa chỉ (tin cậy null), hoặc đang ở Chờ chia (đã chuyển
 // sang hàng chờ CSKH). Phải khớp đúng toPriorityRow ở
-// services/api/src/ai-assignments/telesale-priority.ts.
+// services/api/src/ai-assignments/telesale-priority.ts. Đơn vừa gọi xong
+// (nhật ký gần nhất có kết quả không phải 'Hẹn gọi lại') thì đánh hoàn
+// thành, không nhảy lại: phải khớp đúng doneOrderIds ở cùng file đó.
 // Chuyển từ màn Telesale cũ sang khi gộp 2 màn thành 1 màn Chăm sóc khách hàng.
 function buildPriorityRows(
   orders: ApiOrder[],
   channels: ApiChannel[],
   products: ApiInventoryItem[],
+  logs: ApiCallLog[],
   now: number,
 ): PriorityRow[] {
   const channelNameById = new Map(channels.map((channel) => [channel.id, channel.name]));
   const productNameBySku = new Map(products.map((product) => [product.sku, product.name]));
   const rows: PriorityRow[] = [];
+  // Kết quả gọi gần nhất của mỗi đơn (mới nhất theo createdAt, hòa thì
+  // id lớn hơn lên trước, giống buildHistoryRows bên dưới).
+  const latestResultByOrder = new Map<string, ApiCallLog["result"]>();
+  const sortedLogs = [...logs].sort(
+    (a, b) =>
+      Date.parse(b.createdAt) - Date.parse(a.createdAt) ||
+      b.id.localeCompare(a.id),
+  );
+  for (const log of sortedLogs) {
+    if (!latestResultByOrder.has(log.orderId)) {
+      latestResultByOrder.set(log.orderId, log.result);
+    }
+  }
 
   for (const order of orders) {
     if (TERMINAL_STATES.includes(order.state)) continue;
+    const latestResult = latestResultByOrder.get(order.id);
+    if (latestResult !== undefined && latestResult !== "Hẹn gọi lại") continue;
     const info = describeOrderForCall(
       order,
       order.channelId === null ? "-" : (channelNameById.get(order.channelId) ?? "-"),
@@ -471,7 +489,7 @@ export default async function CskhPage() {
       fetchList<ApiAssignment>("/assignments?kind=telesale"),
       fetchList<ApiCallLog>("/call-logs"),
     ]);
-    priorityRows = buildPriorityRows(orders, channels, products, Date.now());
+    priorityRows = buildPriorityRows(orders, channels, products, logs, Date.now());
     telesaleAssignments = assignments.filter((item) => item.kind === "telesale");
     callLogs = logs;
     // Lịch sử chỉ gồm cuộc gọi của chính người đăng nhập khi là CSKH
