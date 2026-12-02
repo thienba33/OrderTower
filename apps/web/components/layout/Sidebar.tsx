@@ -6,7 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, X } from "lucide-react";
-import { NAV_TOP, visibleNavSections, type NavLeaf } from "./navigation";
+import { visibleNavSections, visibleNavTop, type NavLeaf } from "./navigation";
 import { allowedScreens } from "@/lib/roles";
 import type { Session } from "@/lib/auth";
 
@@ -101,7 +101,8 @@ function SidebarBody({
     ...section,
     items: section.items.filter((item) => isVisible(item.href)),
   })).filter((section) => section.items.length > 0);
-  const showTop = isVisible(NAV_TOP.href);
+  const topItem = visibleNavTop();
+  const showTop = isVisible(topItem.href);
   const [openSections, setOpenSections] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(visibleNavSections().map((section) => [section.label, true])),
   );
@@ -141,7 +142,7 @@ function SidebarBody({
         <ul className="space-y-1">
           {showTop ? (
             <li>
-              <NavRow item={NAV_TOP} collapsed={collapsed} onNavigate={onNavigate} />
+              <NavRow item={topItem} collapsed={collapsed} onNavigate={onNavigate} />
             </li>
           ) : null}
           {visibleSections.map((section) => {
@@ -155,9 +156,17 @@ function SidebarBody({
                     onClick={() =>
                       setOpenSections((prev) => ({ ...prev, [section.label]: !open }))
                     }
-                    className="flex h-9 w-full items-center justify-between px-3 text-left text-xs font-medium text-slate-500"
+                    className="flex h-9 w-full items-center justify-between gap-2 px-3 text-left text-xs font-medium text-slate-500"
                   >
-                    {section.label}
+                    <span className="flex min-w-0 items-center gap-2">
+                      {section.accentClass ? (
+                        <span
+                          aria-hidden="true"
+                          className={`h-1.5 w-1.5 shrink-0 rounded-full ${section.accentClass}`}
+                        />
+                      ) : null}
+                      <span className="truncate">{section.label}</span>
+                    </span>
                     <ChevronDown
                       size={14}
                       className={`shrink-0 transition-transform ${open ? "" : "-rotate-90"}`}

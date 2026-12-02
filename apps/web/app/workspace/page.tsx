@@ -105,6 +105,11 @@ const SPACES: WorkspaceSpace[] = [
         label: "Kho dữ liệu lạnh",
         description: "Parquet trên S3, manifest và truy vấn lịch sử.",
       },
+      {
+        href: "/workspace/map",
+        label: "Bản đồ phủ địa lý",
+        description: "Tổng hợp đơn theo tỉnh/phường và vị trí đội xe.",
+      },
     ],
   },
   {

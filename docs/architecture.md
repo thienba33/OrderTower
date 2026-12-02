@@ -243,15 +243,16 @@ Browser
 | Nhóm | Màn |
 |---|---|
 | Tier 2 hub | `/workspace` (H/P/D/I) |
-| H | `/workspace/my-work`, `/workspace/notifications`, `/` tổng quan theo vai, `/tracking`, `/driver` |
-| P | `/workspace/documents` (e-Office), `/workspace/approvals`, `/workspace/processes` (BPMN) |
-| D | `/workspace/analytics`, `/workspace/catalog`, `/workspace/cold-data` |
-| I | `/workspace/assistant` |
+| H | `/workspace/my-work`, `/workspace/notifications`, `/workspace/drive`, `/workspace/wiki`, `/workspace/calendar`, `/` tổng quan theo vai, `/tracking`, `/driver` |
+| P | `/workspace/documents` (e-Office), `/workspace/approvals`, `/workspace/processes` (BPMN), `/workspace/kanban`, `/workspace/forms` |
+| D | `/workspace/analytics`, `/workspace/catalog`, `/workspace/cold-data`, `/workspace/map` |
+| I | `/workspace/assistant`, `/workspace/search`, `/workspace/agents`, `/workspace/ocr` |
 | Tier 3 OMS | `/orders`, `/orders/[id]`, `/warehouse`, `/distribution`, `/customer-care`, `/restricted-list`, `/address-split`, `/fleet-twin` |
 | Quản trị | `/admin` (audit, workflow), `/admin/automation` |
 
-Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
-`/workspace` có subnav riêng.
+Menu sidebar tách Tier 2 thành 4 nhóm H/P/D/I (có chấm màu nhận diện) và
+`Tier 3 · Nghiệp vụ OMS`. Layout `/workspace` dùng subnav hai cấp: 5 tab
+nhóm luôn hiện, tab con chỉ hiện theo nhóm đang mở.
 
 ## 7. Bốn nguyên lý — trạng thái hiện tại
 
@@ -274,7 +275,7 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 - `apps/workspace`: typecheck, lint, build pass; 6 trang H/P/D/I mới render 200
   với token; smoke workspace 307.
 - `apps/oms`: typecheck, lint, build pass; chỉ menu Tier 3, 307 khi chưa login.
-- `reuse lint`: 867/867 file compliant.
+- `reuse lint`: 870/870 file compliant.
 - `docker compose config -q`: pass; 20 service (core-api + oms-api +
   insight-api + workspace + db-migrate + postgrest-core/oms).
 - `kubectl kustomize infra/gitops/app`: pass.
