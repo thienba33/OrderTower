@@ -62,6 +62,10 @@ function mapOrderRow(
     ...(row.address ? { address: parseJson(row.address) } : {}),
     addressTrust: (row.address_trust as number | null) ?? null,
     addressLevel: (row.address_level as AddressLevel | null) ?? null,
+    // Tọa độ giao hàng, null khi đơn chưa geocode được (cột thêm ở
+    // migration 034, đơn cũ về null).
+    addressLatitude: (row.address_latitude as number | null) ?? null,
+    addressLongitude: (row.address_longitude as number | null) ?? null,
     // Đơn cũ ghi trước migration 030 không có cột này thì về null.
     routedToCskhAt: row.routed_to_cskh_at
       ? toIso(row.routed_to_cskh_at)
@@ -78,6 +82,7 @@ function mapOrderRow(
 
 const ORDER_COLUMNS = `id, idempotency_key, customer, phone, items, total,
   deadline, state, address, address_trust, address_level,
+  address_latitude, address_longitude,
   routed_to_cskh_at,
   workflow_instance_id, channel_id, customer_id, created_at, updated_at`;
 
@@ -127,10 +132,11 @@ export class PostgresOrderStore implements OrderStore {
       await runner.query(
         `INSERT INTO orders
            (id, idempotency_key, customer, phone, items, total, deadline,
-            state, address, address_trust, address_level, routed_to_cskh_at,
+            state, address, address_trust, address_level,
+            address_latitude, address_longitude, routed_to_cskh_at,
             workflow_instance_id, channel_id, customer_id, created_at,
             updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
          ON CONFLICT (id) DO UPDATE SET
            idempotency_key = EXCLUDED.idempotency_key,
            customer = EXCLUDED.customer,
@@ -142,6 +148,8 @@ export class PostgresOrderStore implements OrderStore {
            address = EXCLUDED.address,
            address_trust = EXCLUDED.address_trust,
            address_level = EXCLUDED.address_level,
+           address_latitude = EXCLUDED.address_latitude,
+           address_longitude = EXCLUDED.address_longitude,
            routed_to_cskh_at = EXCLUDED.routed_to_cskh_at,
            workflow_instance_id = EXCLUDED.workflow_instance_id,
            channel_id = EXCLUDED.channel_id,
@@ -162,6 +170,8 @@ export class PostgresOrderStore implements OrderStore {
           order.address ? JSON.stringify(order.address) : null,
           order.addressTrust,
           order.addressLevel,
+          order.addressLatitude ?? null,
+          order.addressLongitude ?? null,
           order.routedToCskhAt,
           order.workflowInstanceId,
           order.channelId,

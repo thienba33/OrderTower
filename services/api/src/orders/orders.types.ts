@@ -49,6 +49,13 @@ export interface Order {
   // Mức tin cậy địa chỉ tính lúc tạo đơn, null khi đơn không có địa chỉ.
   addressTrust: number | null;
   addressLevel: AddressLevel | null;
+  // Tọa độ giao hàng (kinh độ/vĩ độ, độ thập phân), lấy 1 lần bằng
+  // Nominatim lúc tách/xác nhận địa chỉ rồi lưu lại (xem GeocodeService
+  // và OrdersService.update); null khi chưa geocode được. Màn tài xế
+  // chỉ đọc 2 cột này, không geocode lại. Không bao giờ chấm bừa: đơn
+  // null tọa độ thì không lên bản đồ.
+  addressLatitude: number | null;
+  addressLongitude: number | null;
   // Thời điểm đơn lỗi tách được chuyển sang hàng chờ CSKH (ISO), null khi
   // chưa chuyển. Chỉ là cờ ghi nhận, không đổi trạng thái/tin cậy/lỗi.
   routedToCskhAt: string | null;

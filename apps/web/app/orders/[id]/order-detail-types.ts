@@ -39,6 +39,11 @@ export interface ApiOrderDetail {
   address?: ApiOrderAddress;
   addressTrust: number | null;
   addressLevel: "Tin cậy cao" | "Cần lưu ý" | "Rủi ro cao" | null;
+  // Tọa độ giao hàng (kinh độ/vĩ độ, độ thập phân), lấy 1 lần lúc tách/
+  // xác nhận địa chỉ rồi lưu lại ở API; null khi đơn chưa geocode được.
+  // Màn tài xế chỉ đọc 2 trường này để chấm bản đồ, không geocode lại.
+  addressLatitude: number | null;
+  addressLongitude: number | null;
   // Thời điểm đơn lỗi tách được chuyển sang hàng chờ CSKH, null khi
   // chưa chuyển (API Order.routedToCskhAt).
   routedToCskhAt: string | null;

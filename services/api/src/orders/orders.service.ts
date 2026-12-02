@@ -18,6 +18,8 @@ import {
   MIN_ADDRESS_TRUST,
 } from '../address/address.service';
 import { normalizeForMatch } from '../address/address.suggest';
+import { GeocodeService } from '../address/geocode.service';
+import type { Coordinates } from '../address/geocode.service';
 import type {
   AddressEvaluation,
   AddressInput,
@@ -109,6 +111,18 @@ function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
+// 2 địa chỉ có cùng tỉnh/phường/đường không (bỏ khoảng trắng thừa):
+// cùng phần thì tọa độ đã lưu vẫn đúng, không cần geocode lại.
+function sameAddressParts(a: AddressInput, b: AddressInput): boolean {
+  const norm = (value: string | undefined): string =>
+    value === undefined ? '' : value.trim().replace(/\s+/g, ' ');
+  return (
+    norm(a.province) === norm(b.province) &&
+    norm(a.ward) === norm(b.ward) &&
+    norm(a.street) === norm(b.street)
+  );
+}
+
 // Lỗi từ chối chuyển trạng thái được ném ra khỏi transaction để service ghi
 // audit denial sau khi rollback, không giữ khóa order/instance.
 class OrderTransitionDeniedError extends Error {
@@ -192,6 +206,11 @@ export class OrdersService implements OnModuleInit {
     @Optional()
     @Inject(ORDER_RESTRICTED_GUARD)
     private readonly restrictedGuard?: OrderRestrictedGuard,
+    // Geocode tọa độ tùy chọn, đặt cuối cùng: có khi chạy qua mô-đun
+    // (AddressModule cấp GeocodeService), không có khi dựng service bằng
+    // tay trong kiểm thử. Khi không có thì đơn không có tọa độ.
+    @Optional()
+    private readonly geocode?: GeocodeService,
   ) {}
 
   // Nạp 8 đơn mẫu qua đường dịch vụ thật (create rồi transition hợp lệ
@@ -494,6 +513,53 @@ export class OrdersService implements OnModuleInit {
     return { stored: parts, evaluation: this.address.evaluate(parts) };
   }
 
+  // Lấy tọa độ 1 lần lúc địa chỉ được tách/xác nhận. Chỉ geocode khi
+  // địa chỉ đủ 3 phần và danh mục nhận đủ tỉnh/phường/đường; địa chỉ
+  // giữ nguyên mà đã có tọa độ thì giữ lại, không gọi lại; địa chỉ đổi
+  // mà geocode lỗi thì tọa độ về null (không giữ điểm cũ của địa chỉ
+  // khác, vì điểm cũ sẽ thành chấm sai vị trí). Geocode lỗi không chặn
+  // lưu địa chỉ: đơn đó vào danh sách chưa có tọa độ, lấy lại bằng
+  // script backfill hoặc lần sửa địa chỉ sau.
+  private async geocodeAddressOnce(
+    previousAddress: AddressInput | undefined,
+    previousLatitude: number | null,
+    previousLongitude: number | null,
+    nextAddress: AddressInput,
+    evaluation: AddressEvaluation | null,
+  ): Promise<Coordinates | null> {
+    if (
+      !evaluation ||
+      !evaluation.provinceKnown ||
+      !evaluation.wardKnown ||
+      !evaluation.hasStreet
+    ) {
+      return null;
+    }
+    if (
+      previousAddress !== undefined &&
+      sameAddressParts(previousAddress, nextAddress) &&
+      previousLatitude !== null &&
+      previousLongitude !== null
+    ) {
+      return { latitude: previousLatitude, longitude: previousLongitude };
+    }
+    if (!this.geocode) {
+      return null;
+    }
+    try {
+      return await this.geocode.geocode({
+        province: nextAddress.province,
+        ward: nextAddress.ward,
+        street: nextAddress.street,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Geocode lỗi, đơn không có tọa độ: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return null;
+    }
+  }
+
   async create(
     input: CreateOrderInput,
     caller: Caller,
@@ -624,6 +690,11 @@ export class OrdersService implements OnModuleInit {
         address: storedAddress ? { ...storedAddress } : undefined,
         addressTrust: evaluation ? evaluation.trust : null,
         addressLevel: evaluation ? evaluation.level : null,
+        // Đơn mới chưa geocode: tọa độ chỉ lấy 1 lần lúc tách/xác nhận
+        // địa chỉ (update), không gọi mạng lúc tạo đơn hay nạp seed
+        // khởi động; đơn cũ lấy tọa độ bằng script backfill.
+        addressLatitude: null,
+        addressLongitude: null,
         // Đơn mới chưa chuyển sang hàng chờ CSKH.
         routedToCskhAt: null,
         workflowInstanceId: instance.id,
@@ -1361,6 +1432,11 @@ export class OrdersService implements OnModuleInit {
     }
     let evaluation = null;
     if (input.address !== undefined) {
+      // Địa chỉ + tọa độ trước khi sửa: để biết địa chỉ có đổi không
+      // khi quyết định giữ hay lấy lại tọa độ (xem geocodeAddressOnce).
+      const previousAddress = order.address;
+      const previousLatitude = order.addressLatitude ?? null;
+      const previousLongitude = order.addressLongitude ?? null;
       const addr = input.address as AddressInput;
       const hasParts =
         addr.province !== undefined ||
@@ -1385,6 +1461,18 @@ export class OrdersService implements OnModuleInit {
         evaluation = resolved.evaluation;
         order.addressTrust = evaluation ? evaluation.trust : null;
         order.addressLevel = evaluation ? evaluation.level : null;
+        // Tọa độ lấy 1 lần lúc tách/xác nhận địa chỉ: mọi đường tách
+        // (suggest tự áp dụng), duyệt đề xuất và sửa tay đều đi qua
+        // update nên chỉ cần móc ở đây.
+        const coords = await this.geocodeAddressOnce(
+          previousAddress,
+          previousLatitude,
+          previousLongitude,
+          resolved.stored,
+          evaluation,
+        );
+        order.addressLatitude = coords?.latitude ?? null;
+        order.addressLongitude = coords?.longitude ?? null;
       }
     }
     const now = new Date().toISOString();

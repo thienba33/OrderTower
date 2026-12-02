@@ -31,6 +31,8 @@ function order(
     channelId,
     customerId: null,
     addressTrust: null,
+    addressLatitude: null,
+    addressLongitude: null,
     addressLevel: null,
     routedToCskhAt: null,
     workflowInstanceId: `WF-${id}`,

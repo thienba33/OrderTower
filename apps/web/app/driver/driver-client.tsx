@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DriverPhone, type DriverTab } from "@/components/driver/DriverPhone";
+import { WaveMap, type WaveMapPoint } from "@/components/driver/WaveMap";
 import { Pagination } from "@/components/ui/Pagination";
 import {
   ACTIVE_SHIPMENT_STATUSES,
@@ -12,6 +13,7 @@ import {
   DRIVER_SHIPMENT_PILL,
   FINISHED_SHIPMENT_STATUSES,
   type ApiDispatchWaveDetail,
+  type ApiDispatchWaveItemDetail,
   type DriverListView,
   type DriverOrderCard,
 } from "./driver-types";
@@ -121,7 +123,16 @@ function WaveSection({
   const [failReason, setFailReason] = useState("");
   const [waveError, setWaveError] = useState<string | null>(null);
   const [requesting, setRequesting] = useState(false);
+  // Đơn đang chọn trên bản đồ: bấm điểm thì sáng dòng đơn đó trong danh
+  // sách và cuộn tới dòng đó; bấm lại dòng khác thì đổi điểm sáng.
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const itemRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const fileInputs = useRef<Record<string, HTMLInputElement | null>>({});
+
+  function selectOrder(orderId: string): void {
+    setSelectedOrderId(orderId);
+    itemRefs.current[orderId]?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
 
   // Lấy message lỗi từ route proxy ({message} là chuỗi).
   async function errorMessage(response: Response): Promise<string> {
@@ -221,6 +232,41 @@ function WaveSection({
     }
   }
 
+  // Điểm bản đồ: chỉ đơn có tọa độ đã lưu mới lên bản đồ; đơn chưa có
+  // tọa độ thì không chấm bừa, liệt kê riêng bên dưới kèm link mở
+  // OpenStreetMap ngoài. Tính 1 lần theo đợt giao để gõ ô khác không
+  // vẽ lại marker. Đặt trước early return vì hook không được gọi có
+  // điều kiện; khi chưa có đợt thì trả rỗng.
+  const { mapPoints, unlocatedItems } = useMemo(() => {
+    if (wave === null) {
+      return { mapPoints: [] as WaveMapPoint[], unlocatedItems: [] as ApiDispatchWaveItemDetail[] };
+    }
+    const points: WaveMapPoint[] = [];
+    const unlocated: typeof wave.items = [];
+    for (const item of wave.items) {
+      const latitude = item.order.addressLatitude;
+      const longitude = item.order.addressLongitude;
+      if (
+        typeof latitude === "number" &&
+        typeof longitude === "number" &&
+        Number.isFinite(latitude) &&
+        Number.isFinite(longitude)
+      ) {
+        points.push({
+          orderId: item.orderId,
+          position: item.position,
+          latitude,
+          longitude,
+          active: item.shipment.status === "Đang giao",
+          delivered: item.shipment.status === "Đã giao",
+        });
+      } else {
+        unlocated.push(item);
+      }
+    }
+    return { mapPoints: points, unlocatedItems: unlocated };
+  }, [wave]);
+
   if (wave === null) {
     return (
       <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3.5">
@@ -271,6 +317,50 @@ function WaveSection({
         <div className="h-2 rounded-full bg-primary transition-[width]" style={{ width: `${percent}%` }} />
       </div>
       {waveError !== null && <p className="text-xs text-red-600">{waveError}</p>}
+      {mapPoints.length > 0 ? (
+        <WaveMap
+          points={mapPoints}
+          selectedOrderId={selectedOrderId}
+          onSelect={selectOrder}
+        />
+      ) : (
+        <p className="text-xs leading-relaxed text-slate-600">
+          Chưa có đơn nào trong đợt có tọa độ để hiện trên bản đồ. Tọa độ
+          được lấy lúc tách/xác nhận địa chỉ; đơn chưa có tọa độ xem ở danh
+          sách bên dưới.
+        </p>
+      )}
+      {unlocatedItems.length > 0 && (
+        <div className="flex flex-col gap-1.5 rounded-lg border border-amber-200 bg-amber-50 p-3">
+          <p className="text-xs font-semibold text-amber-800">
+            {unlocatedItems.length} đơn chưa có tọa độ (không hiện trên bản đồ):
+          </p>
+          {unlocatedItems.map((item) => {
+            const address = [
+              item.order.address?.street,
+              item.order.address?.ward,
+              item.order.address?.district,
+              item.order.address?.province,
+            ]
+              .filter((part) => part !== undefined && part.trim() !== "")
+              .join(", ");
+            return (
+              <p key={item.shipmentId} className="text-xs leading-relaxed text-amber-800">
+                <span className="font-medium tabular-nums">{item.orderId}</span>
+                {address !== "" ? ` - ${address}` : ""}{" "}
+                <a
+                  href={`https://www.openstreetmap.org/search?query=${encodeURIComponent(address === "" ? item.orderId : address)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-medium underline"
+                >
+                  Xem trên OpenStreetMap
+                </a>
+              </p>
+            );
+          })}
+        </div>
+      )}
       {wave.items.map((item) => {
         const address = [
           item.order.address?.street,
@@ -285,7 +375,14 @@ function WaveSection({
         return (
           <div
             key={item.shipmentId}
-            className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3"
+            ref={(element) => {
+              itemRefs.current[item.orderId] = element;
+            }}
+            className={`flex flex-col gap-2 rounded-lg border p-3 ${
+              selectedOrderId === item.orderId
+                ? "border-amber-400 bg-amber-50 ring-2 ring-amber-400"
+                : "border-slate-200 bg-slate-50"
+            }`}
           >
             <div className="flex items-center gap-2">
               <span className="w-5 shrink-0 text-xs font-semibold text-slate-500 tabular-nums">

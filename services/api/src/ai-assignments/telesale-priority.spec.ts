@@ -20,6 +20,8 @@ function makeOrder(overrides: Partial<Order> = {}): Order {
     channelId: null,
     customerId: null,
     addressTrust: 100,
+    addressLatitude: null,
+    addressLongitude: null,
     addressLevel: 'Tin cậy cao',
     routedToCskhAt: null,
     workflowInstanceId: 'wf-1',

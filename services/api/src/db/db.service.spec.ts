@@ -15,7 +15,7 @@ describe('DbService', () => {
     }
   });
 
-  it('migration 001 đến 033 áp dụng được và chạy lại là không làm gì thêm', async () => {
+  it('migration 001 đến 034 áp dụng được và chạy lại là không làm gì thêm', async () => {
     const db = await createTestDbService();
     const first = await db.query(
       'SELECT version FROM schema_migrations ORDER BY version',
@@ -54,6 +54,7 @@ describe('DbService', () => {
       '031_warehouse_wave_requests',
       '032_cskh_agent_status',
       '033_dispatch_waves',
+      '034_order_coordinates',
     ]);
     for (const table of [
       'audit_log',
@@ -106,7 +107,7 @@ describe('DbService', () => {
     const second = await db.query(
       'SELECT version FROM schema_migrations ORDER BY version',
     );
-    expect(second.rows).toHaveLength(33);
+    expect(second.rows).toHaveLength(34);
     expect((second.rows as Array<{ version: string }>).map((row) => row.version)).toEqual([
       '001_init',
       '002_shipments',
@@ -141,6 +142,7 @@ describe('DbService', () => {
       '031_warehouse_wave_requests',
       '032_cskh_agent_status',
       '033_dispatch_waves',
+      '034_order_coordinates',
     ]);
   });
 });
