@@ -34,6 +34,9 @@
   `INTERNAL_API_TOKEN`.
 - CoreClient HTTP tối thiểu (`core-client/`) cho audit ingest, sẵn sàng
   mở rộng workflow/approval/notification/storage.
+- Notifications qua CoreClient: OMS đặt `NOTIFICATIONS_MODE=http`, dùng
+  `HttpNotificationsService` gọi `/api/notifications/internal/*`; không
+  đọc/ghi trực tiếp `core.notifications`.
 - Catalog/quality API (`/api/catalog/tables`, `/api/catalog/quality`) và
   UI `/workspace/catalog`; 3 test catalog.
 - Bộ tài liệu OLP 2026: `docs/olp-2026-target-architecture.md`,
@@ -49,12 +52,12 @@
   và audit đổi địa chỉ.
 - `LICENSES.md` bổ sung thành phần hạ tầng/observability còn thiếu;
   `THIRD_PARTY_NOTICES.md` cho license third-party.
-- Bộ test API tăng lên 68 suite / 749 test (thêm PII helper, catalog, audit outbox).
+- Bộ test API tăng lên 69 suite / 751 test (thêm PII helper, catalog, audit outbox, notifications HTTP).
 
 ### Changed
 
 - README định vị **3 tầng** (Tier 1 core, Tier 2 workspace H-P-D-I, Tier 3
-  OMS), cập nhật 36 migration/749 test/13 service.
+  OMS), cập nhật 36 migration/751 test/13 service.
 - `make down` không còn xóa volume; dùng `make reset` khi muốn seed lại.
 - Prometheus scrape cả `core-api:3001` và `oms-api:3002`; K8s tách target
   `ordertower-core-api`/`ordertower-oms-api`.

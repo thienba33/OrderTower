@@ -51,6 +51,8 @@ spec:
               value: "true"
             - name: AUDIT_MODE
               value: "direct"
+            - name: NOTIFICATIONS_MODE
+              value: "direct"
           readinessProbe:
             httpGet:
               path: /api/health

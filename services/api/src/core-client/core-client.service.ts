@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Injectable } from '@nestjs/common';
 import type { NewAuditRecord } from '../audit/audit.types';
+import type { Caller } from '../auth/auth.types';
+import type {
+  NewNotification,
+  Notification,
+  NotificationFilters,
+  NotificationList,
+  NotificationPage,
+} from '../notifications/notification.types';
 
 export interface CoreAuditIngest extends NewAuditRecord {
   // OMS dùng id âm để tránh trùng source_event_id với outbox nội bộ core.
@@ -17,23 +25,80 @@ export class CoreClientService {
   private readonly token = (process.env.INTERNAL_API_TOKEN ?? '').trim();
 
   async ingestAudit(input: CoreAuditIngest): Promise<void> {
+    await this.postInternal('/audit/ingest', input);
+  }
+
+  async createNotification(
+    input: NewNotification,
+    tenantId?: string,
+  ): Promise<Notification | null> {
+    return this.postInternal<Notification | null>(
+      '/notifications/internal/ingest',
+      { ...input, tenantId },
+    );
+  }
+
+  async listNotifications(
+    caller: Caller,
+    filters: NotificationFilters,
+  ): Promise<NotificationList> {
+    return this.postInternal<NotificationList>(
+      '/notifications/internal/list',
+      { caller, filters },
+    );
+  }
+
+  async listAllNotifications(
+    limit?: number,
+    offset?: number,
+  ): Promise<NotificationPage> {
+    return this.postInternal<NotificationPage>(
+      '/notifications/internal/all',
+      { limit, offset },
+    );
+  }
+
+  async markNotificationRead(
+    caller: Caller,
+    id: number,
+  ): Promise<Notification> {
+    return this.postInternal<Notification>('/notifications/internal/read', {
+      caller,
+      id,
+    });
+  }
+
+  async markAllNotificationsRead(
+    caller: Caller,
+  ): Promise<{ updated: number }> {
+    return this.postInternal<{ updated: number }>(
+      '/notifications/internal/read-all',
+      { caller },
+    );
+  }
+
+  private async postInternal<T>(path: string, body: unknown): Promise<T> {
     if (!this.token) {
       throw new Error('Thiếu INTERNAL_API_TOKEN để gọi core-api.');
     }
-    const response = await fetch(`${this.baseUrl}/audit/ingest`, {
+    const response = await fetch(`${this.baseUrl}${path}`, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
         'x-internal-token': this.token,
       },
-      body: JSON.stringify(input),
+      body: JSON.stringify(body),
       signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) {
-      const body = await response.text().catch(() => '');
+      const responseBody = await response.text().catch(() => '');
       throw new Error(
-        `core audit ingest trả ${response.status}${body ? `: ${body.slice(0, 200)}` : ''}`,
+        `core ${path} trả ${response.status}${
+          responseBody ? `: ${responseBody.slice(0, 200)}` : ''
+        }`,
       );
     }
+    const text = await response.text();
+    return (text ? JSON.parse(text) : null) as T;
   }
 }

@@ -52,6 +52,7 @@
 > lớn (trừ merge `dev` → `main` và release); Phase 1/2a/2b.1/2b.2 đã tách
 > được `core-api`/`oms-api` + UI `/workspace/*` + schema `core`/`oms` +
 > role DB DML-only cho OMS; Phase 2b.3 đã có audit outbox OMS + HTTP ingest;
+> Phase 2b.4 đã có notifications qua CoreClient;
 > còn **shared kernel workflow/approval/storage + chung database**.
 > Phase 3 đã có My Work + e-Office documents + catalog/quality;
 > BPMN/designer, drive/wiki, vector RAG và Phase 4–7 còn tiếp.
@@ -106,7 +107,7 @@
 - **Exit:** OMS đọc/ghi `oms.orders`; core ghi `core.audit_log`; đơn thật
   vẫn tạo được; `CREATE TABLE` bằng role OMS bị từ chối.
 
-### Phase 2b.3 — Audit outbox + CoreClient (đang làm)
+### Phase 2b.3 — Audit outbox + CoreClient (đã xong)
 
 - OMS ghi audit vào `oms.audit_outbox` trong transaction nghiệp vụ
   (`AUDIT_MODE=outbox`); publisher 5s gọi HTTP `POST /api/audit/ingest`
@@ -116,8 +117,16 @@
 - Payload mang `tenantId`; core chạy lại tenant context trước khi append.
 - **Đã xong:** audit outbox OMS, CoreClient audit ingest, internal token,
   idempotency, retry/dead-letter.
-- **Còn lại:** CoreClient HTTP cho workflow/approval/notification/storage;
-  tách database core/oms; core không chạy migration OMS.
+
+### Phase 2b.4 — Notifications qua CoreClient (đã xong)
+
+- OMS dùng `HttpNotificationsService` khi `NOTIFICATIONS_MODE=http`.
+- Core mở `/api/notifications/internal/*` (ingest/list/all/read/read-all)
+  bằng internal token; OMS không đọc/ghi trực tiếp `core.notifications`.
+- **Đã xong:** list/create/read/read-all qua HTTP, tenant context, 401 khi
+  thiếu token.
+- **Còn lại:** CoreClient cho workflow/approval/storage; tách database
+  core/oms; core không chạy migration OMS.
 
 ### Phase 2b — Tách deployable và dữ liệu hoàn toàn
 

@@ -212,6 +212,7 @@ services:
       DB_APP_ROLE: "core"
       DB_RUN_MIGRATIONS: "true"
       AUDIT_MODE: "direct"
+      NOTIFICATIONS_MODE: "direct"
     depends_on:
       postgres:
         condition: service_healthy
@@ -244,6 +245,7 @@ services:
       OMS_DATABASE_URL: ${OMS_DATABASE_URL:-}
       DB_RUN_MIGRATIONS: "false"
       AUDIT_MODE: "outbox"
+      NOTIFICATIONS_MODE: "http"
     depends_on:
       # core-api chạy migration/RLS trước; OMS chờ schema sẵn sàng.
       core-api:

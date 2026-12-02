@@ -51,6 +51,8 @@ spec:
               value: "false"
             - name: AUDIT_MODE
               value: "outbox"
+            - name: NOTIFICATIONS_MODE
+              value: "http"
             - name: OMS_DATABASE_URL
               valueFrom:
                 secretKeyRef:
