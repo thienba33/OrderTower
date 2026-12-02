@@ -27,8 +27,10 @@ const ADMIN_PREFIXES = [
   'tinh ',
   'quan ',
   'huyen ',
+  'thi xa ',
   'phuong ',
   'xa ',
+  'thi tran ',
   'tp. ',
   'tp ',
   'p. ',
@@ -240,10 +242,82 @@ function hasWardOrDistrictPrefix(seg: string): boolean {
     return false;
   }
   const isWardPrefixed =
-    /^(phường|phuong|xã|xa|p\.)\s?/.test(lowerSeg) || /^p\s/.test(lowerSeg);
+    /^(phường|phuong|xã|xa|thị trấn|thi tran|p\.)\s?/.test(lowerSeg) ||
+    /^p\s/.test(lowerSeg);
   const isDistrictPrefixed =
-    /^(quận|quan|huyện|huyen|q\.)\s?/.test(lowerSeg) || /^q\s/.test(lowerSeg);
+    /^(quận|quan|huyện|huyen|thị xã|thi xa|q\.)\s?/.test(lowerSeg) ||
+    /^q\s/.test(lowerSeg);
   return isWardPrefixed || isDistrictPrefixed;
+}
+
+// Một phần mang tiền tố hành chính (tỉnh/thành phố/phường/xã/quận/
+// huyện/thị xã/thị trấn) thì có vai hành chính, không phải đường.
+function hasAdminPrefix(seg: string): boolean {
+  const lowerSeg = seg.toLowerCase();
+  if (lowerSeg.startsWith('xa lộ') || lowerSeg.startsWith('xa lo')) {
+    return false;
+  }
+  return (
+    /^(tỉnh|tinh|thành phố|thanh pho|tp\.)\s?/.test(lowerSeg) ||
+    /^tp\s/.test(lowerSeg) ||
+    hasWardOrDistrictPrefix(seg)
+  );
+}
+
+// Tách tiếp 1 phần duy nhất (không dấu phẩy) theo biên từ khóa hành
+// chính: "yên ngô phường an bình huyện thuận thành tỉnh bắc ninh" cắt
+// thành ["yên ngô", "phường an bình", "huyện thuận thành",
+// "tỉnh bắc ninh"]. Từ khóa 2 từ ("thanh pho", "thi xa", "thi tran")
+// phải khớp cả 2 từ. "Xa lộ"/"Tỉnh lộ" là tên đường nên "xa"/"tỉnh" ở
+// đó không tính là từ khóa. Chỉ tách khi có biên từ khóa; phần đường
+// trước từ khóa đầu tiên giữ nguyên.
+export function splitSingleSegment(segment: string): string[] {
+  const words = segment.split(/\s+/).filter((w) => w.length > 0);
+  const keyOf = (w: string) =>
+    w
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd');
+  const keys = words.map(keyOf);
+  const cuts: number[] = [];
+  for (let i = 0; i < keys.length; i++) {
+    if (i + 1 < keys.length) {
+      const two = `${keys[i]} ${keys[i + 1]}`;
+      if (two === 'thanh pho' || two === 'thi xa' || two === 'thi tran') {
+        cuts.push(i);
+        i += 1;
+        continue;
+      }
+    }
+    const one = keys[i];
+    if (one === 'xa' && keys[i + 1] === 'lo') continue;
+    if (one === 'tinh' && keys[i + 1] === 'lo') continue;
+    if (
+      one === 'tinh' ||
+      one === 'tp.' ||
+      one === 'tp' ||
+      one === 'phuong' ||
+      one === 'xa' ||
+      one === 'p.' ||
+      one === 'p' ||
+      one === 'quan' ||
+      one === 'huyen' ||
+      one === 'q.' ||
+      one === 'q'
+    ) {
+      cuts.push(i);
+    }
+  }
+  if (cuts.length === 0) return [segment];
+  const out: string[] = [];
+  let start = 0;
+  for (const cut of cuts) {
+    if (cut > start) out.push(words.slice(start, cut).join(' '));
+    start = cut;
+  }
+  if (start < words.length) out.push(words.slice(start).join(' '));
+  return out.filter((s) => s.length > 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -251,16 +325,16 @@ function hasWardOrDistrictPrefix(seg: string): boolean {
 // DUNG, không theo vị trí: tỉnh tìm trước (chuỗi có thể ghi tỉnh trước
 // hoặc sau), rồi phường khớp chính xác trong tỉnh đó, phần quận/huyện cũ
 // chỉ để tra bảng ánh xạ, phần còn lại nối lại thành đường. 1 phần duy
-// nhất, không có dấu phẩy, thì toàn bộ là đường, tỉnh/phường chưa biết.
-// ---------------------------------------------------------------------------
-
+// nhất, không có dấu phẩy, thì tách tiếp theo biên từ khóa hành chính
+// (splitSingleSegment); chỉ khi không tách được thì toàn bộ mới là đường,
+// tỉnh/phường chưa biết.
 export function splitRawAddress(
   raw: string,
   gazetteer: GazetteerProvince[],
   legacyMap: LegacyWardMapping[],
 ): { parts: AddressParts; notes: string[] } {
   const notes: string[] = [];
-  const segments = raw
+  let segments = raw
     .split(',')
     .map((s) => s.trim())
     .filter((s) => s.length > 0);
@@ -268,10 +342,18 @@ export function splitRawAddress(
     return { parts: { street: '' }, notes: ['Chuỗi rỗng, không có phần nào.'] };
   }
   if (segments.length === 1) {
-    notes.push(
-      'Chỉ có 1 phần, không có dấu phẩy: coi toàn bộ là số nhà/đường, tỉnh/phường chưa biết.',
-    );
-    return { parts: { street: segments[0] }, notes };
+    const sub = splitSingleSegment(segments[0]);
+    if (sub.length > 1 && sub.some((s) => hasAdminPrefix(s))) {
+      notes.push(
+        'Không có dấu phẩy: tách tiếp theo biên từ khóa hành chính (tỉnh/phường/quận).',
+      );
+      segments = sub;
+    } else {
+      notes.push(
+        'Chỉ có 1 phần, không có dấu phẩy: coi toàn bộ là số nhà/đường, tỉnh/phường chưa biết.',
+      );
+      return { parts: { street: segments[0] }, notes };
+    }
   }
 
   const provinceNames = gazetteer.map((p) => p.name);
@@ -421,9 +503,11 @@ export function splitRawAddress(
     const isHighway = lowerSeg.startsWith('xa lộ') || lowerSeg.startsWith('xa lo');
     const isWardPrefixed =
       !isHighway &&
-      (/^(phường|phuong|xã|xa|p\.)\s?/.test(lowerSeg) || /^p\s/.test(lowerSeg));
+      (/^(phường|phuong|xã|xa|thị trấn|thi tran|p\.)\s?/.test(lowerSeg) ||
+        /^p\s/.test(lowerSeg));
     const isDistrictPrefixed =
-      /^(quận|quan|huyện|huyen|q\.)\s?/.test(lowerSeg) || /^q\s/.test(lowerSeg);
+      /^(quận|quan|huyện|huyen|thị xã|thi xa|q\.)\s?/.test(lowerSeg) ||
+      /^q\s/.test(lowerSeg);
     const isProvincePrefixed =
       /^(tỉnh|tinh|thành phố|thanh pho|tp\.)\s?/.test(lowerSeg) ||
       /^tp\s/.test(lowerSeg);

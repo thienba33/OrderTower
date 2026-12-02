@@ -122,6 +122,44 @@ describe('splitRawAddress', () => {
     expect(notes.join(' ')).toContain('1 phần');
   });
 
+  it('1 phần, không dấu phẩy: tách theo biên từ khóa hành chính (DH-1009)', () => {
+    const { parts } = splitRawAddress(
+      'yên ngô phường an bình huyện thuận thành tỉnh bắc ninh',
+      gazetteer,
+      legacyMap,
+    );
+    expect(parts.province).toBe('tỉnh bắc ninh');
+    expect(parts.ward).toBe('phường an bình');
+    expect(parts.district).toBe('huyện thuận thành');
+    expect(parts.street).toBe('yên ngô');
+  });
+
+  it('không dấu phẩy và có dấu phẩy cho cùng kết quả tách (DH-1009 / DH-1010)', () => {
+    const noComma = splitRawAddress(
+      'yên ngô phường an bình huyện thuận thành tỉnh bắc ninh',
+      gazetteer,
+      legacyMap,
+    ).parts;
+    const withComma = splitRawAddress(
+      'yên ngô, phường an bình,huyện thuận thành, tỉnh bắc ninh',
+      gazetteer,
+      legacyMap,
+    ).parts;
+    expect(withComma).toEqual(noComma);
+  });
+
+  it('quận cũ ghi "thị xã" vẫn nhận là quận (Thuận Thành cũ là thị xã)', () => {
+    const { parts } = splitRawAddress(
+      'yên ngô phường an bình thị xã thuận thành tỉnh bắc ninh',
+      gazetteer,
+      legacyMap,
+    );
+    expect(parts.province).toBe('tỉnh bắc ninh');
+    expect(parts.ward).toBe('phường an bình');
+    expect(parts.district).toBe('thị xã thuận thành');
+    expect(parts.street).toBe('yên ngô');
+  });
+
   it('phần đường chứa tên phường không bị nhận thành phường', () => {
     const { parts } = splitRawAddress(
       'Số 5 phố Trần Hưng Đạo, Hà Nội',
