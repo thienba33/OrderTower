@@ -18,6 +18,12 @@ const COORDINATOR: Caller = {
   roles: ['Điều phối viên'],
 };
 
+const MANAGER: Caller = {
+  userId: 'user-quanly',
+  username: 'quan-ly',
+  roles: ['Quản lý'],
+};
+
 function buildServices(): {
   instances: WorkflowInstanceService;
   audit: AuditService;
@@ -158,6 +164,55 @@ describe('WorkflowInstanceService', () => {
         (r) => r.action === 'workflow.instance.transition.denied',
       ),
     ).toHaveLength(2);
+  });
+
+  it('áp quyết định ngoài sang trạng thái cuối dù định nghĩa không cho chuyển đó', async () => {
+    const { instances, audit } = buildServices();
+    const id = await startOrderFlow(instances, 'DH-1001');
+    await instances.transition(id, { to: 'Đã kiểm tra' }, COORDINATOR);
+    await instances.transition(id, { to: 'Chờ kho' }, COORDINATOR);
+    // Đối chứng: transition() thường từ chối Hủy từ Chờ kho.
+    await expect(
+      instances.transition(
+        id,
+        { to: 'Hủy', reason: 'Khách hủy' },
+        COORDINATOR,
+      ),
+    ).rejects.toThrow('không có trong định nghĩa');
+    const applied = await instances.applyExternalDecision(id, 'Hủy', MANAGER, {
+      reason: 'Khách gọi hủy đơn, lý do đổi ý không mua nữa',
+    });
+    expect(applied.currentState).toBe('Hủy');
+    expect(applied.status).toBe('completed');
+    expect(applied.history.at(-1)).toMatchObject({
+      from: 'Chờ kho',
+      to: 'Hủy',
+      by: 'quan-ly',
+      reason: 'Khách gọi hủy đơn, lý do đổi ý không mua nữa',
+    });
+    expect(
+      (await audit.getAll()).filter(
+        (record) => record.action === 'workflow.instance.transition',
+      ),
+    ).toHaveLength(3);
+  });
+
+  it('áp quyết định ngoài sang trạng thái không phải trạng thái cuối thì báo 409', async () => {
+    const { instances } = buildServices();
+    const id = await startOrderFlow(instances, 'DH-1001');
+    await expect(
+      instances.applyExternalDecision(id, 'Chờ kho', MANAGER),
+    ).rejects.toThrow('không phải trạng thái cuối');
+    expect((await instances.get(id)).currentState).toBe('Mới tạo');
+  });
+
+  it('áp quyết định ngoài khi instance đã xong thì báo 409', async () => {
+    const { instances } = buildServices();
+    const id = await startOrderFlow(instances, 'DH-1001');
+    await instances.applyExternalDecision(id, 'Hủy', MANAGER);
+    await expect(
+      instances.applyExternalDecision(id, 'Hoàn', MANAGER),
+    ).rejects.toThrow('đang ở trạng thái "completed"');
   });
 
   it('tạm dừng rồi tiếp tục, chuyển khi đang tạm dừng thì chặn', async () => {

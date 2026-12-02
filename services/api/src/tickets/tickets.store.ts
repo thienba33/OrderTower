@@ -38,10 +38,13 @@ function mapTicketRow(row: Record<string, unknown>): Ticket {
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at),
     closedAt: toNullableIso(row.closed_at),
+    decidedBy: (row.decided_by as string | null) ?? null,
+    decidedAt: toNullableIso(row.decided_at),
+    decisionReason: (row.decision_reason as string | null) ?? null,
   };
 }
 
-const TICKET_COLUMNS = `id, customer, order_id, type, channel, content, status, handler, needs_call, created_by, created_at, updated_at, closed_at`;
+const TICKET_COLUMNS = `id, customer, order_id, type, channel, content, status, handler, needs_call, created_by, created_at, updated_at, closed_at, decided_by, decided_at, decision_reason`;
 
 // Lưu ticket trong bộ nhớ. Mọi bản sao trả ra đều tách khỏi kho.
 @Injectable()
@@ -70,8 +73,8 @@ export class PostgresTicketStore implements TicketStore {
   async save(ticket: Ticket): Promise<void> {
     await this.db.query(
       `INSERT INTO tickets
-         (id, customer, order_id, type, channel, content, status, handler, needs_call, created_by, created_at, updated_at, closed_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+         (id, customer, order_id, type, channel, content, status, handler, needs_call, created_by, created_at, updated_at, closed_at, decided_by, decided_at, decision_reason)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
        ON CONFLICT (id) DO UPDATE SET
          customer = EXCLUDED.customer,
          order_id = EXCLUDED.order_id,
@@ -84,7 +87,10 @@ export class PostgresTicketStore implements TicketStore {
          created_by = EXCLUDED.created_by,
          created_at = EXCLUDED.created_at,
          updated_at = EXCLUDED.updated_at,
-         closed_at = EXCLUDED.closed_at`,
+         closed_at = EXCLUDED.closed_at,
+         decided_by = EXCLUDED.decided_by,
+         decided_at = EXCLUDED.decided_at,
+         decision_reason = EXCLUDED.decision_reason`,
       [
         ticket.id,
         ticket.customer,
@@ -99,6 +105,9 @@ export class PostgresTicketStore implements TicketStore {
         ticket.createdAt,
         ticket.updatedAt,
         ticket.closedAt,
+        ticket.decidedBy,
+        ticket.decidedAt,
+        ticket.decisionReason,
       ],
     );
   }

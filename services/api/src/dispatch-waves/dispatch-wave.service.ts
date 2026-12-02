@@ -135,9 +135,14 @@ export class DispatchWaveService implements OnModuleInit {
     }
   }
 
-  // Làm mới lười 1 đợt: mọi shipment trong đợt đã 'Đã giao' thì đợt thành
-  // 'Hoàn thành' (ghi completed_at). Gọi khi đọc để đợt tự đóng mà không
-  // cần job nền, vì giao xong từng đơn đã có deliver() riêng.
+  // Làm mới lười 1 đợt: mọi shipment trong đợt đã xong việc ('Đã giao'
+  // hoặc 'Đã hủy') thì đợt thành 'Hoàn thành' (ghi completed_at). Gọi
+  // khi đọc để đợt tự đóng mà không cần job nền, vì giao xong từng đơn
+  // đã có deliver() riêng. Shipment 'Đã hủy' xảy ra khi đơn trong đợt
+  // bị hủy theo ticket đã duyệt: đơn đó không còn cần giao, đợt không
+  // kẹt ở 'Đang giao' mãi vì 1 đơn đã hủy (tài xế kẹt thì không nhận
+  // được đợt mới). Shipment 'Giao thất bại' chưa tính là xong (đơn quay
+  // về 'Chờ điều xe', có thể điều lại), nên đợt vẫn mở như trước.
   private async refreshWave(wave: DispatchWave): Promise<DispatchWave> {
     if (wave.status !== 'Đang giao') {
       return wave;
@@ -147,10 +152,11 @@ export class DispatchWaveService implements OnModuleInit {
     }
     const shipments = await this.shipments.list();
     const byId = new Map(shipments.map((item) => [item.id, item]));
-    const allDelivered = wave.items.every(
-      (item) => byId.get(item.shipmentId)?.status === 'Đã giao',
-    );
-    if (!allDelivered) {
+    const allDone = wave.items.every((item) => {
+      const status = byId.get(item.shipmentId)?.status;
+      return status === 'Đã giao' || status === 'Đã hủy';
+    });
+    if (!allDone) {
       return wave;
     }
     const now = new Date().toISOString();

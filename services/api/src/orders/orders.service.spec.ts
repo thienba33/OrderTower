@@ -2089,6 +2089,109 @@ describe('OrdersService.cancelWithApproval', () => {
   });
 });
 
+describe('OrdersService.applyTicketDecision', () => {
+  // Đưa đơn tới Chờ kho: trạng thái mà transition() thường từ chối hủy.
+  async function driveToWarehouse(
+    services: Awaited<ReturnType<typeof buildServices>>,
+    key: string,
+  ): Promise<string> {
+    const order = await services.orders.create(createInput(key), COORDINATOR);
+    await services.orders.transition(
+      order.id,
+      { to: 'Đã kiểm tra' },
+      COORDINATOR,
+    );
+    await services.orders.transition(order.id, { to: 'Chờ kho' }, COORDINATOR);
+    return order.id;
+  }
+
+  it('hủy đơn ở Chờ kho theo ticket: đơn sang Hủy, instance completed, history ghi ticket', async () => {
+    const services = await buildServices();
+    const orderId = await driveToWarehouse(services, 'key-ticket-1');
+    // Đối chứng: chuyển Hủy thường từ Chờ kho bị workflow từ chối.
+    await expect(
+      services.orders.transition(
+        orderId,
+        { to: 'Hủy', reason: 'Khách hủy' },
+        COORDINATOR,
+      ),
+    ).rejects.toThrow();
+    expect((await services.orders.findOne(orderId)).state).toBe('Chờ kho');
+    const cancelled = await services.orders.applyTicketDecision(
+      orderId,
+      'Hủy',
+      MANAGER,
+      {
+        ticketId: 'YC-032',
+        reason: 'Khách gọi hủy đơn, lý do đổi ý không mua nữa',
+      },
+    );
+    expect(cancelled.state).toBe('Hủy');
+    expect(cancelled.history.at(-1)).toMatchObject({
+      from: 'Chờ kho',
+      to: 'Hủy',
+      by: 'quan-ly',
+      sourceRef: 'YC-032',
+      reason: 'Khách gọi hủy đơn, lý do đổi ý không mua nữa',
+    });
+    const instance = await services.instances.findByBusinessKey(
+      'order-flow',
+      orderId,
+    );
+    expect(instance?.currentState).toBe('Hủy');
+    expect(instance?.status).toBe('completed');
+  });
+
+  it('hoàn đơn đã giao theo ticket: đơn sang Hoàn kèm hướng xử lý', async () => {
+    const services = await buildServices();
+    const orderId = await driveToDelivered(services, 'key-ticket-2');
+    const returned = await services.orders.applyTicketDecision(
+      orderId,
+      'Hoàn',
+      MANAGER,
+      {
+        ticketId: 'YC-033',
+        reason: 'Khách trả 3 chai NM-CA, lý do đổi sang loại khác',
+        handling: 'Khách trả 3 chai NM-CA, lý do đổi sang loại khác',
+      },
+    );
+    expect(returned.state).toBe('Hoàn');
+    expect(returned.history.at(-1)).toMatchObject({
+      from: 'Đã giao',
+      to: 'Hoàn',
+      sourceRef: 'YC-033',
+      handling: 'Khách trả 3 chai NM-CA, lý do đổi sang loại khác',
+    });
+  });
+
+  it('hoàn đơn chưa giao theo ticket thì báo 409, đơn giữ nguyên', async () => {
+    const services = await buildServices();
+    const orderId = await driveToWarehouse(services, 'key-ticket-3');
+    await expect(
+      services.orders.applyTicketDecision(orderId, 'Hoàn', MANAGER, {
+        ticketId: 'YC-033',
+        reason: 'Khách trả hàng',
+      }),
+    ).rejects.toThrow('chỉ áp được cho đơn đang ở trạng thái "Đã giao"');
+    expect((await services.orders.findOne(orderId)).state).toBe('Chờ kho');
+  });
+
+  it('hủy đơn đã đóng theo ticket thì báo 409', async () => {
+    const services = await buildServices();
+    const orderId = await driveToWarehouse(services, 'key-ticket-4');
+    await services.orders.applyTicketDecision(orderId, 'Hủy', MANAGER, {
+      ticketId: 'YC-032',
+      reason: 'Khách hủy',
+    });
+    await expect(
+      services.orders.applyTicketDecision(orderId, 'Hủy', MANAGER, {
+        ticketId: 'YC-034',
+        reason: 'Khách hủy lần nữa',
+      }),
+    ).rejects.toThrow('đã ở trạng thái đóng "Hủy"');
+  });
+});
+
 describe('PostgresOrderStore', () => {
   // Dựng toàn bộ service trên 1 DB ảo. Truyền db đã có để mô phỏng khởi
   // động lại API: service mới, cùng dữ liệu Postgres.

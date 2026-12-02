@@ -15,10 +15,14 @@ import { APPROVER_ROLES } from '../approvals/approval.service';
 import { AuditService } from '../audit/audit.service';
 import type { Caller } from '../auth/auth.types';
 import { computeNextNumber } from '../db/id-counter';
+import { CLOSED_STATES, OrdersService } from '../orders/orders.service';
+import { ShipmentsService } from '../shipments/shipment.service';
 import { InMemoryTicketStore, TICKET_STORE } from './tickets.store';
 import type {
   ChangeTicketStatusInput,
   CreateTicketInput,
+  DecideTicketInput,
+  LegacyTicketStatus,
   Ticket,
   TicketChannel,
   TicketKpis,
@@ -27,14 +31,16 @@ import type {
   TicketStore,
   TicketType,
 } from './tickets.types';
+import { isApprovalTicketType } from './tickets.types';
 
 const CSKH_ROLE = 'Nhân viên chăm sóc khách hàng';
 // Tạo ticket và đổi trạng thái: CSKH làm, Quản lý hoặc Quản trị viên
 // cũng làm được; Điều phối viên, Nhân viên kho, Tài xế thì không.
 const TICKET_WRITE_ROLES = [CSKH_ROLE, ...APPROVER_ROLES];
 
-// Ticket chỉ đi xuôi 1 bước mỗi lần, không nhảy cóc, không quay lại.
-const NEXT_STATUS: Record<Exclude<TicketStatus, 'Đã đóng'>, TicketStatus> = {
+// Ticket chỉ đi xuôi 1 bước mỗi lần trong luồng cũ, không nhảy cóc,
+// không quay lại.
+const NEXT_STATUS: Record<LegacyTicketStatus, TicketStatus> = {
   Mới: 'Đang xử lý',
   'Đang xử lý': 'Chờ khách',
   'Chờ khách': 'Đã đóng',
@@ -45,6 +51,9 @@ const TICKET_STATUSES: TicketStatus[] = [
   'Đang xử lý',
   'Chờ khách',
   'Đã đóng',
+  'Chờ duyệt',
+  'Đã duyệt',
+  'Từ chối',
 ];
 
 const TICKET_TYPES: TicketType[] = [
@@ -53,6 +62,7 @@ const TICKET_TYPES: TicketType[] = [
   'Đổi địa chỉ',
   'Xác nhận COD',
   'Hỏi sản phẩm',
+  'Hủy đơn',
 ];
 
 const TICKET_CHANNELS: TicketChannel[] = ['Điện thoại', 'Chat', 'Web'];
@@ -115,8 +125,10 @@ export function computeTicketKpis(
 }
 
 // Quản lý ticket CSKH: CSKH tạo ticket khi khách gửi yêu cầu, đổi trạng
-// thái xuôi từng bước khi xử lý xong. Người gọi lấy từ token Keycloak,
-// không nhận actor/role từ body.
+// thái xuôi từng bước khi xử lý xong (luồng cũ). Ticket hủy/hoàn thì
+// vào hàng chờ duyệt: Quản lý/Quản trị viên duyệt rồi tự áp trạng thái
+// lên đơn và đóng ticket, hoặc từ chối kèm lý do. Người gọi lấy từ
+// token Keycloak, không nhận actor/role từ body.
 @Injectable()
 export class TicketsService implements OnModuleInit {
   private readonly logger = new Logger(TicketsService.name);
@@ -124,14 +136,19 @@ export class TicketsService implements OnModuleInit {
 
   // Store là tham số tùy chọn, mặc định bộ nhớ: kiểm thử đơn vị không cần
   // truyền gì thêm. Khi chạy trong NestJS, mô-đun tiêm kho Postgres.
+  // OrdersService/ShipmentsService cũng tùy chọn, chỉ đường áp ticket
+  // cần: kiểm thử chỉ test luồng duyệt thì truyền stub 2 service này,
+  // kiểm thử chỉ test tạo/đổi trạng thái thì không cần truyền.
   constructor(
     private readonly audit: AuditService,
     @Optional()
     @Inject(TICKET_STORE)
     private readonly store: TicketStore = new InMemoryTicketStore(),
+    @Optional() private readonly orders?: OrdersService,
+    @Optional() private readonly shipments?: ShipmentsService,
   ) {}
 
-  // Nạp 14 dòng mẫu đóng băng khi bảng còn trống; đã có dữ liệu thì giữ
+  // Nạp 16 dòng mẫu đóng băng khi bảng còn trống; đã có dữ liệu thì giữ
   // nguyên. Số thứ tự tiếp tục từ số lớn nhất đã có trong kho, khởi động
   // lại API không quay về YC-1001.
   async onModuleInit(): Promise<void> {
@@ -156,6 +173,9 @@ export class TicketsService implements OnModuleInit {
           createdAt: at.toISOString(),
           updatedAt: at.toISOString(),
           closedAt: item.status === 'Đã đóng' ? at.toISOString() : null,
+          decidedBy: null,
+          decidedAt: null,
+          decisionReason: null,
         });
       }
       this.logger.log(`Đã nạp ${seed.length} ticket mẫu từ tệp seed.`);
@@ -215,6 +235,10 @@ export class TicketsService implements OnModuleInit {
       );
     }
     const now = new Date().toISOString();
+    // Ticket hủy/hoàn vào thẳng hàng chờ duyệt, không qua trạng thái
+    // "Mới" và không cần gọi lại (quyết định duyệt/áp là việc nội bộ).
+    // Các loại còn lại đi luồng cũ, bắt đầu ở "Mới".
+    const approval = isApprovalTicketType(input.type);
     const ticket: Ticket = {
       id: `YC-${String(this.nextNumber++).padStart(4, '0')}`,
       customer,
@@ -224,15 +248,21 @@ export class TicketsService implements OnModuleInit {
       type: input.type,
       channel: input.channel,
       content,
-      status: 'Mới',
+      status: approval ? 'Chờ duyệt' : 'Mới',
       handler: 'Chưa gán',
       // Mặc định vào nhóm "chưa gọi lại" khi loại là "Giao trễ" hoặc khi
-      // lúc tạo có ghi chú cần gọi lại.
-      needsCall: input.needsCall === true || input.type === 'Giao trễ',
+      // lúc tạo có ghi chú cần gọi lại. Ticket hủy/hoàn không vào nhóm
+      // này.
+      needsCall: approval
+        ? false
+        : input.needsCall === true || input.type === 'Giao trễ',
       createdBy: caller.username,
       createdAt: now,
       updatedAt: now,
       closedAt: null,
+      decidedBy: null,
+      decidedAt: null,
+      decisionReason: null,
     };
     await this.store.save(ticket);
     await this.audit.append({
@@ -241,8 +271,10 @@ export class TicketsService implements OnModuleInit {
       action: 'ticket.created',
       orderId,
       from: null,
-      to: 'Mới',
-      detail: `Ticket ${ticket.id} cho đơn ${orderId} (khách ${customer}, loại "${input.type}", kênh "${input.channel}").`,
+      to: ticket.status,
+      detail: approval
+        ? `Ticket ${ticket.id} cho đơn ${orderId} (khách ${customer}, loại "${input.type}", kênh "${input.channel}") vào hàng chờ duyệt.`
+        : `Ticket ${ticket.id} cho đơn ${orderId} (khách ${customer}, loại "${input.type}", kênh "${input.channel}").`,
     });
     return copyTicket(ticket);
   }
@@ -287,8 +319,10 @@ export class TicketsService implements OnModuleInit {
     return computeTicketKpis(tickets, now);
   }
 
-  // Đổi trạng thái ticket, chỉ đi xuôi 1 bước mỗi lần. Kiểm trạng thái
-  // trước, kiểm quyền sau, giống thứ tự ở cờ hạn chế và phân đơn.
+  // Đổi trạng thái ticket luồng cũ, chỉ đi xuôi 1 bước mỗi lần. Kiểm
+  // trạng thái trước, kiểm quyền sau, giống thứ tự ở cờ hạn chế và phân
+  // đơn. Ticket ở hàng chờ duyệt (Chờ duyệt/Đã duyệt/Từ chối) không đi
+  // qua đây mà dùng duyệt/từ chối/áp.
   async changeStatus(
     id: string,
     input: ChangeTicketStatusInput,
@@ -304,19 +338,27 @@ export class TicketsService implements OnModuleInit {
     // không thu hẹp kiểu sau khi gọi hàm mũi tên gắn nhãn : never, nên
     // không viết kiểm tra nối tiếp nhau rồi gọi deny() trong từng nhánh.
     let denyMessage: string | null = null;
-    const expected =
-      ticket.status === 'Đã đóng'
-        ? null
-        : NEXT_STATUS[ticket.status as Exclude<TicketStatus, 'Đã đóng'>];
-    if (expected === null) {
-      denyMessage = `Ticket ${id} đã ở trạng thái "Đã đóng", không đổi trạng thái nữa.`;
-    } else if (input.status !== expected) {
-      denyMessage =
-        `Ticket ${id} đang ở trạng thái "${ticket.status}", chỉ đổi sang "${expected}", không đổi thẳng sang "${input.status}".`;
-    } else if (
-      !TICKET_WRITE_ROLES.some((role) => caller.roles.includes(role))
+    if (
+      ticket.status === 'Chờ duyệt' ||
+      ticket.status === 'Đã duyệt' ||
+      ticket.status === 'Từ chối'
     ) {
-      denyMessage = `Đổi trạng thái ticket cần vai ${TICKET_WRITE_ROLES.join(' hoặc ')}.`;
+      denyMessage = `Ticket ${id} đang ở hàng chờ duyệt (trạng thái "${ticket.status}"), dùng duyệt/từ chối/áp thay vì đổi trạng thái thường.`;
+    } else {
+      const expected =
+        ticket.status === 'Đã đóng'
+          ? null
+          : NEXT_STATUS[ticket.status as LegacyTicketStatus];
+      if (expected === null) {
+        denyMessage = `Ticket ${id} đã ở trạng thái "Đã đóng", không đổi trạng thái nữa.`;
+      } else if (input.status !== expected) {
+        denyMessage =
+          `Ticket ${id} đang ở trạng thái "${ticket.status}", chỉ đổi sang "${expected}", không đổi thẳng sang "${input.status}".`;
+      } else if (
+        !TICKET_WRITE_ROLES.some((role) => caller.roles.includes(role))
+      ) {
+        denyMessage = `Đổi trạng thái ticket cần vai ${TICKET_WRITE_ROLES.join(' hoặc ')}.`;
+      }
     }
     if (denyMessage) {
       await this.denyTransition(ticket, input.status, caller, denyMessage);
@@ -337,6 +379,192 @@ export class TicketsService implements OnModuleInit {
       from: fromStatus,
       to: input.status,
       detail: `Ticket ${id} đổi trạng thái từ "${fromStatus}" sang "${input.status}".`,
+    });
+    return copyTicket(ticket);
+  }
+
+  // Duyệt ticket hủy/hoàn đang chờ duyệt. Chỉ Quản lý/Quản trị viên
+  // duyệt; người tạo ticket không được tự duyệt ticket của mình (giống
+  // hàng chờ duyệt phê duyệt). Duyệt xong ticket sang "Đã duyệt", chờ
+  // người duyệt bấm áp lên đơn; duyệt không tự đổi trạng thái đơn.
+  async approve(
+    id: string,
+    input: DecideTicketInput,
+    caller: Caller,
+  ): Promise<Ticket> {
+    const ticket = await this.getTicket(id);
+    let denyMessage: string | null = null;
+    if (ticket.status !== 'Chờ duyệt') {
+      denyMessage = `Ticket ${id} đang ở trạng thái "${ticket.status}", chỉ duyệt được khi đang chờ duyệt.`;
+    } else if (caller.username === ticket.createdBy) {
+      denyMessage = 'Người tạo ticket không được tự duyệt ticket của mình.';
+    } else if (
+      !APPROVER_ROLES.some((role) => caller.roles.includes(role))
+    ) {
+      denyMessage = `Duyệt ticket cần vai ${APPROVER_ROLES.join(' hoặc ')}.`;
+    }
+    if (denyMessage) {
+      await this.denyTransition(ticket, 'Đã duyệt', caller, denyMessage);
+    }
+    const reason =
+      typeof input.reason === 'string' && input.reason.trim() !== ''
+        ? input.reason.trim()
+        : null;
+    const now = new Date().toISOString();
+    ticket.status = 'Đã duyệt';
+    ticket.decidedBy = caller.username;
+    ticket.decidedAt = now;
+    ticket.decisionReason = reason;
+    ticket.handler = caller.username;
+    ticket.updatedAt = now;
+    await this.store.save(ticket);
+    await this.audit.append({
+      actor: caller.username,
+      role: caller.roles[0] ?? '',
+      action: 'ticket.approved',
+      orderId: ticket.orderId,
+      from: 'Chờ duyệt',
+      to: 'Đã duyệt',
+      detail:
+        reason === null
+          ? `Ticket ${id} (${ticket.type}) cho đơn ${ticket.orderId} đã được duyệt.`
+          : `Ticket ${id} (${ticket.type}) cho đơn ${ticket.orderId} đã được duyệt. Lý do: ${reason}`,
+    });
+    return copyTicket(ticket);
+  }
+
+  // Từ chối ticket hủy/hoàn đang chờ duyệt. Bắt buộc có lý do (giống
+  // hàng chờ duyệt phê duyệt). Từ chối là trạng thái cuối, ticket không
+  // duyệt hay áp lại được.
+  async reject(
+    id: string,
+    input: DecideTicketInput,
+    caller: Caller,
+  ): Promise<Ticket> {
+    const reason =
+      typeof input.reason === 'string' ? input.reason.trim() : '';
+    if (reason === '') {
+      throw new BadRequestException('Từ chối ticket cần có lý do.');
+    }
+    const ticket = await this.getTicket(id);
+    let denyMessage: string | null = null;
+    if (ticket.status !== 'Chờ duyệt') {
+      denyMessage = `Ticket ${id} đang ở trạng thái "${ticket.status}", chỉ từ chối được khi đang chờ duyệt.`;
+    } else if (caller.username === ticket.createdBy) {
+      denyMessage = 'Người tạo ticket không được tự từ chối ticket của mình.';
+    } else if (
+      !APPROVER_ROLES.some((role) => caller.roles.includes(role))
+    ) {
+      denyMessage = `Từ chối ticket cần vai ${APPROVER_ROLES.join(' hoặc ')}.`;
+    }
+    if (denyMessage) {
+      await this.denyTransition(ticket, 'Từ chối', caller, denyMessage);
+    }
+    const now = new Date().toISOString();
+    ticket.status = 'Từ chối';
+    ticket.decidedBy = caller.username;
+    ticket.decidedAt = now;
+    ticket.decisionReason = reason;
+    ticket.handler = caller.username;
+    ticket.updatedAt = now;
+    await this.store.save(ticket);
+    await this.audit.append({
+      actor: caller.username,
+      role: caller.roles[0] ?? '',
+      action: 'ticket.rejected',
+      orderId: ticket.orderId,
+      from: 'Chờ duyệt',
+      to: 'Từ chối',
+      detail: `Ticket ${id} (${ticket.type}) cho đơn ${ticket.orderId} đã bị từ chối. Lý do: ${reason}`,
+    });
+    return copyTicket(ticket);
+  }
+
+  // Áp ticket đã duyệt lên đơn rồi đóng ticket. Người áp là Quản lý
+  // hoặc Quản trị viên (không bắt buộc trùng người đã duyệt; ai áp thì
+  // audit ghi người đó, ai duyệt ghi ở decidedBy). Thứ tự: kiểm tra đơn
+  // trước khi chạm shipment (đơn không có thật, đã đóng, hoặc hoàn mà
+  // đơn chưa giao thì lỗi rõ và ticket vẫn mở để xử lý tay), rồi hủy
+  // shipment đang chạy nếu có, rồi áp trạng thái lên đơn, cuối cùng mới
+  // đóng ticket. Nếu áp lên đơn thất bại thì ticket vẫn ở "Đã duyệt"
+  // để thử lại hoặc xử lý tay, không tự đóng.
+  async apply(id: string, caller: Caller): Promise<Ticket> {
+    const ticket = await this.getTicket(id);
+    let denyMessage: string | null = null;
+    if (ticket.status !== 'Đã duyệt') {
+      denyMessage = `Ticket ${id} đang ở trạng thái "${ticket.status}", chỉ áp được khi đã duyệt.`;
+    } else if (
+      !APPROVER_ROLES.some((role) => caller.roles.includes(role))
+    ) {
+      denyMessage = `Áp ticket cần vai ${APPROVER_ROLES.join(' hoặc ')}.`;
+    }
+    if (denyMessage) {
+      await this.denyTransition(ticket, 'Đã đóng', caller, denyMessage);
+    }
+    if (!this.orders) {
+      throw new ConflictException(
+        'Không áp được ticket vì mô-đun đơn hàng chưa được nối vào mô-đun ticket.',
+      );
+    }
+    if (!isApprovalTicketType(ticket.type)) {
+      throw new ConflictException(
+        `Ticket ${id} loại "${ticket.type}" không phải ticket hủy/hoàn, không áp được.`,
+      );
+    }
+    const target: 'Hủy' | 'Hoàn' =
+      ticket.type === 'Hủy đơn' ? 'Hủy' : 'Hoàn';
+    // Kiểm tra đơn trước khi chạm shipment: bắt lỗi "đơn đã đóng" và
+    // "hoàn khi chưa giao" ở đây thì chưa có side effect nào xảy ra.
+    let orderState: string;
+    try {
+      const order = await this.orders.findOne(ticket.orderId);
+      orderState = order.state;
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw new ConflictException(
+          `Không áp được ticket ${id}: đơn ${ticket.orderId} không có thật; ticket vẫn mở để xử lý tay.`,
+        );
+      }
+      throw error;
+    }
+    if (CLOSED_STATES.includes(orderState)) {
+      throw new ConflictException(
+        `Không áp được ticket ${id}: đơn ${ticket.orderId} đã ở trạng thái đóng "${orderState}"; ticket vẫn mở để xử lý tay.`,
+      );
+    }
+    if (target === 'Hoàn' && orderState !== 'Đã giao') {
+      throw new ConflictException(
+        `Không áp được ticket ${id}: hoàn hàng chỉ áp được cho đơn đang ở trạng thái "Đã giao", đơn ${ticket.orderId} đang ở "${orderState}"; ticket vẫn mở để xử lý tay.`,
+      );
+    }
+    // Đơn sắp bị hủy/hoàn: hủy shipment đang chạy trước để xe và tài xế
+    // được trả về, đơn không kẹt ở "Đang giao" với shipment còn sống.
+    if (this.shipments) {
+      await this.shipments.cancelForOrder(
+        ticket.orderId,
+        `Đơn ${target === 'Hủy' ? 'hủy' : 'hoàn'} theo ticket ${id} đã duyệt.`,
+        caller,
+      );
+    }
+    await this.orders.applyTicketDecision(ticket.orderId, target, caller, {
+      ticketId: ticket.id,
+      reason: ticket.content,
+      ...(target === 'Hoàn' ? { handling: ticket.content } : {}),
+    });
+    const now = new Date().toISOString();
+    ticket.status = 'Đã đóng';
+    ticket.handler = caller.username;
+    ticket.updatedAt = now;
+    ticket.closedAt = now;
+    await this.store.save(ticket);
+    await this.audit.append({
+      actor: caller.username,
+      role: caller.roles[0] ?? '',
+      action: 'ticket.applied',
+      orderId: ticket.orderId,
+      from: 'Đã duyệt',
+      to: 'Đã đóng',
+      detail: `Ticket ${id} (${ticket.type}) đã duyệt, áp đơn ${ticket.orderId} sang "${target}" và đóng ticket.`,
     });
     return copyTicket(ticket);
   }
@@ -422,7 +650,7 @@ export class TicketsService implements OnModuleInit {
       }
       if (!TICKET_TYPES.includes(row.type as TicketType)) {
         throw new Error(
-          `Tệp seed ticket tại ${path} không hợp lệ: type "${String(row.type)}" không phải 1 trong 5 loại.`,
+          `Tệp seed ticket tại ${path} không hợp lệ: type "${String(row.type)}" không phải 1 trong 6 loại.`,
         );
       }
       if (!TICKET_CHANNELS.includes(row.channel as TicketChannel)) {
@@ -432,7 +660,7 @@ export class TicketsService implements OnModuleInit {
       }
       if (!TICKET_STATUSES.includes(row.status as TicketStatus)) {
         throw new Error(
-          `Tệp seed ticket tại ${path} không hợp lệ: status "${String(row.status)}" không phải 1 trong 4 trạng thái.`,
+          `Tệp seed ticket tại ${path} không hợp lệ: status "${String(row.status)}" không phải 1 trong 7 trạng thái.`,
         );
       }
       if (

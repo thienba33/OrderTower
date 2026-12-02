@@ -973,4 +973,62 @@ export class ShipmentsService implements OnModuleInit {
     await this.store.save(shipment);
     return copyShipment(shipment);
   }
+
+  // Hủy mọi shipment đang chạy của 1 đơn theo ticket đã duyệt (đơn sắp
+  // bị hủy/hoàn): 'Chờ điều xe' và 'Đang giao' đều sang 'Đã hủy', trả
+  // tài xế và xe về Sẵn sàng khi đang giao. Không qua cancel() thường
+  // vì cancel() chỉ nhận 'Chờ điều xe' và cần vai Điều phối viên; ở đây
+  // quyền đến từ ticket đã duyệt, người áp là Quản lý/Quản trị viên.
+  // Không dùng fail(): fail() ghi sự kiện 'Giao thất bại' và đưa đơn về
+  // 'Chờ điều xe', trong khi đơn sắp bị hủy, không quay lại hàng đợi
+  // điều xe. Shipment 'Giao thất bại' là lần giao đã kết thúc nên giữ
+  // nguyên làm lịch sử. Không ghi sự kiện giao hàng ('Đã hủy' không có
+  // trong DeliveryEventType); audit 'shipment.cancelled' là bằng chứng.
+  // Idempotent: gọi lại sau khi đã hủy thì không còn shipment đang
+  // chạy, trả về rỗng.
+  async cancelForOrder(
+    orderId: string,
+    reason: string,
+    caller: Caller,
+  ): Promise<Shipment[]> {
+    const shipments = await this.store.findByOrderId(orderId);
+    const now = new Date().toISOString();
+    const cancelled: Shipment[] = [];
+    for (const shipment of shipments) {
+      if (shipment.status !== 'Chờ điều xe' && shipment.status !== 'Đang giao') {
+        continue;
+      }
+      const from = shipment.status;
+      shipment.status = 'Đã hủy';
+      shipment.updatedAt = now;
+      shipment.history.push({
+        from,
+        to: 'Đã hủy',
+        by: caller.username,
+        role: caller.roles[0] ?? '',
+        at: now,
+        reason,
+      });
+      await this.audit.append({
+        actor: caller.username,
+        role: caller.roles[0] ?? '',
+        action: 'shipment.cancelled',
+        orderId: shipment.orderId,
+        from,
+        to: 'Đã hủy',
+        detail: `Lý do: ${reason}`,
+      });
+      await this.store.save(shipment);
+      if (from === 'Đang giao') {
+        if (shipment.vehicleId) {
+          await this.markVehicleAvailable(shipment.vehicleId);
+        }
+        if (shipment.driverId) {
+          await this.markDriverAvailable(shipment.driverId);
+        }
+      }
+      cancelled.push(copyShipment(shipment));
+    }
+    return cancelled;
+  }
 }

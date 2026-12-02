@@ -845,6 +845,126 @@ export class OrdersService implements OnModuleInit {
     return this.applyTransition(id, input, caller, false, opts);
   }
 
+  // Áp trạng thái theo ticket hủy/hoàn đã duyệt (đường thực thi riêng của
+  // ticket, không thêm version workflow mới, không sửa order-flow.json).
+  // Khác transition() thường ở 2 điểm: (1) không kiểm vai theo định
+  // nghĩa (người áp là Quản lý/Quản trị viên, đã được TicketsService
+  // kiểm tra quyền duyệt/áp); (2) không kiểm chuyển theo định nghĩa:
+  // "Hủy" được từ mọi trạng thái chưa đóng (workflow chỉ cho hủy từ
+  // "Mới tạo"/"Đã kiểm tra"), "Hoàn" chỉ từ "Đã giao". Trạng thái đích
+  // và instance workflow đều cập nhật trong cùng 1 transaction qua
+  // WorkflowInstanceService.applyExternalDecision, kèm audit đầy đủ
+  // (ticket nào, ai áp, lý do) và event order.transitioned như chuyển
+  // thường. Không đổi tồn kho: hoàn hàng theo ticket cũng không nhập
+  // lại kho, giống chuyển "Hoàn" thường.
+  // TODO(giữ hàng): đơn đang đóng gói trở đi đã giữ tồn kho từ lúc vào
+  // "Đang đóng gói"; hủy theo ticket chưa trả hàng đã giữ vì
+  // InventoryService chưa có hàm release (nhánh giữ hàng lúc tạo đơn
+  // đang bổ sung vòng đời giữ/trả/xuất). Khi có hàm release thì gọi
+  // release ở đây trước khi lưu đơn, trong cùng transaction.
+  async applyTicketDecision(
+    id: string,
+    to: 'Hủy' | 'Hoàn',
+    caller: Caller,
+    opts: { ticketId: string; reason: string; handling?: string },
+  ): Promise<Order> {
+    const now = new Date().toISOString();
+    try {
+      return await this.withTransaction((client) =>
+        this.applyTicketDecisionInTransaction(id, to, caller, opts, now, client),
+      );
+    } catch (error) {
+      if (error instanceof OrderTransitionDeniedError) {
+        // Transaction đã rollback; ghi audit denial ở giao dịch riêng để
+        // bằng chứng không bị mất và không giữ khóa hàng.
+        await this.audit.append({
+          actor: caller.username,
+          role: caller.roles[0] ?? '',
+          action: 'order.transition.denied',
+          at: now,
+          orderId: id,
+          from: error.from,
+          to: error.to,
+          detail: error.reason,
+        });
+        throw new ConflictException(error.reason);
+      }
+      throw error;
+    }
+  }
+
+  private async applyTicketDecisionInTransaction(
+    id: string,
+    to: 'Hủy' | 'Hoàn',
+    caller: Caller,
+    opts: { ticketId: string; reason: string; handling?: string },
+    now: string,
+    client?: Queryable,
+  ): Promise<Order> {
+    const order = await this.store.findById(id, client, true);
+    if (!order) {
+      throw new NotFoundException(`Không tìm thấy đơn ${id}.`);
+    }
+    const deny = (reason: string): never => {
+      throw new OrderTransitionDeniedError(reason, order.state, to);
+    };
+    // Rào chắn: không sửa đơn đã đóng.
+    if (CLOSED_STATES.includes(order.state)) {
+      deny(
+        `Đơn ${id} đã ở trạng thái đóng "${order.state}", không áp được ticket; ticket vẫn mở để xử lý tay.`,
+      );
+    }
+    // Hoàn hàng chỉ có nghĩa khi đơn đã giao xong cho khách.
+    if (to === 'Hoàn' && order.state !== 'Đã giao') {
+      deny(
+        `Hoàn hàng chỉ áp được cho đơn đang ở trạng thái "Đã giao", đơn ${id} đang ở "${order.state}"; ticket vẫn mở để xử lý tay.`,
+      );
+    }
+    const from = order.state;
+    const updated = await this.instances.applyExternalDecision(
+      order.workflowInstanceId,
+      to,
+      caller,
+      {
+        reason: opts.reason,
+        handling: opts.handling,
+        at: now,
+        client,
+      },
+    );
+    order.state = updated.currentState;
+    order.updatedAt = updated.updatedAt;
+    order.history.push({
+      from,
+      to,
+      by: caller.username,
+      role: caller.roles[0] ?? '',
+      at: now,
+      reason: opts.reason,
+      ...(opts.handling ? { handling: opts.handling } : {}),
+      sourceRef: opts.ticketId,
+    });
+    await this.store.save(order, client);
+    await this.outbox?.append(
+      {
+        type: 'order.transitioned',
+        aggregateType: 'order',
+        aggregateId: order.id,
+        payload: {
+          from,
+          to,
+          by: caller.username,
+          at: now,
+          reason: opts.reason,
+          ticketId: opts.ticketId,
+          stockConsumed: false,
+        },
+      },
+      client,
+    );
+    return copyOrder(order);
+  }
+
   private async applyTransition(
     id: string,
     input: TransitionOrderInput,

@@ -16,6 +16,9 @@ import type {
 // Một ticket CSKH từ API: giống dòng TicketRow trong data/cskh.ts nhưng
 // giờ cập nhật là ISO (updatedAt) thay vì HH:MM, cộng thêm người tạo và
 // thời điểm đóng. Mã đơn là chuỗi tự do, không có khóa ngoại tới đơn.
+// Ticket hủy/hoàn đã qua duyệt/từ chối có thêm người quyết, thời điểm
+// quyết và lý do quyết (3 trường đều null với ticket luồng cũ và ticket
+// đang chờ duyệt).
 export interface ApiTicket {
   id: string;
   customer: string;
@@ -30,6 +33,9 @@ export interface ApiTicket {
   createdAt: string;
   updatedAt: string;
   closedAt: string | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
 }
 
 // 4 KPI đầu của màn CSKH, tính từ DB (KPI thứ 5, hoàn/trả chờ xử lý, đã

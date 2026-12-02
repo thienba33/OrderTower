@@ -44,6 +44,7 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { href: "/orders", icon: ClipboardList, label: "Đơn hàng" },
       { href: "/approval-queue", icon: Clock, label: "Hàng đợi duyệt" },
+      { href: "/ticket-queue", icon: Clock, label: "Hàng chờ duyệt ticket" },
       { href: "/restricted-list", icon: Ban, label: "Danh sách hạn chế" },
       { href: "/bi-dx-score", icon: BarChart3, label: "BI và DX-Score" },
       { href: "/cold-data", icon: Database, label: "Kho dữ liệu lạnh" },
