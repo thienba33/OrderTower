@@ -107,8 +107,15 @@ trong schema `public` và schema `core` của database `ordertower` để chạy
 migration, nhưng không được kết nối database `keycloak`. Keycloak giữ user
 riêng `keycloak`. Bảng lõi Tier 1 nằm ở schema `core`, bảng OMS ở `public`;
 `core-api` dùng `DB_SEARCH_PATH=core,public`, `oms-api` dùng
-`public,core`. Lộ trình tách DB/role hoàn toàn nằm trong
-`docs/olp-2026-workplan.md` (Phase 2b).
+`public,core`.
+
+`oms-api` dùng role `ordertower_oms` chỉ có `SELECT/INSERT/UPDATE/DELETE`
+trên `core`+`public`, không có DDL, và chạy với `DB_RUN_MIGRATIONS=false`;
+chỉ `core-api` (role `ordertower_app`) chạy migration/RLS. Đặt
+`ORDERTOWER_OMS_DB_PASSWORD` và `OMS_DATABASE_URL` trong `.env` để dùng
+role riêng; bỏ trống thì OMS fallback `DATABASE_URL`. Với volume đã có dữ
+liệu, chạy `make db-roles` để tạo/cập nhật role và grant. Lộ trình tách
+database hoàn toàn nằm trong `docs/olp-2026-workplan.md` (Phase 2b).
 
 Volume mới tự chạy `01-keycloak.sh` rồi `02-ordertower.sh`. Với volume đã
 có dữ liệu, điền mật khẩu mới và cập nhật `DATABASE_URL` trong `.env`, sau

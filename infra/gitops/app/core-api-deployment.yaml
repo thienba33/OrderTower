@@ -45,6 +45,10 @@ spec:
               value: "3001"
             - name: DB_SEARCH_PATH
               value: "core,public"
+            - name: DB_APP_ROLE
+              value: "core"
+            - name: DB_RUN_MIGRATIONS
+              value: "true"
           readinessProbe:
             httpGet:
               path: /api/health

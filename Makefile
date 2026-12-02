@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Các lệnh vận hành dự án.
-.PHONY: up up-build down reset build logs smoke lint release backup restore
+.PHONY: up up-build down reset build logs smoke lint release backup restore db-roles
 
 up:
 	docker compose up -d
@@ -38,3 +38,7 @@ backup:
 
 restore:
 	RESTORE_YES=1 ./scripts/restore-postgres.sh $(FILE)
+
+# Tạo/cập nhật role DML-only cho OMS trên volume đã có dữ liệu.
+db-roles:
+	docker compose exec -T postgres bash /docker-entrypoint-initdb.d/02-ordertower.sh

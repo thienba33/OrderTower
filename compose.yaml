@@ -62,6 +62,7 @@ services:
       POSTGRES_DB: ordertower
       KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?KEYCLOAK_DB_PASSWORD is required}
       ORDERTOWER_DB_PASSWORD: ${ORDERTOWER_DB_PASSWORD:?ORDERTOWER_DB_PASSWORD is required}
+      ORDERTOWER_OMS_DB_PASSWORD: ${ORDERTOWER_OMS_DB_PASSWORD:-}
     ports:
       - "127.0.0.1:55432:5432"
     volumes:
@@ -206,6 +207,8 @@ services:
       <<: *api-environment
       PORT: "3001"
       DB_SEARCH_PATH: "core,public"
+      DB_APP_ROLE: "core"
+      DB_RUN_MIGRATIONS: "true"
     depends_on:
       postgres:
         condition: service_healthy
@@ -233,8 +236,12 @@ services:
       <<: *api-environment
       PORT: "3002"
       DB_SEARCH_PATH: "public,core"
+      # OMS dùng role DML-only và chờ core-api áp dụng migration/RLS.
+      DB_APP_ROLE: "oms"
+      OMS_DATABASE_URL: ${OMS_DATABASE_URL:-}
+      DB_RUN_MIGRATIONS: "false"
     depends_on:
-      # core-api chạy migration trước; OMS đọc schema_migrations rồi bỏ qua.
+      # core-api chạy migration/RLS trước; OMS chờ schema sẵn sàng.
       core-api:
         condition: service_healthy
       postgres:

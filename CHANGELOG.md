@@ -18,7 +18,11 @@
   audit, files, notification, outbox, id_counters) sang schema `core`;
   bảng OMS vẫn ở `public`. `core-api` dùng `DB_SEARCH_PATH=core,public`,
   `oms-api` dùng `public,core`; migration luôn chạy với `public`.
-  Đây là Phase 2a; shared kernel in-process và DB/role riêng còn ở Phase 2b.
+  Đây là Phase 2a; shared kernel in-process và database riêng còn ở Phase 2b.
+- Tách role DB: `core-api` dùng `ordertower_app` (owner/migration/RLS),
+  `oms-api` dùng `ordertower_oms` (DML-only). OMS đặt
+  `DB_RUN_MIGRATIONS=false`, chờ schema/RLS sẵn sàng; `make db-roles` tạo
+  role trên volume cũ.
 - Catalog/quality API (`/api/catalog/tables`, `/api/catalog/quality`) và
   UI `/workspace/catalog`; 3 test catalog.
 - Bộ tài liệu OLP 2026: `docs/olp-2026-target-architecture.md`,

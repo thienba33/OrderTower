@@ -31,6 +31,11 @@ export class DbService implements Transactional, OnModuleInit, OnModuleDestroy {
   // Tier 1 dùng core,public; Tier 3 dùng public,core. Migration luôn chạy
   // với public để không tạo nhầm bảng OMS vào schema core trên DB mới.
   private readonly searchPath: string;
+  // Chỉ core-api chạy migration/RLS. OMS dùng role DML-only và chờ schema
+  // sẵn sàng, tránh hai tiến trình cùng DDL.
+  private readonly migrationsEnabled: boolean;
+  private readonly migrationWaitMs: number;
+  private readonly appRole: string;
 
   // pool chỉ dùng cho kiểm thử: truyền pool của pg-mem để chạy trên DB ảo
   // mà không cần máy chủ Postgres. Khi không truyền, đọc DATABASE_URL.
@@ -44,17 +49,41 @@ export class DbService implements Transactional, OnModuleInit, OnModuleDestroy {
   ) {
     this.useTenantRls = pool === undefined;
     this.searchPath = normalizeSearchPath(process.env.DB_SEARCH_PATH);
+    this.migrationsEnabled = process.env.DB_RUN_MIGRATIONS !== 'false';
+    this.appRole = process.env.DB_APP_ROLE === 'oms' ? 'oms' : 'core';
+    this.migrationWaitMs = Number(process.env.DB_MIGRATION_WAIT_MS ?? 60000);
+    if (!Number.isFinite(this.migrationWaitMs) || this.migrationWaitMs <= 0) {
+      throw new Error(
+        `DB_MIGRATION_WAIT_MS không hợp lệ: "${process.env.DB_MIGRATION_WAIT_MS}".`,
+      );
+    }
     if (pool) {
       this.pool = pool;
       return;
     }
-    const url = process.env.DATABASE_URL;
+    // OMS dùng role DML-only qua OMS_DATABASE_URL; core-api chỉ đọc
+    // DATABASE_URL. DB_APP_ROLE=oms tránh việc core-api vô tình dùng URL OMS
+    // khi secret dùng chung envFrom. Nếu chưa cấu hình role riêng, OMS
+    // fallback DATABASE_URL.
+    const url =
+      this.appRole === 'oms'
+        ? process.env.OMS_DATABASE_URL?.trim() || process.env.DATABASE_URL
+        : process.env.DATABASE_URL;
     if (!url) {
       throw new Error(
         'Thiếu biến môi trường DATABASE_URL. Đặt DATABASE_URL trong .env (xem .env.example) rồi khởi động lại API.',
       );
     }
-    this.pool = new Pool({ connectionString: url });
+    const parsed = new URL(url);
+    this.logger.log(
+      `Kết nối DB ${parsed.host}${parsed.pathname} user=${decodeURIComponent(parsed.username)} ` +
+        `role=${this.appRole} search_path=${this.searchPath} migrations=${this.migrationsEnabled}`,
+    );
+    this.pool = new Pool({
+      connectionString: url,
+      // OMS chờ schema lúc khởi động; đặt timeout để lỗi rõ thay vì treo.
+      connectionTimeoutMillis: 5000,
+    });
   }
 
   private tenantId(): string {
@@ -114,9 +143,48 @@ export class DbService implements Transactional, OnModuleInit, OnModuleDestroy {
   }
 
   async onModuleInit(): Promise<void> {
+    if (!this.migrationsEnabled) {
+      await this.waitForSchema();
+      this.logger.log(
+        'Bỏ qua migration/RLS (DB_RUN_MIGRATIONS=false); schema do core-api quản lý.',
+      );
+      return;
+    }
     await this.runMigrations();
     if (this.useTenantRls) {
       await this.applyTenancyRls();
+    }
+  }
+
+  // OMS khởi động có thể nhanh hơn core-api. Chờ bảng lõi tồn tại và RLS đã
+  // bật thay vì chạy DDL trùng lặp. Dùng pg_class nên role DML-only đọc được.
+  private async waitForSchema(): Promise<void> {
+    const deadline = Date.now() + this.migrationWaitMs;
+    for (;;) {
+      try {
+        const result = await this.query(
+          `SELECT 1
+             FROM pg_class c
+             JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'core'
+              AND c.relname = 'workflow_instances'
+              AND c.relrowsecurity
+              AND c.relforcerowsecurity
+            LIMIT 1`,
+        );
+        if (result.rows.length > 0) {
+          return;
+        }
+      } catch {
+        // DB/bảng chưa sẵn sàng; tiếp tục chờ.
+      }
+      if (Date.now() >= deadline) {
+        throw new Error(
+          `Schema core chưa sẵn sàng sau ${this.migrationWaitMs}ms. ` +
+            'Chạy core-api trước để áp dụng migration và RLS.',
+        );
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1000));
     }
   }
 

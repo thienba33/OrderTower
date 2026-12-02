@@ -49,11 +49,11 @@
 ## 2. Phases
 
 > **Trạng thái nhánh `feat/dx-os-3tier-foundation`:** Phase 0 đã làm phần
-> lớn (trừ merge `dev` → `main` và release); Phase 1/2a đã tách được
-> `core-api`/`oms-api` + UI `/workspace/*` + schema `core`/`public`; còn
-> **shared kernel in-process + chung PostgreSQL/role** (Phase 2b);
-> Phase 3 đã có My Work + e-Office documents + catalog/quality; BPMN/designer,
-> drive/wiki, vector RAG và Phase 4–7 còn tiếp.
+> lớn (trừ merge `dev` → `main` và release); Phase 1/2a/2b.1 đã tách được
+> `core-api`/`oms-api` + UI `/workspace/*` + schema `core`/`public` + role DB
+> DML-only cho OMS; còn **shared kernel in-process + chung database**
+> (Phase 2b); Phase 3 đã có My Work + e-Office documents + catalog/quality;
+> BPMN/designer, drive/wiki, vector RAG và Phase 4–7 còn tiếp.
 
 ### Phase 0 — Baseline và phát hành (1–2 ngày)
 
@@ -73,7 +73,7 @@
 - `dependency-cruiser` chặn import core → OMS.
 - Tạo `CoreAppModule`/`OmsAppModule`; `APP_MODE=all|core|oms`.
 - Tách schema `core`/`oms` (**đã làm phần lớn**: 031, core ở `core`, OMS ở
-  `public`); role DB riêng + migration per schema còn lại.
+  `public`); role DB riêng đã xong (2b.1); migration per schema còn lại.
 - **Exit:** cùng codebase chạy được `APP_MODE=core` (không OMS) và
   `APP_MODE=oms`; test cũ pass.
 
@@ -85,13 +85,23 @@
 - **Exit:** tạo đơn thật ghi `public.orders` + `core.audit_log` +
   `core.workflow_instances`; smoke/API test pass.
 
+### Phase 2b.1 — Tách quyền DB và chủ sở hữu migration (đã xong)
+
+- `ordertower_app` (core-api) sở hữu schema/migration + RLS.
+- `ordertower_oms` (oms-api) chỉ DML trên `core`+`public`, không DDL.
+- `oms-api` đặt `DB_APP_ROLE=oms`, `DB_RUN_MIGRATIONS=false`, chờ schema/RLS
+  sẵn sàng trước khi phục vụ; `make db-roles` tạo/cập nhật role trên volume
+  cũ.
+- **Exit:** OMS không thể `CREATE TABLE`; tạo đơn thật vẫn ghi
+  `public.orders` + `core.audit_log`/`core.workflow_instances`.
+
 ### Phase 2b — Tách deployable và dữ liệu hoàn toàn
 
 - `services/core-api`, `services/oms-api`; Dockerfile/compose riêng.
 - APISIX route `/api/core/*`, `/api/oms/*`.
 - OMS gọi core qua HTTP/outbox; idempotency; retry/dead-letter.
 - Contract test; OpenAPI core public/OMS protected.
-- Tách DB/role core/oms; core không chạy migration OMS.
+- Tách database core/oms; core không chạy migration OMS.
 - **Exit:** dừng OMS, core vẫn chạy; workspace vẫn đọc core; OMS không truy
   cập DB core.
 

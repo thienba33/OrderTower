@@ -5,17 +5,22 @@ import { createTestDbService } from './test-helpers';
 describe('DbService', () => {
   it('thiếu DATABASE_URL thì chặn khởi động với lỗi rõ ràng', () => {
     const saved = process.env.DATABASE_URL;
+    const savedOms = process.env.OMS_DATABASE_URL;
     delete process.env.DATABASE_URL;
+    delete process.env.OMS_DATABASE_URL;
     try {
       expect(() => new DbService()).toThrow('Thiếu biến môi trường DATABASE_URL');
     } finally {
       if (saved !== undefined) {
         process.env.DATABASE_URL = saved;
       }
+      if (savedOms !== undefined) {
+        process.env.OMS_DATABASE_URL = savedOms;
+      }
     }
   });
 
-  it('migration 001 đến 030 áp dụng được và chạy lại là không làm gì thêm', async () => {
+  it('migration 001-030 áp dụng được trên pg-mem (031 bị bỏ qua) và chạy lại không làm gì thêm', async () => {
     const db = await createTestDbService();
     const first = await db.query(
       'SELECT version FROM schema_migrations ORDER BY version',

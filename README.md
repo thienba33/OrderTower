@@ -82,17 +82,18 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 > `docs/olp-2026-target-architecture.md` (kiến trúc đích 3 tầng).
 > `core-api`/`oms-api` đã tách deployable; UI Tier 2 đã tách `/workspace/*`.
 > Dữ liệu đã tách schema: bảng lõi ở schema `core`, bảng OMS ở `public`,
-> `DB_SEARCH_PATH` khác nhau cho từng API. Giai đoạn chuyển tiếp vẫn còn
-> **shared kernel gọi in-process** và chung một PostgreSQL; việc thay bằng
-> HTTP client/outbox + DB/role riêng và app workspace riêng thuộc Phase 2b–4
-> của workplan.
+> `DB_SEARCH_PATH` khác nhau cho từng API; OMS dùng role DML-only
+> `ordertower_oms`, chỉ core-api chạy migration/RLS. Giai đoạn chuyển tiếp
+> vẫn còn **shared kernel gọi in-process** và chung một PostgreSQL; việc
+> thay bằng HTTP client/outbox + database riêng và app workspace riêng thuộc
+> Phase 2b–4 của workplan.
 
 ### Điểm nổi bật của giải pháp
 
 | Đặc điểm | Mô tả |
 |----------|-------|
 | **Workspace H-P-D-I** | `/workspace` là điểm vào Tier 2; `/workspace/my-work` (H), `/workspace/documents` (P, e-Office), `/workspace/approvals`, `/workspace/notifications`, `/workspace/analytics`, `/workspace/catalog`, `/workspace/cold-data`, `/workspace/assistant`; menu tách khỏi nghiệp vụ OMS |
-| **Tách Tier 1 / Tier 3** | `core-api` (Tier 1) chỉ nạp CoreModule, không có OMS; `oms-api` (Tier 3) nạp nghiệp vụ; WAF route theo path; Core OpenAPI chỉ có path lõi |
+| **Tách Tier 1 / Tier 3** | `core-api` (Tier 1) chỉ nạp CoreModule, không có OMS; `oms-api` (Tier 3) nạp nghiệp vụ; WAF route theo path; Core OpenAPI chỉ có path lõi; schema `core`/`public` + role DB DML-only cho OMS |
 | **Workflow định nghĩa bằng tệp** | Engine riêng trong `services/api/src/workflow/` đọc `order-flow.v1.json` (9 trạng thái, 10 chuyển trạng thái), tách khỏi code nghiệp vụ; BPMN 2.0 là mục tiêu Phase 3 |
 | **5 rào chắn & 5 điểm duyệt** | Rào chắn backend kiểm tra trùng mã, tồn kho, độ tin cậy địa chỉ, hướng đóng đơn, phê duyệt sửa đơn đã đóng |
 | **Audit log bất biến** | Mọi thao tác quan trọng ghi vào `audit_log` nối chuỗi hash SHA-256 kèm endpoint `/api/audit/verify` kiểm chứng toàn chuỗi |
@@ -101,7 +102,7 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 | **Observability** | JSON access log kèm `requestId`/`tenantId`, `/api/metrics`, Prometheus + Grafana, backup/restore PostgreSQL và GitOps manifest |
 | **OpenBao dev** | KV v2 `secret/ordertower` cho DB/S3/Keycloak/demo (MPL 2.0); API đọc secret qua entrypoint, fallback env; tài liệu rotate/AppRole/HSM |
 | **Automation nội bộ** | Scheduler 15s/60s/24h: outbox relay có retry/dead-letter, SLA scan tạo notification/escalation, lakehouse archive theo retention; run log + console admin |
-| **Zero-Trust/GitOps** | core-api/oms-api chỉ loopback ở compose; K8s manifest core-api/oms-api/web + TLS ingress + NetworkPolicy default-deny; ArgoCD Application; cookie `Secure` theo env |
+| **Zero-Trust/GitOps** | core-api/oms-api chỉ loopback ở compose; role DB DML-only cho OMS; K8s manifest core-api/oms-api/web + TLS ingress + NetworkPolicy default-deny; ArgoCD Application; cookie `Secure` theo env |
 | **Trợ lý AI** | Agent hội thoại: OpenAPI tool catalog, lịch sử server-side, tìm/chi tiết đơn, đội xe, timeline, shipment, SLA, duyệt, tồn kho, cold data; **draft nhập kho + confirmation gate**; citation, redaction PII, metrics/alert, fallback luật, Qwen 27B |
 | **Lưu trữ file kiểm dịch** | Ảnh bằng chứng giao hàng và chứng từ tải qua API lưu trên SeaweedFS S3, quét ClamAV qua giao thức `INSTREAM` |
 | **Nguồn mở chuẩn PoF** | Giấy phép Apache 2.0, kiểm tra REUSE/SPDX trong CI, đầy đủ `CHANGELOG.md`, `LICENSES.md` và SBOM CycloneDX 1.7 |
@@ -142,9 +143,10 @@ Tier 1  DX-OS Open-Core (headless)
 
 > `core-api` chỉ nạp module lõi; `oms-api` nạp nghiệp vụ OMS. Hai API dùng
 > chung PostgreSQL nhưng khác `search_path`: core đọc/ghi schema `core`
-> trước, OMS đọc/ghi `public` trước. Giai đoạn chuyển tiếp vẫn dùng
-> **shared kernel** (OMS import CoreModule) để giữ transaction; Phase 2b sẽ
-> thay bằng HTTP client/outbox và tách DB/role hoàn toàn.
+> trước, OMS đọc/ghi `public` trước. OMS dùng role `ordertower_oms` chỉ DML,
+> không chạy migration/RLS. Giai đoạn chuyển tiếp vẫn dùng **shared kernel**
+> (OMS import CoreModule) để giữ transaction; Phase 2b sẽ thay bằng HTTP
+> client/outbox và tách database hoàn toàn.
 
 - **Workflow engine:** Hiện tại dùng mô-đun Workflow trong
   `services/api/src/workflow/`, đọc tệp JSON có phiên bản để kiểm soát
@@ -314,6 +316,9 @@ Mở `.env` và điền các biến bắt buộc trước khi khởi động:
 - Cập nhật mật khẩu tương ứng trong `DATABASE_URL`
 - `DB_SEARCH_PATH` chỉ cần khi chạy API ngoài compose (`core,public` cho
   core-api, `public,core` cho oms-api)
+- `ORDERTOWER_OMS_DB_PASSWORD`/`OMS_DATABASE_URL` (tùy chọn): role OMS chỉ
+  DML. Bỏ trống để OMS dùng chung role app; volume cũ chạy `make db-roles`
+  sau khi đổi mật khẩu.
 
 Khởi động toàn bộ 13 dịch vụ (`postgres`, `keycloak`, `apisix`, `seaweedfs`, `clamav`, `openbao`, `openbao-init`, `core-api`, `oms-api`, `waf`, `prometheus`, `grafana`, `web`):
 
