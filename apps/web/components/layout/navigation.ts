@@ -21,6 +21,7 @@ import {
   Sparkles,
   Table2,
   User,
+  Workflow,
   Zap,
 } from "lucide-react";
 
@@ -53,6 +54,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/workspace/notifications", icon: Bell, label: "Thông báo [H]" },
       { href: "/workspace/documents", icon: FileText, label: "Tài liệu e-Office [P]" },
       { href: "/workspace/approvals", icon: Clock, label: "Hàng đợi duyệt [P]" },
+      { href: "/workspace/processes", icon: Workflow, label: "Quy trình BPMN [P]" },
       { href: "/workspace/analytics", icon: BarChart3, label: "BI và DX-Score [D]" },
       { href: "/workspace/catalog", icon: Table2, label: "Catalog và chất lượng [D]" },
       { href: "/workspace/cold-data", icon: Database, label: "Kho dữ liệu lạnh [D]" },

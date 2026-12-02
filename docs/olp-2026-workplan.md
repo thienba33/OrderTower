@@ -66,7 +66,8 @@
 > Phase 3 đã có My Work + e-Office documents + catalog/quality;
 > Phase 3a đã có audit WORM + tra cứu audit;
 > Phase 3b đã có signed URL + retention cho storage;
-> BPMN/designer, PostgREST, Keycloak service account, vector RAG và
+> Phase 3c đã có BPMN 2.0 export + designer view (MVP);
+> PostgREST, BPMN import/engine, Keycloak service account, vector RAG và
 > Phase 4–7 còn tiếp.
 
 ### Phase 0 — Baseline và phát hành (1–2 ngày)
@@ -285,6 +286,19 @@
   unit test xóa file cũ/giữ file mới.
 - **Còn lại:** BPMN designer, PostgREST, Keycloak service account/token
   exchange, WORM off-site.
+
+### Phase 3c — BPMN 2.0 export + designer view (MVP, đã xong)
+
+- `BpmnService` chuyển definition JSON ↔ BPMN 2.0 XML (startEvent/userTask/
+  endEvent + sequenceFlow; role/guard trong documentation).
+- `GET /api/workflow/definitions/:id/versions/:version/bpmn` trả XML;
+  `POST /api/workflow/definitions/bpmn/preview` (admin/manager) parse BPMN
+  thành definition JSON trước khi tạo version.
+- Web `/workspace/processes`: xem luồng active, bảng chuyển, tải `.bpmn`.
+- **Đã xong:** export `order-flow` v1 dài 4.076 ký tự, có startEvent/
+  sequenceFlow; round-trip test giữ states/transitions/guards/approvals.
+- **Còn lại:** persist BPMN import thành version mới + engine chạy BPMN;
+  PostgREST; Keycloak service account/token exchange; WORM off-site.
 
 ### Phase 4 — Tier 2 Workspace (2–3 tuần)
 

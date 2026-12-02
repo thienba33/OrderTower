@@ -97,7 +97,7 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 |----------|-------|
 | **Workspace H-P-D-I** | `/workspace` là điểm vào Tier 2; `/workspace/my-work` (H), `/workspace/documents` (P, e-Office), `/workspace/approvals`, `/workspace/notifications`, `/workspace/analytics`, `/workspace/catalog`, `/workspace/cold-data`, `/workspace/assistant`; menu tách khỏi nghiệp vụ OMS |
 | **Tách Tier 1 / Tier 3** | `core-api` (Tier 1) chỉ nạp CoreModule, không có OMS; `oms-api` (Tier 3) nạp nghiệp vụ; WAF route theo path; Core OpenAPI chỉ có path lõi; schema `core`/`oms` + role DB DML-only cho OMS |
-| **Workflow định nghĩa bằng tệp** | Engine riêng trong `services/api/src/workflow/` đọc `order-flow.v1.json` (9 trạng thái, 10 chuyển trạng thái), tách khỏi code nghiệp vụ; BPMN 2.0 là mục tiêu Phase 3 |
+| **Workflow định nghĩa bằng tệp** | Engine riêng trong `services/api/src/workflow/` đọc `order-flow.v1.json` (9 trạng thái, 10 chuyển trạng thái), tách khỏi code nghiệp vụ; xuất/nhập preview BPMN 2.0 và designer view `/workspace/processes` |
 | **5 rào chắn & 5 điểm duyệt** | Rào chắn backend kiểm tra trùng mã, tồn kho, độ tin cậy địa chỉ, hướng đóng đơn, phê duyệt sửa đơn đã đóng |
 | **Audit log bất biến** | Mọi thao tác quan trọng ghi vào `audit_log` nối chuỗi hash SHA-256; trigger DB chặn UPDATE/DELETE/TRUNCATE (WORM); `/api/audit/verify` kiểm chứng chuỗi và `/api/audit/search` tra cứu có phân trang |
 | **Bảo mật đa lớp** | Đăng nhập PKCE S256 qua Keycloak (token trong cookie `httpOnly`), MFA TOTP cho admin/manager, APISIX gateway và kiểm tra vai trò `@Roles` (`RolesGuard`) ở API |
@@ -109,7 +109,7 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 | **Trợ lý AI** | Agent hội thoại: OpenAPI tool catalog, lịch sử server-side, tìm/chi tiết đơn, đội xe, timeline, shipment, SLA, duyệt, tồn kho, cold data; **draft nhập kho + confirmation gate**; citation, redaction PII, metrics/alert, fallback luật, Qwen 27B |
 | **Lưu trữ file kiểm dịch** | Ảnh bằng chứng giao hàng và chứng từ tải qua API lưu trên SeaweedFS S3, quét ClamAV qua giao thức `INSTREAM`; signed URL ngắn hạn và retention xóa mềm + xóa object |
 | **Nguồn mở chuẩn PoF** | Giấy phép Apache 2.0, kiểm tra REUSE/SPDX trong CI, đầy đủ `CHANGELOG.md`, `LICENSES.md` và SBOM CycloneDX 1.7 |
-| **Kiểm thử & CI** | 76 suite / 776 test API (gồm persistence, RLS, assistant), typecheck/build/lint web; CI chạy reuse, API, web, docker build và compose |
+| **Kiểm thử & CI** | 77 suite / 779 test API (gồm persistence, RLS, assistant), typecheck/build/lint web; CI chạy reuse, API, web, docker build và compose |
 
 ---
 
@@ -157,8 +157,8 @@ Tier 1  DX-OS Open-Core (headless)
 - **Workflow engine:** Hiện tại dùng mô-đun Workflow trong
   `services/api/src/workflow/`, đọc tệp JSON có phiên bản để kiểm soát
   chuyển trạng thái hợp lệ và ghi nhận lịch sử/người duyệt. Đây là
-  **domain state machine** đủ cho đề; Phase 3 nâng lên **BPMN 2.0 +
-  designer** cho workflow dùng chung.
+  **domain state machine** đủ cho đề; đã có BPMN 2.0 export/preview và
+  designer view, chưa thay engine bằng BPMN runtime.
 - **Phạm vi hiện tại:** Lớp BI (`services/api/src/bi/`) chạy ở mức pilot
   bằng quy tắc xác định; chuẩn hóa địa chỉ dùng bảng địa danh 3 tỉnh
   (`address`); assistant dùng tool-calling + fallback luật, có thể cấu hình
@@ -281,6 +281,7 @@ OrderTower/
 | Thành phần | Công nghệ | Phiên bản |
 |------------|-----------|-----------|
 | **API Framework** | NestJS + TypeScript | 12.4.2 / 5.9.3 |
+| **BPMN XML** | `fast-xml-parser` | `5.12.1` |
 | **Database** | PostgreSQL (`pg`) | 16 / `8.23.1` |
 | **Identity / SSO** | Keycloak + `jose` (JWKS) | 26.8.1 / `6.2.17` |
 | **API Gateway** | Apache APISIX (standalone) | 3.19.0-debian |

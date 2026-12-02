@@ -30,7 +30,7 @@ OrderTower hiện có **2 backend deployable + 1 web app chia route group**:
 - Hạ tầng Docker Compose 14 service: PostgreSQL, Keycloak, APISIX, WAF,
   SeaweedFS, ClamAV, OpenBao, core-api, oms-api, db-migrate, web,
   Prometheus, Grafana.
-- 40 migration SQL (001-040); 76 suite / 776 test API; web typecheck/lint/
+- 40 migration SQL (001-040); 77 suite / 779 test API; web typecheck/lint/
   build pass.
 
 Đây là bước tách 3 tầng: **core-api không còn chứa OMS**, UI Tier 2/3 đã
@@ -94,7 +94,7 @@ Browser
 |---|---|
 | `auth` | Xác thực JWT Keycloak qua JWKS, RBAC 7 vai, `AuthGuard`/`RolesGuard` |
 | `tenant` | Claim `tenant_id`, context request, RLS |
-| `workflow` | Registry định nghĩa JSON, instance, task, deployment, SLA; OMS dùng CoreClient |
+| `workflow` | Registry định nghĩa JSON, instance, task, deployment, SLA; BPMN 2.0 export/preview; OMS dùng CoreClient |
 | `approvals` | Phê duyệt dùng chung, người xin không tự duyệt; OMS dùng CoreClient |
 | `audit` | Append-only, hash chain SHA-256, WORM trigger, verify + search; ingest nội bộ từ OMS |
 | `storage` | SeaweedFS S3, ClamAV `INSTREAM`, metadata/file, signed URL ngắn hạn, retention scheduler; OMS dùng CoreClient |
@@ -195,7 +195,7 @@ Browser
 |---|---|
 | Tier 2 hub | `/workspace` (H/P/D/I) |
 | H | `/workspace/my-work`, `/workspace/notifications`, `/` tổng quan theo vai, `/tracking`, `/driver` |
-| P | `/workspace/documents` (e-Office), `/workspace/approvals` |
+| P | `/workspace/documents` (e-Office), `/workspace/approvals`, `/workspace/processes` (BPMN) |
 | D | `/workspace/analytics`, `/workspace/catalog`, `/workspace/cold-data` |
 | I | `/workspace/assistant` |
 | Tier 3 OMS | `/orders`, `/orders/[id]`, `/warehouse`, `/distribution`, `/customer-care`, `/restricted-list`, `/address-split`, `/fleet-twin` |
@@ -215,10 +215,10 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 
 ## 8. Kiểm thử và build
 
-- `services/api`: 76 suite / 776 test pass (bao gồm persistence, RLS,
+- `services/api`: 77 suite / 779 test pass (bao gồm persistence, RLS,
   assistant, workflow, archive, telemetry, compensation).
 - `apps/web`: typecheck, lint (1 warning hook deps), build pass.
-- `reuse lint`: 672/672 file compliant.
+- `reuse lint`: 676/676 file compliant.
 - `docker compose config -q`: pass; 14 service (core-api + oms-api +
   db-migrate).
 - `kubectl kustomize infra/gitops/app`: pass.
@@ -239,7 +239,8 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
   restart. Phase 2b còn lại chủ yếu là app workspace riêng (Phase 4).
 - Workspace H-P-D-I đã tách route group `/workspace/*` trong `apps/web`;
   chưa tách thành `apps/workspace` riêng.
-- Workflow là state machine JSON; chưa BPMN 2.0/designer.
+- Workflow engine vẫn là state machine JSON; đã có BPMN 2.0 export/preview
+  và designer view, chưa persist BPMN import thành version hay chạy BPMN.
 - AI là tool-calling + truy vấn từ khóa + citation + fallback luật; chưa
   vector RAG/OCR.
 - Lakehouse là Parquet + manifest; chưa Iceberg/Trino/DuckDB.

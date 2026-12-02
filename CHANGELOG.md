@@ -72,6 +72,9 @@
   `GET /api/files/:id/download-url?expires=...` (30–3600s), OMS qua
   CoreClient. `StorageRetentionScheduler` quét `FILE_RETENTION_DAYS`, xóa mềm
   metadata + xóa object, audit `file.retention_deleted`.
+- BPMN 2.0 export/preview + designer view: `BpmnService` chuyển definition
+  JSON ↔ BPMN XML; endpoint tải `.bpmn` và preview cho admin/manager; web
+  `/workspace/processes` xem luồng active, bảng chuyển và tải BPMN.
 - Tách database vật lý: `ordertower_core` (Tier 1) và `ordertower_oms`
   (Tier 3); baseline schema riêng trong `infra/postgres/init/baseline/`.
   `db-migrate` chạy migration/RLS một lần cho từng DB; core-api/oms-api đặt
@@ -93,12 +96,12 @@
   và audit đổi địa chỉ.
 - `LICENSES.md` bổ sung thành phần hạ tầng/observability còn thiếu;
   `THIRD_PARTY_NOTICES.md` cho license third-party.
-- Bộ test API tăng lên 76 suite / 776 test (thêm PII helper, catalog, audit outbox, notifications/approvals/storage/workflow HTTP, OmsClient, saga-lite, compensation queue, audit search, signed URL/retention).
+- Bộ test API tăng lên 77 suite / 779 test (thêm PII helper, catalog, audit outbox, notifications/approvals/storage/workflow HTTP, OmsClient, saga-lite, compensation queue, audit search, signed URL/retention, BPMN).
 
 ### Changed
 
 - README định vị **3 tầng** (Tier 1 core, Tier 2 workspace H-P-D-I, Tier 3
-  OMS), cập nhật 40 migration/776 test/14 service.
+  OMS), cập nhật 40 migration/779 test/14 service.
 - `make down` không còn xóa volume; dùng `make reset` khi muốn seed lại.
 - Prometheus scrape cả `core-api:3001` và `oms-api:3002`; K8s tách target
   `ordertower-core-api`/`ordertower-oms-api`.

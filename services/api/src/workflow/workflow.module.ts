@@ -37,6 +37,7 @@ import {
 } from './workflow-compensation.store';
 import { WorkflowInternalController } from './workflow.internal.controller';
 import { WorkflowService } from './workflow.service';
+import { BpmnService } from './bpmn.service';
 
 @Module({
   imports: [
@@ -56,6 +57,7 @@ import { WorkflowService } from './workflow.service';
   ],
   providers: [
     WorkflowService,
+    BpmnService,
     WorkflowTaskService,
     WorkflowDeploymentService,
     WorkflowCompensationService,
@@ -106,6 +108,7 @@ import { WorkflowService } from './workflow.service';
   ],
   exports: [
     WorkflowService,
+    BpmnService,
     WorkflowInstanceService,
     WorkflowTaskService,
     WorkflowCompensationService,

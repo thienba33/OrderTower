@@ -76,6 +76,11 @@ const SPACES: WorkspaceSpace[] = [
         label: "Hàng đợi duyệt",
         description: "Duyệt/từ chối các điểm nhạy cảm trong luồng đơn.",
       },
+      {
+        href: "/workspace/processes",
+        label: "Quy trình BPMN",
+        description: "Xem luồng active, tải BPMN 2.0 và đối chiếu trạng thái.",
+      },
     ],
   },
   {
