@@ -139,10 +139,13 @@
 - Phase 4 workspace: `apps/workspace` Next.js riêng cổng 3006, SSO Keycloak,
   ẩn OMS; thêm drive/wiki/calendar/search/map/agents/forms/kanban/OCR;
   migration 049 `core.form_definitions`/`core.form_submissions`; OCR
-  tesseract trong API image; compose 19 service; web/workspace
+  tesseract trong API image; compose 20 service; web/workspace
   typecheck/lint/build pass.
 - Tách UI Tier 2/Tier 3: `apps/workspace` (3006) chỉ H-P-D-I, `apps/oms`
   (3007) chỉ menu OMS; `apps/web` giữ vai trò all-in-one legacy.
+- Tách backend D/I: `InsightModule` + `insight-api` (3008) cho BI/catalog/
+  archive/assistant/telemetry; `oms-api` chỉ còn nghiệp vụ OMS; WAF route
+  D/I sang insight; compose 20 service.
 - Phase 5a: Mosquitto MQTT + subscriber telemetry; Postgres PostGIS
   (`geom Point(4326)`, GIST) + GeoJSON `/api/telemetry/map`; DuckDB CLI +
   `/api/archive/orders/duckdb`; PKI 2 tầng, manifest Velero/pgBackRest/
@@ -162,7 +165,7 @@
 ### Changed
 
 - README định vị **3 tầng** (Tier 1 core, Tier 2 workspace H-P-D-I, Tier 3
-  OMS), cập nhật 53 migration/822 test/19 service.
+  OMS), cập nhật 53 migration/822 test/20 service.
 - `make down` không còn xóa volume; dùng `make reset` khi muốn seed lại.
 - Prometheus scrape cả `core-api:3001` và `oms-api:3002`; K8s tách target
   `ordertower-core-api`/`ordertower-oms-api`.

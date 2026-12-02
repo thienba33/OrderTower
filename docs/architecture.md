@@ -8,7 +8,7 @@
 
 ## 1. Tóm tắt
 
-OrderTower hiện có **2 backend deployable + 3 web app** (web all-in-one
+OrderTower hiện có **3 backend deployable + 3 web app** (web all-in-one
 legacy, workspace Tier 2 và OMS UI Tier 3):
 
 - `core-api` (`services/api/src/main.core.ts`): Tier 1, chỉ nạp
@@ -17,16 +17,19 @@ legacy, workspace Tier 2 và OMS UI Tier 3):
 - `oms-api` (`services/api/src/main.oms.ts`): Tier 3, nạp Auth/Tenant/
   Observability + `OmsModule` (orders, inventory, shipments, returns, tickets,
   ...); dịch vụ core đi qua `CoreClient`/outbox, không import `CoreModule` tổng.
-- `main.ts` chọn `APP_MODE=all|core|oms`; `libs/core`/`libs/oms` là boundary
-  công khai, `dependency-cruiser` chặn core → OMS. `packages/contracts` giữ
-  snapshot OpenAPI Tier 1/3 + JSON Schema audit/order/workflow/file.
+- `insight-api` (`services/api/src/main.insight.ts`): Tier 2 capability API
+  cho BI/catalog/archive/assistant/telemetry; workspace và OMS gọi qua
+  APISIX/WAF. Giai đoạn chuyển tiếp dùng chung provider OMS; có thể chuyển
+  sang gọi `oms-api` HTTP khi cần tách DB tuyệt đối.
+- `main.ts` chọn `APP_MODE=all|core|oms|insight`; `libs/core`/`libs/oms`/
+  `libs/insight` là boundary công khai, `dependency-cruiser` chặn core → OMS.
+  `packages/contracts` giữ snapshot OpenAPI Tier 1/3 + JSON Schema.
 - `apps/workspace` (Next.js): Tier 2 UI, chỉ H-P-D-I, cổng 3006.
 - `apps/oms` (Next.js): Tier 3 UI, chỉ menu OMS, cổng 3007.
 - `apps/web` (Next.js): bản all-in-one legacy, giữ cả `/workspace` và OMS UI
   để so sánh/fallback demo.
-- `oms-api` là Tier 3 cho nghiệp vụ OMS; các module D/I (BI, catalog, archive,
-  assistant, telemetry) đang tạm đặt chung để tái dùng service OMS, sẽ tách
-  thành `insight-api`/Tier 2 service khi cần ranh giới backend tuyệt đối.
+- D/I không còn nằm trong `OmsModule`; OMS API chỉ còn nghiệp vụ đơn/kho/
+  vận tải. `insight-api` phục vụ D/I cho cả workspace và OMS.
 - Dữ liệu tách database vật lý: `ordertower_core` (schema `core`) cho Tier 1
   và `ordertower_oms` (schema `oms`) cho Tier 3; mỗi DB chỉ còn
   `schema_migrations` ở `public`. `core-api` dùng `DB_SEARCH_PATH=core,public`,
@@ -37,9 +40,10 @@ legacy, workspace Tier 2 và OMS UI Tier 3):
   `ordertower_oms` không có CONNECT vào `ordertower_core`.
 - `db-migrate` chạy migration/RLS một lần cho từng DB trước khi API khởi
   động; `DB_MIGRATION_SCOPE=core|oms` lọc migration theo tên (`_oms_`).
-- Hạ tầng Docker Compose 19 service: PostgreSQL + PostGIS, Keycloak, APISIX,
-  WAF, SeaweedFS, ClamAV, OpenBao, Mosquitto, core-api, oms-api, workspace,
-  oms-web, db-migrate, postgrest-core, postgrest-oms, web, Prometheus, Grafana.
+- Hạ tầng Docker Compose 20 service: PostgreSQL + PostGIS, Keycloak, APISIX,
+  WAF, SeaweedFS, ClamAV, OpenBao, Mosquitto, core-api, oms-api, insight-api,
+  workspace, oms-web, db-migrate, postgrest-core, postgrest-oms, web,
+  Prometheus, Grafana.
 - 53 migration SQL (001-050); 91 suite / 822 test API; web typecheck/lint/
   build pass.
 
@@ -270,9 +274,9 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 - `apps/workspace`: typecheck, lint, build pass; 6 trang H/P/D/I mới render 200
   với token; smoke workspace 307.
 - `apps/oms`: typecheck, lint, build pass; chỉ menu Tier 3, 307 khi chưa login.
-- `reuse lint`: 863/863 file compliant.
-- `docker compose config -q`: pass; 19 service (core-api + oms-api +
-  workspace + db-migrate + postgrest-core/oms).
+- `reuse lint`: 865/865 file compliant.
+- `docker compose config -q`: pass; 20 service (core-api + oms-api +
+  insight-api + workspace + db-migrate + postgrest-core/oms).
 - `kubectl kustomize infra/gitops/app`: pass.
 - CI: reuse, API typecheck/build/test, web typecheck/lint/build, docker build,
   compose.

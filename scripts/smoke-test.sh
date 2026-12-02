@@ -7,7 +7,8 @@
 #      SMOKE_ORDER_ID, SMOKE_PHONE, SMOKE_SKIP_DIRECT (1 = bỏ check HTTP trực
 #      tiếp khi API chạy HTTPS/mTLS, dùng scripts/smoke-tls.sh để check TLS),
 #      WORKSPACE (app workspace riêng, mặc định http://127.0.0.1:3006),
-#      OMS_WEB (app OMS UI riêng, mặc định http://127.0.0.1:3007).
+#      OMS_WEB (app OMS UI riêng, mặc định http://127.0.0.1:3007),
+#      INSIGHT_DIRECT (Tier 2 capability API, mặc định http://127.0.0.1:3008).
 set -euo pipefail
 
 API_DIRECT="${API_DIRECT:-http://127.0.0.1:3001}"
@@ -18,6 +19,7 @@ GATEWAY="${GATEWAY:-http://127.0.0.1:9080}"
 WEB="${WEB:-http://127.0.0.1:3000}"
 WORKSPACE="${WORKSPACE:-http://127.0.0.1:3006}"
 OMS_WEB="${OMS_WEB:-http://127.0.0.1:3007}"
+INSIGHT_DIRECT="${INSIGHT_DIRECT:-http://127.0.0.1:3008}"
 WAIT_SECONDS="${WAIT_SECONDS:-90}"
 SMOKE_ORDER_ID="${SMOKE_ORDER_ID:-DH-1001}"
 SMOKE_PHONE="${SMOKE_PHONE:-0901234501}"
@@ -88,6 +90,7 @@ wait_for_status "Workspace độc lập chuyển login" "$WORKSPACE/workspace" 3
 wait_for_status "Workspace auth login" "$WORKSPACE/api/auth/login" 307 || true
 wait_for_status "OMS UI độc lập chuyển login" "$OMS_WEB/orders" 307 || true
 wait_for_status "OMS UI auth login" "$OMS_WEB/api/auth/login" 307 || true
+wait_for_status "Insight API health trực tiếp" "$INSIGHT_DIRECT/api/health" 200 || true
 
 tracking_body="$(
   curl -sS --max-time 10 \

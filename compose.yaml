@@ -426,6 +426,42 @@ services:
       keycloak:
         condition: service_healthy
 
+  insight-api:
+    build: ./services/api
+    command: ["node", "dist/main.insight.js"]
+    ports:
+      - "127.0.0.1:3008:3008"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3008/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    environment:
+      <<: *api-environment
+      PORT: "3008"
+      DB_SEARCH_PATH: "oms,public"
+      DB_APP_ROLE: "oms"
+      DB_MIGRATION_SCOPE: "oms"
+      OMS_DATABASE_URL: ${OMS_DATABASE_URL:?OMS_DATABASE_URL is required}
+      DB_RUN_MIGRATIONS: "false"
+      AUDIT_MODE: "outbox"
+      NOTIFICATIONS_MODE: "http"
+      APPROVALS_MODE: "http"
+      STORAGE_MODE: "http"
+      WORKFLOW_MODE: "http"
+    depends_on:
+      db-migrate:
+        condition: service_completed_successfully
+      core-api:
+        condition: service_healthy
+      oms-api:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_healthy
+
   workspace:
     build:
       context: .

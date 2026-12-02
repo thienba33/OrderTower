@@ -96,7 +96,7 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 | Đặc điểm | Mô tả |
 |----------|-------|
 | **Workspace H-P-D-I** | `apps/web` `/workspace`, app riêng `apps/workspace` (`:3006`, chỉ Tier 2) và `apps/oms` (`:3007`, chỉ Tier 3); H: my-work, notifications, drive, wiki, calendar; P: documents, approvals, BPMN, forms, Kanban; D: analytics, catalog, cold-data, map; I: assistant, search, agents, OCR; menu tách khỏi nghiệp vụ OMS |
-| **Tách Tier 1 / Tier 3** | `core-api` (Tier 1) chỉ nạp CoreModule, không có OMS; `oms-api` (Tier 3) nạp nghiệp vụ; cùng image chạy `APP_MODE=all\|core\|oms`; `libs/core`/`libs/oms` + `dependency-cruiser` chặn core → OMS; WAF route theo path; Core OpenAPI chỉ có path lõi; schema `core`/`oms` + role DB DML-only cho OMS |
+| **Tách Tier 1 / Tier 3** | `core-api` (Tier 1) chỉ nạp CoreModule; `oms-api` (Tier 3) chỉ nghiệp vụ; `insight-api` (Tier 2) cho BI/catalog/archive/assistant/telemetry; cùng image chạy `APP_MODE=all\|core\|oms\|insight`; `libs/core`/`libs/oms`/`libs/insight` + `dependency-cruiser`; WAF route theo path; schema `core`/`oms` + role DB DML-only cho OMS |
 | **Workflow định nghĩa bằng tệp** | Engine riêng trong `services/api/src/workflow/` đọc `order-flow.v1.json` (9 trạng thái, 10 chuyển trạng thái), tách khỏi code nghiệp vụ; BPMN 2.0 export/import persist, designer view `/workspace/processes`, BPMN runtime `bpmn-engine`, đồng bộ definition/active sang OMS, uỷ quyền task |
 | **PostgREST read-only** | Hai PostgREST `:3004`/`:3005` expose view tổng hợp schema `api`; role `ordertower_read` chỉ SELECT, không PII; APISIX `/api/auto/{core,oms}/*` xác thực JWT và lọc tenant qua `api.set_tenant()` |
 | **5 rào chắn & 5 điểm duyệt** | Rào chắn backend kiểm tra trùng mã, tồn kho, độ tin cậy địa chỉ, hướng đóng đơn, phê duyệt sửa đơn đã đóng |
@@ -277,7 +277,7 @@ OrderTower/
 ├── seeds/                         # Dữ liệu mẫu minh họa cũ (API tự seed từ src/**/data/)
 ├── docs/                          # architecture, ADR, OLP 2026 mapping/workplan, demo runbook
 ├── scripts/                       # generate-sample-data, make-release, smoke-test, backup/restore
-├── compose.yaml                   # Hạ tầng 19 dịch vụ Docker Compose (core-api + oms-api + workspace + db-migrate)
+├── compose.yaml                   # Hạ tầng 20 dịch vụ Docker Compose (core-api + oms-api + workspace + db-migrate)
 ├── Makefile                       # up/up-build/down/reset/build/smoke/lint/release
 ├── CHANGELOG.md                   # Lịch sử phiên bản
 ├── CONTRIBUTING.md                # Hướng dẫn đóng góp và chuẩn PoF
@@ -345,7 +345,7 @@ Mở `.env` và điền các biến bắt buộc trước khi khởi động:
   `db-migrate`. Volume cũ chạy `make db-roles` + `make db-split` sau khi đổi
   mật khẩu.
 
-Khởi động toàn bộ 19 dịch vụ (`postgres`, `keycloak`, `apisix`, `seaweedfs`, `clamav`, `openbao`, `openbao-init`, `mosquitto`, `db-migrate`, `core-api`, `oms-api`, `postgrest-core`, `postgrest-oms`, `waf`, `prometheus`, `grafana`, `web`, `workspace`, `oms-web`):
+Khởi động toàn bộ 20 dịch vụ (`postgres`, `keycloak`, `apisix`, `seaweedfs`, `clamav`, `openbao`, `openbao-init`, `mosquitto`, `db-migrate`, `core-api`, `oms-api`, `insight-api`, `postgrest-core`, `postgrest-oms`, `waf`, `prometheus`, `grafana`, `web`, `workspace`, `oms-web`):
 
 ```bash
 make up-build
@@ -387,6 +387,7 @@ make tls-reset    # xóa volume Raft/AppRole khi muốn init lại từ đầu
 | **Workspace H-P-D-I** | http://localhost:3000/workspace | Tier 2 trong web; cần đăng nhập |
 | **Workspace độc lập** | http://localhost:3006/workspace | App riêng Tier 2, ẩn OMS; cần đăng nhập |
 | **OMS UI độc lập** | http://localhost:3007/orders | App riêng Tier 3, chỉ menu OMS; cần đăng nhập |
+| **Insight API (Tier 2)** | http://localhost:3008/api/health | BI/catalog/archive/assistant/telemetry; chỉ loopback |
 | **Tra cứu đơn công khai** | http://localhost:3000/tracking | Không cần đăng nhập (ví dụ `DH-1001` / `0901234501`) |
 | **Core API Health (trực tiếp)** | http://localhost:3001/api/health | Tier 1; chỉ loopback để debug |
 | **OMS API Health (trực tiếp)** | http://localhost:3003/api/health | Tier 3; chỉ loopback để debug |

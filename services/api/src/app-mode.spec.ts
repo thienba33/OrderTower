@@ -2,6 +2,7 @@
 import { AppModule } from './app.module';
 import { appModuleFor, resolveAppMode } from './app-mode';
 import { CoreAppModule } from './libs/core';
+import { InsightAppModule } from './libs/insight';
 import { OmsAppModule } from './libs/oms';
 
 describe('APP_MODE', () => {
@@ -21,6 +22,7 @@ describe('APP_MODE', () => {
     expect(resolveAppMode('')).toBe('all');
     expect(resolveAppMode(' core ')).toBe('core');
     expect(resolveAppMode('OMS')).toBe('oms');
+    expect(resolveAppMode('insight')).toBe('insight');
   });
 
   it('từ chối giá trị không hợp lệ', () => {
@@ -31,5 +33,6 @@ describe('APP_MODE', () => {
     expect(appModuleFor('all')).toBe(AppModule);
     expect(appModuleFor('core')).toBe(CoreAppModule);
     expect(appModuleFor('oms')).toBe(OmsAppModule);
+    expect(appModuleFor('insight')).toBe(InsightAppModule);
   });
 });

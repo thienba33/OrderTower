@@ -488,6 +488,8 @@
 - `apps/workspace` Next.js riêng (`:3006`, chỉ H-P-D-I) và `apps/oms`
   (`:3007`, chỉ menu Tier 3); SSO Keycloak, role menu; tái dùng
   page/component `apps/web` qua `experimental.externalDir`.
+- `InsightModule`/`insight-api` (`:3008`) tách BI/catalog/archive/assistant/
+  telemetry khỏi OMS; workspace và OMS gọi qua APISIX/WAF.
 - H: My Work, notification, drive, wiki, calendar.
 - P: approval center, BPMN processes, e-Office documents, form designer,
   Kanban task.

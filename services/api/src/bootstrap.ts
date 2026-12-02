@@ -18,7 +18,7 @@ export async function bootstrapApi(mode?: AppMode): Promise<void> {
   // Nhận file nội bộ dạng base64 từ OMS (tối đa 10MB file → ~14MB JSON).
   app.useBodyParser('json', { limit: '20mb' });
   app.setGlobalPrefix('api');
-  const defaultPort = resolved === 'oms' ? 3002 : 3001;
+  const defaultPort = resolved === 'oms' ? 3002 : resolved === 'insight' ? 3008 : 3001;
   const port = Number(process.env.PORT ?? defaultPort);
   await app.listen(port);
   new Logger('Bootstrap').log(
