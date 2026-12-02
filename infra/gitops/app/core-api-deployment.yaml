@@ -53,6 +53,8 @@ spec:
               value: "direct"
             - name: NOTIFICATIONS_MODE
               value: "direct"
+            - name: APPROVALS_MODE
+              value: "direct"
           readinessProbe:
             httpGet:
               path: /api/health

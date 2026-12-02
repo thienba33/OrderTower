@@ -99,7 +99,7 @@ nằm ở Tier 3 bên dưới.
   twin mô phỏng HTTP (chưa MQTT/Orion); lineage trong phạm vi DX-Score;
   GitOps mới cho app/observability; AI tool-calling + fallback luật (chưa
   vector RAG).
-- Roadmap: audit OMS đã qua outbox + HTTP ingest, notifications đã qua CoreClient; thay nốt workflow/approval/storage in-process bằng CoreClient, tách app workspace, e-Office, BPMN, vector RAG,
+- Roadmap: audit OMS đã qua outbox + HTTP ingest, notifications + approvals đã qua CoreClient; thay nốt workflow/storage in-process bằng CoreClient, tách app workspace, e-Office, BPMN, vector RAG,
   DR tự động.
 
 ## 4. Phương án dự phòng

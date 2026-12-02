@@ -84,7 +84,7 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 > Dữ liệu đã tách schema: bảng lõi ở schema `core`, bảng OMS ở `oms`,
 > `public` chỉ còn `schema_migrations`; `DB_SEARCH_PATH` khác nhau cho từng
 > API; OMS dùng role DML-only `ordertower_oms`, chỉ core-api chạy
-> migration/RLS; audit + notifications của OMS đi qua CoreClient HTTP.
+> migration/RLS; audit + notifications + approvals của OMS đi qua CoreClient HTTP.
 > Giai đoạn chuyển tiếp vẫn còn **shared kernel gọi in-process** và chung
 > một PostgreSQL; việc thay bằng CoreClient cho workflow/approval/storage +
 > database riêng và app workspace riêng thuộc Phase 2b.5 và Phase 4 của workplan.
@@ -107,7 +107,7 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 | **Trợ lý AI** | Agent hội thoại: OpenAPI tool catalog, lịch sử server-side, tìm/chi tiết đơn, đội xe, timeline, shipment, SLA, duyệt, tồn kho, cold data; **draft nhập kho + confirmation gate**; citation, redaction PII, metrics/alert, fallback luật, Qwen 27B |
 | **Lưu trữ file kiểm dịch** | Ảnh bằng chứng giao hàng và chứng từ tải qua API lưu trên SeaweedFS S3, quét ClamAV qua giao thức `INSTREAM` |
 | **Nguồn mở chuẩn PoF** | Giấy phép Apache 2.0, kiểm tra REUSE/SPDX trong CI, đầy đủ `CHANGELOG.md`, `LICENSES.md` và SBOM CycloneDX 1.7 |
-| **Kiểm thử & CI** | 69 suite / 751 test API (gồm persistence, RLS, assistant), typecheck/build/lint web; CI chạy reuse, API, web, docker build và compose |
+| **Kiểm thử & CI** | 70 suite / 752 test API (gồm persistence, RLS, assistant), typecheck/build/lint web; CI chạy reuse, API, web, docker build và compose |
 
 ---
 
@@ -146,8 +146,8 @@ Tier 1  DX-OS Open-Core (headless)
 > chung PostgreSQL nhưng khác `search_path`: core đọc/ghi schema `core`
 > trước, OMS đọc/ghi `oms` trước. OMS dùng role `ordertower_oms` chỉ DML,
 > không chạy migration/RLS; audit OMS đi qua `oms.audit_outbox` + HTTP ingest,
-> notifications đi qua CoreClient thay vì đọc/ghi trực tiếp. Giai đoạn
-> chuyển tiếp vẫn dùng **shared kernel** cho workflow/approval/storage;
+> notifications, approvals đi qua CoreClient thay vì đọc/ghi trực tiếp.
+> Giai đoạn chuyển tiếp vẫn dùng **shared kernel** cho workflow/storage;
 > Phase 2b sẽ thay bằng CoreClient và tách database hoàn toàn.
 
 - **Workflow engine:** Hiện tại dùng mô-đun Workflow trong

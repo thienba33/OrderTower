@@ -26,15 +26,15 @@ OrderTower hiện có **2 backend deployable + 1 web app chia route group**:
   schema/RLS sẵn sàng (`DB_APP_ROLE=oms`, `DB_RUN_MIGRATIONS=false`).
 - Hạ tầng Docker Compose 13 service: PostgreSQL, Keycloak, APISIX, WAF,
   SeaweedFS, ClamAV, OpenBao, core-api, oms-api, web, Prometheus, Grafana.
-- 36 migration SQL (001-036); 69 suite / 751 test API; web typecheck/lint/
+- 36 migration SQL (001-036); 70 suite / 752 test API; web typecheck/lint/
   build pass.
 
 Đây là bước tách 3 tầng: **core-api không còn chứa OMS**, UI Tier 2/3 đã
 tách route group, dữ liệu đã tách schema (`core`/`oms`, `public` chỉ còn
 `schema_migrations`) và OMS dùng role DML-only. Audit của OMS đã đi qua
-outbox + HTTP ingest (`audit.record`); notifications đã đi qua CoreClient
-HTTP. Giai đoạn chuyển tiếp vẫn dùng **shared kernel in-process + chung
-PostgreSQL**; Phase 2b còn lại là CoreClient cho workflow/approval/storage và
+outbox + HTTP ingest (`audit.record`); notifications và approvals đã đi qua
+CoreClient HTTP. Giai đoạn chuyển tiếp vẫn dùng **shared kernel in-process +
+chung PostgreSQL**; Phase 2b còn lại là CoreClient cho workflow/storage và
 tách database hoàn toàn.
 
 ## 2. Luồng chạy hiện tại
@@ -63,6 +63,9 @@ Browser
 - Notifications của OMS đi qua CoreClient:
   `/api/notifications/internal/{ingest,list,all,read,read-all}`; OMS không
   đọc/ghi trực tiếp bảng `core.notifications`.
+- Approvals của OMS đi qua CoreClient:
+  `/api/approvals/internal/{request,get,list,approve,reject,mark-applied}`;
+  OMS không đọc/ghi trực tiếp bảng `core.approvals`.
 - core-api/oms-api chỉ publish loopback `3001`/`3003` (host) để debug;
   traffic thật qua APISIX/WAF.
 - Keycloak admin chỉ loopback `127.0.0.1:8081`.
@@ -79,7 +82,7 @@ Browser
 | `auth` | Xác thực JWT Keycloak qua JWKS, RBAC 7 vai, `AuthGuard`/`RolesGuard` |
 | `tenant` | Claim `tenant_id`, context request, RLS |
 | `workflow` | Registry định nghĩa JSON, instance, task, deployment, SLA |
-| `approvals` | Phê duyệt dùng chung, người xin không tự duyệt |
+| `approvals` | Phê duyệt dùng chung, người xin không tự duyệt; OMS dùng CoreClient |
 | `audit` | Append-only, hash chain SHA-256, verify; ingest nội bộ từ OMS |
 | `storage` | SeaweedFS S3, ClamAV `INSTREAM`, metadata/file |
 | `notifications` | Hộp thư theo vai/user, read/unread; OMS dùng CoreClient |
@@ -187,10 +190,10 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 
 ## 8. Kiểm thử và build
 
-- `services/api`: 69 suite / 751 test pass (bao gồm persistence, RLS,
+- `services/api`: 70 suite / 752 test pass (bao gồm persistence, RLS,
   assistant, workflow, archive, telemetry).
 - `apps/web`: typecheck, lint (1 warning hook deps), build pass.
-- `reuse lint`: 641/641 file compliant.
+- `reuse lint`: 644/644 file compliant.
 - `docker compose config -q`: pass; 13 service (core-api + oms-api).
 - `kubectl kustomize infra/gitops/app`: pass.
 - CI: reuse, API typecheck/build/test, web typecheck/lint/build, docker build,
@@ -200,10 +203,10 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 
 - Core/OMS đã tách deployable, schema (`core`/`oms`) và role DB
   (`ordertower_app` vs `ordertower_oms` DML-only); audit OMS đã qua
-  `oms.audit_outbox` + HTTP ingest, notifications đã qua CoreClient. Nhưng
-  vẫn còn **shared kernel in-process + chung một database**: OMS gọi trực
-  tiếp workflow/approval/storage và role OMS vẫn cần DML trên các bảng core
-  đó. Phase 2b còn lại là CoreClient cho các bounded context này + database
+  `oms.audit_outbox` + HTTP ingest, notifications/approvals đã qua CoreClient.
+  Nhưng vẫn còn **shared kernel in-process + chung một database**: OMS gọi
+  trực tiếp workflow/storage và role OMS vẫn cần DML trên các bảng core đó.
+  Phase 2b còn lại là CoreClient cho các bounded context này + database
   riêng.
 - Workspace H-P-D-I đã tách route group `/workspace/*` trong `apps/web`;
   chưa tách thành `apps/workspace` riêng.

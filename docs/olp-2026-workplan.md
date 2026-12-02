@@ -53,7 +53,8 @@
 > được `core-api`/`oms-api` + UI `/workspace/*` + schema `core`/`oms` +
 > role DB DML-only cho OMS; Phase 2b.3 đã có audit outbox OMS + HTTP ingest;
 > Phase 2b.4 đã có notifications qua CoreClient;
-> còn **shared kernel workflow/approval/storage + chung database**.
+> Phase 2b.6 đã có approvals qua CoreClient;
+> còn **shared kernel workflow/storage + chung database**.
 > Phase 3 đã có My Work + e-Office documents + catalog/quality;
 > BPMN/designer, drive/wiki, vector RAG và Phase 4–7 còn tiếp.
 
@@ -125,8 +126,19 @@
   bằng internal token; OMS không đọc/ghi trực tiếp `core.notifications`.
 - **Đã xong:** list/create/read/read-all qua HTTP, tenant context, 401 khi
   thiếu token.
-- **Còn lại:** CoreClient cho workflow/approval/storage; tách database
-  core/oms; core không chạy migration OMS.
+- **Còn lại:** CoreClient cho workflow/storage; tách database core/oms;
+  core không chạy migration OMS.
+
+### Phase 2b.6 — Approvals qua CoreClient (đã xong)
+
+- OMS dùng `HttpApprovalsService` khi `APPROVALS_MODE=http`.
+- Core mở `/api/approvals/internal/*` (request/get/list/approve/reject/
+  mark-applied) bằng internal token; OMS không đọc/ghi trực tiếp
+  `core.approvals`.
+- **Đã xong:** request/list/get/decide/mark-applied qua HTTP, caller +
+  tenant context, 401 khi thiếu token.
+- **Còn lại:** CoreClient cho workflow/storage; tách database core/oms;
+  core không chạy migration OMS.
 
 ### Phase 2b — Tách deployable và dữ liệu hoàn toàn
 

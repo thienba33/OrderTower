@@ -53,6 +53,8 @@ spec:
               value: "outbox"
             - name: NOTIFICATIONS_MODE
               value: "http"
+            - name: APPROVALS_MODE
+              value: "http"
             - name: OMS_DATABASE_URL
               valueFrom:
                 secretKeyRef:

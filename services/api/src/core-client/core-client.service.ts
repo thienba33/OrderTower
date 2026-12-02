@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Injectable } from '@nestjs/common';
 import type { NewAuditRecord } from '../audit/audit.types';
+import type {
+  Approval,
+  ApprovalStatus,
+  RequestApprovalInput,
+} from '../approvals/approval.types';
 import type { Caller } from '../auth/auth.types';
 import type {
   NewNotification,
@@ -75,6 +80,71 @@ export class CoreClientService {
       '/notifications/internal/read-all',
       { caller },
     );
+  }
+
+  async requestApproval(
+    input: RequestApprovalInput,
+    caller: Caller,
+    tenantId?: string,
+  ): Promise<Approval> {
+    return this.postInternal<Approval>('/approvals/internal/request', {
+      input,
+      caller,
+      tenantId,
+    });
+  }
+
+  async getApproval(id: string, tenantId?: string): Promise<Approval> {
+    return this.postInternal<Approval>('/approvals/internal/get', {
+      id,
+      tenantId,
+    });
+  }
+
+  async listApprovals(
+    filters: {
+      type?: string;
+      subjectId?: string;
+      status?: ApprovalStatus;
+      requestedBy?: string;
+    },
+    tenantId?: string,
+  ): Promise<Approval[]> {
+    return this.postInternal<Approval[]>('/approvals/internal/list', {
+      filters,
+      tenantId,
+    });
+  }
+
+  async approveApproval(
+    id: string,
+    caller: Caller,
+    reason?: string,
+  ): Promise<Approval> {
+    return this.postInternal<Approval>('/approvals/internal/approve', {
+      id,
+      caller,
+      reason,
+    });
+  }
+
+  async rejectApproval(
+    id: string,
+    caller: Caller,
+    reason: string,
+  ): Promise<Approval> {
+    return this.postInternal<Approval>('/approvals/internal/reject', {
+      id,
+      caller,
+      reason,
+    });
+  }
+
+  async markApprovalApplied(id: string, caller: Caller): Promise<Approval> {
+    return this.postInternal<Approval>('/approvals/internal/mark-applied', {
+      id,
+      caller,
+    });
   }
 
   private async postInternal<T>(path: string, body: unknown): Promise<T> {
