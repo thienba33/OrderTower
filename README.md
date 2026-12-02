@@ -101,7 +101,7 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 | **PostgREST read-only** | Hai PostgREST `:3004`/`:3005` expose view tổng hợp schema `api`; role `ordertower_read` chỉ SELECT, không PII; smoke kiểm tra `workflow_summary`/`order_summary` |
 | **5 rào chắn & 5 điểm duyệt** | Rào chắn backend kiểm tra trùng mã, tồn kho, độ tin cậy địa chỉ, hướng đóng đơn, phê duyệt sửa đơn đã đóng |
 | **Audit log bất biến** | Mọi thao tác quan trọng ghi vào `audit_log` nối chuỗi hash SHA-256; trigger DB chặn UPDATE/DELETE/TRUNCATE (WORM); `/api/audit/verify` kiểm chứng chuỗi và `/api/audit/search` tra cứu có phân trang |
-| **Bảo mật đa lớp** | Đăng nhập PKCE S256 qua Keycloak (token trong cookie `httpOnly`), MFA TOTP cho admin/manager, APISIX gateway và kiểm tra vai trò `@Roles` (`RolesGuard`) ở API |
+| **Bảo mật đa lớp** | Đăng nhập PKCE S256 qua Keycloak (token trong cookie `httpOnly`), MFA TOTP cho admin/manager, service account `ordertower-service` (client_credentials), feature token-exchange, APISIX gateway và kiểm tra vai trò `@Roles` (`RolesGuard`) ở API |
 | **Tenant/RLS** | Claim `tenant_id` (fallback `default`), `tenant_id` trên bảng nghiệp vụ, trigger gán tenant và `FORCE ROW LEVEL SECURITY` trên Postgres runtime; audit giữ chuỗi hash toàn cục |
 | **Observability** | JSON access log kèm `requestId`/`tenantId`, `/api/metrics`, Prometheus + Grafana, backup/restore PostgreSQL và GitOps manifest |
 | **OpenBao dev** | KV v2 `secret/ordertower` cho DB/S3/Keycloak/demo (MPL 2.0); API đọc secret qua entrypoint, fallback env; tài liệu rotate/AppRole/HSM |
@@ -321,6 +321,8 @@ Mở `.env` và điền các biến bắt buộc trước khi khởi động:
 - `POSTGRES_ADMIN_PASSWORD`, `ORDERTOWER_DB_PASSWORD`, `KEYCLOAK_DB_PASSWORD`
 - `KEYCLOAK_ADMIN_USERNAME`, `KEYCLOAK_ADMIN_PASSWORD`
 - `ORDERTOWER_DEMO_PASSWORD` (mật khẩu cho 14 tài khoản demo `demo.*`)
+- `ORDERTOWER_SERVICE_CLIENT_SECRET` cho client confidential `ordertower-service`
+- `ORDERTOWER_READ_DB_PASSWORD` cho role PostgREST chỉ đọc
 - Cập nhật mật khẩu tương ứng trong `DATABASE_URL` (core) và
   `OMS_DATABASE_URL`/`OMS_MIGRATIONS_DATABASE_URL` (OMS)
 - `DB_SEARCH_PATH` chỉ cần khi chạy API ngoài compose (`core,public` cho

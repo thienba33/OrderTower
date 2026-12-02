@@ -23,6 +23,8 @@ cp .env.example .env
 | `KEYCLOAK_ADMIN_USERNAME` | Tên đăng nhập quản trị Keycloak |
 | `KEYCLOAK_ADMIN_PASSWORD` | Mật khẩu quản trị Keycloak |
 | `ORDERTOWER_DEMO_PASSWORD` | Mật khẩu chung cho bảy tài khoản demo |
+| `ORDERTOWER_SERVICE_CLIENT_SECRET` | Secret client `ordertower-service` |
+| `ORDERTOWER_READ_DB_PASSWORD` | Mật khẩu role chỉ đọc cho PostgREST |
 
 Không commit `.env`. Bộ tài khoản demo chỉ dùng cho môi trường local.
 
@@ -72,6 +74,19 @@ Mỗi tài khoản có thêm quyền `account/view-profile` và `account/manage-
 `demo.admin` và `demo.manager` bắt buộc MFA TOTP; các vai khác login một bước.
 Secret demo, flow và recovery code ở [`keycloak/README.md`](keycloak/README.md).
 
+### Service account
+
+Client confidential `ordertower-service` dùng `client_credentials`, secret
+tạo client nhưng không tự gán client role; chạy một lần:
+
+```bash
+make keycloak-service-role
+```
+
+Script gán role `dispatcher` cho `service-account-ordertower-service` bằng
+`kcadm.sh` (idempotent). Keycloak chạy với feature `token-exchange`; policy
+exchange thực tế chưa cấu hình.
+
 ## 4. Khi thay đổi cấu hình
 
 - **Realm JSON:** chỉ tự import khi realm chưa tồn tại. Nếu đã chạy rồi,
@@ -120,7 +135,6 @@ database và grant.
 
 PostgREST dùng role `ordertower_read` chỉ SELECT trên schema `api` (view tổng
 hợp không PII) và không có quyền trên schema `core`/`oms`; đặt
-`ORDERTOWER_READ_DB_PASSWORD` trong `.env`. Hai service `postgrest-core`
 (`:3004`) và `postgrest-oms` (`:3005`) chỉ mở loopback để demo/kiểm thử.
 
 Audit của OMS ghi vào `oms.audit_outbox`; publisher gọi core-api

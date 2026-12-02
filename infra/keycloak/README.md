@@ -59,6 +59,14 @@ Với realm mới, bật thêm một lần trong Keycloak Admin Console:
 
 Realm live hiện đã bật form này.
 
+## Service account
+
+- Client `ordertower-service` (confidential, service account) dùng
+  `client_credentials`, secret `ORDERTOWER_SERVICE_CLIENT_SECRET`.
+- Realm import tạo client nhưng không tự gán client role; chạy
+  `make keycloak-service-role` để gán `dispatcher`.
+- Keycloak bật feature `token-exchange`; policy exchange thực tế chưa cấu hình.
+
 ## Production
 
 - Không dùng required action seed hoặc tài khoản demo.

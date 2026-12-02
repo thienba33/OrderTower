@@ -179,14 +179,18 @@ Browser
 ## 5. Identity và bảo mật
 
 - Keycloak 26.8.1, realm `ordertower`, client `ordertower-web` (PKCE
-  public) và `ordertower-portal` (chưa dùng UI).
+  public), `ordertower-portal` (chưa dùng UI) và `ordertower-service`
+  (confidential, service account).
 - Access token chứa audience `ordertower-web`, role, `tenant_id`.
 - API xác thực JWT bằng `jose` + JWKS nội bộ; role map sang 7 vai nghiệp vụ.
+- Service account `ordertower-service` lấy token bằng client_credentials;
+  `make keycloak-service-role` gán role `dispatcher`; Keycloak bật feature
+  `token-exchange` (chưa cấu hình policy exchange thực tế).
 - MFA TOTP bắt buộc `demo.admin`/`demo.manager` qua required action.
 - APISIX OIDC + rate limit + security headers; WAF Coraza/CRS.
 - Internal token `INTERNAL_API_TOKEN` cho audit ingest OMS → core; so sánh
-  timing-safe, endpoint từ chối OMS và request thiếu/sai token. Production
-  nên nâng lên Keycloak service account/mTLS.
+  timing-safe, endpoint từ chối OMS và request thiếu/sai token. Có thể thay
+  dần bằng service account/mTLS.
 - RLS tenant; audit hash chain + trigger append-only (WORM) chặn
   UPDATE/DELETE/TRUNCATE; tra cứu audit qua `/api/audit/search`; file ClamAV
   fail-closed.
@@ -224,7 +228,7 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 - `services/api`: 78 suite / 783 test pass (bao gồm persistence, RLS,
   assistant, workflow, archive, telemetry, compensation).
 - `apps/web`: typecheck, lint (1 warning hook deps), build pass.
-- `reuse lint`: 684/684 file compliant.
+- `reuse lint`: 685/685 file compliant.
 - `docker compose config -q`: pass; 16 service (core-api + oms-api +
   db-migrate + postgrest-core/oms).
 - `kubectl kustomize infra/gitops/app`: pass.

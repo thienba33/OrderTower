@@ -84,6 +84,10 @@
   OMS (`order_summary`, `inventory_status`, `shipment_summary`); role
   `ordertower_read` chỉ SELECT; compose thêm `postgrest-core`/`postgrest-oms`
   ở loopback `:3004`/`:3005`; smoke kiểm tra hai view.
+- Keycloak service account: client confidential `ordertower-service`
+  (client_credentials, audience `ordertower-web`), secret
+  `ORDERTOWER_SERVICE_CLIENT_SECRET`; bật feature `token-exchange`;
+  `make keycloak-service-role` gán role `dispatcher` cho service account.
 - Tách database vật lý: `ordertower_core` (Tier 1) và `ordertower_oms`
   (Tier 3); baseline schema riêng trong `infra/postgres/init/baseline/`.
   `db-migrate` chạy migration/RLS một lần cho từng DB; core-api/oms-api đặt

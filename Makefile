@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Các lệnh vận hành dự án.
-.PHONY: up up-build down reset build logs smoke lint release backup restore db-roles db-split db-migrate
+.PHONY: up up-build down reset build logs smoke lint release backup restore db-roles db-split db-migrate keycloak-service-role
 
 up:
 	docker compose up -d
@@ -51,3 +51,7 @@ db-split:
 # Chạy migration/RLS một lần cho từng database vật lý.
 db-migrate:
 	docker compose run --rm db-migrate
+
+# Gán role dispatcher cho service account ordertower-service (idempotent).
+keycloak-service-role:
+	./scripts/keycloak-service-role.sh
