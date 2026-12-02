@@ -110,6 +110,46 @@ describe('toPriorityRow', () => {
     ).toBeNull();
   });
 
+  it('đơn chưa tách địa chỉ (tin cậy null) là ứng viên dù mốc giao còn xa, lý do chưa tách lên trước', () => {
+    const row = toPriorityRow(
+      makeOrder({
+        deadline: '2026-12-05T10:00:00+07:00',
+        addressTrust: null,
+      }),
+      NOW,
+    );
+    expect(row).toMatchObject({
+      reason: 'Chưa tách địa chỉ',
+      suggestion: 'Tách địa chỉ',
+      etaMinutes: expect.any(Number),
+    });
+  });
+
+  it('đơn đang Chờ chia là ứng viên dù mốc giao còn xa và tin cậy đủ, lý do chờ chia', () => {
+    const row = toPriorityRow(
+      makeOrder({
+        deadline: '2026-12-05T10:00:00+07:00',
+        routedToCskhAt: '2026-11-28T09:30:00.000Z',
+      }),
+      NOW,
+    );
+    expect(row).toMatchObject({
+      reason: 'Chờ chia cho CSKH',
+      suggestion: 'Chia cho CSKH',
+    });
+  });
+
+  it('đơn Chờ chia mà đã quá hạn thì lý do SLA lên trước lý do chờ chia', () => {
+    const row = toPriorityRow(
+      makeOrder({
+        deadline: '2026-11-28T08:00:00+07:00',
+        routedToCskhAt: '2026-11-28T09:30:00.000Z',
+      }),
+      NOW,
+    );
+    expect(row).toMatchObject({ reason: 'Quá SLA giao hẹn' });
+  });
+
   it('đơn đã Hoàn hoặc Hủy thì không phải ứng viên', () => {
     expect(
       toPriorityRow(
@@ -130,6 +170,20 @@ describe('toPriorityRow', () => {
       ),
     ).toBeNull();
   });
+
+  it('đơn đã kết thúc mà đang Chờ chia vẫn loại (đã kết thúc thắng)', () => {
+    expect(
+      toPriorityRow(
+        makeOrder({
+          deadline: '2026-12-05T10:00:00+07:00',
+          addressTrust: null,
+          routedToCskhAt: '2026-11-28T09:30:00.000Z',
+          state: 'Hủy',
+        }),
+        NOW,
+      ),
+    ).toBeNull();
+  });
 });
 
 describe('toDisplayRow', () => {
@@ -143,6 +197,37 @@ describe('toDisplayRow', () => {
       reason: '-',
       suggestion: 'Nhắc nhận hàng',
     });
+  });
+
+  it('đơn chưa tách địa chỉ thì lý do chưa tách, dù không phải ứng viên SLA', () => {
+    const row = toDisplayRow(
+      makeOrder({ deadline: '2026-12-05T10:00:00+07:00', addressTrust: null }),
+      NOW,
+    );
+    expect(row).toMatchObject({
+      reason: 'Chưa tách địa chỉ',
+      suggestion: 'Tách địa chỉ',
+    });
+  });
+
+  it('đơn đang Chờ chia thì lý do chờ chia khi không có lý do nào mạnh hơn', () => {
+    const row = toDisplayRow(
+      makeOrder({
+        deadline: '2026-12-05T10:00:00+07:00',
+        routedToCskhAt: '2026-11-28T09:30:00.000Z',
+      }),
+      NOW,
+    );
+    expect(row).toMatchObject({
+      reason: 'Chờ chia cho CSKH',
+      suggestion: 'Chia cho CSKH',
+    });
+  });
+
+  it('đơn đã kết thúc thì không có hàng hiển thị', () => {
+    expect(
+      toDisplayRow(makeOrder({ state: 'Hoàn' }), NOW),
+    ).toBeNull();
   });
 });
 

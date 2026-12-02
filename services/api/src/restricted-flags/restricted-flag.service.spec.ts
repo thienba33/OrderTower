@@ -538,6 +538,39 @@ describe('RestrictedFlagsService', () => {
     ).toBe(1);
   });
 
+  it('approve-restrict: đơn đã kết thúc thì duyệt vẫn được nhưng không đưa đơn vào hàng chờ CSKH', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(
+      {
+        idempotencyKey: 'key-terminal',
+        customer: 'Hộ nước mắm A',
+        phone: PHONE_A,
+        channelId: 'K-1001',
+        items: [{ sku: 'NM-40', quantity: 1 }],
+        address: ORDER_ADDRESS,
+      },
+      COORDINATOR,
+    );
+    await services.orders.transition(
+      order.id,
+      { to: 'Hủy', reason: 'Khách hủy' },
+      COORDINATOR,
+    );
+    const flag = await services.flags.create({ orderId: order.id }, CSKH);
+    await services.flags.proposeRestrict(
+      flag.id,
+      { reason: 'Hoàn quá nhiều' },
+      CSKH,
+    );
+    const approved = await services.flags.approveRestrict(flag.id, MANAGER);
+    expect(approved.status).toBe('Hạn chế');
+    const routed = await services.orders.findOne(order.id);
+    expect(routed.routedToCskhAt).toBeNull();
+    expect(
+      await actionCount(services.audit, 'order.routed-to-cskh'),
+    ).toBe(0);
+  });
+
   it('approve-restrict: đơn đã chuyển rồi thì duyệt vẫn được, không chuyển lại', async () => {
     const services = await buildServices();
     const order = await createDeliveredOrder(services, 'key-1', PHONE_A);

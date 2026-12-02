@@ -5,8 +5,9 @@ import type { Order } from '../orders/orders.types';
 // (bản dự thảo AI chia đơn, câu 13: v1 nhân đôi luật ở API, khóa bằng test
 // chung). Luật này phải khớp đúng buildPriorityRows ở
 // apps/web/app/customer-care/page.tsx: đơn chưa kết thúc mà mốc giao đã qua
-// hoặc trong 24 giờ tới, hoặc địa chỉ tin cậy thấp. Thứ hạng theo ETA tăng
-// dần: quá hạn trước, không có mốc giao xuống cuối.
+// hoặc trong 24 giờ tới, hoặc địa chỉ tin cậy thấp, hoặc chưa tách địa chỉ
+// (tin cậy null), hoặc đang ở Chờ chia (đã chuyển sang hàng chờ CSKH).
+// Thứ hạng theo ETA tăng dần: quá hạn trước, không có mốc giao xuống cuối.
 export const SLA_WINDOW_MS = 24 * 60 * 60 * 1000;
 export const HIGH_VALUE_TOTAL = 300000;
 export const LOW_TRUST_THRESHOLD = 70;
@@ -57,10 +58,18 @@ export function toDisplayRow(
     validDeadline && (deadlineMs as number) - now <= SLA_WINDOW_MS;
   const lowTrust =
     order.addressTrust !== null && order.addressTrust < LOW_TRUST_THRESHOLD;
+  // Chưa tách địa chỉ (tin cậy null) là lý do riêng, lên trước cả tin
+  // cậy thấp; đơn đang ở Chờ chia thì lý do chờ chia đứng sau SLA (đơn
+  // chờ chia mà đã quá/sắp quá hạn thì lý do SLA nói rõ hơn).
+  const unsplit = order.addressTrust === null;
+  const routed = order.routedToCskhAt !== null;
 
   let reason: string;
   let suggestion: string;
-  if (lowTrust) {
+  if (unsplit) {
+    reason = 'Chưa tách địa chỉ';
+    suggestion = 'Tách địa chỉ';
+  } else if (lowTrust) {
     reason = 'Địa chỉ độ tin cậy thấp';
     suggestion = 'Xác nhận địa chỉ';
   } else if (order.total >= HIGH_VALUE_TOTAL) {
@@ -69,6 +78,9 @@ export function toDisplayRow(
   } else if (withinSlaWindow) {
     reason = overdue ? 'Quá SLA giao hẹn' : 'Sắp quá SLA giao hẹn';
     suggestion = `Gọi trước ${formatDeadlineTime(order.deadline)}`;
+  } else if (routed) {
+    reason = 'Chờ chia cho CSKH';
+    suggestion = 'Chia cho CSKH';
   } else {
     reason = '-';
     suggestion = 'Nhắc nhận hàng';
@@ -103,7 +115,9 @@ export function toDisplayRow(
 }
 
 // Tính hàng ưu tiên cho 1 đơn. Trả null khi đơn không phải ứng viên ưu tiên
-// (đã kết thúc, hoặc mốc giao còn xa và địa chỉ tin cậy đủ).
+// (đã kết thúc, hoặc mốc giao còn xa và địa chỉ tin cậy đủ và đã tách và
+// không ở Chờ chia). Tin cậy null (chưa tách) và đơn đang Chờ chia đều là
+// ứng viên dù mốc giao còn xa.
 export function toPriorityRow(
   order: Order,
   now: number,
@@ -116,7 +130,9 @@ export function toPriorityRow(
     validDeadline && (deadlineMs as number) - now <= SLA_WINDOW_MS;
   const lowTrust =
     order.addressTrust !== null && order.addressTrust < LOW_TRUST_THRESHOLD;
-  if (!withinSlaWindow && !lowTrust) return null;
+  const unsplit = order.addressTrust === null;
+  const routed = order.routedToCskhAt !== null;
+  if (!withinSlaWindow && !lowTrust && !unsplit && !routed) return null;
   return toDisplayRow(order, now);
 }
 

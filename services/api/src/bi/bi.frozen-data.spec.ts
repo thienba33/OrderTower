@@ -221,20 +221,20 @@ describe('BiService trên dữ liệu mẫu đóng băng', () => {
     expect(score.h.score).toBe(55);
     expect(score.h.exceptionRatio.value).toBe(0.16);
     expect(score.h.exceptionRatio.n).toBe(120);
-    // Tỷ lệ bước làm tay 150/1144 = 0,13: 150 bản ghi audit do con người
+    // Tỷ lệ bước làm tay 150/1143 = 0,13: 150 bản ghi audit do con người
     // thực hiện (xác nhận giao hàng 72, chuyển đơn theo giao hàng 75, báo
-    // giao thất bại 3), còn lại 994 bản ghi do seed ghi (964 ghi đơn lịch
+    // giao thất bại 3), còn lại 993 bản ghi do seed ghi (964 ghi đơn lịch
     // sử + 8 ghi cờ hạn chế: 4 tạo cờ, 2 đề xuất hạn chế, 1 duyệt hạn chế,
     // 1 cho đi đơn + 18 ghi phân công kho: 16 cho 8 đơn lịch sử Đang đóng
     // gói và 2 cho đơn demo DH-1007, mỗi phân công thêm 2 bản ghi, tạo
     // phân đơn + bắt đầu phân đơn + 3 ghi giao hàng cho đơn giao thất bại
-    // thứ 3: tạo shipment, điều xe, chuyển đơn ra giao hàng + 1 ghi
-    // chuyển đơn của cờ HG-1001 vào hàng chờ CSKH khi duyệt hạn chế).
-    // Seed ghi thêm 32 bản ghi so với 1112 cũ (8 cờ hạn chế + 18 phân
-    // công + 5 cho đơn giao thất bại thứ 3 + 1 chuyển đơn hạn chế vào
-    // hàng chờ).
+    // thứ 3: tạo shipment, điều xe, chuyển đơn ra giao hàng). Đơn đã kết
+    // thúc (Hoàn/Hủy) không còn được chuyển vào hàng chờ CSKH khi duyệt
+    // hạn chế nên không còn 1 ghi chuyển đơn đó nữa.
+    // Seed ghi thêm 31 bản ghi so với 1112 cũ (8 cờ hạn chế + 18 phân
+    // công + 5 cho đơn giao thất bại thứ 3).
     expect(score.h.manualStepRatio.value).toBe(0.13);
-    expect(score.h.manualStepRatio.n).toBe(1144);
+    expect(score.h.manualStepRatio.n).toBe(1143);
     // Seed không tạo phê duyệt chung nên 2 chỉ số phê duyệt rỗng.
     expect(score.h.avgApprovalWaitMsByType).toEqual([]);
     expect(score.h.decisionsPerPersonPerDayByRole).toEqual([]);

@@ -256,7 +256,14 @@ export class RestrictedFlagsService implements OnModuleInit {
       `Cờ ${id} đã duyệt, khách vào danh sách hạn chế.`,
     );
     const order = await this.orders.findOne(approved.orderId);
-    if (order.routedToCskhAt === null) {
+    // Đơn đã kết thúc thì bỏ qua việc route một cách êm: cờ vẫn duyệt
+    // (khách vào danh sách hạn chế), chỉ không đưa đơn đã đóng vào hàng
+    // chờ CSKH; routeToCskh cũng chặn đơn đã kết thúc nên không gọi nó.
+    if (
+      order.routedToCskhAt === null &&
+      order.state !== 'Hoàn' &&
+      order.state !== 'Hủy'
+    ) {
       await this.orders.routeToCskh(approved.orderId, caller, {
         reason: `khách vào danh sách hạn chế (cờ ${id}), cần telesale liên hệ giải quyết`,
       });

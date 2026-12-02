@@ -6,6 +6,8 @@ import { AuditService } from '../audit/audit.service';
 import type { Caller } from '../auth/auth.types';
 import { ChannelsService } from '../channels/channel.service';
 import { InMemoryChannelStore } from '../channels/channel.store';
+import { CskhAgentStatusService } from '../cskh-agent-status/cskh-agent-status.service';
+import { InMemoryCskhAgentStatusStore } from '../cskh-agent-status/cskh-agent-status.store';
 import { InventoryService } from '../inventory/inventory.service';
 import { OrdersService } from '../orders/orders.service';
 import type { Order } from '../orders/orders.types';
@@ -49,6 +51,7 @@ async function buildServices(): Promise<{
   audit: AuditService;
   assignments: AssignmentsService;
   telesale: TelesaleService;
+  agentStatus: CskhAgentStatusService;
 }> {
   const workflow = new WorkflowService();
   workflow.onModuleInit();
@@ -77,7 +80,16 @@ async function buildServices(): Promise<{
     channels,
   );
   const assignmentStore = new InMemoryAssignmentStore();
-  const assignments = new AssignmentsService(orders, audit, assignmentStore);
+  const agentStatus = new CskhAgentStatusService(
+    audit,
+    new InMemoryCskhAgentStatusStore(),
+  );
+  const assignments = new AssignmentsService(
+    orders,
+    audit,
+    assignmentStore,
+    agentStatus,
+  );
   await assignments.onModuleInit();
   const callLogs = new CallLogsService(
     orders,
@@ -85,10 +97,16 @@ async function buildServices(): Promise<{
     approvals,
     assignmentStore,
     new InMemoryCallLogStore(),
+    agentStatus,
   );
   await callLogs.onModuleInit();
-  const telesale = new TelesaleService(orders, assignments, audit);
-  return { orders, audit, assignments, telesale };
+  const telesale = new TelesaleService(
+    orders,
+    assignments,
+    audit,
+    agentStatus,
+  );
+  return { orders, audit, assignments, telesale, agentStatus };
 }
 
 async function createOrder(
@@ -212,11 +230,111 @@ describe('TelesaleService.next', () => {
     });
   });
 
+  it('người gọi đang Tạm dừng thì next trả null + lý do, không tạo phân đơn', async () => {
+    const services = await buildServices();
+    await createOrder(
+      services.orders,
+      'key-paused',
+      isoFromNow(-60 * 60 * 1000),
+    );
+    await services.agentStatus.setOwnStatus(CSKH_LAN, 'Tạm dừng');
+    const result = await services.telesale.next(CSKH_LAN);
+    expect(result).toEqual({
+      assignment: null,
+      order: null,
+      reason: 'Bạn đang tạm dừng nhận cuộc gọi.',
+      existing: false,
+    });
+    expect(
+      await services.assignments.list({ kind: 'telesale' }),
+    ).toHaveLength(0);
+  });
+
+  it('người gọi đang Đang gọi vẫn lấy được cuộc tiếp theo khi hết phân đơn đang cầm', async () => {
+    const services = await buildServices();
+    await createOrder(
+      services.orders,
+      'key-calling',
+      isoFromNow(-60 * 60 * 1000),
+    );
+    await services.agentStatus.setOwnStatus(CSKH_LAN, 'Đang gọi');
+    const result = await services.telesale.next(CSKH_LAN);
+    expect(result.assignment).not.toBeNull();
+    expect(result.existing).toBe(false);
+  });
+
   it('vai không phải CSKH gọi next thì báo 409', async () => {
     const services = await buildServices();
     await expect(services.telesale.next(DISPATCHER)).rejects.toThrow(
       'Nhân viên chăm sóc khách hàng',
     );
+  });
+
+  it('đơn Chờ chia hạn xa là ứng viên: next lấy đơn đó, lý do chờ chia', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(
+      {
+        idempotencyKey: 'key-routed',
+        customer: 'Hộ nước mắm A',
+        channelId: 'K-1001',
+        items: [{ sku: 'NM-40', quantity: 1 }],
+        address: ORDER_ADDRESS,
+        deadline: isoFromNow(7 * 24 * 60 * 60 * 1000),
+      },
+      DISPATCHER,
+    );
+    await services.orders.routeToCskh(order.id, DISPATCHER, {
+      reason: 'khách vào danh sách hạn chế (cờ HG-1001), cần telesale liên hệ giải quyết',
+    });
+    const result = await services.telesale.next(CSKH_LAN);
+    expect(result.assignment?.orderId).toBe(order.id);
+    expect(result.order).toMatchObject({
+      orderId: order.id,
+      reason: 'Chờ chia cho CSKH',
+    });
+  });
+
+  it('đơn chưa tách địa chỉ (tin cậy null) hạn xa là ứng viên, lý do chưa tách', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(
+      {
+        idempotencyKey: 'key-unsplit',
+        customer: 'Hộ nước mắm A',
+        channelId: 'K-1001',
+        items: [{ sku: 'NM-40', quantity: 1 }],
+        address: { raw: 'Số 12 ngõ không tên, chỗ nào không rõ' },
+        deadline: isoFromNow(7 * 24 * 60 * 60 * 1000),
+      },
+      DISPATCHER,
+    );
+    expect(order.addressTrust).toBeNull();
+    const result = await services.telesale.next(CSKH_LAN);
+    expect(result.assignment?.orderId).toBe(order.id);
+    expect(result.order).toMatchObject({
+      orderId: order.id,
+      reason: 'Chưa tách địa chỉ',
+    });
+  });
+
+  it('chỉ còn đơn đã kết thúc thì hết đơn cần ưu tiên gọi', async () => {
+    const services = await buildServices();
+    const order = await createOrder(
+      services.orders,
+      'key-terminal',
+      isoFromNow(-60 * 60 * 1000),
+    );
+    await services.orders.transition(
+      order.id,
+      { to: 'Hủy', reason: 'Khách hủy' },
+      DISPATCHER,
+    );
+    const result = await services.telesale.next(CSKH_LAN);
+    expect(result).toEqual({
+      assignment: null,
+      order: null,
+      reason: 'Đã hết đơn cần ưu tiên gọi.',
+      existing: false,
+    });
   });
 
   it('CSKH tự nhận cuộc gọi không tạo được phân đơn cho người khác', async () => {

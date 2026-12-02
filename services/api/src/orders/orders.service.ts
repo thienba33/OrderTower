@@ -1421,9 +1421,10 @@ export class OrdersService implements OnModuleInit {
   // viên trở lên (Quản trị viên, Quản lý, Điều phối viên) được chuyển.
   // Mặc định chỉ đơn lỗi tách mới chuyển được (cần có splitError, đơn
   // chưa kết thúc). Khi có opts.reason (đơn của khách vừa vào danh sách
-  // hạn chế, gọi từ approveRestrict) thì bỏ qua 2 kiểm tra đó: cuộc gọi
-  // này là về khách, không phải để xử lý tiếp đơn nên đơn đã kết thúc
-  // vẫn chuyển được; lý do ghi vào audit thay cho lỗi phân tách.
+  // hạn chế, gọi từ approveRestrict) thì bỏ qua kiểm tra lỗi tách: cuộc
+  // gọi này là về khách, không phải để xử lý tiếp đơn. Kiểm tra đơn đã
+  // kết thúc thì LUÔN chạy, kể cả khi có reason: đơn đã kết thúc thì
+  // không chuyển được bằng đường nào.
   async routeToCskh(
     id: string,
     caller: Caller,
@@ -1438,7 +1439,7 @@ export class OrdersService implements OnModuleInit {
     if (!order) {
       throw new NotFoundException(`Không tìm thấy đơn ${id}.`);
     }
-    if (opts?.reason === undefined && CLOSED_STATES.includes(order.state)) {
+    if (CLOSED_STATES.includes(order.state)) {
       throw new ConflictException(
         `Đơn ${id} đã kết thúc ở trạng thái "${order.state}", không chuyển sang hàng chờ CSKH được.`,
       );
@@ -1472,6 +1473,35 @@ export class OrdersService implements OnModuleInit {
         opts?.reason !== undefined
           ? `Đơn ${id} chuyển sang hàng chờ CSKH (${opts.reason}).`
           : `Đơn ${id} chuyển sang hàng chờ CSKH (lỗi phân tách: ${order.address?.splitError?.message}).`,
+    });
+    return copyOrder(order);
+  }
+
+  // Xóa cờ chuyển sang hàng chờ CSKH sau khi đã gọi xong: đơn rời khỏi
+  // mục Chờ chia. Đơn chưa từng chuyển (cờ đã null) thì không làm gì,
+  // không ghi audit. Chỉ gọi từ ghi nhật ký cuộc gọi, sau khi phân đơn
+  // sang Hoàn thành; người ghi là actor của audit.
+  async clearCskhRoute(id: string, caller: Caller): Promise<Order> {
+    const order = await this.store.findById(id);
+    if (!order) {
+      throw new NotFoundException(`Không tìm thấy đơn ${id}.`);
+    }
+    if (order.routedToCskhAt === null) {
+      return copyOrder(order);
+    }
+    const now = new Date().toISOString();
+    const from = order.routedToCskhAt;
+    order.routedToCskhAt = null;
+    order.updatedAt = now;
+    await this.store.save(order);
+    await this.audit.append({
+      actor: caller.username,
+      role: caller.roles[0] ?? '',
+      action: 'order.unrouted-from-cskh',
+      orderId: id,
+      from,
+      to: null,
+      detail: `Đơn ${id} đã gọi xong, xóa khỏi hàng chờ CSKH.`,
     });
     return copyOrder(order);
   }

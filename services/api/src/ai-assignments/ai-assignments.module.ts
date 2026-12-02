@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { ApprovalsModule } from '../approvals/approval.module';
 import { AssignmentModule } from '../assignments/assignment.module';
 import { AuditModule } from '../audit/audit.module';
+import { CskhAgentStatusModule } from '../cskh-agent-status/cskh-agent-status.module';
 import { DbModule } from '../db/db.module';
 import { DbService } from '../db/db.service';
 import { OrdersModule } from '../orders/orders.module';
@@ -18,7 +19,14 @@ import { WarehouseAssignmentController } from './warehouse.controller';
 import { WarehouseAssignmentService } from './warehouse.service';
 
 @Module({
-  imports: [ApprovalsModule, AssignmentModule, AuditModule, DbModule, OrdersModule],
+  imports: [
+    ApprovalsModule,
+    AssignmentModule,
+    AuditModule,
+    CskhAgentStatusModule,
+    DbModule,
+    OrdersModule,
+  ],
   controllers: [TelesaleController, WarehouseAssignmentController],
   providers: [
     TelesaleService,

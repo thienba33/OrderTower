@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-import { ConflictException, Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, Optional } from '@nestjs/common';
 import { AssignmentsService } from '../assignments/assignment.service';
 import type { Assignment } from '../assignments/assignment.types';
 import { AuditService } from '../audit/audit.service';
 import type { Caller } from '../auth/auth.types';
+import { CskhAgentStatusService } from '../cskh-agent-status/cskh-agent-status.service';
 import { OrdersService } from '../orders/orders.service';
 import {
   sortPriorityRows,
@@ -33,6 +34,10 @@ export class TelesaleService {
     private readonly orders: OrdersService,
     private readonly assignments: AssignmentsService,
     private readonly audit: AuditService,
+    // Tùy chọn: có thì chặn lấy cuộc mới khi người gọi đang 'Tạm dừng',
+    // không có thì bỏ qua (test cũ không truyền).
+    @Optional()
+    private readonly agentStatus?: CskhAgentStatusService | null,
   ) {}
 
   async next(caller: Caller): Promise<TelesaleNextResult> {
@@ -42,6 +47,20 @@ export class TelesaleService {
       );
     }
     const now = Date.now();
+
+    // Người gọi đang 'Tạm dừng' thì không nhận cuộc mới, kể cả phân đơn
+    // Chờ xử lý đã chia sẵn: trả null để web hiện đúng lý do.
+    if (this.agentStatus) {
+      const status = await this.agentStatus.getStatus(caller.username);
+      if (status === 'Tạm dừng') {
+        return {
+          assignment: null,
+          order: null,
+          reason: 'Bạn đang tạm dừng nhận cuộc gọi.',
+          existing: false,
+        };
+      }
+    }
 
     // 1. Người gọi đang có phân đơn telesale ở Chờ xử lý thì trả luôn phân
     // đơn đó (đơn đã chia cho mình mà chưa gọi), không tạo mới, không ghi

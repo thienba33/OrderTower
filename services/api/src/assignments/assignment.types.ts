@@ -53,9 +53,14 @@ export interface AssignmentStore {
   list(): Promise<Assignment[]>;
 }
 
-// Kết quả 1 cuộc gọi: chỉ có thành công hoặc thất bại, không có kết quả
-// dở dang, vì cuộc gọi chỉ ghi nhận khi đã gọi xong.
-export type CallResult = 'Thành công' | 'Thất bại';
+// Kết quả 1 cuộc gọi: thành công, thất bại, khách không nghe máy, hoặc
+// hẹn gọi lại (ghi nhận xong nhưng chưa xong việc: đơn ở lại Chờ chia).
+// Không có kết quả dở dang khác, vì cuộc gọi chỉ ghi nhận khi đã gọi xong.
+export type CallResult =
+  | 'Thành công'
+  | 'Thất bại'
+  | 'Không nghe máy'
+  | 'Hẹn gọi lại';
 
 // Một nhật ký cuộc gọi: nhân viên CSKH ghi lại kết quả gọi cho đơn được
 // phân. Ghi nhật ký xong thì phân đơn telesale đó tự sang "Hoàn thành".

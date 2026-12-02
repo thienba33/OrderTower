@@ -1727,7 +1727,7 @@ describe('OrdersService.routeToCskh', () => {
     ).rejects.toThrow('Không tìm thấy đơn DH-9999');
   });
 
-  it('route có lý do hạn chế: đơn đã kết thúc, không có lỗi tách vẫn chuyển được, audit ghi lý do', async () => {
+  it('route có lý do hạn chế: đơn đã kết thúc thì báo 409 kể cả khi có lý do', async () => {
     const services = await buildServices();
     const order = await services.orders.create(createInput('key-route-6'), COORDINATOR);
     await services.orders.transition(
@@ -1735,16 +1735,67 @@ describe('OrdersService.routeToCskh', () => {
       { to: 'Hủy', reason: 'Khách hủy' },
       COORDINATOR,
     );
+    await expect(
+      services.orders.routeToCskh(order.id, MANAGER, {
+        reason: 'khách vào danh sách hạn chế (cờ HG-1001), cần telesale liên hệ giải quyết',
+      }),
+    ).rejects.toThrow('đã kết thúc ở trạng thái "Hủy"');
+    expect(
+      (await services.orders.findOne(order.id)).routedToCskhAt,
+    ).toBeNull();
+  });
+
+  it('route có lý do hạn chế: đơn chưa kết thúc, không có lỗi tách vẫn chuyển được, audit ghi lý do', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(createInput('key-route-7'), COORDINATOR);
     const routed = await services.orders.routeToCskh(order.id, MANAGER, {
       reason: 'khách vào danh sách hạn chế (cờ HG-1001), cần telesale liên hệ giải quyết',
     });
     expect(routed.routedToCskhAt).not.toBeNull();
-    expect(routed.state).toBe('Hủy');
+    expect(routed.state).toBe('Mới tạo');
     const records = (await services.audit.getAll()).filter(
       (record) => record.action === 'order.routed-to-cskh',
     );
     expect(records).toHaveLength(1);
     expect(records[0]?.detail).toContain('khách vào danh sách hạn chế');
+  });
+});
+
+describe('OrdersService.clearCskhRoute', () => {
+  it('xóa cờ đã chuyển: cờ về null, ghi audit unrouted', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(createInput('key-clear-1'), COORDINATOR);
+    await services.orders.routeToCskh(order.id, MANAGER, {
+      reason: 'khách vào danh sách hạn chế (cờ HG-1001), cần telesale liên hệ giải quyết',
+    });
+    expect(
+      (await services.orders.findOne(order.id)).routedToCskhAt,
+    ).not.toBeNull();
+    const cleared = await services.orders.clearCskhRoute(order.id, COORDINATOR);
+    expect(cleared.routedToCskhAt).toBeNull();
+    const records = (await services.audit.getAll()).filter(
+      (record) => record.action === 'order.unrouted-from-cskh',
+    );
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({ actor: 'son', orderId: order.id });
+  });
+
+  it('đơn chưa chuyển thì không làm gì, không ghi audit', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(createInput('key-clear-2'), COORDINATOR);
+    const cleared = await services.orders.clearCskhRoute(order.id, COORDINATOR);
+    expect(cleared.routedToCskhAt).toBeNull();
+    const records = (await services.audit.getAll()).filter(
+      (record) => record.action === 'order.unrouted-from-cskh',
+    );
+    expect(records).toHaveLength(0);
+  });
+
+  it('đơn không có thì báo 404', async () => {
+    const services = await buildServices();
+    await expect(
+      services.orders.clearCskhRoute('DH-9999', COORDINATOR),
+    ).rejects.toThrow('Không tìm thấy đơn DH-9999');
   });
 });
 

@@ -95,7 +95,6 @@ export const ROLE_SCREENS: Record<string, readonly string[]> = {
     "/assistant",
     "/orders",
     "/warehouse/my-work",
-    "/fleet-twin",
     "/tracking",
   ],
   "Nhân viên chăm sóc khách hàng": [
