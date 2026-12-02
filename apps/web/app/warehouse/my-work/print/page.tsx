@@ -6,7 +6,7 @@ import { getSession } from "@/lib/auth";
 import { canAccessScreen } from "@/lib/roles";
 import { AccessDenied } from "@/components/layout/AccessDenied";
 import BatchPrintClient from "./batch-print-client";
-import type { ApiOrderDetail, ApiShipment } from "../../../orders/[id]/order-detail-types";
+import type { ApiOrderDetail } from "../../../orders/[id]/order-detail-types";
 import type { ApiInventoryItem } from "../../../orders/orders-types";
 
 // Gọi API, lỗi mạng thì trả null để trang quyết định hiện báo lỗi.
@@ -20,8 +20,6 @@ async function safeFetch(path: string): Promise<Response | null> {
 
 export interface BatchSlipData {
   order: ApiOrderDetail;
-  shipments: ApiShipment[];
-  shipmentLoadFailed: boolean;
 }
 
 export default async function BatchPrintPage({
@@ -95,15 +93,12 @@ export default async function BatchPrintPage({
     );
   }
 
-  // Tải từng đơn kèm chuyến giao; đơn nào lỗi thì ghi lại để báo, các
+  // Tải từng đơn; đơn nào lỗi thì ghi lại để báo, các
   // phiếu còn lại vẫn in được.
   const slips: BatchSlipData[] = [];
   const failedOrderIds: string[] = [];
   for (const id of orderIds) {
-    const [orderRes, shipmentsRes] = await Promise.all([
-      safeFetch(`/orders/${encodeURIComponent(id)}`),
-      safeFetch(`/shipments?orderId=${encodeURIComponent(id)}`),
-    ]);
+    const orderRes = await safeFetch(`/orders/${encodeURIComponent(id)}`);
     if (orderRes === null || !orderRes.ok) {
       failedOrderIds.push(id);
       continue;
@@ -113,22 +108,8 @@ export default async function BatchPrintPage({
       failedOrderIds.push(id);
       continue;
     }
-    let shipments: ApiShipment[] = [];
-    let shipmentLoadFailed = false;
-    if (shipmentsRes === null || !shipmentsRes.ok) {
-      shipmentLoadFailed = true;
-    } else {
-      const shipmentsRaw: unknown = await shipmentsRes.json().catch(() => null);
-      if (!Array.isArray(shipmentsRaw)) {
-        shipmentLoadFailed = true;
-      } else {
-        shipments = shipmentsRaw as ApiShipment[];
-      }
-    }
     slips.push({
       order: order as ApiOrderDetail,
-      shipments,
-      shipmentLoadFailed,
     });
   }
 

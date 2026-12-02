@@ -99,9 +99,7 @@ export default function BatchPrintClient({
             <PackingSlipSection
               key={slip.order.id}
               order={slip.order}
-              shipments={slip.shipments}
               products={products}
-              shipmentLoadFailed={slip.shipmentLoadFailed}
               printDate={printDate}
             />
           ))}

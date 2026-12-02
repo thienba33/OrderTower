@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { formatMoney } from "@/data/orders";
 import type { ApiInventoryItem } from "@/app/orders/orders-types";
-import type { ApiOrderDetail, ApiShipment } from "@/app/orders/[id]/order-detail-types";
+import type { ApiOrderDetail } from "@/app/orders/[id]/order-detail-types";
 
 // ISO -> "DD/MM/YYYY HH:mm" giờ Việt Nam, null hoặc sai thì "-".
 function formatDateTime(iso: string | null): string {
@@ -32,36 +32,17 @@ function formatDateTime(iso: string | null): string {
 // trang chứa quyết định khi in hiện phiếu nào và ngắt trang ra sao.
 export default function PackingSlipSection({
   order,
-  shipments,
   products,
-  shipmentLoadFailed,
   printDate,
 }: {
   order: ApiOrderDetail;
-  shipments: ApiShipment[];
   products: ApiInventoryItem[];
-  shipmentLoadFailed: boolean;
   printDate: string;
 }) {
   const productBySku = useMemo(
     () => new Map(products.map((product) => [product.sku, product])),
     [products],
   );
-
-  // Chuyến giao mới nhất của đơn; chưa có chuyến nào thì ghi rõ.
-  const shipment = useMemo(() => {
-    if (shipments.length === 0) {
-      return null;
-    }
-    return [...shipments].sort((a, b) =>
-      a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0,
-    )[0];
-  }, [shipments]);
-  const shipmentText = shipmentLoadFailed
-    ? "Không tải được chuyến giao"
-    : shipment === null
-      ? "Chưa điều xe"
-      : `${shipment.id} - ${shipment.status}`;
 
   // Địa chỉ giao: ghép đường, phường, quận, tỉnh; đơn chưa tách xong
   // chỉ có chuỗi thô thì dùng chuỗi thô.
@@ -93,10 +74,6 @@ export default function PackingSlipSection({
       </div>
 
       <div className="mt-4 flex flex-col gap-1.5 text-sm">
-        <p>
-          <span className="font-medium">Chuyến giao: </span>
-          {shipmentText}
-        </p>
         <p>
           <span className="font-medium">Khách hàng: </span>
           {order.customer}
