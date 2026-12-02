@@ -1,7 +1,7 @@
 "use client";
 
 // SPDX-License-Identifier: Apache-2.0
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, Search } from "lucide-react";
@@ -110,11 +110,13 @@ export default function OrdersClient({
   channels,
   products,
   roles,
+  initialSearch,
 }: {
   orders: ApiOrder[];
   channels: ApiChannel[];
   products: ApiInventoryItem[];
   roles: string[];
+  initialSearch: string;
 }) {
   // Chỉ vai được API cho tạo đơn mới thấy nút; nhân viên kho chỉ xem đơn.
   const canOpenCreate = roles.some((role) =>
@@ -134,11 +136,20 @@ export default function OrdersClient({
   );
   const defaultProduct = pricedProducts[0]?.sku ?? "";
 
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch);
   const [statusFilter, setStatusFilter] = useState("");
   const [channelFilter, setChannelFilter] = useState("");
   const [dateFilter, setDateFilter] = useState("");
   const [page, setPage] = useState(1);
+
+  // Từ khóa từ ô tìm trên header (?q=...): đồng bộ vào ô tìm của màn
+  // khi tham số đổi trong lúc đang ở màn Đơn hàng (bấm Enter ở header
+  // với từ khóa mới). Gõ trực tiếp trong ô tìm của màn không đổi prop
+  // nên không bị đặt lại.
+  useEffect(() => {
+    setSearch(initialSearch);
+    setPage(1);
+  }, [initialSearch]);
   const [createOpen, setCreateOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
