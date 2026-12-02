@@ -35,7 +35,10 @@
 //   node scripts/generate-legacy-map.mjs --dvhc /tmp/dvhc.json --wiki /tmp/wiki.wt
 // Ghi đè services/api/src/address/data/address-legacy-map.json và in báo
 // cáo: số dòng thêm theo từng tỉnh, dòng nào bị loại (phường mới + mã
-// không có trong danh mục) và vì sao. Không bao giờ tự sửa mã cho khớp.
+// không có trong danh mục) và vì sao. Mã phường mới của các dòng đã có
+// được căn lại theo danh mục khi tên phường khớp duy nhất 1 phường trong
+// tỉnh; riêng phường Láng giữ mã 00199 (bảng gốc ghi 00199, danh mục ghi
+// 00187) theo quyết định đã chốt trước đây, không sửa.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -616,6 +619,9 @@ function main() {
     `${normKey(r.oldWard)}|${normKey(r.oldDistrict)}|${normKey(r.newWard)}|${normKey(r.oldProvince)}`;
   const seenTripleNoCode = new Set();
   let haiDuongFixed = 0;
+  const codeFixed = [];
+  const codeUnfixed = [];
+  const fixedExisting = [];
   for (const row of existing.mappings) {
     const copy = { ...row };
     if (
@@ -625,6 +631,28 @@ function main() {
       copy.oldProvince = 'Thành phố Hải Phòng';
       haiDuongFixed += 1;
     }
+    // Căn mã phường mới của dòng đã có theo danh mục: chỉ sửa khi tên
+    // phường mới khớp đúng 1 phường trong tỉnh, không đoán khi trùng tên.
+    // Ngoại lệ: giữ nguyên mã 00199 của phường Láng (bảng gốc ghi 00199,
+    // danh mục ghi 00187) theo quyết định đã chốt trước đây.
+    const isLangRow =
+      normKey(copy.newWard) === 'phuong lang' &&
+      copy.newWardCode === '00199';
+    if (!isLangRow) {
+      const gazProv = gazProvince(copy.newProvince);
+      const candidates = gazProv?.wards.get(normKey(copy.newWard)) ?? [];
+      if (candidates.length === 1 && candidates[0].code !== copy.newWardCode) {
+        codeFixed.push(
+          `${copy.oldWard} -> ${copy.newWard} (${copy.newProvince}): ${copy.newWardCode} -> ${candidates[0].code}`,
+        );
+        copy.newWardCode = candidates[0].code;
+      } else if (candidates.length !== 1) {
+        codeUnfixed.push(
+          `${copy.oldWard} -> ${copy.newWard} (${copy.newProvince}): mã ${copy.newWardCode}, danh mục có ${candidates.length} phường tên này`,
+        );
+      }
+    }
+    fixedExisting.push(copy);
     finalRows.push(copy);
     seenTriple.add(tripleKey(copy));
     seenTripleNoCode.add(tripleKeyNoCode(copy));
@@ -755,9 +783,10 @@ function main() {
     }
   }
 
-  // Kiểm tra lại các dòng đã có: mã phường mới phải khớp danh mục.
+  // Kiểm tra lại các dòng đã có SAU KHI căn mã: mã phường mới phải khớp
+  // danh mục (trừ phường Láng giữ mã 00199 theo quyết định đã chốt).
   const existingCodeMismatch = [];
-  for (const row of existing.mappings) {
+  for (const row of fixedExisting) {
     const byCode = gazByCode.get(row.newWardCode);
     if (
       !byCode ||
@@ -779,7 +808,10 @@ function main() {
     "(2) Wikipedia 'Danh sách đơn vị hành chính Việt Nam được thành lập trong " +
     'đợt cải cách thể chế 2024-2025' +
     "' (đối chiếu chéo, lấy quận/huyện cũ và dấu hiệu tách). Sinh bằng " +
-    'scripts/generate-legacy-map.mjs, không gõ tay. Chỉ dùng để đối chiếu địa ' +
+    'scripts/generate-legacy-map.mjs, không gõ tay. Mã phường mới của các dòng ' +
+    'đã có đã được căn lại theo danh mục khi tên phường khớp duy nhất 1 phường ' +
+    'trong tỉnh; riêng phường Láng giữ mã 00199 theo quyết định trước (danh mục ' +
+    'ghi 00187). Chỉ dùng để đối chiếu địa ' +
     'chỉ cũ sang địa chỉ mới; danh mục chuẩn là address-gazetteer.json theo ' +
     'Quyết định 19/2025/QĐ-TTg. form: toan-bo = phường cũ hợp nhất toàn bộ về ' +
     '1 phường mới; chu-yeu = phường cũ tách, phần chủ yếu về phường mới này ' +
@@ -809,6 +841,10 @@ function main() {
   for (const p of dropped) console.log(`  - ${p}`);
   console.log(`Dòng đã có mà mã không khớp danh mục: ${existingCodeMismatch.length}`);
   for (const p of existingCodeMismatch) console.log(`  - ${p}`);
+  console.log(`Dòng đã có được căn mã theo danh mục: ${codeFixed.length}`);
+  for (const p of codeFixed) console.log(`  - ${p}`);
+  console.log(`Dòng đã có không căn được mã (trùng tên hoặc không có trong danh mục): ${codeUnfixed.length}`);
+  for (const p of codeUnfixed) console.log(`  - ${p}`);
 }
 
 main();
