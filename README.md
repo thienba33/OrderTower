@@ -101,7 +101,7 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 | **PostgREST read-only** | Hai PostgREST `:3004`/`:3005` expose view tổng hợp schema `api`; role `ordertower_read` chỉ SELECT, không PII; smoke kiểm tra `workflow_summary`/`order_summary` |
 | **5 rào chắn & 5 điểm duyệt** | Rào chắn backend kiểm tra trùng mã, tồn kho, độ tin cậy địa chỉ, hướng đóng đơn, phê duyệt sửa đơn đã đóng |
 | **Audit log bất biến** | Mọi thao tác quan trọng ghi vào `audit_log` nối chuỗi hash SHA-256; trigger DB chặn UPDATE/DELETE/TRUNCATE (WORM); `/api/audit/verify` kiểm chứng chuỗi và `/api/audit/search` tra cứu có phân trang |
-| **Bảo mật đa lớp** | Đăng nhập PKCE S256 qua Keycloak (token trong cookie `httpOnly`), MFA TOTP cho admin/manager, service account `ordertower-service` (client_credentials), feature token-exchange, APISIX gateway và kiểm tra vai trò `@Roles` (`RolesGuard`) ở API |
+| **Bảo mật đa lớp** | Đăng nhập PKCE S256 qua Keycloak (token trong cookie `httpOnly`), MFA TOTP cho admin/manager, service account `ordertower-service` (client_credentials), user admin API, feature token-exchange, APISIX gateway và kiểm tra vai trò `@Roles` (`RolesGuard`) ở API |
 | **Tenant/RLS** | Claim `tenant_id` (fallback `default`), `tenant_id` trên bảng nghiệp vụ, trigger gán tenant và `FORCE ROW LEVEL SECURITY` trên Postgres runtime; audit giữ chuỗi hash toàn cục |
 | **Observability** | JSON access log kèm `requestId`/`tenantId`, `/api/metrics`, Prometheus + Grafana, backup/restore PostgreSQL và GitOps manifest |
 | **OpenBao dev** | KV v2 `secret/ordertower` cho DB/S3/Keycloak/demo (MPL 2.0); API đọc secret qua entrypoint, fallback env; tài liệu rotate/AppRole/HSM |
@@ -110,7 +110,7 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 | **Trợ lý AI** | Agent hội thoại: OpenAPI tool catalog, lịch sử server-side, tìm/chi tiết đơn, đội xe, timeline, shipment, SLA, duyệt, tồn kho, cold data; **draft nhập kho + confirmation gate**; citation, redaction PII, metrics/alert, fallback luật, Qwen 27B |
 | **Lưu trữ file kiểm dịch** | Ảnh bằng chứng giao hàng và chứng từ tải qua API lưu trên SeaweedFS S3, quét ClamAV qua giao thức `INSTREAM`; signed URL ngắn hạn và retention xóa mềm + xóa object |
 | **Nguồn mở chuẩn PoF** | Giấy phép Apache 2.0, kiểm tra REUSE/SPDX trong CI, đầy đủ `CHANGELOG.md`, `LICENSES.md` và SBOM CycloneDX 1.7 |
-| **Kiểm thử & CI** | 78 suite / 783 test API (gồm persistence, RLS, assistant), typecheck/build/lint web; CI chạy reuse, API, web, docker build và compose |
+| **Kiểm thử & CI** | 79 suite / 786 test API (gồm persistence, RLS, assistant), typecheck/build/lint web; CI chạy reuse, API, web, docker build và compose |
 
 ---
 

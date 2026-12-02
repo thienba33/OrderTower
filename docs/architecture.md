@@ -30,7 +30,7 @@ OrderTower hiện có **2 backend deployable + 1 web app chia route group**:
 - Hạ tầng Docker Compose 16 service: PostgreSQL, Keycloak, APISIX, WAF,
   SeaweedFS, ClamAV, OpenBao, core-api, oms-api, db-migrate,
   postgrest-core, postgrest-oms, web, Prometheus, Grafana.
-- 44 migration SQL (001-042); 78 suite / 783 test API; web typecheck/lint/
+- 44 migration SQL (001-042); 79 suite / 786 test API; web typecheck/lint/
   build pass.
 
 Đây là bước tách 3 tầng: **core-api không còn chứa OMS**, UI Tier 2/3 đã
@@ -184,8 +184,11 @@ Browser
 - Access token chứa audience `ordertower-web`, role, `tenant_id`.
 - API xác thực JWT bằng `jose` + JWKS nội bộ; role map sang 7 vai nghiệp vụ.
 - Service account `ordertower-service` lấy token bằng client_credentials;
-  `make keycloak-service-role` gán role `dispatcher`; Keycloak bật feature
+  `make keycloak-service-role` gán role `dispatcher` + `realm-management`
+  (`view-users`/`query-users`/`manage-users`); Keycloak bật feature
   `token-exchange` (chưa cấu hình policy exchange thực tế).
+- `admin-users` (core-api) gọi Keycloak Admin API bằng service token:
+  list user, đọc/gán/gỡ client role; chỉ vai Quản trị viên.
 - MFA TOTP bắt buộc `demo.admin`/`demo.manager` qua required action.
 - APISIX OIDC + rate limit + security headers; WAF Coraza/CRS.
 - Internal token `INTERNAL_API_TOKEN` cho audit ingest OMS → core; so sánh
@@ -225,10 +228,10 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 
 ## 8. Kiểm thử và build
 
-- `services/api`: 78 suite / 783 test pass (bao gồm persistence, RLS,
+- `services/api`: 79 suite / 786 test pass (bao gồm persistence, RLS,
   assistant, workflow, archive, telemetry, compensation).
 - `apps/web`: typecheck, lint (1 warning hook deps), build pass.
-- `reuse lint`: 685/685 file compliant.
+- `reuse lint`: 690/690 file compliant.
 - `docker compose config -q`: pass; 16 service (core-api + oms-api +
   db-migrate + postgrest-core/oms).
 - `kubectl kustomize infra/gitops/app`: pass.

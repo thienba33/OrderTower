@@ -70,8 +70,8 @@
 > Phase 3d đã persist BPMN import + đồng bộ definition/active sang OMS;
 > Phase 3e đã có PostgREST read-only views;
 > Phase 3f đã có Keycloak service account (client_credentials) + token-exchange
-> feature; BPMN runtime thật, PostgREST JWT/RLS, vector RAG và Phase 4–7
-> còn tiếp.
+> feature; Phase 3g đã có user admin API qua service account;
+> BPMN runtime thật, PostgREST JWT/RLS, vector RAG và Phase 4–7 còn tiếp.
 
 ### Phase 0 — Baseline và phát hành (1–2 ngày)
 
@@ -343,6 +343,22 @@
   gọi `/api/orders` bằng service token trả 200.
 - **Còn lại:** token exchange thực tế giữa user/service token, user admin API,
   PostgREST JWT/RLS, BPMN runtime thật, WORM off-site.
+
+### Phase 3g — Keycloak user admin API (đã xong)
+
+- Service account được cấp role `realm-management` `view-users`,
+  `query-users`, `manage-users` qua `make keycloak-service-role`.
+- Module `admin-users` (core-api) dùng service token để gọi Keycloak Admin:
+  - `GET /api/admin/users?search=&first=&max=`
+  - `GET /api/admin/users/:id/roles`
+  - `POST /api/admin/users/:id/roles` (gán client role)
+  - `DELETE /api/admin/users/:id/roles/:role` (gỡ client role)
+- Chỉ vai `Quản trị viên`; service token được cache đến gần hết hạn.
+- **Đã xong:** list 5 user demo, đọc role `demo.admin` = `admin`; gỡ role
+  `admin` khỏi service account thì gọi admin API trả 403, token còn
+  `dispatcher`.
+- **Còn lại:** token exchange policy thực tế, PostgREST JWT/RLS, BPMN runtime
+  thật, WORM off-site.
 
 ### Phase 4 — Tier 2 Workspace (2–3 tuần)
 

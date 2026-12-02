@@ -20,5 +20,20 @@ docker compose exec -T keycloak bash -c '
     --uusername service-account-ordertower-service \
     --cclientid ordertower-web \
     --rolename dispatcher || true
+  /opt/keycloak/bin/kcadm.sh add-roles \
+    -r ordertower \
+    --uusername service-account-ordertower-service \
+    --cclientid realm-management \
+    --rolename view-users || true
+  /opt/keycloak/bin/kcadm.sh add-roles \
+    -r ordertower \
+    --uusername service-account-ordertower-service \
+    --cclientid realm-management \
+    --rolename query-users || true
+  /opt/keycloak/bin/kcadm.sh add-roles \
+    -r ordertower \
+    --uusername service-account-ordertower-service \
+    --cclientid realm-management \
+    --rolename manage-users || true
 '
 echo "Đã gán role dispatcher cho service-account-ordertower-service."

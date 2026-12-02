@@ -64,7 +64,9 @@ Realm live hiện đã bật form này.
 - Client `ordertower-service` (confidential, service account) dùng
   `client_credentials`, secret `ORDERTOWER_SERVICE_CLIENT_SECRET`.
 - Realm import tạo client nhưng không tự gán client role; chạy
-  `make keycloak-service-role` để gán `dispatcher`.
+  `make keycloak-service-role` để gán `dispatcher` và `realm-management`
+  (`view-users`, `query-users`, `manage-users`).
+- Core API dùng service token cho `/api/admin/users` (chỉ Quản trị viên).
 - Keycloak bật feature `token-exchange`; policy exchange thực tế chưa cấu hình.
 
 ## Production

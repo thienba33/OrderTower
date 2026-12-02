@@ -88,6 +88,9 @@
   (client_credentials, audience `ordertower-web`), secret
   `ORDERTOWER_SERVICE_CLIENT_SECRET`; bật feature `token-exchange`;
   `make keycloak-service-role` gán role `dispatcher` cho service account.
+- Keycloak user admin API: service account được cấp `view-users`/
+  `query-users`/`manage-users`; core-api thêm `/api/admin/users` (list,
+  roles, gán/gỡ client role) chỉ cho vai Quản trị viên.
 - Tách database vật lý: `ordertower_core` (Tier 1) và `ordertower_oms`
   (Tier 3); baseline schema riêng trong `infra/postgres/init/baseline/`.
   `db-migrate` chạy migration/RLS một lần cho từng DB; core-api/oms-api đặt
@@ -109,12 +112,12 @@
   và audit đổi địa chỉ.
 - `LICENSES.md` bổ sung thành phần hạ tầng/observability còn thiếu;
   `THIRD_PARTY_NOTICES.md` cho license third-party.
-- Bộ test API tăng lên 78 suite / 783 test (thêm PII helper, catalog, audit outbox, notifications/approvals/storage/workflow HTTP, OmsClient, saga-lite, compensation queue, audit search, signed URL/retention, BPMN).
+- Bộ test API tăng lên 79 suite / 786 test (thêm PII helper, catalog, audit outbox, notifications/approvals/storage/workflow HTTP, OmsClient, saga-lite, compensation queue, audit search, signed URL/retention, BPMN).
 
 ### Changed
 
 - README định vị **3 tầng** (Tier 1 core, Tier 2 workspace H-P-D-I, Tier 3
-  OMS), cập nhật 44 migration/783 test/16 service.
+  OMS), cập nhật 44 migration/786 test/16 service.
 - `make down` không còn xóa volume; dùng `make reset` khi muốn seed lại.
 - Prometheus scrape cả `core-api:3001` và `oms-api:3002`; K8s tách target
   `ordertower-core-api`/`ordertower-oms-api`.
