@@ -377,10 +377,12 @@ function AiResult({
 export default function AddressSplitClient({
   orders,
   transitions,
+  transitionsFailed,
   roles,
 }: {
   orders: ApiOrderDetail[];
   transitions: ApiWorkflowTransition[];
+  transitionsFailed: boolean;
   roles: string[];
 }) {
   const router = useRouter();
@@ -1822,6 +1824,11 @@ export default function AddressSplitClient({
 
       {tab === "confirm" && (
         <>
+          {transitionsFailed && (
+            <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+              Không tải được định nghĩa luồng nên không xác nhận được đơn nào. Thử tải lại trang.
+            </p>
+          )}
           <div className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-4">
             <div className="flex flex-wrap items-center gap-3">
               <div className="relative w-[340px] max-w-full">
