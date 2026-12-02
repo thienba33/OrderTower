@@ -61,6 +61,10 @@ export class AuditService {
     return this.store.getAll();
   }
 
+  async latest(): Promise<AuditRecord | null> {
+    return this.store.latest();
+  }
+
   // Tìm kiếm audit có phân trang, mới nhất trước. Dùng cho màn hình tra cứu
   // và điều tra sự cố; không thay đổi chuỗi hash.
   protected normalizeSearchFilters(

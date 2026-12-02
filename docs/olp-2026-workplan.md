@@ -72,7 +72,8 @@
 > Phase 3f đã có Keycloak service account (client_credentials) + standard token
 > exchange V2; Phase 3g đã có user admin API qua service account;
 > Phase 3h đã có PostgREST qua APISIX + tenant RLS;
-> BPMN runtime thật, WORM off-site, vector RAG và Phase 4-7 còn tiếp.
+> Phase 3i đã có audit checkpoint ra object storage (WORM off-site lite);
+> BPMN runtime thật, sink WORM thật, vector RAG và Phase 4-7 còn tiếp.
 
 ### Phase 0 — Baseline và phát hành (1–2 ngày)
 
@@ -372,6 +373,21 @@
 - **Đã xong:** không token qua APISIX trả 401; token hợp lệ trả 200;
   `X-Userinfo tenant-z` trả rỗng, không header trả tenant default.
 - **Còn lại:** BPMN runtime thật, WORM off-site.
+
+### Phase 3i — Audit checkpoint WORM off-site lite (đã xong)
+
+- Migration 044 tạo `core.audit_checkpoints` append-only (trigger chặn
+  UPDATE/DELETE).
+- `AuditCheckpointService` ghi JSON `{seq,hash,checked,at,createdBy}` lên
+  object storage (SeaweedFS/S3), lưu object key vào DB.
+- `AuditCheckpointScheduler` chạy định kỳ ở core
+  (`AUDIT_CHECKPOINT_ENABLED`, `AUDIT_CHECKPOINT_INTERVAL_MS`).
+- API: `GET/POST /api/audit/checkpoints`,
+  `GET /api/audit/checkpoints/:id/verify` (admin/manager).
+- **Đã xong:** checkpoint #1 seq=1511, checked=1511; verify trả
+  `valid=true`, object khớp và chain hợp lệ.
+- **Còn lại:** BPMN runtime thật, sink WORM thật (object lock/ImmuDB),
+  PostgREST write API.
 
 ### Phase 4 — Tier 2 Workspace (2–3 tuần)
 

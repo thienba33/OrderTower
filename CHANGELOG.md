@@ -87,6 +87,9 @@
 - PostgREST qua APISIX + tenant RLS: route `/api/auto/{core,oms}/*` xác thực
   JWT, chuyển `X-Userinfo`; migration 043 thêm `api.set_tenant()` pre-request
   và view lọc `tenant_id`; bỏ Authorization trước PostgREST.
+- Audit checkpoint WORM off-site lite: migration 044 tạo
+  `core.audit_checkpoints` append-only; scheduler core ghi JSON
+  `{seq,hash,checked}` lên S3, API list/create/verify.
 - Keycloak service account: client confidential `ordertower-service`
   (client_credentials, audience `ordertower-web`), secret
   `ORDERTOWER_SERVICE_CLIENT_SECRET`; bật standard token exchange V2;
@@ -116,12 +119,12 @@
   và audit đổi địa chỉ.
 - `LICENSES.md` bổ sung thành phần hạ tầng/observability còn thiếu;
   `THIRD_PARTY_NOTICES.md` cho license third-party.
-- Bộ test API tăng lên 79 suite / 786 test (thêm PII helper, catalog, audit outbox, notifications/approvals/storage/workflow HTTP, OmsClient, saga-lite, compensation queue, audit search, signed URL/retention, BPMN).
+- Bộ test API tăng lên 80 suite / 789 test (thêm PII helper, catalog, audit outbox, notifications/approvals/storage/workflow HTTP, OmsClient, saga-lite, compensation queue, audit search, signed URL/retention, BPMN).
 
 ### Changed
 
 - README định vị **3 tầng** (Tier 1 core, Tier 2 workspace H-P-D-I, Tier 3
-  OMS), cập nhật 46 migration/786 test/16 service.
+  OMS), cập nhật 47 migration/789 test/16 service.
 - `make down` không còn xóa volume; dùng `make reset` khi muốn seed lại.
 - Prometheus scrape cả `core-api:3001` và `oms-api:3002`; K8s tách target
   `ordertower-core-api`/`ordertower-oms-api`.

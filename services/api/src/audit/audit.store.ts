@@ -18,6 +18,7 @@ export interface AuditStore {
   // store tự mở giao dịch riêng.
   append(input: NewAuditRecord, client?: Queryable): Promise<AuditRecord>;
   getAll(): Promise<AuditRecord[]>;
+  latest(): Promise<AuditRecord | null>;
   search(filters: AuditSearchFilters): Promise<AuditSearchResult>;
 }
 
@@ -63,6 +64,11 @@ export class InMemoryAuditStore implements AuditStore {
 
   async getAll(): Promise<AuditRecord[]> {
     return this.records.map((record) => ({ ...record }));
+  }
+
+  async latest(): Promise<AuditRecord | null> {
+    const record = this.records[this.records.length - 1];
+    return record ? { ...record } : null;
   }
 
   async search(filters: AuditSearchFilters): Promise<AuditSearchResult> {
@@ -207,6 +213,16 @@ export class PostgresAuditStore implements AuditStore {
          FROM audit_log ORDER BY seq ASC`,
     );
     return (result.rows as Array<Record<string, unknown>>).map(mapAuditRow);
+  }
+
+  async latest(): Promise<AuditRecord | null> {
+    const result = await this.db.query(
+      `SELECT seq, at, actor, role, action, order_id, from_state, to_state,
+              detail, prev_hash, hash
+         FROM audit_log ORDER BY seq DESC LIMIT 1`,
+    );
+    const row = result.rows[0] as Record<string, unknown> | undefined;
+    return row ? mapAuditRow(row) : null;
   }
 
   async search(filters: AuditSearchFilters): Promise<AuditSearchResult> {
