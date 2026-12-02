@@ -336,7 +336,7 @@ function DriverDetailOk({ view }: { view: Extract<DriverDetailView, { kind: "ok"
   return (
     <DriverPhone activeTab={finished ? "history" : "orders"} onTab={() => router.push("/driver")}>
       <PhoneHeader title={`Chi tiết đơn ${order.id}`} />
-      <div className="flex flex-1 flex-col gap-3 p-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
         <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3.5">
           <div className="flex items-center gap-2">
             <p className="min-w-0 flex-1 text-base font-semibold text-slate-900 tabular-nums">{order.id}</p>
