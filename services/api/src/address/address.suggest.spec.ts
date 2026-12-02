@@ -604,4 +604,50 @@ describe('bộ 20 trường hợp (bản dự thảo mục 7)', () => {
   ])('tỉnh viết trước: %s', (provinceFirst, normal) => {
     expect(runRaw(provinceFirst)).toEqual(runRaw(normal));
   });
+
+  // Địa chỉ cũ (trước sáp nhập 01/07/2025) phải tách đúng chỉ bằng luật,
+  // kể cả khi không có dấu phẩy (DH-1009/DH-1010, Sơn báo từ máy thật).
+  it.each([
+    [
+      'DH-1009, không dấu phẩy: phường An Bình cũ -> Mão Điền mới',
+      'yên ngô phường an bình huyện thuận thành tỉnh bắc ninh',
+    ],
+    [
+      'DH-1010, có dấu phẩy: phường An Bình cũ -> Mão Điền mới',
+      'yên ngô, phường an bình,huyện thuận thành, tỉnh bắc ninh',
+    ],
+  ])('%s', (_name, raw) => {
+    const outcome = runRaw(raw as string);
+    expect(outcome.province).toBe('Bắc Ninh');
+    expect(outcome.ward).toBe('Phường Mão Điền');
+    expect(outcome.street).toBe('yên ngô');
+    expect(outcome.trust).toBe(100);
+    expect(outcome.splitError).toBeUndefined();
+  });
+
+  it('phường cũ Trí Quả: xã Đình Tổ cũ -> phường Trí Quả mới, tin cậy 100', () => {
+    const outcome = runRaw(
+      'số 5 đường làng, xã đình tổ, thị xã thuận thành, tỉnh bắc ninh',
+    );
+    expect(outcome.province).toBe('Bắc Ninh');
+    expect(outcome.ward).toBe('Phường Trí Quả');
+    expect(outcome.trust).toBe(100);
+    expect(outcome.splitError).toBeUndefined();
+  });
+
+  it('phường cũ ở tỉnh khác cũng tra được (An Bình ở Đắk Lắk -> Buôn Hồ)', () => {
+    const outcome = runRaw(
+      'số 1 đường trần hưng đạo, phường an bình, tỉnh đắk lắk',
+    );
+    expect(outcome.province).toBe('Đắk Lắk');
+    expect(outcome.ward).toBe('Phường Buôn Hồ');
+    expect(outcome.trust).toBe(100);
+    expect(outcome.splitError).toBeUndefined();
+  });
+
+  it('phường cũ có ở nhiều tỉnh mà không ghi tỉnh thì lỗi mơ hồ (An Bình)', () => {
+    const outcome = runRaw('số 1 đường trần hưng đạo, phường an bình');
+    expect(outcome.ward).toBe('');
+    expect(outcome.splitError).toBe('ambiguous-ward');
+  });
 });

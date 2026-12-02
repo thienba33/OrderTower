@@ -19,12 +19,24 @@ thì mã đúng là 82.
 
 ## address-legacy-map.json
 
-Bảng ánh xạ phường/xã CŨ -> MỚI sau sáp nhập 01/07/2025 cho Hà Nội, Hải
-Phòng, Quảng Ninh (3 tỉnh/thành mà dữ liệu mẫu OrderTower đang dùng).
-Nguồn: các Nghị quyết sắp xếp đơn vị hành chính cấp xã (ví dụ Hà Nội: NQ
-1656/NQ-UBTVQH15) + Cục Thống kê (GSO), qua bảng đối chiếu công khai.
-Chỉ dùng để đối chiếu địa chỉ cũ sang địa chỉ mới; danh mục chuẩn vẫn là
-`address-gazetteer.json` ở trên.
+Bảng ánh xạ phường/xã CŨ -> MỚI sau sáp nhập 01/07/2025 cho cả nước
+(34 tỉnh/thành, 10.767 dòng: 1.432 dòng đã có giữ nguyên + 9.335 dòng
+sinh mới). Nguồn: (1) Bản đồ số sapnhap.bando.com.vn (Bộ Nông nghiệp và
+Môi trường / Nhà xuất bản Tài nguyên Môi trường và Bản đồ Việt Nam),
+theo NQ 202/2025/QH15 và các nghị quyết sắp xếp đơn vị hành chính cấp xã
+— nguồn chính, bao phủ 3.315/3.321 phường mới; (2) Wikipedia "Danh sách
+đơn vị hành chính Việt Nam được thành lập trong đợt cải cách thể chế
+2024-2025" — chỉ để đối chiếu chéo, lấy thêm quận/huyện cũ và dấu hiệu
+tách, không tự thêm cặp. Sinh bằng `scripts/generate-legacy-map.mjs`,
+không gõ tay; mọi phường mới + mã đều đã kiểm tra khớp với
+`address-gazetteer.json`, dòng nào không khớp thì loại ra (0 dòng bị
+loại ở lần sinh hiện tại). Chỉ dùng để đối chiếu địa chỉ cũ sang địa chỉ
+mới; danh mục chuẩn vẫn là `address-gazetteer.json` ở trên.
+
+Phạm vi còn thiếu: 5 đặc khu đảo không có dòng ánh xạ vì đơn vị cũ của
+chúng là cả một huyện (Cồn Cỏ, Hoàng Sa, Lý Sơn, Côn Đảo, Kiên Hải;
+Bạch Long Vĩ còn 1 dòng gốc với phường cũ rỗng). Mọi phường mới còn lại
+(3.316/3.321) đều có ít nhất 1 dòng ánh xạ.
 
 Định dạng: `{ note, mappings: [{ oldWard, oldDistrict, oldProvince,
 newWard, newProvince, newWardCode, form }] }`. `form` là hình thức sáp
