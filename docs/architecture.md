@@ -8,7 +8,8 @@
 
 ## 1. Tóm tắt
 
-OrderTower hiện có **2 backend deployable + 1 web app chia route group**:
+OrderTower hiện có **2 backend deployable + 2 web app** (web đầy đủ và
+workspace Tier 2 độc lập):
 
 - `core-api` (`services/api/src/main.core.ts`): Tier 1, chỉ nạp
   `CoreModule` (auth, workflow, audit, storage, approvals, notification,
@@ -278,7 +279,7 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
   đọc/ghi dữ liệu bảng core**; core đọc dữ liệu OMS (workflow task/storage)
   qua `OmsClient` HTTP, không query chéo schema. Order + workflow có
   compensation bền vững trong `oms.workflow_compensations`, retry qua
-  restart. Phase 2b còn lại chủ yếu là app workspace riêng (Phase 4).
+  restart. Phase 2b đã xong; workspace riêng đã có ở Phase 4.
 - Workspace H-P-D-I có route group `/workspace/*` trong `apps/web` và app
   riêng `apps/workspace` (`:3006`, ẩn OMS); app riêng tái dùng page/component
   web qua `experimental.externalDir` để tránh sao chép.
