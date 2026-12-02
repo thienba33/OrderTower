@@ -49,9 +49,9 @@
 ## 2. Phases
 
 > **Trạng thái nhánh `feat/dx-os-3tier-foundation`:** Phase 0 đã làm phần
-> lớn (trừ merge `dev` → `main` và release); Phase 1/2a/2b.1 đã tách được
-> `core-api`/`oms-api` + UI `/workspace/*` + schema `core`/`public` + role DB
-> DML-only cho OMS; còn **shared kernel in-process + chung database**
+> lớn (trừ merge `dev` → `main` và release); Phase 1/2a/2b.1/2b.2 đã tách
+> được `core-api`/`oms-api` + UI `/workspace/*` + schema `core`/`oms` +
+> role DB DML-only cho OMS; còn **shared kernel in-process + chung database**
 > (Phase 2b); Phase 3 đã có My Work + e-Office documents + catalog/quality;
 > BPMN/designer, drive/wiki, vector RAG và Phase 4–7 còn tiếp.
 
@@ -80,20 +80,30 @@
 ### Phase 2a — Tách schema dữ liệu (đã xong)
 
 - Migration 031 chuyển bảng lõi sang schema `core`.
-- `core-api` chạy `DB_SEARCH_PATH=core,public`; `oms-api` chạy
-  `public,core`; migration luôn chạy với `public`.
+- `core-api` chạy `DB_SEARCH_PATH=core,oms,public`; `oms-api` chạy
+  `oms,core,public`; migration luôn chạy với `public`.
 - **Exit:** tạo đơn thật ghi `public.orders` + `core.audit_log` +
   `core.workflow_instances`; smoke/API test pass.
 
 ### Phase 2b.1 — Tách quyền DB và chủ sở hữu migration (đã xong)
 
 - `ordertower_app` (core-api) sở hữu schema/migration + RLS.
-- `ordertower_oms` (oms-api) chỉ DML trên `core`+`public`, không DDL.
+- `ordertower_oms` (oms-api) chỉ DML trên `core`+`oms`+`public`, không DDL.
 - `oms-api` đặt `DB_APP_ROLE=oms`, `DB_RUN_MIGRATIONS=false`, chờ schema/RLS
   sẵn sàng trước khi phục vụ; `make db-roles` tạo/cập nhật role trên volume
   cũ.
-- **Exit:** OMS không thể `CREATE TABLE`; tạo đơn thật vẫn ghi
-  `public.orders` + `core.audit_log`/`core.workflow_instances`.
+- **Exit:** OMS không thể `CREATE TABLE`; tạo đơn thật vẫn ghi orders +
+  `core.audit_log`/`core.workflow_instances`.
+
+### Phase 2b.2 — Tách schema OMS khỏi `public` (đã xong)
+
+- Migration 032 chuyển bảng OMS sang schema `oms`; 033 cấp quyền DML cho
+  role `ordertower_oms` trên schema mới.
+- `public` chỉ còn `schema_migrations`; `oms-api` dùng
+  `DB_SEARCH_PATH=oms,core,public`; `core-api` dùng
+  `core,oms,public`.
+- **Exit:** OMS đọc/ghi `oms.orders`; core ghi `core.audit_log`; đơn thật
+  vẫn tạo được; `CREATE TABLE` bằng role OMS bị từ chối.
 
 ### Phase 2b — Tách deployable và dữ liệu hoàn toàn
 

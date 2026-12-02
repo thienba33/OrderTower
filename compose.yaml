@@ -206,7 +206,7 @@ services:
     environment:
       <<: *api-environment
       PORT: "3001"
-      DB_SEARCH_PATH: "core,public"
+      DB_SEARCH_PATH: "core,oms,public"
       DB_APP_ROLE: "core"
       DB_RUN_MIGRATIONS: "true"
     depends_on:
@@ -235,7 +235,7 @@ services:
     environment:
       <<: *api-environment
       PORT: "3002"
-      DB_SEARCH_PATH: "public,core"
+      DB_SEARCH_PATH: "oms,core,public"
       # OMS dùng role DML-only và chờ core-api áp dụng migration/RLS.
       DB_APP_ROLE: "oms"
       OMS_DATABASE_URL: ${OMS_DATABASE_URL:-}

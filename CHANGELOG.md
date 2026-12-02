@@ -14,11 +14,15 @@
 - Tách backend thành `core-api` (Tier 1, `main.core.ts`, port 3001) và
   `oms-api` (Tier 3, `main.oms.ts`, port 3002 trong container/3003 host);
   WAF route core/OMS theo path; Core OpenAPI chỉ còn path lõi.
-- Migration `031_schema_split.sql`: chuyển bảng lõi (workflow, approval,
-  audit, files, notification, outbox, id_counters) sang schema `core`;
-  bảng OMS vẫn ở `public`. `core-api` dùng `DB_SEARCH_PATH=core,public`,
-  `oms-api` dùng `public,core`; migration luôn chạy với `public`.
-  Đây là Phase 2a; shared kernel in-process và database riêng còn ở Phase 2b.
+- Migration `031_schema_split.sql` chuyển bảng lõi (workflow, approval,
+  audit, files, notification, outbox, id_counters) sang schema `core`.
+  Migration `032_oms_schema.sql` chuyển bảng OMS sang schema `oms`;
+  `033_oms_grants.sql` cấp quyền DML cho role OMS trên schema mới.
+  `public` chỉ còn `schema_migrations`. `core-api` dùng
+  `DB_SEARCH_PATH=core,oms,public`, `oms-api` dùng `oms,core,public`;
+  migration luôn chạy với `public`.
+  Đây là Phase 2a/2b.2; shared kernel in-process và database riêng còn ở
+  Phase 2b.
 - Tách role DB: `core-api` dùng `ordertower_app` (owner/migration/RLS),
   `oms-api` dùng `ordertower_oms` (DML-only). OMS đặt
   `DB_RUN_MIGRATIONS=false`, chờ schema/RLS sẵn sàng; `make db-roles` tạo
@@ -43,7 +47,7 @@
 ### Changed
 
 - README định vị **3 tầng** (Tier 1 core, Tier 2 workspace H-P-D-I, Tier 3
-  OMS), cập nhật 31 migration/739 test/13 service.
+  OMS), cập nhật 33 migration/739 test/13 service.
 - `make down` không còn xóa volume; dùng `make reset` khi muốn seed lại.
 - Prometheus scrape cả `core-api:3001` và `oms-api:3002`; K8s tách target
   `ordertower-core-api`/`ordertower-oms-api`.

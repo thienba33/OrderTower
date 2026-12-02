@@ -66,7 +66,7 @@ export class CatalogService {
               GREATEST(c.reltuples, 0)::bigint AS row_estimate
          FROM pg_class c
          JOIN pg_namespace n ON n.oid = c.relnamespace
-        WHERE n.nspname IN ('core', 'public')
+        WHERE n.nspname IN ('core', 'oms', 'public')
           AND c.relkind = 'r'
         ORDER BY c.relname`,
     );

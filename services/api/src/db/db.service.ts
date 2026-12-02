@@ -214,9 +214,12 @@ export class DbService implements Transactional, OnModuleInit, OnModuleDestroy {
       if (appliedSet.has(version)) {
         continue;
       }
-      // pg-mem không hỗ trợ ALTER TABLE ... SET SCHEMA; test vẫn dùng public.
-      if (!this.useTenantRls && version === '031_schema_split') {
-        this.logger.warn('Bỏ qua 031_schema_split trên pg-mem.');
+      // pg-mem không hỗ trợ ALTER TABLE ... SET SCHEMA/GRANT nâng cao.
+      if (
+        !this.useTenantRls &&
+        ['031_schema_split', '032_oms_schema', '033_oms_grants'].includes(version)
+      ) {
+        this.logger.warn(`Bỏ qua ${version} trên pg-mem.`);
         continue;
       }
       const sql = readFileSync(join(dir, file), 'utf-8');

@@ -105,12 +105,12 @@ vai trò quản trị; backend dùng `ordertower_app`, không có quyền superu
 tạo database, tạo role hoặc vượt RLS. User ứng dụng được kết nối, tạo bảng
 trong schema `public` và schema `core` của database `ordertower` để chạy
 migration, nhưng không được kết nối database `keycloak`. Keycloak giữ user
-riêng `keycloak`. Bảng lõi Tier 1 nằm ở schema `core`, bảng OMS ở `public`;
-`core-api` dùng `DB_SEARCH_PATH=core,public`, `oms-api` dùng
-`public,core`.
+riêng `keycloak`. Bảng lõi Tier 1 nằm ở schema `core`, bảng OMS ở schema
+`oms`, `public` chỉ còn `schema_migrations`; `core-api` dùng
+`DB_SEARCH_PATH=core,oms,public`, `oms-api` dùng `oms,core,public`.
 
 `oms-api` dùng role `ordertower_oms` chỉ có `SELECT/INSERT/UPDATE/DELETE`
-trên `core`+`public`, không có DDL, và chạy với `DB_RUN_MIGRATIONS=false`;
+trên `core`+`oms`+`public`, không có DDL, và chạy với `DB_RUN_MIGRATIONS=false`;
 chỉ `core-api` (role `ordertower_app`) chạy migration/RLS. Đặt
 `ORDERTOWER_OMS_DB_PASSWORD` và `OMS_DATABASE_URL` trong `.env` để dùng
 role riêng; bỏ trống thì OMS fallback `DATABASE_URL`. Với volume đã có dữ

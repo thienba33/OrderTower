@@ -44,7 +44,7 @@ spec:
             - name: PORT
               value: "3001"
             - name: DB_SEARCH_PATH
-              value: "core,public"
+              value: "core,oms,public"
             - name: DB_APP_ROLE
               value: "core"
             - name: DB_RUN_MIGRATIONS

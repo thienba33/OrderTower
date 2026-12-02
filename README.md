@@ -81,19 +81,19 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 > `docs/olp-2026-workplan.md` (kế hoạch) và
 > `docs/olp-2026-target-architecture.md` (kiến trúc đích 3 tầng).
 > `core-api`/`oms-api` đã tách deployable; UI Tier 2 đã tách `/workspace/*`.
-> Dữ liệu đã tách schema: bảng lõi ở schema `core`, bảng OMS ở `public`,
-> `DB_SEARCH_PATH` khác nhau cho từng API; OMS dùng role DML-only
-> `ordertower_oms`, chỉ core-api chạy migration/RLS. Giai đoạn chuyển tiếp
-> vẫn còn **shared kernel gọi in-process** và chung một PostgreSQL; việc
-> thay bằng HTTP client/outbox + database riêng và app workspace riêng thuộc
-> Phase 2b–4 của workplan.
+> Dữ liệu đã tách schema: bảng lõi ở schema `core`, bảng OMS ở `oms`,
+> `public` chỉ còn `schema_migrations`; `DB_SEARCH_PATH` khác nhau cho từng
+> API; OMS dùng role DML-only `ordertower_oms`, chỉ core-api chạy
+> migration/RLS. Giai đoạn chuyển tiếp vẫn còn **shared kernel gọi
+> in-process** và chung một PostgreSQL; việc thay bằng HTTP client/outbox +
+> database riêng và app workspace riêng thuộc Phase 2b–4 của workplan.
 
 ### Điểm nổi bật của giải pháp
 
 | Đặc điểm | Mô tả |
 |----------|-------|
 | **Workspace H-P-D-I** | `/workspace` là điểm vào Tier 2; `/workspace/my-work` (H), `/workspace/documents` (P, e-Office), `/workspace/approvals`, `/workspace/notifications`, `/workspace/analytics`, `/workspace/catalog`, `/workspace/cold-data`, `/workspace/assistant`; menu tách khỏi nghiệp vụ OMS |
-| **Tách Tier 1 / Tier 3** | `core-api` (Tier 1) chỉ nạp CoreModule, không có OMS; `oms-api` (Tier 3) nạp nghiệp vụ; WAF route theo path; Core OpenAPI chỉ có path lõi; schema `core`/`public` + role DB DML-only cho OMS |
+| **Tách Tier 1 / Tier 3** | `core-api` (Tier 1) chỉ nạp CoreModule, không có OMS; `oms-api` (Tier 3) nạp nghiệp vụ; WAF route theo path; Core OpenAPI chỉ có path lõi; schema `core`/`oms` + role DB DML-only cho OMS |
 | **Workflow định nghĩa bằng tệp** | Engine riêng trong `services/api/src/workflow/` đọc `order-flow.v1.json` (9 trạng thái, 10 chuyển trạng thái), tách khỏi code nghiệp vụ; BPMN 2.0 là mục tiêu Phase 3 |
 | **5 rào chắn & 5 điểm duyệt** | Rào chắn backend kiểm tra trùng mã, tồn kho, độ tin cậy địa chỉ, hướng đóng đơn, phê duyệt sửa đơn đã đóng |
 | **Audit log bất biến** | Mọi thao tác quan trọng ghi vào `audit_log` nối chuỗi hash SHA-256 kèm endpoint `/api/audit/verify` kiểm chứng toàn chuỗi |
@@ -143,7 +143,7 @@ Tier 1  DX-OS Open-Core (headless)
 
 > `core-api` chỉ nạp module lõi; `oms-api` nạp nghiệp vụ OMS. Hai API dùng
 > chung PostgreSQL nhưng khác `search_path`: core đọc/ghi schema `core`
-> trước, OMS đọc/ghi `public` trước. OMS dùng role `ordertower_oms` chỉ DML,
+> trước, OMS đọc/ghi `oms` trước. OMS dùng role `ordertower_oms` chỉ DML,
 > không chạy migration/RLS. Giai đoạn chuyển tiếp vẫn dùng **shared kernel**
 > (OMS import CoreModule) để giữ transaction; Phase 2b sẽ thay bằng HTTP
 > client/outbox và tách database hoàn toàn.
@@ -231,7 +231,7 @@ OrderTower/
 │   ├── web/                       # Next.js 14: Tier 2 (/workspace) + Tier 3 OMS + tài xế (/driver)
 │   └── driver/                    # Khung mở rộng ứng dụng tài xế riêng (chưa tách ở bản 0.1.0)
 ├── services/
-│   └── api/                       # NestJS: core-api + oms-api, shared kernel, schema core/public
+│   └── api/                       # NestJS: core-api + oms-api, shared kernel, schema core/oms/public
 │       └── src/
 │           ├── core/              # CoreModule + CoreAppModule (Tier 1, không OMS)
 │           ├── oms/               # OmsModule + OmsAppModule (Tier 3)
@@ -251,7 +251,7 @@ OrderTower/
 │           ├── assistant/         # Trợ lý AI RAG nhẹ, citation, fallback luật
 │           ├── notifications/     # Hộp thư theo vai + đánh dấu đã đọc
 │           ├── seed/              # Nạp dữ liệu lịch sử 112 đơn
-│           └── db/                # Kết nối Postgres + 31 SQL migrations (001..031)
+│           └── db/                # Kết nối Postgres + 33 SQL migrations (001..033)
 ├── packages/
 │   └── shared/                    # Khung kiểu dùng chung (chưa tách ở bản 0.1.0)
 ├── infra/                         # Keycloak realm, APISIX standalone, Postgres init, GitOps
@@ -314,8 +314,8 @@ Mở `.env` và điền các biến bắt buộc trước khi khởi động:
 - `KEYCLOAK_ADMIN_USERNAME`, `KEYCLOAK_ADMIN_PASSWORD`
 - `ORDERTOWER_DEMO_PASSWORD` (mật khẩu cho 14 tài khoản demo `demo.*`)
 - Cập nhật mật khẩu tương ứng trong `DATABASE_URL`
-- `DB_SEARCH_PATH` chỉ cần khi chạy API ngoài compose (`core,public` cho
-  core-api, `public,core` cho oms-api)
+- `DB_SEARCH_PATH` chỉ cần khi chạy API ngoài compose (`core,oms,public` cho
+  core-api, `oms,core,public` cho oms-api)
 - `ORDERTOWER_OMS_DB_PASSWORD`/`OMS_DATABASE_URL` (tùy chọn): role OMS chỉ
   DML. Bỏ trống để OMS dùng chung role app; volume cũ chạy `make db-roles`
   sau khi đổi mật khẩu.
