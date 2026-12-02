@@ -11,7 +11,6 @@ import type { CallLog } from '../assignments/assignment.types';
 
 // Số liệu của 1 nhóm cuộc gọi (cả ngày hoặc 1 nhân viên): đếm theo đúng
 // 4 kết quả, thời lượng trung bình làm tròn giây, 0 cuộc thì 0.
-// avgWaitSeconds luôn null ở phiên bản này, xem WAIT_NOTE bên dưới.
 export interface CallStatsBucket {
   total: number;
   success: number;
@@ -19,7 +18,6 @@ export interface CallStatsBucket {
   noAnswer: number;
   callback: number;
   avgDurationSeconds: number;
-  avgWaitSeconds: number | null;
 }
 
 // 1 dòng thống kê theo nhân viên: nhóm theo người gọi (caller).
@@ -34,19 +32,10 @@ export interface CallStats {
   day: CallStatsBucket;
   // Xếp theo tổng số cuộc giảm dần, hòa thì theo tên tài khoản tăng dần.
   byAgent: CallStatsAgentRow[];
-  // Giải thích vì sao thời gian chờ chưa tính được, hiện nguyên văn
-  // trên màn hình thay vì bịa số.
-  waitNote: string;
 }
 
-// Thời gian chờ (từ lúc đơn vào hàng đợi tới lúc được gọi) CHƯA tính
-// được từ dữ liệu hiện có: nhật ký chỉ ghi thời điểm ghi xong
-// (createdAt), phân đơn chỉ đổi trạng thái khi bắt đầu gọi mà không ghi
-// lại thời điểm bắt đầu (updatedAt bị ghi đè lúc hoàn thành), đơn ưu
-// tiên theo SLA cũng không có mốc vào hàng đợi. Muốn tính chỉ số này thì
-// cần ghi thêm thời điểm bắt đầu gọi (lúc bấm "Bắt đầu gọi").
-export const WAIT_NOTE =
-  'Chưa tính được thời gian chờ: hệ thống chưa ghi thời điểm bắt đầu gọi (phân đơn chỉ đổi trạng thái, nhật ký chỉ ghi thời điểm ghi xong), nên chưa có mốc để tính từ lúc đơn vào hàng đợi tới lúc được gọi. Muốn tính chỉ số này cần ghi thêm thời điểm bắt đầu gọi.';
+// Thời gian chờ trung bình đã bỏ khỏi thống kê từ 02/12/2026: chỉ số
+// phụ, không đáng ghi thêm thời điểm bắt đầu gọi chỉ để tính nó.
 
 // Ngày YYYY-MM-DD theo giờ Việt Nam của 1 thời điểm ISO, sai thì null.
 export function vnDateKey(iso: string): string | null {
@@ -83,7 +72,6 @@ function emptyBucket(): CallStatsBucket {
     noAnswer: 0,
     callback: 0,
     avgDurationSeconds: 0,
-    avgWaitSeconds: null,
   };
 }
 
@@ -128,5 +116,5 @@ export function computeCallStats(logs: CallLog[], date: string): CallStats {
       return { caller, ...row.bucket };
     })
     .sort((a, b) => b.total - a.total || a.caller.localeCompare(b.caller));
-  return { date, day, byAgent, waitNote: WAIT_NOTE };
+  return { date, day, byAgent };
 }

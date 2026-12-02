@@ -49,7 +49,6 @@ describe('call-stats (ngày Việt Nam, đếm theo kết quả, nhóm theo nhâ
       callback: 1,
       // (60 + 120 + 30 + 0 + 90) / 5 = 60.
       avgDurationSeconds: 60,
-      avgWaitSeconds: null,
     });
   });
 
@@ -83,7 +82,6 @@ describe('call-stats (ngày Việt Nam, đếm theo kết quả, nhóm theo nhâ
         noAnswer: 1,
         callback: 0,
         avgDurationSeconds: 20,
-        avgWaitSeconds: null,
       },
       {
         caller: 'lan',
@@ -93,7 +91,6 @@ describe('call-stats (ngày Việt Nam, đếm theo kết quả, nhóm theo nhâ
         noAnswer: 0,
         callback: 0,
         avgDurationSeconds: 90,
-        avgWaitSeconds: null,
       },
     ]);
   });
@@ -126,18 +123,9 @@ describe('call-stats (ngày Việt Nam, đếm theo kết quả, nhóm theo nhâ
         noAnswer: 0,
         callback: 0,
         avgDurationSeconds: 0,
-        avgWaitSeconds: null,
       },
       byAgent: [],
-      waitNote: expect.any(String),
     });
-  });
-
-  it('thời gian chờ chưa tính được: avgWaitSeconds null kèm ghi chú', async () => {
-    const service = buildService([makeLog({ id: 'CG-1001' })]);
-    const stats = await service.getStats('2026-12-02');
-    expect(stats.day.avgWaitSeconds).toBeNull();
-    expect(stats.waitNote).toContain('Chưa tính được thời gian chờ');
   });
 
   it('không truyền ngày thì lấy hôm nay theo giờ Việt Nam', async () => {

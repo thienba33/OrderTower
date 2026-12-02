@@ -1124,8 +1124,6 @@ export default function CskhPage({
   // Thống kê cuộc gọi theo ngày và theo nhân viên, tính sẵn ở server
   // từ nhật ký cuộc gọi thật: mặc định là hôm nay theo ngày hiện tại
   // của hệ thống, đổi ô ngày thì tải lại từ /api/call-stats?date=...
-  // Thời gian chờ trung bình chưa tính được (xem ghi chú của API) nên
-  // hiện "Chưa tính được", không bịa số.
   const [callStats, setCallStats] = useState<ApiCallStats | null>(initialCallStats);
   const [statsDate, setStatsDate] = useState(initialCallStats?.date ?? "");
   const [statsBusy, setStatsBusy] = useState(false);
@@ -1171,7 +1169,6 @@ export default function CskhPage({
     { key: "noAnswer", header: "Không nghe máy", render: (row) => row.noAnswer, cellClassName: "w-[130px]" },
     { key: "callback", header: "Hẹn gọi lại", render: (row) => row.callback, cellClassName: "w-[120px]" },
     { key: "avgDurationSeconds", header: "Thời lượng TB (giây)", render: (row) => row.avgDurationSeconds, cellClassName: "w-[150px]" },
-    { key: "avgWaitSeconds", header: "Thời gian chờ TB", render: (row) => (row.avgWaitSeconds === null ? "Chưa tính được" : `${row.avgWaitSeconds} giây`), cellClassName: "w-[150px]" },
   ];
 
   const allCallsColumns: TableColumn<AllCallsRow>[] = [
@@ -1672,14 +1669,7 @@ export default function CskhPage({
                           <p className="text-sm font-medium text-gray-600">Thời lượng TB</p>
                           <p className="text-xl font-bold text-slate-900">{callStats.day.avgDurationSeconds} giây</p>
                         </div>
-                        <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
-                          <p className="text-sm font-medium text-gray-600">Thời gian chờ TB</p>
-                          <p className="text-xl font-bold text-slate-900">
-                            {callStats.day.avgWaitSeconds === null ? "Chưa tính được" : `${callStats.day.avgWaitSeconds} giây`}
-                          </p>
-                        </div>
                       </div>
-                      <p className="mt-2 text-xs text-gray-500">{callStats.waitNote}</p>
                       <div className="mt-3 overflow-x-auto">
                         <Table
                           columns={statsAgentColumns}

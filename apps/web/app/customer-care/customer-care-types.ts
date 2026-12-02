@@ -294,9 +294,6 @@ export type CallsError = "unauthorized" | "load-failed";
 
 // Thống kê cuộc gọi 1 ngày, tính sẵn ở server từ nhật ký cuộc gọi thật
 // (khớp CallStats của API): số liệu cả ngày + từng nhân viên CSKH.
-// avgWaitSeconds luôn null ở phiên bản này vì chưa có thời điểm bắt đầu
-// gọi để tính thời gian chờ; waitNote là câu giải thích hiện trên màn
-// hình thay vì bịa số.
 export interface CallStatsBucket {
   total: number;
   success: number;
@@ -304,7 +301,6 @@ export interface CallStatsBucket {
   noAnswer: number;
   callback: number;
   avgDurationSeconds: number;
-  avgWaitSeconds: number | null;
 }
 
 export interface CallStatsAgentRow extends CallStatsBucket {
@@ -315,7 +311,6 @@ export interface ApiCallStats {
   date: string;
   day: CallStatsBucket;
   byAgent: CallStatsAgentRow[];
-  waitNote: string;
 }
 
 // Lỗi tải thống kê cuộc gọi: cùng quy ước như CallsError.
