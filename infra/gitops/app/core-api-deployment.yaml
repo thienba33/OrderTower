@@ -49,6 +49,8 @@ spec:
               value: "core"
             - name: DB_RUN_MIGRATIONS
               value: "true"
+            - name: AUDIT_MODE
+              value: "direct"
           readinessProbe:
             httpGet:
               path: /api/health

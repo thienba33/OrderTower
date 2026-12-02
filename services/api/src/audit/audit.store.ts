@@ -70,6 +70,22 @@ export class PostgresAuditStore implements AuditStore {
     client?: Queryable,
   ): Promise<AuditRecord> {
     const write = async (runner: Queryable): Promise<AuditRecord> => {
+      // Relay audit có thể retry sau khi đã append nhưng chưa markProcessed.
+      // source_event_id + unique index bảo đảm không tạo bản ghi trùng.
+      if (input.sourceEventId !== undefined) {
+        const existing = await runner.query(
+          `SELECT seq, at, actor, role, action, order_id, from_state, to_state,
+                  detail, prev_hash, hash
+             FROM audit_log
+            WHERE source_event_id = $1
+            LIMIT 1`,
+          [input.sourceEventId],
+        );
+        const existingRow = (existing.rows as Array<Record<string, unknown>>)[0];
+        if (existingRow) {
+          return mapAuditRow(existingRow);
+        }
+      }
       const last = await runner.query(
         'SELECT seq, hash FROM audit_log ORDER BY seq DESC LIMIT 1 FOR UPDATE',
       );
@@ -81,26 +97,50 @@ export class PostgresAuditStore implements AuditStore {
       const prevHash = lastRow ? lastRow.hash : GENESIS_PREV_HASH;
       const seq = lastRow ? Number(lastRow.seq) + 1 : 1;
       const record = buildRecord(seq, prevHash, input);
-      await runner.query(
-        `INSERT INTO audit_log
-          (seq, at, actor, role, action, order_id, from_state, to_state,
-           detail, prev_hash, hash, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-        [
-          record.seq,
-          record.at,
-          record.actor,
-          record.role,
-          record.action,
-          record.orderId,
-          record.from,
-          record.to,
-          record.detail,
-          record.prevHash,
-          record.hash,
-          record.at,
-        ],
-      );
+      if (input.sourceEventId === undefined) {
+        await runner.query(
+          `INSERT INTO audit_log
+            (seq, at, actor, role, action, order_id, from_state, to_state,
+             detail, prev_hash, hash, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+          [
+            record.seq,
+            record.at,
+            record.actor,
+            record.role,
+            record.action,
+            record.orderId,
+            record.from,
+            record.to,
+            record.detail,
+            record.prevHash,
+            record.hash,
+            record.at,
+          ],
+        );
+      } else {
+        await runner.query(
+          `INSERT INTO audit_log
+            (seq, at, actor, role, action, order_id, from_state, to_state,
+             detail, prev_hash, hash, created_at, source_event_id)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+          [
+            record.seq,
+            record.at,
+            record.actor,
+            record.role,
+            record.action,
+            record.orderId,
+            record.from,
+            record.to,
+            record.detail,
+            record.prevHash,
+            record.hash,
+            record.at,
+            input.sourceEventId,
+          ],
+        );
+      }
       return record;
     };
     if (client) {

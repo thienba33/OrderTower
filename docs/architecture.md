@@ -26,14 +26,15 @@ OrderTower hiện có **2 backend deployable + 1 web app chia route group**:
   schema/RLS sẵn sàng (`DB_APP_ROLE=oms`, `DB_RUN_MIGRATIONS=false`).
 - Hạ tầng Docker Compose 13 service: PostgreSQL, Keycloak, APISIX, WAF,
   SeaweedFS, ClamAV, OpenBao, core-api, oms-api, web, Prometheus, Grafana.
-- 33 migration SQL (001–033); 65 suite / 739 test API; web typecheck/lint/
+- 35 migration SQL (001-035); 66 suite / 745 test API; web typecheck/lint/
   build pass.
 
 Đây là bước tách 3 tầng: **core-api không còn chứa OMS**, UI Tier 2/3 đã
 tách route group, dữ liệu đã tách schema (`core`/`oms`, `public` chỉ còn
-`schema_migrations`) và OMS dùng role DML-only. Giai đoạn chuyển tiếp vẫn
+`schema_migrations`) và OMS dùng role DML-only. Audit của OMS đã đi qua
+outbox (`audit.record`) thay vì ghi trực tiếp. Giai đoạn chuyển tiếp vẫn
 dùng **shared kernel in-process + chung PostgreSQL**; Phase 2b còn lại là
-thay bằng HTTP client/outbox và tách database hoàn toàn.
+HTTP client cho workflow/approval/storage và tách database hoàn toàn.
 
 ## 2. Luồng chạy hiện tại
 
@@ -94,7 +95,7 @@ Browser
 ## 4. Dữ liệu và migration
 
 - PostgreSQL 16; migration viết tay trong `services/api/src/db/migrations/`.
-- 33 file: 001 init → 033 oms_grants.
+- 35 file: 001 init → 035 outbox_relay_policy.
 - Các nhóm chính:
   - 001–014: đơn, workflow, audit, shipment, vehicle, driver, event,
     channel, return, customer, assignment, flag, BI, ticket, file.
@@ -105,14 +106,16 @@ Browser
   - 031: tách schema — chuyển bảng lõi sang `core`.
   - 032–033: chuyển bảng OMS sang `oms` và cấp quyền DML cho role OMS;
     `public` chỉ còn `schema_migrations`.
+  - 034–035: audit outbox idempotency (`source_event_id`) và policy cho
+    core relay đọc outbox mọi tenant.
 - `schema_migrations` ghi version; không đổi tên migration đã phát hành.
   Volume cũ có thể còn version cũ (`019_lakehouse_archive`,
-  `027_order_history_source_ref`); fresh clone chạy 33 file.
+  `027_order_history_source_ref`); fresh clone chạy 35 file.
 - `DB_SEARCH_PATH`: `core-api` = `core,oms,public`, `oms-api` =
   `oms,core,public`. Migration luôn chạy với `public`;
   `schema_migrations` giữ ở `public`.
-  Test pg-mem bỏ qua 031–033 vì không hỗ trợ `ALTER TABLE ... SET SCHEMA`
-  và grant nâng cao.
+  Test pg-mem bỏ qua 031–035 vì không hỗ trợ `ALTER TABLE ... SET SCHEMA`,
+  grant và policy nâng cao.
 - Role DB: `ordertower_app` sở hữu schema/migration và bật RLS;
   `ordertower_oms` chỉ có `SELECT/INSERT/UPDATE/DELETE` trên
   `core`+`oms`+`public`, `USAGE/SELECT` trên sequence, `EXECUTE` function —
@@ -123,8 +126,12 @@ Browser
   `DATABASE_URL` kể cả khi secret dùng chung envFrom.
   Volume cũ chạy `make db-roles` để tạo/cập nhật role và grant.
 - RLS: `tenant_id` + trigger + `FORCE ROW LEVEL SECURITY`; audit giữ chuỗi
-  hash toàn cục.
-- Outbox: `outbox_events`; relay 15s; retry/dead-letter.
+  hash toàn cục. `outbox_events` có policy riêng cho `ordertower_app` để
+  relay nền đọc mọi tenant; role OMS vẫn bị lọc theo tenant.
+- Outbox: `outbox_events`; OMS ghi `audit.record` trong cùng transaction
+  nghiệp vụ (`AUDIT_MODE=outbox`), core relay 5s append vào `audit_log`
+  với `source_event_id` chống trùng; retry/dead-letter.
+- Audit trực tiếp vẫn dùng cho core-api và test (`AUDIT_MODE=direct`).
 
 ## 5. Identity và bảo mật
 
@@ -166,10 +173,10 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 
 ## 8. Kiểm thử và build
 
-- `services/api`: 65 suite / 739 test pass (bao gồm persistence, RLS,
+- `services/api`: 66 suite / 745 test pass (bao gồm persistence, RLS,
   assistant, workflow, archive, telemetry).
 - `apps/web`: typecheck, lint (1 warning hook deps), build pass.
-- `reuse lint`: 625/625 file compliant.
+- `reuse lint`: 630/630 file compliant.
 - `docker compose config -q`: pass; 13 service (core-api + oms-api).
 - `kubectl kustomize infra/gitops/app`: pass.
 - CI: reuse, API typecheck/build/test, web typecheck/lint/build, docker build,
@@ -178,10 +185,11 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 ## 9. Giới hạn đã biết
 
 - Core/OMS đã tách deployable, schema (`core`/`oms`) và role DB
-  (`ordertower_app` vs `ordertower_oms` DML-only), nhưng còn **shared kernel
-  in-process + chung một database**; OMS vẫn gọi core service trực tiếp và
-  role OMS vẫn cần DML trên bảng core cho audit/workflow/approval. Phase 2b
-  còn lại là HTTP client/outbox + database riêng.
+  (`ordertower_app` vs `ordertower_oms` DML-only); audit OMS đã qua outbox.
+  Nhưng vẫn còn **shared kernel in-process + chung một database**: OMS gọi
+  trực tiếp workflow/approval/notification/storage và role OMS vẫn cần DML
+  trên các bảng core đó. Phase 2b còn lại là CoreClient HTTP cho các bounded
+  context này + database riêng.
 - Workspace H-P-D-I đã tách route group `/workspace/*` trong `apps/web`;
   chưa tách thành `apps/workspace` riêng.
 - Workflow là state machine JSON; chưa BPMN 2.0/designer.

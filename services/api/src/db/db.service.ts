@@ -217,7 +217,13 @@ export class DbService implements Transactional, OnModuleInit, OnModuleDestroy {
       // pg-mem không hỗ trợ ALTER TABLE ... SET SCHEMA/GRANT nâng cao.
       if (
         !this.useTenantRls &&
-        ['031_schema_split', '032_oms_schema', '033_oms_grants'].includes(version)
+        [
+          '031_schema_split',
+          '032_oms_schema',
+          '033_oms_grants',
+          '034_audit_outbox',
+          '035_outbox_relay_policy',
+        ].includes(version)
       ) {
         this.logger.warn(`Bỏ qua ${version} trên pg-mem.`);
         continue;

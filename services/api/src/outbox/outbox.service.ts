@@ -8,6 +8,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import type { Queryable } from '../db/db.types';
+import { AuditService } from '../audit/audit.service';
 import {
   InMemoryOutboxStore,
   OUTBOX_STORE,
@@ -29,6 +30,14 @@ function assertNonEmpty(value: unknown, field: string): string {
   return value.trim();
 }
 
+function requiredString(value: unknown, field: string): string {
+  return assertNonEmpty(value, field);
+}
+
+function optionalString(value: unknown): string | null {
+  return typeof value === 'string' ? value : null;
+}
+
 @Injectable()
 export class OutboxService {
   private readonly logger = new Logger(OutboxService.name);
@@ -37,6 +46,11 @@ export class OutboxService {
     @Optional()
     @Inject(OUTBOX_STORE)
     private readonly store: OutboxStore = new InMemoryOutboxStore(),
+    // Core relay dùng AuditService để biến event audit.record thành bản ghi
+    // chuỗi hash. OMS cũng inject service này nhưng không consume (xem
+    // canConsumeAudit) để event chờ core xử lý.
+    @Optional()
+    private readonly audit?: AuditService,
   ) {}
 
   // Ghi event trong cùng transaction với nghiệp vụ khi client được truyền.
@@ -89,9 +103,17 @@ export class OutboxService {
     const eventIds: number[] = [];
     for (const event of pending) {
       try {
+        // Audit event do OMS ghi; chỉ core relay được append vào audit_log.
+        // OMS relay bỏ qua để event còn pending cho core xử lý.
+        if (event.type === 'audit.record' && !this.canConsumeAudit()) {
+          continue;
+        }
         this.logger.log(
           `Phát outbox #${event.id} ${event.type} ${event.aggregateType}/${event.aggregateId}.`,
         );
+        if (event.type === 'audit.record') {
+          await this.consumeAudit(event);
+        }
         if (await this.store.markProcessed(event.id)) {
           processed += 1;
           eventIds.push(event.id);
@@ -109,6 +131,32 @@ export class OutboxService {
       }
     }
     return { processed, failed, retried, eventIds };
+  }
+
+  private canConsumeAudit(): boolean {
+    return this.audit !== undefined && process.env.DB_APP_ROLE !== 'oms';
+  }
+
+  private async consumeAudit(event: OutboxEvent): Promise<void> {
+    if (!this.audit) {
+      throw new Error('Thiếu AuditService để consume audit.record.');
+    }
+    const payload = event.payload;
+    const actor = requiredString(payload.actor, 'actor');
+    const role = requiredString(payload.role, 'role');
+    const action = requiredString(payload.action, 'action');
+    const orderId = requiredString(payload.orderId, 'orderId');
+    await this.audit.append({
+      actor,
+      role,
+      action,
+      orderId,
+      from: optionalString(payload.from),
+      to: optionalString(payload.to),
+      detail: optionalString(payload.detail) ?? '',
+      at: optionalString(payload.at) ?? undefined,
+      sourceEventId: event.id,
+    });
   }
 
   // Đưa event dead-letter trở lại pending để job relay thử lại từ đầu.

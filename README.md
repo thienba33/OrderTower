@@ -84,9 +84,10 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 > Dữ liệu đã tách schema: bảng lõi ở schema `core`, bảng OMS ở `oms`,
 > `public` chỉ còn `schema_migrations`; `DB_SEARCH_PATH` khác nhau cho từng
 > API; OMS dùng role DML-only `ordertower_oms`, chỉ core-api chạy
-> migration/RLS. Giai đoạn chuyển tiếp vẫn còn **shared kernel gọi
-> in-process** và chung một PostgreSQL; việc thay bằng HTTP client/outbox +
-> database riêng và app workspace riêng thuộc Phase 2b–4 của workplan.
+> migration/RLS; audit OMS đi qua outbox `audit.record`. Giai đoạn chuyển
+> tiếp vẫn còn **shared kernel gọi in-process** và chung một PostgreSQL;
+> việc thay bằng HTTP client/outbox cho workflow/approval/storage + database
+> riêng và app workspace riêng thuộc Phase 2b–4 của workplan.
 
 ### Điểm nổi bật của giải pháp
 
@@ -101,12 +102,12 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 | **Tenant/RLS** | Claim `tenant_id` (fallback `default`), `tenant_id` trên bảng nghiệp vụ, trigger gán tenant và `FORCE ROW LEVEL SECURITY` trên Postgres runtime; audit giữ chuỗi hash toàn cục |
 | **Observability** | JSON access log kèm `requestId`/`tenantId`, `/api/metrics`, Prometheus + Grafana, backup/restore PostgreSQL và GitOps manifest |
 | **OpenBao dev** | KV v2 `secret/ordertower` cho DB/S3/Keycloak/demo (MPL 2.0); API đọc secret qua entrypoint, fallback env; tài liệu rotate/AppRole/HSM |
-| **Automation nội bộ** | Scheduler 15s/60s/24h: outbox relay có retry/dead-letter, SLA scan tạo notification/escalation, lakehouse archive theo retention; run log + console admin |
+| **Automation nội bộ** | Scheduler 15s/60s/24h: outbox relay có retry/dead-letter, SLA scan tạo notification/escalation, lakehouse archive theo retention; core relay audit outbox 5s; run log + console admin |
 | **Zero-Trust/GitOps** | core-api/oms-api chỉ loopback ở compose; role DB DML-only cho OMS; K8s manifest core-api/oms-api/web + TLS ingress + NetworkPolicy default-deny; ArgoCD Application; cookie `Secure` theo env |
 | **Trợ lý AI** | Agent hội thoại: OpenAPI tool catalog, lịch sử server-side, tìm/chi tiết đơn, đội xe, timeline, shipment, SLA, duyệt, tồn kho, cold data; **draft nhập kho + confirmation gate**; citation, redaction PII, metrics/alert, fallback luật, Qwen 27B |
 | **Lưu trữ file kiểm dịch** | Ảnh bằng chứng giao hàng và chứng từ tải qua API lưu trên SeaweedFS S3, quét ClamAV qua giao thức `INSTREAM` |
 | **Nguồn mở chuẩn PoF** | Giấy phép Apache 2.0, kiểm tra REUSE/SPDX trong CI, đầy đủ `CHANGELOG.md`, `LICENSES.md` và SBOM CycloneDX 1.7 |
-| **Kiểm thử & CI** | 65 suite / 739 test API (gồm persistence, RLS, assistant), typecheck/build/lint web; CI chạy reuse, API, web, docker build và compose |
+| **Kiểm thử & CI** | 66 suite / 745 test API (gồm persistence, RLS, assistant), typecheck/build/lint web; CI chạy reuse, API, web, docker build và compose |
 
 ---
 
@@ -144,9 +145,10 @@ Tier 1  DX-OS Open-Core (headless)
 > `core-api` chỉ nạp module lõi; `oms-api` nạp nghiệp vụ OMS. Hai API dùng
 > chung PostgreSQL nhưng khác `search_path`: core đọc/ghi schema `core`
 > trước, OMS đọc/ghi `oms` trước. OMS dùng role `ordertower_oms` chỉ DML,
-> không chạy migration/RLS. Giai đoạn chuyển tiếp vẫn dùng **shared kernel**
-> (OMS import CoreModule) để giữ transaction; Phase 2b sẽ thay bằng HTTP
-> client/outbox và tách database hoàn toàn.
+> không chạy migration/RLS; audit OMS đi qua outbox thay vì ghi trực tiếp.
+> Giai đoạn chuyển tiếp vẫn dùng **shared kernel** (OMS import CoreModule)
+> cho workflow/approval/storage; Phase 2b sẽ thay bằng HTTP client/outbox và
+> tách database hoàn toàn.
 
 - **Workflow engine:** Hiện tại dùng mô-đun Workflow trong
   `services/api/src/workflow/`, đọc tệp JSON có phiên bản để kiểm soát
@@ -251,7 +253,7 @@ OrderTower/
 │           ├── assistant/         # Trợ lý AI RAG nhẹ, citation, fallback luật
 │           ├── notifications/     # Hộp thư theo vai + đánh dấu đã đọc
 │           ├── seed/              # Nạp dữ liệu lịch sử 112 đơn
-│           └── db/                # Kết nối Postgres + 33 SQL migrations (001..033)
+│           └── db/                # Kết nối Postgres + 35 SQL migrations (001..035)
 ├── packages/
 │   └── shared/                    # Khung kiểu dùng chung (chưa tách ở bản 0.1.0)
 ├── infra/                         # Keycloak realm, APISIX standalone, Postgres init, GitOps

@@ -10,6 +10,9 @@ export interface NewAuditRecord {
   to?: string | null;
   detail?: string;
   at?: string;
+  // Id outbox khi audit được ghi qua outbox (AUDIT_MODE=outbox); dùng để
+  // chống ghi trùng khi relay retry. Bản ghi trực tiếp không có trường này.
+  sourceEventId?: number;
 }
 
 // Bản ghi audit chỉ ghi thêm: hash nối từ hash của bản ghi trước đó.

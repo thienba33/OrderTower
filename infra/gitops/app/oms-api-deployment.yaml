@@ -49,6 +49,8 @@ spec:
               value: "oms"
             - name: DB_RUN_MIGRATIONS
               value: "false"
+            - name: AUDIT_MODE
+              value: "outbox"
             - name: OMS_DATABASE_URL
               valueFrom:
                 secretKeyRef:
