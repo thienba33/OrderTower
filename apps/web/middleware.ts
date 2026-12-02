@@ -108,6 +108,27 @@ async function refreshTokens(
 }
 
 export async function middleware(request: NextRequest): Promise<NextResponse> {
+  // Bản all-in-one legacy chuyển /workspace sang app Tier 2 riêng để tránh
+  // demo nhầm menu đầy đủ của bản cũ. Các route khác vẫn chạy refresh token.
+  const workspaceRedirect = process.env.WORKSPACE_REDIRECT_URL?.trim();
+  const { pathname, search } = request.nextUrl;
+  if (
+    workspaceRedirect &&
+    (pathname === '/workspace' || pathname.startsWith('/workspace/'))
+  ) {
+    try {
+      const target = new URL(workspaceRedirect);
+      // Tránh vòng lặp nếu chính app workspace cũng được cấu hình URL này.
+      if (target.origin !== request.nextUrl.origin) {
+        return NextResponse.redirect(
+          new URL(`${pathname}${search}`, target),
+        );
+      }
+    } catch {
+      // URL cấu hình sai: bỏ qua redirect, chạy tiếp middleware.
+    }
+  }
+
   const accessToken = request.cookies.get(ACCESS_TOKEN_COOKIE)?.value;
   const refreshToken = request.cookies.get(REFRESH_TOKEN_COOKIE)?.value;
   if (!refreshToken) {

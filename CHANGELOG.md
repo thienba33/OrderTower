@@ -9,6 +9,11 @@
   luôn hiện, tab con chỉ hiện theo nhóm đang mở; bỏ thanh 19 tab dàn ngang.
   Sidebar app workspace chỉ còn 5 mục cấp 1 (Tổng quan + H/P/D/I), mục con
   nằm ở tab cấp 2; `/` của app workspace chuyển về `/workspace`.
+- App web all-in-one legacy chuyển `/workspace*` sang app Tier 2 riêng
+  (`WORKSPACE_REDIRECT_URL`, mặc định `WORKSPACE_ORIGIN` = `:3006`); route
+  OMS/admin vẫn giữ nguyên, tránh demo nhầm menu đầy đủ của bản cũ.
+- App workspace dùng chung middleware refresh token của `apps/web`, giữ
+  phiên SSO khi access token hết hạn trong demo dài.
 - Workspace Tier 2 `/workspace` gom 4 không gian H-P-D-I, menu sidebar tách
   `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; các màn Tier 2 chuyển vào
   `/workspace/notifications`, `/workspace/approvals`, `/workspace/analytics`,

@@ -255,6 +255,10 @@ mục con nằm ở subnav hai cấp của `/workspace` (5 tab nhóm, tab con ch
 theo nhóm đang mở). Bản web all-in-one vẫn giữ sidebar đầy đủ, nhóm Tier 2
 có chấm màu nhận diện; Tier 3 tách riêng `Tier 3 · Nghiệp vụ OMS`.
 
+App web legacy chuyển `/workspace*` sang app workspace riêng qua
+`WORKSPACE_REDIRECT_URL` (mặc định lấy `WORKSPACE_ORIGIN` = `:3006`); các
+route OMS/admin của bản all-in-one giữ nguyên.
+
 ## 7. Bốn nguyên lý — trạng thái hiện tại
 
 | Nguyên lý | Hiện tại |
@@ -276,7 +280,7 @@ có chấm màu nhận diện; Tier 3 tách riêng `Tier 3 · Nghiệp vụ OMS`
 - `apps/workspace`: typecheck, lint, build pass; 6 trang H/P/D/I mới render 200
   với token; smoke workspace 307.
 - `apps/oms`: typecheck, lint, build pass; chỉ menu Tier 3, 307 khi chưa login.
-- `reuse lint`: 870/870 file compliant.
+- `reuse lint`: 871/871 file compliant.
 - `docker compose config -q`: pass; 20 service (core-api + oms-api +
   insight-api + workspace + db-migrate + postgrest-core/oms).
 - `kubectl kustomize infra/gitops/app`: pass.
