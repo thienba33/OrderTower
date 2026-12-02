@@ -118,6 +118,23 @@ describe('InventoryService', () => {
     expect(await service.get('NM-40')).toMatchObject({ stock: 452, reserved: 0 });
   });
 
+  it('trả hàng về kho: chỉ cộng stock, số đã giữ không đổi', async () => {
+    const service = await loadService();
+    // Mô phỏng đơn đã đóng gói: giữ rồi xuất kho (stock 450, giữ 0).
+    await service.reserve([{ sku: 'NM-40', quantity: 2 }]);
+    await service.consumeReserved([{ sku: 'NM-40', quantity: 2 }]);
+    expect(await service.get('NM-40')).toMatchObject({ stock: 450, reserved: 0 });
+    // Hoàn hàng / hủy sau đóng gói: hàng vật lý trả về kho.
+    await service.restockReturned([{ sku: 'NM-40', quantity: 2 }]);
+    expect(await service.get('NM-40')).toMatchObject({ stock: 452, reserved: 0 });
+  });
+
+  it('trả hàng về kho cho SKU không có trong kho thì bỏ qua, không chặn', async () => {
+    const service = await loadService();
+    await service.restockReturned([{ sku: 'XX-00', quantity: 1 }]);
+    expect(await service.get('NM-40')).toMatchObject({ stock: 452, reserved: 0 });
+  });
+
   it('bản sao trả ra không làm đổi tồn kho trong service', async () => {
     const service = await loadService();
     const listed = await service.list();

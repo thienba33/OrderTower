@@ -242,11 +242,11 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
     expect(current.state).toBe('Hoàn');
     expect(current.history).toHaveLength(8);
     expect((await audit.verify()).valid).toBe(true);
-    // Giữ hàng từ lúc tạo, chuyển thành xuất kho lúc đóng gói: tới Hoàn
-    // thì kho đã trừ 2 và không còn giữ cho đơn này nữa (trước đây
-    // reserved vẫn giữ 2 vì chưa bao giờ trừ, nay đã trừ lúc đóng gói).
+    // Giữ hàng từ lúc tạo, chuyển thành xuất kho lúc đóng gói; tới Hoàn
+    // thì hàng trả về kho nên stock cộng lại 2 (452) và không còn giữ
+    // cho đơn này nữa.
     expect(await inventory.get('NM-40')).toMatchObject({
-      stock: 450,
+      stock: 452,
       reserved: 0,
     });
     expect(
@@ -304,8 +304,10 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
     );
     expect(nextChannel.id).toBe('K-1005');
     expect((await secondAudit.verify()).valid).toBe(true);
+    // Tồn kho sau Hoàn vẫn còn sau khi khởi động lại (hàng đã trả về
+    // kho lúc hoàn, không phải trừ lúc đóng gói nữa).
     expect(await secondInventory.get('NM-40')).toMatchObject({
-      stock: 450,
+      stock: 452,
       reserved: 0,
     });
     // Xe vẫn còn sau khi khởi động lại, ở trạng thái cuối luồng.

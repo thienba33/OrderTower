@@ -126,6 +126,42 @@ function sameAddressParts(a: AddressInput, b: AddressInput): boolean {
   );
 }
 
+// Tác dụng kho khi đơn chuyển sang trạng thái đóng (Hủy/Hoàn), dùng
+// chung cho đường chuyển thường (applyTransitionInTransaction) và đường
+// thực thi ticket (applyTicketDecisionInTransaction, nhánh ticket —
+// đường đó KHÔNG đi qua applyTransitionInTransaction mà áp trạng thái
+// trực tiếp qua instances.applyExternalDecision, nên khi rebase nhánh
+// ticket lên dev có commit này thì gọi chung hàm này sau khi lưu đơn,
+// rồi gọi inventory.release / inventory.restockReturned tương ứng trong
+// cùng transaction):
+// - Hủy trước đóng gói mà đơn có cờ giữ: trả phần giữ, stock không đổi.
+// - Hủy sau đóng gói (đơn đang Đang đóng gói / Chờ điều xe / Đang giao):
+//   hàng đã trừ khỏi kệ lúc đóng gói nên cộng lại stock.
+// - Hoàn (chỉ từ Đã giao): hàng vật lý trả về kho nên cộng lại stock.
+// - Hủy đơn đã giao không cộng lại: hàng đang ở tay khách, trả hàng về
+//   kho là việc của Hoàn, không phải Hủy.
+export function stockEffectForClose(
+  from: string,
+  to: string,
+  alreadyReserved: boolean,
+): { release: boolean; restock: boolean } {
+  if (to === 'Hủy' && alreadyReserved) {
+    return { release: true, restock: false };
+  }
+  if (to === 'Hoàn' && from === 'Đã giao') {
+    return { release: false, restock: true };
+  }
+  if (
+    to === 'Hủy' &&
+    (from === 'Đang đóng gói' ||
+      from === 'Chờ điều xe' ||
+      from === 'Đang giao')
+  ) {
+    return { release: false, restock: true };
+  }
+  return { release: false, restock: false };
+}
+
 // Lỗi từ chối chuyển trạng thái được ném ra khỏi transaction để service ghi
 // audit denial sau khi rollback, không giữ khóa order/instance.
 class OrderTransitionDeniedError extends Error {
@@ -854,8 +890,10 @@ export class OrdersService implements OnModuleInit {
     input: TransitionOrderInput,
     caller: Caller,
     // Thời điểm ghi cho bản ghi: chỉ đường seed lịch sử dùng để lùi
-    // thời gian, vắng thì lấy thời điểm hiện tại.
-    opts?: { at?: string },
+    // thời gian, vắng thì lấy thời điểm hiện tại. skipRestock: chỉ đường
+    // seed hoàn hàng dùng để không cộng trả stock (seed là dữ liệu cũ,
+    // số tồn cuối đóng băng tính theo luật cũ).
+    opts?: { at?: string; skipRestock?: boolean },
   ): Promise<Order> {
     return this.applyTransition(id, input, caller, true, opts);
   }
@@ -883,7 +921,7 @@ export class OrdersService implements OnModuleInit {
     input: TransitionOrderInput,
     caller: Caller,
     checkRole: boolean,
-    opts?: { at?: string },
+    opts?: { at?: string; skipRestock?: boolean },
   ): Promise<Order> {
     if (typeof input.to !== 'string' || input.to.trim() === '') {
       throw new BadRequestException('to là bắt buộc, dạng chuỗi.');
@@ -908,6 +946,7 @@ export class OrdersService implements OnModuleInit {
           checkRole,
           now,
           client,
+          opts,
         ),
       );
     } catch (error) {
@@ -937,6 +976,7 @@ export class OrdersService implements OnModuleInit {
     checkRole: boolean,
     now: string,
     client?: Queryable,
+    opts?: { skipRestock?: boolean },
   ): Promise<Order> {
     const order = await this.store.findById(id, client, true);
     if (!order) {
@@ -1179,8 +1219,14 @@ export class OrdersService implements OnModuleInit {
     // đóng gói chỉ trừ stock, không động reserved (hàng của đơn cũ
     // chưa từng nằm trong reserved). Giao xong không động kho: đơn mới
     // đã chuyển giữ thành xuất kho lúc đóng gói, đơn cũ đã trừ stock
-    // lúc đóng gói; hàng đã trừ thì không trừ lần nữa.
-    const releaseReserved = input.to === 'Hủy' && alreadyReserved;
+    // lúc đóng gói; hàng đã trừ thì không trừ lần nữa. Đóng đơn
+    // (Hủy/Hoàn) thì trả hàng về kho theo stockEffectForClose: hủy
+    // trước đóng gói chỉ trả phần giữ, hủy sau đóng gói và hoàn hàng
+    // thì cộng lại stock. Đường seed hoàn hàng bỏ qua cộng trả
+    // (skipRestock) để số tồn cuối đóng băng không đổi.
+    const { release: releaseReserved, restock: restockStock } =
+      stockEffectForClose(from, input.to, alreadyReserved);
+    const doRestock = restockStock && opts?.skipRestock !== true;
     if (releaseReserved || (consumeStock && alreadyReserved)) {
       order.stockReserved = false;
     }
@@ -1229,6 +1275,9 @@ export class OrdersService implements OnModuleInit {
     }
     if (releaseReserved) {
       await this.inventory.release(order.items, client);
+    }
+    if (doRestock) {
+      await this.inventory.restockReturned(order.items, client);
     }
     return copyOrder(order);
   }

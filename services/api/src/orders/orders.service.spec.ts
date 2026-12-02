@@ -51,7 +51,7 @@ import {
 import { WorkflowService } from '../workflow/workflow.service';
 import type { OrderShipmentEvidence } from './order-shipment-gate';
 import type { OrderReturnGate } from './order-return-gate';
-import { OrdersService } from './orders.service';
+import { OrdersService, stockEffectForClose } from './orders.service';
 import { InMemoryOrderStore, PostgresOrderStore } from './orders.store';
 import type { Order } from './orders.types';
 import type { GeocodeService } from '../address/geocode.service';
@@ -706,6 +706,92 @@ describe('OrdersService', () => {
     expect(await inventory.get('NM-40')).toMatchObject({
       stock: 450,
       reserved: 0,
+    });
+  });
+
+  it('hoàn đơn đã giao thì cộng lại stock', async () => {
+    const services = await buildServices();
+    const { orders, inventory } = services;
+    const orderId = await driveToDelivered(services, 'key-1');
+    // Đóng gói đã trừ kho 2, hoàn hàng trả lại đúng 2.
+    expect(await inventory.get('NM-40')).toMatchObject({
+      stock: 450,
+      reserved: 0,
+    });
+    const done = await orders.transition(
+      orderId,
+      { to: 'Hoàn', handling: 'Khách trả vì vỡ 1 chai' },
+      COORDINATOR,
+    );
+    expect(done.state).toBe('Hoàn');
+    expect(await inventory.get('NM-40')).toMatchObject({
+      stock: 452,
+      reserved: 0,
+    });
+  });
+
+  it('hoàn đơn rồi thì chuyển nữa bị chặn, stock không cộng trùng', async () => {
+    const services = await buildServices();
+    const { orders, inventory } = services;
+    const orderId = await driveToDelivered(services, 'key-1');
+    await orders.transition(
+      orderId,
+      { to: 'Hoàn', handling: 'Khách trả vì vỡ 1 chai' },
+      COORDINATOR,
+    );
+    expect(await inventory.get('NM-40')).toMatchObject({
+      stock: 452,
+      reserved: 0,
+    });
+    await expect(
+      orders.transition(
+        orderId,
+        { to: 'Hoàn', handling: 'Trả lần nữa' },
+        COORDINATOR,
+      ),
+    ).rejects.toThrow('đã ở trạng thái đóng');
+    expect(await inventory.get('NM-40')).toMatchObject({
+      stock: 452,
+      reserved: 0,
+    });
+  });
+
+  it('stockEffectForClose quyết định đúng tác dụng kho khi đóng đơn', () => {
+    // Hủy trước đóng gói mà đơn có cờ giữ: chỉ trả phần giữ.
+    expect(stockEffectForClose('Mới tạo', 'Hủy', true)).toEqual({
+      release: true,
+      restock: false,
+    });
+    expect(stockEffectForClose('Chờ kho', 'Hủy', true)).toEqual({
+      release: true,
+      restock: false,
+    });
+    // Hủy sau đóng gói: hàng đã trừ khỏi kệ nên cộng lại stock.
+    for (const from of ['Đang đóng gói', 'Chờ điều xe', 'Đang giao']) {
+      expect(stockEffectForClose(from, 'Hủy', false)).toEqual({
+        release: false,
+        restock: true,
+      });
+    }
+    // Hoàn hàng: chỉ từ Đã giao mới cộng lại stock.
+    expect(stockEffectForClose('Đã giao', 'Hoàn', false)).toEqual({
+      release: false,
+      restock: true,
+    });
+    // Hủy đơn đã giao không cộng lại (hàng đang ở tay khách, trả hàng
+    // về kho là việc của Hoàn); hủy đơn chưa giữ chưa đóng gói thì
+    // không động kho.
+    expect(stockEffectForClose('Đã giao', 'Hủy', false)).toEqual({
+      release: false,
+      restock: false,
+    });
+    expect(stockEffectForClose('Mới tạo', 'Hủy', false)).toEqual({
+      release: false,
+      restock: false,
+    });
+    expect(stockEffectForClose('Chờ kho', 'Hủy', false)).toEqual({
+      release: false,
+      restock: false,
     });
   });
 

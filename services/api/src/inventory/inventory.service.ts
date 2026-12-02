@@ -209,10 +209,12 @@ export class InventoryService implements OnModuleInit {
     }
   }
 
-  // Trả lại hàng đã giữ khi hủy đơn. Chỉ đơn chưa đóng gói mới hủy
-  // được nên hàng giữ vẫn nằm trong reserved, kho chưa trừ: chỉ trừ
-  // reserved, không động stock. SKU không còn trong kho thì bỏ qua để
-  // không chặn hủy đơn vì dữ liệu kho lệch; reserved kẹp tối thiểu 0.
+  // Trả lại hàng đã giữ khi hủy đơn chưa đóng gói: hàng giữ vẫn nằm
+  // trong reserved, kho chưa trừ nên chỉ trừ reserved, không động stock.
+  // Hủy sau đóng gói không qua đây (hàng đã trừ khỏi kệ, xem
+  // restockReturned).
+  // SKU không còn trong kho thì bỏ qua để không chặn hủy đơn vì dữ liệu
+  // kho lệch; reserved kẹp tối thiểu 0.
   async release(items: OrderItem[], client?: Queryable): Promise<void> {
     for (const item of items) {
       const held = await this.store.get(item.sku, client, true);
@@ -225,6 +227,22 @@ export class InventoryService implements OnModuleInit {
         );
       }
       held.reserved = Math.max(0, held.reserved - item.quantity);
+      await this.store.save(held, client);
+    }
+  }
+
+  // Cộng lại stock khi hàng vật lý trả về kho: hoàn hàng (Đã giao ->
+  // Hoàn) và hủy đơn sau khi đã đóng gói (hàng đã trừ khỏi kệ lúc đóng
+  // gói). Chỉ cộng stock, không động reserved (phần giữ của đơn đã về 0
+  // lúc đóng gói). SKU không còn trong kho thì bỏ qua để không chặn đóng
+  // đơn vì dữ liệu kho lệch, giống release().
+  async restockReturned(items: OrderItem[], client?: Queryable): Promise<void> {
+    for (const item of items) {
+      const held = await this.store.get(item.sku, client, true);
+      if (!held) {
+        continue;
+      }
+      held.stock += item.quantity;
       await this.store.save(held, client);
     }
   }
