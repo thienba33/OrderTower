@@ -650,6 +650,20 @@ export class OrdersService implements OnModuleInit {
         );
       }
     }
+    // Rào chắn: hết tồn kho thì chặn ngay lúc tạo đơn, đừng để đơn đi
+    // tới bước đóng hàng mới báo lỗi. Chỉ kiểm tra, chưa giữ hàng (giữ
+    // hàng vẫn ở chuyển Chờ kho -> Đang đóng gói), nên guard "tồn kho đủ"
+    // ở đó giữ nguyên làm rào chắn dự phòng cho trường hợp đua: 2 đơn
+    // cùng tạo lúc kho chỉ đủ cho 1 đơn thì đơn đóng hàng sau vẫn bị
+    // chặn. Không ghi audit vì đây là lỗi lúc tạo, giống đơn trùng
+    // idempotencyKey. Câu chữ giống hệt guard để nhân viên kho và người
+    // tạo đơn thấy cùng 1 lý do.
+    const stock = await this.inventory.checkSufficient(input.items);
+    if (!stock.sufficient) {
+      throw new BadRequestException(
+        `Tồn kho không đủ: ${stock.lacking.map((item) => item.reason).join(' ')}`,
+      );
+    }
     // Tổng tiền do server tính từ giá từng SKU trong kho, client không gửi.
     const total = await this.computeTotal(input.items);
     // Order, instance, audit và outbox nằm trong 1 transaction: lỗi ở bất kỳ
