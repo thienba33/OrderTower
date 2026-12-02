@@ -52,16 +52,37 @@ import { TenantModule } from '../tenant/tenant.module';
             new InMemoryObjectStorage(),
           );
         }
-        return new ObjectStorageCheckpointSink(
-          new S3ObjectStorage(
-            process.env.S3_BUCKET ?? 'ordertower-chung-tu',
-            endpoint,
-            process.env.S3_ACCESS_KEY ?? '',
-            process.env.S3_SECRET_KEY ?? '',
-            process.env.S3_REGION ?? 'us-east-1',
-            process.env.S3_PUBLIC_ENDPOINT,
-          ),
+        const objectLock = process.env.AUDIT_WORM_OBJECT_LOCK === 'true';
+        const primary = new S3ObjectStorage(
+          process.env.AUDIT_CHECKPOINT_S3_BUCKET ||
+            process.env.S3_BUCKET ||
+            'ordertower-chung-tu',
+          endpoint,
+          process.env.S3_ACCESS_KEY ?? '',
+          process.env.S3_SECRET_KEY ?? '',
+          process.env.S3_REGION ?? 'us-east-1',
+          process.env.S3_PUBLIC_ENDPOINT,
+          objectLock,
         );
+        const replicaBucket = process.env.AUDIT_REPLICA_S3_BUCKET;
+        const replica = replicaBucket
+          ? new S3ObjectStorage(
+              replicaBucket,
+              process.env.AUDIT_REPLICA_S3_ENDPOINT ?? endpoint,
+              process.env.AUDIT_REPLICA_S3_ACCESS_KEY ??
+                process.env.S3_ACCESS_KEY ??
+                '',
+              process.env.AUDIT_REPLICA_S3_SECRET_KEY ??
+                process.env.S3_SECRET_KEY ??
+                '',
+              process.env.AUDIT_REPLICA_S3_REGION ??
+                process.env.S3_REGION ??
+                'us-east-1',
+              undefined,
+              objectLock,
+            )
+          : undefined;
+        return new ObjectStorageCheckpointSink(primary, replica);
       },
     },
     {

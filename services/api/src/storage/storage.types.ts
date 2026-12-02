@@ -85,7 +85,12 @@ export interface RetentionResult {
 
 export interface ObjectStorage {
   ensureBucket(): Promise<void>;
-  put(key: string, body: Buffer, contentType: string): Promise<void>;
+  put(
+    key: string,
+    body: Buffer,
+    contentType: string,
+    options?: { immutable?: boolean },
+  ): Promise<void>;
   get(key: string): Promise<StoredObject>;
   delete(key: string): Promise<void>;
   presignGet(key: string, expiresSeconds: number): Promise<string>;

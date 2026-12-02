@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
+import { createHash } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
+  OnModuleInit,
 } from '@nestjs/common';
 import { AuditService } from './audit.service';
 import {
@@ -22,8 +25,14 @@ import type {
   AuditCheckpointVerifyResult,
 } from './audit-checkpoint.types';
 
+function sha256(value: string): string {
+  return createHash('sha256').update(value).digest('hex');
+}
+
 @Injectable()
-export class AuditCheckpointService {
+export class AuditCheckpointService implements OnModuleInit {
+  private readonly logger = new Logger(AuditCheckpointService.name);
+
   constructor(
     private readonly audit: AuditService,
     @Inject(AUDIT_CHECKPOINT_STORE)
@@ -31,6 +40,18 @@ export class AuditCheckpointService {
     @Inject(AUDIT_CHECKPOINT_SINK)
     private readonly sink: AuditCheckpointSink = new InMemoryCheckpointSink(),
   ) {}
+
+  async onModuleInit(): Promise<void> {
+    try {
+      await this.sink.ensure();
+    } catch (error) {
+      this.logger.warn(
+        `Không chuẩn bị được checkpoint sink: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
+  }
 
   async create(createdBy: string): Promise<AuditCheckpoint> {
     const actor = createdBy.trim();
@@ -56,12 +77,16 @@ export class AuditCheckpointService {
       at,
       createdBy: actor,
     };
+    const payloadHash = sha256(JSON.stringify(payload));
     await this.sink.put(objectKey, payload);
+    const replicaKey = await this.sink.putReplica(objectKey, payload);
     return this.store.save({
       seq: latest.seq,
       hash: latest.hash,
       checked: verified.checked,
       objectKey,
+      replicaKey,
+      sha256: payloadHash,
       createdBy: actor,
     });
   }
@@ -86,19 +111,39 @@ export class AuditCheckpointService {
       const object = (await this.sink.get(checkpoint.objectKey)) as
         | Record<string, unknown>
         | undefined;
+      const objectHash = sha256(JSON.stringify(object));
       objectMatches =
         object !== undefined &&
         Number(object.seq) === checkpoint.seq &&
         object.hash === checkpoint.hash &&
-        Number(object.checked) === checkpoint.checked;
+        Number(object.checked) === checkpoint.checked &&
+        (checkpoint.sha256 === '' || objectHash === checkpoint.sha256);
     } catch {
       objectMatches = false;
     }
+    let replicaMatches = true;
+    if (checkpoint.replicaKey) {
+      try {
+        const replica = (await this.sink.getReplica(checkpoint.replicaKey)) as
+          | Record<string, unknown>
+          | undefined;
+        replicaMatches =
+          replica !== undefined &&
+          Number(replica.seq) === checkpoint.seq &&
+          replica.hash === checkpoint.hash &&
+          Number(replica.checked) === checkpoint.checked &&
+          (checkpoint.sha256 === '' ||
+            sha256(JSON.stringify(replica)) === checkpoint.sha256);
+      } catch {
+        replicaMatches = false;
+      }
+    }
     const chainValid = (await this.audit.verify()).valid;
     return {
-      valid: objectMatches && chainValid,
+      valid: objectMatches && replicaMatches && chainValid,
       checkpoint,
       objectMatches,
+      replicaMatches,
       chainValid,
     };
   }

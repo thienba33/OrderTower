@@ -76,7 +76,8 @@
 > Phase 3j đã có uỷ quyền task workflow (delegation);
 > Phase 3k đã có BPMN runtime thật (bpmn-engine) cho definition BPMN;
 > Phase 3l đã có storage versioning (documentId + version + current);
-> WORM thật, TLS/mTLS, test bảo mật/PII và Phase 4-7 còn tiếp.
+> Phase 3m đã có checkpoint replica + SHA-256 + object lock tùy chọn;
+> TLS/mTLS, test bảo mật/PII và Phase 4-7 còn tiếp.
 
 ### Phase 0 — Baseline và phát hành (1–2 ngày)
 
@@ -418,7 +419,7 @@
 - **Đã xong:** start `order-flow` dừng ở task "Đã kiểm tra"; complete
   chuyển sang task "Chờ kho"; get trả `running`/`DH-9201`; đã dọn instance
   test.
-- **Còn lại:** storage versioning, WORM thật, TLS/mTLS, test bảo mật/PII.
+- **Còn lại:** WORM replica/object lock, TLS/mTLS, test bảo mật/PII.
 
 ### Phase 3l — Storage versioning (đã xong)
 
@@ -430,7 +431,20 @@
   `documentId/version/isCurrent`; OMS dùng CoreClient như cũ.
 - **Đã xong:** upload `F-1014` là version 2 của `F-1013`, bản 1 thành
   `is_current=false`, bản 2 `true`; đã dọn dữ liệu test.
-- **Còn lại:** WORM thật, TLS/mTLS, test bảo mật/PII.
+- **Còn lại:** object lock thật/replication vùng độc lập, TLS/mTLS, test bảo mật/PII.
+
+### Phase 3m — WORM replica + object lock (đã xong một phần)
+
+- Migration 048 thêm `sha256` + `replica_key` cho `core.audit_checkpoints`.
+- `AuditCheckpointSink` ghi primary + replica bucket/endpoint cấu hình qua
+  `AUDIT_CHECKPOINT_S3_BUCKET` + `AUDIT_REPLICA_S3_*` (credential/region
+  replica có thể tách riêng); verify so hash primary/replica.
+- `AUDIT_WORM_OBJECT_LOCK=true` gửi Object Lock COMPLIANCE với retention
+  `AUDIT_WORM_RETENTION_DAYS` nếu bucket S3 hỗ trợ.
+- **Đã xong:** checkpoint #7 seq=1512 có sha256 + replica key; verify
+  `valid=true`; bucket replica được tạo tự động.
+- **Còn lại:** object lock thật trên storage hỗ trợ (SeaweedFS local chưa
+  bật), replication sang vùng/account độc lập, TLS/mTLS, test bảo mật/PII.
 
 ### Phase 4 — Tier 2 Workspace (2–3 tuần)
 

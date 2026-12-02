@@ -19,6 +19,8 @@ function mapRow(row: Record<string, unknown>): AuditCheckpoint {
     hash: row.hash as string,
     checked: Number(row.checked),
     objectKey: row.object_key as string,
+    replicaKey: (row.replica_key as string | null) ?? null,
+    sha256: (row.sha256 as string | null) ?? '',
     createdAt: toIso(row.created_at),
     createdBy: row.created_by as string,
   };
@@ -65,17 +67,27 @@ export class PostgresAuditCheckpointStore implements AuditCheckpointStore {
   async save(input: NewAuditCheckpoint): Promise<AuditCheckpoint> {
     const result = await this.db.query(
       `INSERT INTO audit_checkpoints
-         (seq, hash, checked, object_key, created_by)
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING id, seq, hash, checked, object_key, created_at, created_by`,
-      [input.seq, input.hash, input.checked, input.objectKey, input.createdBy],
+         (seq, hash, checked, object_key, replica_key, sha256, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING id, seq, hash, checked, object_key, replica_key, sha256,
+                 created_at, created_by`,
+      [
+        input.seq,
+        input.hash,
+        input.checked,
+        input.objectKey,
+        input.replicaKey,
+        input.sha256,
+        input.createdBy,
+      ],
     );
     return mapRow(result.rows[0] as Record<string, unknown>);
   }
 
   async list(limit: number): Promise<AuditCheckpoint[]> {
     const result = await this.db.query(
-      `SELECT id, seq, hash, checked, object_key, created_at, created_by
+      `SELECT id, seq, hash, checked, object_key, replica_key, sha256,
+              created_at, created_by
          FROM audit_checkpoints ORDER BY id DESC LIMIT $1`,
       [limit],
     );
@@ -84,7 +96,8 @@ export class PostgresAuditCheckpointStore implements AuditCheckpointStore {
 
   async findById(id: number): Promise<AuditCheckpoint | null> {
     const result = await this.db.query(
-      `SELECT id, seq, hash, checked, object_key, created_at, created_by
+      `SELECT id, seq, hash, checked, object_key, replica_key, sha256,
+              created_at, created_by
          FROM audit_checkpoints WHERE id = $1`,
       [id],
     );

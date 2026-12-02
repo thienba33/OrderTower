@@ -27,6 +27,7 @@ export class S3ObjectStorage implements ObjectStorage {
     secretKey: string,
     region = 'us-east-1',
     publicEndpoint?: string,
+    private readonly objectLock = false,
   ) {
     this.client = new S3Client({
       region,
@@ -61,11 +62,22 @@ export class S3ObjectStorage implements ObjectStorage {
         throw error;
       }
     }
-    await this.client.send(new CreateBucketCommand({ Bucket: this.bucket }));
+    await this.client.send(
+      new CreateBucketCommand({
+        Bucket: this.bucket,
+        ...(this.objectLock ? { ObjectLockEnabledForBucket: true } : {}),
+      }),
+    );
     this.logger.log(`Đã tạo bucket ${this.bucket}.`);
   }
 
-  async put(key: string, body: Buffer, contentType: string): Promise<void> {
+  async put(
+    key: string,
+    body: Buffer,
+    contentType: string,
+    options?: { immutable?: boolean },
+  ): Promise<void> {
+    const retentionDays = Number(process.env.AUDIT_WORM_RETENTION_DAYS ?? 365);
     await this.client.send(
       new PutObjectCommand({
         Bucket: this.bucket,
@@ -73,6 +85,14 @@ export class S3ObjectStorage implements ObjectStorage {
         Body: body,
         ContentType: contentType,
         ContentLength: body.length,
+        ...(options?.immutable
+          ? {
+              ObjectLockMode: 'COMPLIANCE',
+              ObjectLockRetainUntilDate: new Date(
+                Date.now() + retentionDays * 24 * 60 * 60 * 1000,
+              ),
+            }
+          : {}),
       }),
     );
   }
@@ -117,7 +137,12 @@ export class InMemoryObjectStorage implements ObjectStorage {
     // Không cần làm gì.
   }
 
-  async put(key: string, body: Buffer, contentType: string): Promise<void> {
+  async put(
+    key: string,
+    body: Buffer,
+    contentType: string,
+    _options?: { immutable?: boolean },
+  ): Promise<void> {
     this.objects.set(key, { body: Buffer.from(body), contentType });
   }
 
