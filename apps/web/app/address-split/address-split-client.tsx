@@ -396,6 +396,12 @@ export default function AddressSplitClient({
     roles.includes("Quản trị viên") ||
     roles.includes("Quản lý");
 
+  // Xác nhận địa chỉ ở tab Xác nhận chỉ Điều phối viên làm được (luồng
+  // yêu cầu đúng vai này cho 2 chuyển Mới tạo -> Đã kiểm tra và Đã kiểm
+  // tra -> Chờ kho). Tài khoản khác vai thì mọi checkbox đều khóa, nút
+  // Xác nhận cũng khóa, nên màn hình phải ghi rõ lý do thay vì im lặng.
+  const canConfirm = roles.includes("Điều phối viên");
+
   // Bước tiếp theo của 1 đơn theo định nghĩa luồng: chuyển mà vai của
   // người dùng được làm, bỏ qua Hủy. Đơn đã qua bước địa chỉ (Chờ kho
   // trở đi) không có bước tiếp theo ở đây nên không có checkbox. Luồng
@@ -1919,6 +1925,12 @@ export default function AddressSplitClient({
               Xác nhận
             </button>
           </div>
+          {!canConfirm && (
+            <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+              Chỉ Điều phối viên mới xác nhận được đơn. Tài khoản hiện tại:{" "}
+              {roles.length > 0 ? roles.join(", ") : "không có vai trò nào"}.
+            </p>
+          )}
           {confirmSelected.size > 0 && (
             <div className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-3">
               <p className="text-sm font-semibold text-gray-600">{confirmSelected.size} dòng đã được chọn</p>
