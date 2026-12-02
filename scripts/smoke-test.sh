@@ -6,8 +6,6 @@
 # Env: API_DIRECT, OMS_DIRECT, GATEWAY, WEB, WAIT_SECONDS,
 #      SMOKE_ORDER_ID, SMOKE_PHONE, SMOKE_SKIP_DIRECT (1 = bỏ check HTTP trực
 #      tiếp khi API chạy HTTPS/mTLS, dùng scripts/smoke-tls.sh để check TLS),
-#      WORKSPACE (app workspace riêng, mặc định http://127.0.0.1:3006),
-#      OMS_WEB (app OMS UI riêng, mặc định http://127.0.0.1:3007),
 #      INSIGHT_DIRECT (Tier 2 capability API, mặc định http://127.0.0.1:3008).
 set -euo pipefail
 
@@ -17,8 +15,6 @@ POSTGREST_CORE="${POSTGREST_CORE:-http://127.0.0.1:3004}"
 POSTGREST_OMS="${POSTGREST_OMS:-http://127.0.0.1:3005}"
 GATEWAY="${GATEWAY:-http://127.0.0.1:9080}"
 WEB="${WEB:-http://127.0.0.1:3000}"
-WORKSPACE="${WORKSPACE:-http://127.0.0.1:3006}"
-OMS_WEB="${OMS_WEB:-http://127.0.0.1:3007}"
 INSIGHT_DIRECT="${INSIGHT_DIRECT:-http://127.0.0.1:3008}"
 WAIT_SECONDS="${WAIT_SECONDS:-90}"
 SMOKE_ORDER_ID="${SMOKE_ORDER_ID:-DH-1001}"
@@ -59,9 +55,7 @@ printf 'OrderTower smoke test\n'
 printf '  Core API:   %s\n' "$API_DIRECT"
 printf '  OMS API:    %s\n' "$OMS_DIRECT"
 printf '  Gateway:    %s\n' "$GATEWAY"
-printf '  Web:        %s\n' "$WEB"
-printf '  Workspace:  %s\n\n' "$WORKSPACE"
-printf '  OMS UI:     %s\n\n' "$OMS_WEB"
+printf '  Web:        %s (Tier 2 + Tier 3)\n\n' "$WEB"
 
 if [ "${SMOKE_SKIP_DIRECT:-0}" != "1" ]; then
   wait_for_status "Core API health trực tiếp" "$API_DIRECT/api/health" 200 || true
@@ -86,10 +80,6 @@ wait_for_status "Web workspace documents" "$WEB/workspace/documents" 307 || true
 wait_for_status "Web workspace catalog" "$WEB/workspace/catalog" 307 || true
 wait_for_status "Web workspace notifications" "$WEB/workspace/notifications" 307 || true
 wait_for_status "Web OMS orders" "$WEB/orders" 307 || true
-wait_for_status "Workspace độc lập chuyển login" "$WORKSPACE/workspace" 307 || true
-wait_for_status "Workspace auth login" "$WORKSPACE/api/auth/login" 307 || true
-wait_for_status "OMS UI độc lập chuyển login" "$OMS_WEB/orders" 307 || true
-wait_for_status "OMS UI auth login" "$OMS_WEB/api/auth/login" 307 || true
 wait_for_status "Insight API health trực tiếp" "$INSIGHT_DIRECT/api/health" 200 || true
 
 tracking_body="$(

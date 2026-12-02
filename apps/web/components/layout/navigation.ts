@@ -26,9 +26,6 @@ export type NavLeaf = {
 export type NavSection = {
   /** Chấm màu nhận diện không gian H-P-D-I (tùy chọn). */
   accentClass?: string;
-  /** Mã và màu badge của không gian H-P-D-I (tùy chọn). */
-  badgeClass?: string;
-  code?: string;
   items: NavLeaf[];
   label: string;
 };
@@ -44,9 +41,7 @@ export const NAV_TOP: NavLeaf = {
 // danh sách 19 mục dài. Thanh tab trong workspace dùng cùng nguồn dữ liệu.
 const WORKSPACE_SECTIONS: NavSection[] = WORKSPACE_SPACES.map((space) => ({
   accentClass: space.dotClass,
-  badgeClass: space.badgeClass,
-  code: space.code,
-  label: `Tier 2 — ${space.code} · ${space.title}`,
+  label: `Tier 2 · ${space.code} — ${space.title.replace(/ số$/, '')}`,
   items: space.items.map((item) => ({
     href: item.href,
     icon: item.icon,
@@ -101,10 +96,13 @@ export function visibleNavSections(): NavSection[] {
   return NAV_SECTIONS;
 }
 
-// Ở app workspace, "Tổng quan" trỏ thẳng vào không gian H-P-D-I thay vì
-// trang chủ nghiệp vụ của bản all-in-one.
-export function visibleNavTop(): NavLeaf {
-  if (process.env.NEXT_PUBLIC_WORKSPACE_ONLY === '1') {
+// Trong không gian H-P-D-I, "Tổng quan" trỏ về trang `/workspace`; ở các
+// khu vực khác (OMS, admin) vẫn trỏ về trang chủ nghiệp vụ `/`.
+export function visibleNavTop(pathname?: string): NavLeaf {
+  if (
+    pathname?.startsWith('/workspace') ||
+    process.env.NEXT_PUBLIC_WORKSPACE_ONLY === '1'
+  ) {
     return { href: "/workspace", icon: LayoutGrid, label: "Tổng quan" };
   }
   return NAV_TOP;

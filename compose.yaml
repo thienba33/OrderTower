@@ -412,8 +412,6 @@ services:
       # Production sau TLS ingress đặt APP_ORIGIN=https://... và COOKIE_SECURE=true.
       APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
-      # Chuyển /workspace của bản legacy sang app Tier 2 riêng (3006).
-      WORKSPACE_REDIRECT_URL: ${WORKSPACE_ORIGIN:-http://localhost:3006}
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/tracking"]
       interval: 10s
@@ -462,74 +460,6 @@ services:
       postgres:
         condition: service_healthy
       seaweedfs:
-        condition: service_healthy
-
-  workspace:
-    build:
-      context: .
-      dockerfile: apps/workspace/Dockerfile
-    ports:
-      - "3006:3006"
-    environment:
-      KEYCLOAK_URL: ${KEYCLOAK_URL:-http://localhost:9080}
-      KEYCLOAK_INTERNAL_URL: http://keycloak:8080
-      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ordertower}
-      KEYCLOAK_CLIENT_ID: ${WORKSPACE_KEYCLOAK_CLIENT_ID:-ordertower-web}
-      API_BASE_URL: http://apisix:9080/api
-      APP_ORIGIN: ${WORKSPACE_ORIGIN:-http://localhost:3006}
-      COOKIE_SECURE: ${COOKIE_SECURE:-false}
-      WORKSPACE_ONLY: "1"
-    healthcheck:
-      test:
-        [
-          "CMD",
-          "node",
-          "-e",
-          "fetch('http://127.0.0.1:3006/workspace',{redirect:'manual'}).then(r=>process.exit([200,307].includes(r.status)?0:1)).catch(()=>process.exit(1))",
-        ]
-      interval: 10s
-      timeout: 5s
-      retries: 12
-      start_period: 30s
-    depends_on:
-      core-api:
-        condition: service_healthy
-      keycloak:
-        condition: service_healthy
-
-  oms-web:
-    build:
-      context: .
-      dockerfile: apps/oms/Dockerfile
-    ports:
-      - "3007:3007"
-    environment:
-      KEYCLOAK_URL: ${KEYCLOAK_URL:-http://localhost:9080}
-      KEYCLOAK_INTERNAL_URL: http://keycloak:8080
-      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ordertower}
-      KEYCLOAK_CLIENT_ID: ${OMS_KEYCLOAK_CLIENT_ID:-ordertower-web}
-      API_BASE_URL: http://apisix:9080/api
-      APP_ORIGIN: ${OMS_ORIGIN:-http://localhost:3007}
-      COOKIE_SECURE: ${COOKIE_SECURE:-false}
-      OMS_ONLY: "1"
-    healthcheck:
-      test:
-        [
-          "CMD",
-          "node",
-          "-e",
-          "fetch('http://127.0.0.1:3007/orders',{redirect:'manual'}).then(r=>process.exit([200,307].includes(r.status)?0:1)).catch(()=>process.exit(1))",
-        ]
-      interval: 10s
-      timeout: 5s
-      retries: 12
-      start_period: 30s
-    depends_on:
-      core-api:
-        condition: service_healthy
-      oms-api:
-        condition: service_healthy
-      keycloak:
         condition: service_healthy
 
 volumes:

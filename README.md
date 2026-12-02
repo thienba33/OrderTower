@@ -80,7 +80,8 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 > **Trạng thái OLP 2026:** xem `docs/olp-2026-mapping.md` (đối chiếu đề),
 > `docs/olp-2026-workplan.md` (kế hoạch) và
 > `docs/olp-2026-target-architecture.md` (kiến trúc đích 3 tầng).
-> `core-api`/`oms-api` đã tách deployable; UI Tier 2 đã tách `/workspace/*`.
+> `core-api`/`oms-api` đã tách deployable; UI Tier 2 nằm trong
+> `/workspace/*` của web app `:3000`.
 > Dữ liệu đã tách schema: bảng lõi ở schema `core`, bảng OMS ở `oms`,
 > `public` chỉ còn `schema_migrations`; `DB_SEARCH_PATH` khác nhau cho từng
 > API; OMS dùng role DML-only `ordertower_oms`. Database vật lý đã tách:
@@ -89,13 +90,14 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 > Audit + notifications + approvals + storage + workflow của OMS đi qua
 > CoreClient HTTP; core đọc OMS qua `OmsClient` HTTP. Hàng đợi
 > `oms.workflow_compensations` bù trừ order/workflow bền vững qua restart.
-> App workspace riêng thuộc Phase 4.
+> Các app UI tách rời (`apps/workspace`, `apps/oms`) là tùy chọn, không chạy
+> mặc định; demo dùng một web app `:3000`.
 
 ### Điểm nổi bật của giải pháp
 
 | Đặc điểm | Mô tả |
 |----------|-------|
-| **Workspace H-P-D-I** | `apps/web` `/workspace`, app riêng `apps/workspace` (`:3006`, chỉ Tier 2) và `apps/oms` (`:3007`, chỉ Tier 3); H: my-work, notifications, drive, wiki, calendar; P: documents, approvals, BPMN, forms, Kanban; D: analytics, catalog, cold-data, map; I: assistant, search, agents, OCR; menu tách khỏi nghiệp vụ OMS; `/workspace` trên web legacy chuyển hướng sang `:3006` |
+| **Workspace H-P-D-I** | Một web app `:3000`: sidebar accordion `Tier 2 · H/P/D/I`, mỗi nhóm mở ra các tab con; H: my-work, notifications, drive, wiki, calendar; P: documents, approvals, BPMN, forms, Kanban; D: analytics, catalog, cold-data, map; I: assistant, search, agents, OCR; Tier 3 OMS là nhóm menu riêng bên dưới |
 | **Tách Tier 1 / Tier 3** | `core-api` (Tier 1) chỉ nạp CoreModule; `oms-api` (Tier 3) chỉ nghiệp vụ; `insight-api` (Tier 2) cho BI/catalog/archive/assistant/telemetry; cùng image chạy `APP_MODE=all\|core\|oms\|insight`; `libs/core`/`libs/oms`/`libs/insight` + `dependency-cruiser`; WAF route theo path; schema `core`/`oms` + role DB DML-only cho OMS |
 | **Workflow định nghĩa bằng tệp** | Engine riêng trong `services/api/src/workflow/` đọc `order-flow.v1.json` (9 trạng thái, 10 chuyển trạng thái), tách khỏi code nghiệp vụ; BPMN 2.0 export/import persist, designer view `/workspace/processes`, BPMN runtime `bpmn-engine`, đồng bộ definition/active sang OMS, uỷ quyền task |
 | **PostgREST read-only** | Hai PostgREST `:3004`/`:3005` expose view tổng hợp schema `api`; role `ordertower_read` chỉ SELECT, không PII; APISIX `/api/auto/{core,oms}/*` xác thực JWT và lọc tenant qua `api.set_tenant()` |
@@ -195,8 +197,8 @@ Xem phân tích chi tiết các mô-đun, migration và giới hạn đã biết
   guardrail và fallback luật; `/workspace/search` tìm đơn/tài liệu/audit;
   `/workspace/agents` xem registry tool/agent; `/workspace/ocr` OCR ảnh/PDF
   bằng tesseract.
-- **App riêng:** `apps/workspace` chạy `:3006`, SSO Keycloak, ẩn OMS khỏi
-  menu; tái dùng page/component `apps/web` trong giai đoạn tách app.
+- **Menu Tier 2:** sidebar chia `Tier 2 · H/P/D/I`; mỗi nhóm mở ra các tab
+  con, chỉ một nhóm mở tại một thời điểm. Demo dùng một web app `:3000`.
 
 ### Luồng đơn hàng và kho
 
@@ -277,7 +279,7 @@ OrderTower/
 ├── seeds/                         # Dữ liệu mẫu minh họa cũ (API tự seed từ src/**/data/)
 ├── docs/                          # architecture, ADR, OLP 2026 mapping/workplan, demo runbook
 ├── scripts/                       # generate-sample-data, make-release, smoke-test, backup/restore
-├── compose.yaml                   # Hạ tầng 20 dịch vụ Docker Compose (core-api + oms-api + workspace + db-migrate)
+├── compose.yaml                   # Hạ tầng 18 dịch vụ Docker Compose (core-api + oms-api + insight-api + web + db-migrate)
 ├── Makefile                       # up/up-build/down/reset/build/smoke/lint/release
 ├── CHANGELOG.md                   # Lịch sử phiên bản
 ├── CONTRIBUTING.md                # Hướng dẫn đóng góp và chuẩn PoF
@@ -345,7 +347,7 @@ Mở `.env` và điền các biến bắt buộc trước khi khởi động:
   `db-migrate`. Volume cũ chạy `make db-roles` + `make db-split` sau khi đổi
   mật khẩu.
 
-Khởi động toàn bộ 20 dịch vụ (`postgres`, `keycloak`, `apisix`, `seaweedfs`, `clamav`, `openbao`, `openbao-init`, `mosquitto`, `db-migrate`, `core-api`, `oms-api`, `insight-api`, `postgrest-core`, `postgrest-oms`, `waf`, `prometheus`, `grafana`, `web`, `workspace`, `oms-web`):
+Khởi động toàn bộ 18 dịch vụ (`postgres`, `keycloak`, `apisix`, `seaweedfs`, `clamav`, `openbao`, `openbao-init`, `mosquitto`, `db-migrate`, `core-api`, `oms-api`, `insight-api`, `postgrest-core`, `postgrest-oms`, `waf`, `prometheus`, `grafana`, `web`):
 
 ```bash
 make up-build
@@ -384,9 +386,8 @@ make tls-reset    # xóa volume Raft/AppRole khi muốn init lại từ đầu
 | Dịch vụ | Địa chỉ | Ghi chú |
 |---------|---------|---------|
 | **Web điều hành** | http://localhost:3000 | Chuyển hướng đăng nhập Keycloak |
-| **Workspace H-P-D-I** | http://localhost:3000/workspace | Tier 2 trong web; cần đăng nhập |
-| **Workspace độc lập** | http://localhost:3006/workspace | App riêng Tier 2, ẩn OMS; cần đăng nhập |
-| **OMS UI độc lập** | http://localhost:3007/orders | App riêng Tier 3, chỉ menu OMS; cần đăng nhập |
+| **Workspace H-P-D-I** | http://localhost:3000/workspace | Tier 2 trong web; sidebar accordion H/P/D/I; cần đăng nhập |
+| **OMS UI** | http://localhost:3000/orders | Tier 3 trong cùng web app; cần đăng nhập |
 | **Insight API (Tier 2)** | http://localhost:3008/api/health | BI/catalog/archive/assistant/telemetry; chỉ loopback |
 | **Tra cứu đơn công khai** | http://localhost:3000/tracking | Không cần đăng nhập (ví dụ `DH-1001` / `0901234501`) |
 | **Core API Health (trực tiếp)** | http://localhost:3001/api/health | Tier 1; chỉ loopback để debug |
@@ -433,8 +434,8 @@ make lint    # yêu cầu đã cài reuse CLI
 
 - [docs/olp-2026-mapping.md](docs/olp-2026-mapping.md) — Đối chiếu đề OLP 2026: yêu cầu → bằng chứng → khoảng trống
 - [packages/contracts](packages/contracts/README.md) — Snapshot OpenAPI Tier 1/3 + JSON Schema contract
-- [apps/workspace](apps/workspace/README.md) — App Tier 2 độc lập (H-P-D-I) chạy cổng 3006
-- [apps/oms](apps/oms/README.md) — App Tier 3 OMS UI độc lập chạy cổng 3007
+- [apps/workspace](apps/workspace/README.md) — App Tier 2 tách rời (tùy chọn, không chạy mặc định)
+- [apps/oms](apps/oms/README.md) — App Tier 3 tách rời (tùy chọn, không chạy mặc định)
 - [docs/backup-restore.md](docs/backup-restore.md) — Backup, restore drill và manifest Velero/pgBackRest
 - [docs/olp-2026-principles.md](docs/olp-2026-principles.md) — Bằng chứng 4 nguyên lý DX-OS
 - [docs/olp-2026-target-architecture.md](docs/olp-2026-target-architecture.md) — Kiến trúc đích 3 tầng DX-OS Open-Core

@@ -8,8 +8,9 @@
 
 ## 1. Tóm tắt
 
-OrderTower hiện có **3 backend deployable + 3 web app** (web all-in-one
-legacy, workspace Tier 2 và OMS UI Tier 3):
+OrderTower hiện có **3 backend deployable + 1 web app chính** (`:3000`,
+chứa cả Tier 2 H-P-D-I và Tier 3 OMS); `apps/workspace`/`apps/oms` là app
+tách rời tùy chọn, không chạy mặc định:
 
 - `core-api` (`services/api/src/main.core.ts`): Tier 1, chỉ nạp
   `CoreModule` (auth, workflow, audit, storage, approvals, notification,
@@ -24,10 +25,11 @@ legacy, workspace Tier 2 và OMS UI Tier 3):
 - `main.ts` chọn `APP_MODE=all|core|oms|insight`; `libs/core`/`libs/oms`/
   `libs/insight` là boundary công khai, `dependency-cruiser` chặn core → OMS.
   `packages/contracts` giữ snapshot OpenAPI Tier 1/3 + JSON Schema.
-- `apps/workspace` (Next.js): Tier 2 UI, chỉ H-P-D-I, cổng 3006.
-- `apps/oms` (Next.js): Tier 3 UI, chỉ menu OMS, cổng 3007.
-- `apps/web` (Next.js): bản all-in-one legacy, giữ cả `/workspace` và OMS UI
-  để so sánh/fallback demo.
+- `apps/web` (Next.js, `:3000`): UI chính, chứa `/workspace` (Tier 2 H-P-D-I)
+  và các route OMS/admin (Tier 3). Sidebar chia `Tier 2 · H/P/D/I` dạng
+  accordion; mỗi nhóm mở ra các tab con.
+- `apps/workspace` (Next.js) và `apps/oms` (Next.js): app tách rời tùy chọn,
+  tái dùng page/component `apps/web`; không nằm trong compose mặc định.
 - D/I không còn nằm trong `OmsModule`; OMS API chỉ còn nghiệp vụ đơn/kho/
   vận tải. `insight-api` phục vụ D/I cho cả workspace và OMS.
 - Dữ liệu tách database vật lý: `ordertower_core` (schema `core`) cho Tier 1
@@ -40,10 +42,9 @@ legacy, workspace Tier 2 và OMS UI Tier 3):
   `ordertower_oms` không có CONNECT vào `ordertower_core`.
 - `db-migrate` chạy migration/RLS một lần cho từng DB trước khi API khởi
   động; `DB_MIGRATION_SCOPE=core|oms` lọc migration theo tên (`_oms_`).
-- Hạ tầng Docker Compose 20 service: PostgreSQL + PostGIS, Keycloak, APISIX,
+- Hạ tầng Docker Compose 18 service: PostgreSQL + PostGIS, Keycloak, APISIX,
   WAF, SeaweedFS, ClamAV, OpenBao, Mosquitto, core-api, oms-api, insight-api,
-  workspace, oms-web, db-migrate, postgrest-core, postgrest-oms, web,
-  Prometheus, Grafana.
+  db-migrate, postgrest-core, postgrest-oms, web, Prometheus, Grafana.
 - 53 migration SQL (001-050); 91 suite / 822 test API; web typecheck/lint/
   build pass.
 
@@ -250,14 +251,10 @@ Browser
 | Tier 3 OMS | `/orders`, `/orders/[id]`, `/warehouse`, `/distribution`, `/customer-care`, `/restricted-list`, `/address-split`, `/fleet-twin` |
 | Quản trị | `/admin` (audit, workflow), `/admin/automation` |
 
-Menu sidebar của app workspace chỉ còn 5 mục cấp 1 (Tổng quan + H/P/D/I);
-mục con nằm ở subnav hai cấp của `/workspace` (5 tab nhóm, tab con chỉ hiện
-theo nhóm đang mở). Bản web all-in-one vẫn giữ sidebar đầy đủ, nhóm Tier 2
-có chấm màu nhận diện; Tier 3 tách riêng `Tier 3 · Nghiệp vụ OMS`.
-
-App web legacy chuyển `/workspace*` sang app workspace riêng qua
-`WORKSPACE_REDIRECT_URL` (mặc định lấy `WORKSPACE_ORIGIN` = `:3006`); các
-route OMS/admin của bản all-in-one giữ nguyên.
+Sidebar của web app `:3000` chia Tier 2 thành 4 nhóm H/P/D/I dạng
+accordion: chỉ nhóm đang dùng mở ra các tab con; Tier 3 là nhóm menu riêng
+bên dưới. Trang `/workspace` là hub H-P-D-I; không cần cổng UI thứ hai cho
+demo.
 
 ## 7. Bốn nguyên lý — trạng thái hiện tại
 
@@ -277,12 +274,10 @@ route OMS/admin của bản all-in-one giữ nguyên.
 - `compose.tls.yaml`: `make tls-smoke` 8/8 pass (APISIX TLS, core/oms mTLS,
   OpenBao TLS + AppRole, từ chối client không cert).
 - `apps/web`: typecheck, lint (1 warning hook deps), build pass.
-- `apps/workspace`: typecheck, lint, build pass; 6 trang H/P/D/I mới render 200
-  với token; smoke workspace 307.
-- `apps/oms`: typecheck, lint, build pass; chỉ menu Tier 3, 307 khi chưa login.
-- `reuse lint`: 871/871 file compliant.
-- `docker compose config -q`: pass; 20 service (core-api + oms-api +
-  insight-api + workspace + db-migrate + postgrest-core/oms).
+- `apps/workspace`/`apps/oms` (tùy chọn): typecheck, lint, build pass.
+- `reuse lint`: 870/870 file compliant.
+- `docker compose config -q`: pass; 18 service (core-api + oms-api +
+  insight-api + web + db-migrate + postgrest-core/oms).
 - `kubectl kustomize infra/gitops/app`: pass.
 - CI: reuse, API typecheck/build/test, web typecheck/lint/build, docker build,
   compose.
@@ -298,11 +293,10 @@ route OMS/admin của bản all-in-one giữ nguyên.
   đọc/ghi dữ liệu bảng core**; core đọc dữ liệu OMS (workflow task/storage)
   qua `OmsClient` HTTP, không query chéo schema. Order + workflow có
   compensation bền vững trong `oms.workflow_compensations`, retry qua
-  restart. Phase 2b đã xong; workspace riêng đã có ở Phase 4.
-- Workspace H-P-D-I có route group `/workspace/*` trong `apps/web` và app
-  riêng `apps/workspace` (`:3006`, ẩn OMS); OMS UI có app riêng `apps/oms`
-  (`:3007`, chỉ menu Tier 3). Cả hai tái dùng page/component web qua
-  `experimental.externalDir` để tránh sao chép.
+  restart. Phase 2b đã xong.
+- UI chính là `apps/web` (`:3000`) với route group `/workspace/*` cho Tier 2
+  và route OMS/admin cho Tier 3. `apps/workspace`/`apps/oms` là app tách rời
+  tùy chọn, tái dùng page/component web qua `experimental.externalDir`.
 - Order-flow vẫn chạy state machine JSON; đã có BPMN 2.0 export/import
   persist, designer view, đồng bộ OMS và BPMN runtime `bpmn-engine` song song
   cho definition BPMN.
@@ -322,7 +316,8 @@ route OMS/admin của bản all-in-one giữ nguyên.
 1. Tách `libs/core`/`libs/oms` + `packages/contracts`; chặn import chéo.
 2. Thay shared kernel bằng `CoreClient`/outbox; tách database core/oms hoàn
    toàn (schema + role DB đã xong ở Phase 2a/2b.1/2b.2).
-3. Tách `apps/workspace` thành app riêng; dựng H/P/D/I đầy đủ.
+3. Dựng H/P/D/I đầy đủ trong `/workspace` của web `:3000`; app tách rời là
+   tùy chọn.
 4. BPMN/PostgREST/search/event bus/WORM.
 5. Archive/purge, telemetry/twin, catalog/quality, TLS/GitOps/DR.
 6. PoF + release + demo 15 phút.

@@ -4,6 +4,8 @@
 > Tài liệu này mô tả **kiến trúc đích** để đáp ứng đề OLP PMNM 2026.
 > Trạng thái hiện tại và khoảng trống xem `docs/olp-2026-mapping.md`.
 > Kế hoạch triển khai xem `docs/olp-2026-workplan.md`.
+> Bản demo hiện tại gộp Tier 2 và Tier 3 vào một web app `:3000`; các app
+> tách rời `apps/workspace`/`apps/oms` chỉ là tùy chọn.
 
 ## 1. Mục tiêu
 

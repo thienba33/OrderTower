@@ -16,8 +16,8 @@
 
 | Yêu cầu | Hiện trạng | Trạng thái | Hành động |
 |---|---|---|---|
-| Tier 1 headless, không UI | `core-api` (`main.core.ts`) chỉ nạp CoreModule; không có OMS, không UI; OpenAPI core riêng; database `ordertower_core`, schema lõi `core` | **Đạt** | Còn app workspace riêng (Phase 4) |
-| Tier 2 ứng dụng H-P-D-I | `apps/web/app/workspace/*` có H (my-work, notification), P (e-Office documents, approval, BPMN processes), D (BI/cold/catalog + quality), I (assistant); tách route group khỏi OMS | **Đạt phần lớn** | Tách `apps/workspace` thành app riêng; thêm drive/wiki/form designer/vector RAG |
+| Tier 1 headless, không UI | `core-api` (`main.core.ts`) chỉ nạp CoreModule; không có OMS, không UI; OpenAPI core riêng; database `ordertower_core`, schema lõi `core` | **Đạt** | UI Tier 2 nằm trong `/workspace/*` của web `:3000` |
+| Tier 2 ứng dụng H-P-D-I | `apps/web/app/workspace/*` có H (my-work, notification), P (e-Office documents, approval, BPMN processes), D (BI/cold/catalog + quality), I (assistant); sidebar accordion `Tier 2 · H/P/D/I` | **Đạt phần lớn** | Thêm drive/wiki/form designer/vector RAG |
 | Tier 3 ứng dụng nghiệp vụ | `oms-api` (`main.oms.ts`) + `apps/web` route gốc có orders, inventory, shipments, returns, tickets; database `ordertower_oms` | **Đạt** | Dần dùng core API qua HTTP/outbox; schema `oms` |
 | Phân tách 3 tầng rạch ròi | 2 backend deployable + UI route group; core-api không có OMS; database vật lý `ordertower_core`/`ordertower_oms` (migration 031-039) | **Đạt** | Audit + notifications + approvals + storage + workflow instance đã qua CoreClient; OMS bỏ CoreModule tổng; audit read/workflow version/SLA đã qua CoreClient; core đọc OMS qua OmsClient HTTP; OMS không đọc/ghi bảng core; compensation bền vững trong `oms.workflow_compensations`; role OMS không CONNECT DB core |
 
@@ -62,7 +62,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Tiêu chí | Hiện trạng | Trạng thái | Hành động |
 |---|---|---|---|
-| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 871/871 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
+| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 870/870 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
 | Bản sao toàn văn license | `LICENSES/Apache-2.0.txt`; `LICENSES.md` liệt kê thành phần | **Đạt một phần** | Thêm bản toàn văn MIT/ISC/OFL/MPL/GPL/PostgreSQL/AGPL; `THIRD_PARTY_NOTICES.md` |
 | Source management public | GitHub public, issues/PR template | **Đạt** | `main` cũ 123 commit; merge/release |
 | Build from source | Dockerfile API/web, compose, Makefile; local build pass; CI typecheck/build/test + docker build | **Đạt phần lớn** | Cần clean-clone test và release artifact trên `main` |
@@ -73,7 +73,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Yêu cầu | Hiện trạng | Trạng thái |
 |---|---|---|
-| Hệ thống chạy thử | Docker Compose 20 service; stack đang chạy; health/public tracking/protected 401 pass | **Đạt** |
+| Hệ thống chạy thử | Docker Compose 18 service; stack đang chạy; health/public tracking/protected 401 pass | **Đạt** |
 | Demo 15 phút | Chưa có runbook final; runbook M2 19/11 lỗi thời | **Chưa** |
 | Slide/sơ đồ | Chưa có trong repo | **Chưa** |
 | Internet demo | Chưa có public URL | **Chưa** (khuyến khích) |
@@ -86,8 +86,8 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 | `npm test -- --runInBand` (services/api) | 91/91 suite, 822/822 test pass |
 | `npm run typecheck` + `build` (API) | Pass |
 | `npm run typecheck` + `lint` + `build` (web) | Pass (1 warning hook deps) |
-| `reuse lint` | 871/871 file compliant |
-| `docker compose config -q` | Pass, 20 service |
+| `reuse lint` | 870/870 file compliant |
+| `docker compose config -q` | Pass, 18 service |
 | `kubectl kustomize infra/gitops/app` | Pass |
 | Core API health / OMS API health | 200/200 |
 | Core API `/api/orders` | 404 (core không nạp OMS) |
@@ -106,7 +106,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 | Bảo mật/PII | Auth guard (public/thiếu token/token sai), internal token timing-safe (503/401/đúng), roles guard, PII address mask, public tracking không street/raw, assistant redaction/guard, tenant RLS, TLS helper |
 | Contract API | `packages/contracts` snapshot OpenAPI core/oms + 4 JSON Schema; `contracts.spec` so khớp, cập nhật bằng `UPDATE_CONTRACTS=1` |
 | Ranh giới module | `libs/core`/`libs/oms` + `dependency-cruiser` rule `core-no-oms`: 302 module, 0 vi phạm; `APP_MODE=core`/`oms` chạy cùng image |
-| Tách UI Tier 2/3 | `apps/workspace` (3006) chỉ H-P-D-I, `apps/oms` (3007) chỉ Tier 3; OMS UI không còn menu H-P-D-I; workspace không còn menu OMS; cả hai 307 khi chưa login, 200 với token |
+| UI một cổng | Web `:3000` chứa cả Tier 2 H-P-D-I và Tier 3 OMS; sidebar accordion `Tier 2 · H/P/D/I`, mỗi nhóm mở ra tab con; Tier 3 là nhóm menu riêng; `apps/workspace`/`apps/oms` là app tách rời tùy chọn |
 | Tách backend D/I | `insight-api` (3008) cho BI/catalog/archive/assistant/telemetry; OMS direct `/api/bi/forecast` 404, insight 401, gateway với manager 200 |
 | PostGIS/MQTT | PostGIS extension + `geom Point(4326)`/GIST; 131 reading có geom; publish MQTT tạo reading `source=device`; `/telemetry/map` trả 5 feature GeoJSON |
 | Backup/DR | Manifest Velero Schedule + pgBackRest CronJob; `docs/backup-restore.md` checklist; script backup/restore compose có SHA-256 |
@@ -151,7 +151,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
    khi merge.
 2. CI typecheck/build/test + clean clone build (CI đã thêm; cần chạy trên PR).
 3. Runbook demo 15 phút (đã có); slide/video/public URL còn thiếu.
-4. `/workspace/*` H-P-D-I + nhãn UI (đã có app riêng và mở rộng
+4. `/workspace/*` H-P-D-I trong web `:3000` + sidebar accordion (đã mở rộng
    drive/wiki/calendar/search/map/agents/forms/kanban/OCR; còn PostGIS).
 5. Cookie Secure, public OpenAPI, PII public tracking/audit (đã sửa trong
    nhánh này).
@@ -161,7 +161,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 1. `core-api`/`oms-api` đã tách deployable + schema `core`/`oms`; shared
    kernel còn in-process nhưng audit/notification/approval/storage/workflow
    đã có CoreClient/outbox; còn SDK/contract client.
-2. UI `/workspace/*` + `apps/workspace` đã có; H/P/D/I đã mở rộng
+2. UI `/workspace/*` đã có; sidebar accordion H/P/D/I đã gọn trong một cổng `:3000`
    drive/wiki/calendar/search/map/agents/forms/kanban/OCR; còn WebGIS/PostGIS
    backend thật.
 3. BPMN 2.0 + designer + runtime, PostgREST đã có; còn search/vector/OCR.

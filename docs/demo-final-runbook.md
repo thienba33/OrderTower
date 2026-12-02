@@ -1,17 +1,17 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Runbook demo 15 phút — OLP PMNM 2026
 
-> Kịch bản cho vòng chung kết. Bản này dùng các màn **đã có trong repo**
-> tại nhánh `feat/dx-os-3tier-foundation`: workspace Tier 2 (`:3006`),
-> OMS UI Tier 3 (`:3007`) và web all-in-one legacy (`:3000`).
+> Kịch bản cho vòng chung kết. Bản này dùng **một web app `:3000`** tại
+> nhánh `feat/dx-os-3tier-foundation`: Tier 2 H-P-D-I (`/workspace`) và
+> Tier 3 OMS (`/orders`, `/warehouse`, ...).
 > Mục tiêu: 15 phút, không lỗi, có phương án dự phòng.
 
 ## 1. Trước khi demo (checklist)
 
-- [ ] Docker Desktop chạy; `docker compose ps` đủ 19 service (openbao-init/
+- [ ] Docker Desktop chạy; `docker compose ps` đủ 18 service (openbao-init/
       db-migrate exited là bình thường).
-- [ ] Workspace Tier 2 mở được `:3006/workspace`; OMS UI mở được
-      `:3007/orders`; web legacy `:3000` nếu cần.
+- [ ] Web `:3000/workspace` mở được; sidebar accordion H/P/D/I hoạt động;
+      `/orders` mở được trong cùng app.
 - [ ] `make smoke` pass.
 - [ ] Đã reset dữ liệu seed: `make reset && make up-build` (xóa volume).
 - [ ] Keycloak đã import realm; đăng nhập thử `demo.dispatcher`.
@@ -47,10 +47,9 @@ Mật khẩu: `ORDERTOWER_DEMO_PASSWORD` trong `.env`.
 - PoF: Apache-2.0, REUSE, SBOM, CI, release; **không** dùng Vault/Redpanda
   vì license không OSI.
 
-**Mở:** `http://localhost:3006/workspace` — sidebar 5 mục cấp 1 (Tổng quan +
-H/P/D/I), thanh tab hai cấp (5 tab nhóm, tab con chỉ hiện theo nhóm đang mở)
-và 4 khối H/P/D/I; giải thích đây là Tier 2; OMS nằm ở Tier 3 bên dưới.
-Nếu mở nhầm `:3000/workspace`, bản legacy tự chuyển sang `:3006`.
+**Mở:** `http://localhost:3000/workspace` — sidebar accordion `Tier 2 · H/P/D/I`
+(chỉ nhóm đang dùng mở ra các tab con) và 4 khối H/P/D/I; giải thích đây là
+Tier 2; Tier 3 OMS là nhóm menu riêng bên dưới, cùng một web app `:3000`.
 
 ### 2:00–5:00 — Tier 1: SSO, gateway, audit, storage
 

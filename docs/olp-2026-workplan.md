@@ -5,6 +5,8 @@
 > gian; thứ tự ưu tiên theo rủi ro và giá trị chấm điểm.
 > Kiến trúc đích: `docs/olp-2026-target-architecture.md`.
 > Đối chiếu hiện trạng: `docs/olp-2026-mapping.md`.
+> Bản demo hiện tại dùng **một web app `:3000`** cho cả Tier 2 và Tier 3;
+> các app tách rời `apps/workspace`/`apps/oms` chỉ là tùy chọn.
 
 ## 1. Phân loại công việc
 
@@ -12,13 +14,13 @@
 
 | ID | Work package | Đầu ra | Điều kiện đạt |
 |---|---|---|---|
-| M1 | Tách 3 tầng | `services/core-api`, `services/oms-api`, `apps/workspace`, `apps/oms` | Core chạy độc lập, không UI; workspace/OMS chỉ gọi API |
+| M1 | Tách 3 tầng | `services/core-api`, `services/oms-api`, `apps/web` (route Tier 2/3) | Core chạy độc lập, không UI; UI chỉ gọi API |
 | M2 | Identity/SSO | Keycloak realm/client, PKCE, MFA, RBAC, tenant | Login SSO; MFA admin/manager; 403 đúng vai |
 | M3 | API Gateway/WAF | APISIX route theo tầng, OIDC, rate limit, WAF, TLS | Public/protected route đúng; WAF chặn injection |
 | M4 | Dữ liệu cấu trúc | Postgres schema core/oms, migration, RLS, audit, outbox | RLS 2 tenant; audit verify; transaction |
 | M5 | Dữ liệu phi cấu trúc | SeaweedFS + ClamAV + metadata/version | File sạch tải được; EICAR bị chặn |
 | M6 | Workflow | BPMN 2.0 engine + task/SLA/approval | Deploy process, claim task, complete, audit |
-| M7 | Tier 2 H-P-D-I | `apps/workspace` 4 không gian + luồng flagship | Upload → duyệt → notify → audit → AI → lineage |
+| M7 | Tier 2 H-P-D-I | `apps/web` `/workspace` 4 không gian + luồng flagship | Upload → duyệt → notify → audit → AI → lineage |
 | M8 | Bốn nguyên lý | Archive/purge; telemetry/twin; catalog/quality; zero-trust/GitOps/DR | Mỗi nguyên lý có demo + test |
 | M9 | PoF | License/SPDX/SBOM, public repo, CI build, docs, bug tracker | Hồ sơ PoF đầy đủ; `reuse lint` pass |
 | M10 | Demo | Runbook 15 phút, slide, video, public URL, fallback | Dry run 3 lần không lỗi |
@@ -485,9 +487,11 @@
 
 ### Phase 4 — Tier 2 Workspace (đã xong)
 
-- `apps/workspace` Next.js riêng (`:3006`, chỉ H-P-D-I) và `apps/oms`
-  (`:3007`, chỉ menu Tier 3); SSO Keycloak, role menu; tái dùng
-  page/component `apps/web` qua `experimental.externalDir`.
+- UI Tier 2 nằm trong `apps/web` (`:3000`, route `/workspace/*`); sidebar
+  accordion `Tier 2 · H/P/D/I`, mỗi nhóm mở ra tab con.
+- `apps/workspace`/`apps/oms` là app tách rời tùy chọn, tái dùng
+  page/component `apps/web` qua `experimental.externalDir`; không chạy mặc
+  định trong compose.
 - `InsightModule`/`insight-api` (`:3008`) tách BI/catalog/archive/assistant/
   telemetry khỏi OMS; workspace và OMS gọi qua APISIX/WAF.
 - H: My Work, notification, drive, wiki, calendar.
@@ -500,8 +504,8 @@
 - **Đã kiểm:** workspace typecheck/lint/build pass; forms/OCR/kanban/map
   render 200 với token; forms API tạo/publish/submit OK; OCR trả text;
   smoke workspace 307; web/workspace build pass.
-- **Exit:** workspace chạy độc lập với OMS ở cổng 3006; flagship pass. Còn
-  PostGIS/WebGIS backend thật.
+- **Exit:** web `:3000` chạy cả Tier 2 H-P-D-I và Tier 3 OMS; flagship pass.
+  Còn PostGIS/WebGIS backend thật.
 
 ### Phase 5 — Bốn nguyên lý (đã xong phần lớn)
 
