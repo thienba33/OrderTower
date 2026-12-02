@@ -13,6 +13,7 @@ import type { Approval } from '../approvals/approval.types';
 import { AuditService } from '../audit/audit.service';
 import type { Caller } from '../auth/auth.types';
 import { computeNextNumber } from '../db/id-counter';
+import { CskhAgentStatusService } from '../cskh-agent-status/cskh-agent-status.service';
 import { OrdersService } from '../orders/orders.service';
 import type { Order } from '../orders/orders.types';
 import {
@@ -66,7 +67,12 @@ function isAssignmentKind(value: unknown): value is AssignmentKind {
 }
 
 function isCallResult(value: unknown): value is CallResult {
-  return value === 'Thành công' || value === 'Thất bại';
+  return (
+    value === 'Thành công' ||
+    value === 'Thất bại' ||
+    value === 'Không nghe máy' ||
+    value === 'Hẹn gọi lại'
+  );
 }
 
 function isCallOrderAction(value: unknown): value is CallOrderAction {
@@ -125,12 +131,16 @@ export class AssignmentsService implements OnModuleInit {
 
   // Store là tham số tùy chọn, mặc định bộ nhớ: kiểm thử đơn vị không cần
   // truyền gì thêm. Khi chạy trong NestJS, mô-đun tiêm kho Postgres.
+  // agentStatus cũng tùy chọn: có thì bắt đầu/ghi log tự đổi trạng thái
+  // nhận cuộc gọi, không có thì bỏ qua (test cũ không truyền).
   constructor(
     private readonly orders: OrdersService,
     private readonly audit: AuditService,
     @Optional()
     @Inject(ASSIGNMENT_STORE)
     private readonly store: AssignmentStore = new InMemoryAssignmentStore(),
+    @Optional()
+    private readonly agentStatus?: CskhAgentStatusService | null,
   ) {}
 
   // Tiếp tục số thứ tự từ kho: đã có PC-1001 thì phân đơn mới là PC-1002,
@@ -313,6 +323,16 @@ export class AssignmentsService implements OnModuleInit {
       detail: `Phân đơn ${id} cho đơn ${assignment.orderId} bắt đầu xử lý.`,
       at: now,
     });
+    // Bắt đầu gọi thì nhân viên CSKH sang trạng thái 'Đang gọi' (chỉ
+    // phân đơn telesale do chính CSKH bắt đầu; phân đơn kho và Điều phối
+    // viên bắt đầu hộ không đổi trạng thái nhận cuộc gọi).
+    if (
+      assignment.kind === 'telesale' &&
+      caller.roles.includes(CSKH_ROLE) &&
+      this.agentStatus
+    ) {
+      await this.agentStatus.markCalling(caller.username, caller);
+    }
     return copyAssignment(assignment);
   }
 
@@ -462,6 +482,8 @@ export class CallLogsService implements OnModuleInit {
     @Optional()
     @Inject(CALL_LOG_STORE)
     private readonly store: CallLogStore = new InMemoryCallLogStore(),
+    @Optional()
+    private readonly agentStatus?: CskhAgentStatusService | null,
   ) {}
 
   // Tiếp tục số thứ tự từ kho: đã có CG-1001 thì nhật ký mới là CG-1002,
@@ -553,7 +575,7 @@ export class CallLogsService implements OnModuleInit {
     ).trim();
     if (!isCallResult(input.result)) {
       throw new BadRequestException(
-        'Kết quả cuộc gọi chỉ là "Thành công" hoặc "Thất bại".',
+        'Kết quả cuộc gọi chỉ là "Thành công", "Thất bại", "Không nghe máy" hoặc "Hẹn gọi lại".',
       );
     }
     if (
@@ -790,6 +812,17 @@ export class CallLogsService implements OnModuleInit {
         to: adjustmentAudit.to,
         detail: adjustmentAudit.detail,
       });
+    }
+    // Gọi xong thì đơn rời khỏi hàng chờ CSKH, trừ khi kết quả là 'Hẹn
+    // gọi lại' thì giữ cờ để đơn ở lại Chờ chia cho lần gọi sau.
+    if (input.result !== 'Hẹn gọi lại') {
+      await this.orders.clearCskhRoute(assignment.orderId, caller);
+    }
+    // Ghi nhật ký xong thì trạng thái từ 'Đang gọi' về 'Sẵn sàng' để
+    // nhận cuộc tiếp theo (chỉ đổi khi đang là 'Đang gọi', không đụng
+    // 'Tạm dừng').
+    if (this.agentStatus) {
+      await this.agentStatus.returnToReady(caller.username, caller);
     }
     return {
       log: copyCallLog(log),

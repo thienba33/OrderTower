@@ -2,6 +2,7 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { ApprovalsModule } from '../approvals/approval.module';
 import { AuditModule } from '../audit/audit.module';
+import { CskhAgentStatusModule } from '../cskh-agent-status/cskh-agent-status.module';
 import { DbModule } from '../db/db.module';
 import { DbService } from '../db/db.service';
 import { OrdersModule } from '../orders/orders.module';
@@ -22,6 +23,7 @@ import {
     AuditModule,
     DbModule,
     forwardRef(() => OrdersModule),
+    CskhAgentStatusModule,
   ],
   controllers: [AssignmentsController, CallLogsController],
   providers: [

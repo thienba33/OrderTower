@@ -6,6 +6,7 @@ import { canAccessScreen } from "@/lib/roles";
 import { AccessDenied } from "@/components/layout/AccessDenied";
 import DriverClient from "./driver-client";
 import type {
+  ApiDispatchWaveDetail,
   ApiDriver,
   ApiOrderDetail,
   ApiShipment,
@@ -168,6 +169,24 @@ export default async function DriverPage() {
     year: "numeric",
   }).format(new Date());
 
+  // Đợt giao đang chạy của chính tài xế (kèm đơn + shipment theo thứ tự
+  // giao) và yêu cầu nhận đợt mới đang chờ; lỗi tải thì coi như không có
+  // đợt, không chặn danh sách đơn.
+  const waveRaw = await fetchJson("/dispatch-waves/my-active");
+  const wave =
+    waveRaw !== null && typeof waveRaw === "object"
+      ? (waveRaw as ApiDispatchWaveDetail)
+      : null;
+  const waveRequestsRaw = await fetchJson("/dispatch-waves/requests");
+  const waveRequestPending =
+    Array.isArray(waveRequestsRaw) &&
+    waveRequestsRaw.some(
+      (request) =>
+        typeof request === "object" &&
+        request !== null &&
+        (request as { status?: unknown }).status === "Chờ xử lý",
+    );
+
   const view: DriverListView = {
     kind: "ok",
     driver,
@@ -177,6 +196,8 @@ export default async function DriverPage() {
     loadNote: loadFailed
       ? "Không tải được thông tin một số đơn, thử tải lại trang."
       : null,
+    wave,
+    waveRequestPending,
   };
   return <DriverClient view={view} />;
 }

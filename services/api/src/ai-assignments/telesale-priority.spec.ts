@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Order } from '../orders/orders.types';
 import {
+  doneOrderIds,
   sortPriorityRows,
   toDisplayRow,
   toPriorityRow,
+  type CallLogLike,
 } from './telesale-priority';
 
 const NOW = Date.parse('2026-11-28T10:00:00+07:00');
@@ -20,6 +22,8 @@ function makeOrder(overrides: Partial<Order> = {}): Order {
     channelId: null,
     customerId: null,
     addressTrust: 100,
+    addressLatitude: null,
+    addressLongitude: null,
     addressLevel: 'Tin cậy cao',
     routedToCskhAt: null,
     workflowInstanceId: 'wf-1',
@@ -110,6 +114,46 @@ describe('toPriorityRow', () => {
     ).toBeNull();
   });
 
+  it('đơn chưa tách địa chỉ (tin cậy null) là ứng viên dù mốc giao còn xa, lý do chưa tách lên trước', () => {
+    const row = toPriorityRow(
+      makeOrder({
+        deadline: '2026-12-05T10:00:00+07:00',
+        addressTrust: null,
+      }),
+      NOW,
+    );
+    expect(row).toMatchObject({
+      reason: 'Chưa tách địa chỉ',
+      suggestion: 'Tách địa chỉ',
+      etaMinutes: expect.any(Number),
+    });
+  });
+
+  it('đơn đang Chờ chia là ứng viên dù mốc giao còn xa và tin cậy đủ, lý do chờ chia', () => {
+    const row = toPriorityRow(
+      makeOrder({
+        deadline: '2026-12-05T10:00:00+07:00',
+        routedToCskhAt: '2026-11-28T09:30:00.000Z',
+      }),
+      NOW,
+    );
+    expect(row).toMatchObject({
+      reason: 'Chờ chia cho CSKH',
+      suggestion: 'Chia cho CSKH',
+    });
+  });
+
+  it('đơn Chờ chia mà đã quá hạn thì lý do SLA lên trước lý do chờ chia', () => {
+    const row = toPriorityRow(
+      makeOrder({
+        deadline: '2026-11-28T08:00:00+07:00',
+        routedToCskhAt: '2026-11-28T09:30:00.000Z',
+      }),
+      NOW,
+    );
+    expect(row).toMatchObject({ reason: 'Quá SLA giao hẹn' });
+  });
+
   it('đơn đã Hoàn hoặc Hủy thì không phải ứng viên', () => {
     expect(
       toPriorityRow(
@@ -130,6 +174,20 @@ describe('toPriorityRow', () => {
       ),
     ).toBeNull();
   });
+
+  it('đơn đã kết thúc mà đang Chờ chia vẫn loại (đã kết thúc thắng)', () => {
+    expect(
+      toPriorityRow(
+        makeOrder({
+          deadline: '2026-12-05T10:00:00+07:00',
+          addressTrust: null,
+          routedToCskhAt: '2026-11-28T09:30:00.000Z',
+          state: 'Hủy',
+        }),
+        NOW,
+      ),
+    ).toBeNull();
+  });
 });
 
 describe('toDisplayRow', () => {
@@ -143,6 +201,37 @@ describe('toDisplayRow', () => {
       reason: '-',
       suggestion: 'Nhắc nhận hàng',
     });
+  });
+
+  it('đơn chưa tách địa chỉ thì lý do chưa tách, dù không phải ứng viên SLA', () => {
+    const row = toDisplayRow(
+      makeOrder({ deadline: '2026-12-05T10:00:00+07:00', addressTrust: null }),
+      NOW,
+    );
+    expect(row).toMatchObject({
+      reason: 'Chưa tách địa chỉ',
+      suggestion: 'Tách địa chỉ',
+    });
+  });
+
+  it('đơn đang Chờ chia thì lý do chờ chia khi không có lý do nào mạnh hơn', () => {
+    const row = toDisplayRow(
+      makeOrder({
+        deadline: '2026-12-05T10:00:00+07:00',
+        routedToCskhAt: '2026-11-28T09:30:00.000Z',
+      }),
+      NOW,
+    );
+    expect(row).toMatchObject({
+      reason: 'Chờ chia cho CSKH',
+      suggestion: 'Chia cho CSKH',
+    });
+  });
+
+  it('đơn đã kết thúc thì không có hàng hiển thị', () => {
+    expect(
+      toDisplayRow(makeOrder({ state: 'Hoàn' }), NOW),
+    ).toBeNull();
   });
 });
 
@@ -162,5 +251,57 @@ describe('sortPriorityRows', () => {
     ) as NonNullable<ReturnType<typeof toPriorityRow>>;
     const sorted = sortPriorityRows([noDeadline, soon, overdue]);
     expect(sorted.map((row) => row.orderId)).toEqual(['DH-1', 'DH-2', 'DH-3']);
+  });
+});
+
+describe('doneOrderIds', () => {
+  function makeLog(overrides: Partial<CallLogLike> = {}): CallLogLike {
+    return {
+      id: 'CG-0001',
+      orderId: 'DH-1001',
+      result: 'Thành công',
+      createdAt: '2026-11-28T10:00:00.000Z',
+      ...overrides,
+    };
+  }
+
+  it('kết quả Thành công/Thất bại/Không nghe máy đều loại đơn khỏi hàng đợi', () => {
+    const done = doneOrderIds([
+      makeLog({ orderId: 'DH-1', result: 'Thành công' }),
+      makeLog({ orderId: 'DH-2', result: 'Thất bại', id: 'CG-0002' }),
+      makeLog({ orderId: 'DH-3', result: 'Không nghe máy', id: 'CG-0003' }),
+    ]);
+    expect([...done].sort()).toEqual(['DH-1', 'DH-2', 'DH-3']);
+  });
+
+  it('kết quả gần nhất là Hẹn gọi lại thì đơn ở lại hàng đợi', () => {
+    const done = doneOrderIds([
+      makeLog({ orderId: 'DH-1', result: 'Hẹn gọi lại' }),
+    ]);
+    expect(done.has('DH-1')).toBe(false);
+  });
+
+  it('đơn chưa từng gọi thì không có trong tập đã gọi xong', () => {
+    const done = doneOrderIds([
+      makeLog({ orderId: 'DH-1', result: 'Thành công' }),
+    ]);
+    expect(done.has('DH-2')).toBe(false);
+    expect(doneOrderIds([])).toEqual(new Set());
+  });
+
+  it('2 cuộc gọi thì kết quả gần nhất mới quyết định: Thành công rồi Hẹn gọi lại thì ở lại', () => {
+    const done = doneOrderIds([
+      makeLog({ id: 'CG-0001', createdAt: '2026-11-28T10:00:00.000Z', result: 'Thành công' }),
+      makeLog({ id: 'CG-0002', createdAt: '2026-11-28T11:00:00.000Z', result: 'Hẹn gọi lại' }),
+    ]);
+    expect(done.has('DH-1001')).toBe(false);
+  });
+
+  it('2 cuộc gọi thì kết quả gần nhất mới quyết định: Hẹn gọi lại rồi Thành công thì loại', () => {
+    const done = doneOrderIds([
+      makeLog({ id: 'CG-0001', createdAt: '2026-11-28T10:00:00.000Z', result: 'Hẹn gọi lại' }),
+      makeLog({ id: 'CG-0002', createdAt: '2026-11-28T11:00:00.000Z', result: 'Thành công' }),
+    ]);
+    expect(done.has('DH-1001')).toBe(true);
   });
 });

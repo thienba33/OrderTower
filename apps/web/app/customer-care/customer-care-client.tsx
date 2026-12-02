@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Modal } from "../../components/ui/Modal";
 import { Pagination } from "../../components/ui/Pagination";
 import { Table, type TableColumn } from "../../components/ui/Table";
@@ -29,14 +29,19 @@ import {
   callOrderActionText,
   type ApiAssignment,
   type ApiCallLog,
+  type ApiCallStats,
   type ApiNextCall,
   type ApiTicketKpis,
   type AssignmentStatus,
   type CallOrderAction,
   type CallOrderInfo,
   type CallResult,
+  type CallStatsAgentRow,
+  type CallStatsError,
   type CallsError,
   type CreateCallLogResponse,
+  type CskhAgentStatus,
+  type CskhAgentStatusValue,
   type PriorityRow,
   type ReturnChannelStat,
   type ReturnsError,
@@ -60,8 +65,15 @@ interface CskhClientProps {
   historyRows: ContactHistoryRow[];
   routedOrders: RoutedOrder[];
   callsError: CallsError | null;
+  // Thống kê cuộc gọi hôm nay tính sẵn ở server (null khi tải lỗi,
+  // lỗi đi kèm ở callStatsError để chỉ báo lỗi ở khối thống kê).
+  callStats: ApiCallStats | null;
+  callStatsError: CallStatsError | null;
   username: string;
   roles: string[];
+  // Trạng thái nhận cuộc gọi lúc mở màn (server); null khi không tải
+  // được hoặc người xem không phải CSKH.
+  initialAgentStatus: CskhAgentStatus | null;
 }
 
 const PAGE_SIZE = 6;
@@ -113,6 +125,42 @@ const CALL_PAGE_SIZE = 7;
 // Tài khoản mặc định khi điều phối viên chia đơn mà chưa chọn ai.
 const DEFAULT_ASSIGNEE = DEMO_CSKH_ACCOUNTS[0] ?? "demo.customer-service";
 
+// Ngày "DD/MM/YYYY" giờ Việt Nam của 1 thời điểm ISO, sai thì "".
+function vnDay(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(date);
+}
+
+// Thời điểm ISO có phải hôm nay theo giờ Việt Nam không.
+function isTodayVn(iso: string): boolean {
+  const day = vnDay(iso);
+  return day !== "" && day === vnDay(new Date().toISOString());
+}
+
+// Giờ gọi "DD/MM HH:mm" giờ Việt Nam, sai thì "-".
+function formatCallTimeVn(iso: string | undefined): string {
+  if (iso === undefined) return "-";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "-";
+  const parts = new Intl.DateTimeFormat("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(date);
+  const get = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value ?? "";
+  return `${get("day")}/${get("month")} ${get("hour")}:${get("minute")}`;
+}
+
 const MY_STATUS_PILL: Record<AssignmentStatus, string> = {
   "Chờ xử lý": "bg-amber-50 text-amber-800",
   "Đang xử lý": "bg-green-50 text-green-700",
@@ -155,12 +203,15 @@ const ALL_CALLS_STATUS_PILL: Record<AllCallsStatus, string> = {
 
 // 1 dòng bảng nhân viên: số liệu tính từ phân đơn và nhật ký cuộc gọi,
 // nhân viên chỉ xuất hiện khi đã được giao đơn hoặc đã ghi cuộc gọi.
+// noAnswer/callback chỉ đếm đúng, chưa hiện cột riêng.
 interface StaffRow {
   name: string;
   assigned: number;
   completed: number;
   success: number;
   failed: number;
+  noAnswer: number;
+  callback: number;
   avgSeconds: number;
 }
 
@@ -187,8 +238,11 @@ export default function CskhPage({
   historyRows,
   routedOrders,
   callsError,
+  callStats: initialCallStats,
+  callStatsError,
   username,
   roles,
+  initialAgentStatus,
 }: CskhClientProps) {
   const router = useRouter();
   const [search, setSearch] = useState("");
@@ -347,10 +401,13 @@ export default function CskhPage({
   const [nextCall, setNextCall] = useState<ApiNextCall | null>(null);
   const [nextCallBusy, setNextCallBusy] = useState(false);
   const [nextCallDone, setNextCallDone] = useState("");
-  // Tạm dừng nhận cuộc gọi: chỉ dừng việc tự nhảy cuộc tiếp theo sau
-  // khi ghi kết quả (và ẩn thẻ gợi ý), không hủy phân đơn đang cầm
-  // trên tay. Chỉ sống trong phiên làm việc, không lưu server.
-  const [pausedCalls, setPausedCalls] = useState(false);
+  // Trạng thái nhận cuộc gọi trên server, thay cho cờ tạm dừng local
+  // trước đây: lấy lúc mở màn, đổi bằng 3 nút bên dưới, máy tự chuyển
+  // sang 'Đang gọi' khi bắt đầu gọi và về 'Sẵn sàng' khi ghi kết quả.
+  // Chưa tải được thì mặc định 'Sẵn sàng'.
+  const [agentStatus, setAgentStatus] =
+    useState<CskhAgentStatusValue>(initialAgentStatus?.status ?? "Sẵn sàng");
+  const [agentBusy, setAgentBusy] = useState(false);
 
   // Gửi thao tác cuộc gọi (chia đơn, bắt đầu gọi, ghi kết quả) qua route
   // nội bộ; lỗi hiện message của API, xong thì tải lại dữ liệu server.
@@ -387,8 +444,9 @@ export default function CskhPage({
   };
 
   // Lấy cuộc gọi tiếp theo do AI gợi ý cho chính người đang đăng nhập.
-  // Hết đơn ưu tiên thì hiện thông báo hết đơn, không báo lỗi.
-  const fetchNextCall = async () => {
+  // Hết đơn ưu tiên thì hiện thông báo hết đơn, không báo lỗi. Bọc
+  // useCallback để effect tự gán lúc mở màn không chạy lại mỗi lần render.
+  const fetchNextCall = useCallback(async () => {
     setNextCallBusy(true);
     setNextCallDone("");
     try {
@@ -420,7 +478,7 @@ export default function CskhPage({
     } finally {
       setNextCallBusy(false);
     }
-  };
+  }, [router]);
 
   // Phân đơn đang hoạt động theo đơn (telesale): 1 đơn tối đa 1 phân đơn
   // đang hoạt động. Phân đơn đã hoàn thành/hủy thì đơn được chia lại.
@@ -459,6 +517,8 @@ export default function CskhPage({
     "Đang gọi": "bg-green-50 text-green-700",
     "Thành công": "bg-green-50 text-green-700",
     "Thất bại": "bg-red-50 text-red-700",
+    "Không nghe máy": "bg-amber-50 text-amber-800",
+    "Hẹn gọi lại": "bg-blue-50 text-blue-700",
     "Đã hủy": "bg-gray-50 text-gray-700",
   };
 
@@ -476,15 +536,21 @@ export default function CskhPage({
   };
 
   // Số liệu cả đội tính từ nhật ký cuộc gọi, không có cuộc gọi nào thì 0.
+  // Thành công chỉ tính 'Thành công', Thất bại chỉ tính 'Thất bại'
+  // (không trừ phần còn lại, vì còn 'Không nghe máy' và 'Hẹn gọi lại').
   const teamStats = useMemo(() => {
     const total = callLogs.length;
     const success = callLogs.filter((log) => log.result === "Thành công").length;
-    const failed = total - success;
+    const failed = callLogs.filter((log) => log.result === "Thất bại").length;
+    const noAnswer = callLogs.filter((log) => log.result === "Không nghe máy").length;
+    const callback = callLogs.filter((log) => log.result === "Hẹn gọi lại").length;
     const totalSeconds = callLogs.reduce((sum, log) => sum + log.durationSeconds, 0);
     return {
       total,
       success,
       failed,
+      noAnswer,
+      callback,
       rate: total === 0 ? 0 : Math.round((success / total) * 100),
       avgSeconds: total === 0 ? 0 : Math.round(totalSeconds / total),
     };
@@ -496,12 +562,12 @@ export default function CskhPage({
   const staffRows: StaffRow[] = useMemo(() => {
     const byUser = new Map<
       string,
-      { assigned: number; completed: number; success: number; failed: number; seconds: number; calls: number }
+      { assigned: number; completed: number; success: number; failed: number; noAnswer: number; callback: number; seconds: number; calls: number }
     >();
     const ensure = (name: string) => {
       let row = byUser.get(name);
       if (!row) {
-        row = { assigned: 0, completed: 0, success: 0, failed: 0, seconds: 0, calls: 0 };
+        row = { assigned: 0, completed: 0, success: 0, failed: 0, noAnswer: 0, callback: 0, seconds: 0, calls: 0 };
         byUser.set(name, row);
       }
       return row;
@@ -517,7 +583,9 @@ export default function CskhPage({
       row.calls += 1;
       row.seconds += log.durationSeconds;
       if (log.result === "Thành công") row.success += 1;
-      else row.failed += 1;
+      else if (log.result === "Thất bại") row.failed += 1;
+      else if (log.result === "Không nghe máy") row.noAnswer += 1;
+      else if (log.result === "Hẹn gọi lại") row.callback += 1;
     }
     return Array.from(byUser.entries())
       .map(([name, row]) => ({
@@ -526,20 +594,92 @@ export default function CskhPage({
         completed: row.completed,
         success: row.success,
         failed: row.failed,
+        noAnswer: row.noAnswer,
+        callback: row.callback,
         avgSeconds: row.calls === 0 ? 0 : Math.round(row.seconds / row.calls),
       }))
       .sort((a, b) => b.assigned - a.assigned);
   }, [assignments, callLogs]);
 
   // Việc của tôi: phân đơn gọi điện giao cho tài khoản đang đăng nhập,
-  // mới nhất lên trước.
-  const myAssignments = useMemo(
+  // mới nhất lên trước. Tách thành đang hoạt động (Chờ xử lý/Đang xử lý)
+  // và đã xong trong ngày hôm nay theo giờ Việt Nam (Hoàn thành, ngày
+  // cập nhật là hôm nay); phân đơn hoàn thành từ hôm trước chỉ còn trong
+  // Lịch sử liên hệ.
+  const myActiveAssignments = useMemo(
     () =>
       assignments
-        .filter((item) => item.kind === "telesale" && item.assignedTo === username)
+        .filter(
+          (item) =>
+            item.kind === "telesale" &&
+            item.assignedTo === username &&
+            (item.status === "Chờ xử lý" || item.status === "Đang xử lý"),
+        )
         .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0)),
     [assignments, username],
   );
+  const myDoneTodayAssignments = useMemo(
+    () =>
+      assignments
+        .filter(
+          (item) =>
+            item.kind === "telesale" &&
+            item.assignedTo === username &&
+            item.status === "Hoàn thành" &&
+            isTodayVn(item.updatedAt),
+        )
+        .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0)),
+    [assignments, username],
+  );
+  // Mục "Đã xong hôm nay" thu gọn mặc định, bấm để mở ra xem.
+  const [doneTodayOpen, setDoneTodayOpen] = useState(false);
+
+  // Đổi trạng thái nhận cuộc gọi trên server. Chuyển sang 'Sẵn sàng'
+  // mà chưa cầm phân đơn nào thì tự lấy cuộc tiếp theo.
+  const changeAgentStatus = async (status: CskhAgentStatusValue) => {
+    setAgentBusy(true);
+    setCallsErrorText("");
+    try {
+      const response = await fetch("/api/cskh-agent-status", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (!response.ok) {
+        const data: unknown = await response.json().catch(() => null);
+        const message = (data as { message?: unknown } | null)?.message;
+        setCallsErrorText(
+          typeof message === "string" && message !== ""
+            ? message
+            : `Không đổi được trạng thái (${response.status}).`,
+        );
+        return;
+      }
+      const data = (await response.json()) as CskhAgentStatus;
+      setAgentStatus(data.status);
+      if (data.status === "Sẵn sàng" && myActiveAssignments.length === 0) {
+        await fetchNextCall();
+      }
+    } catch {
+      setCallsErrorText("Không gọi được máy chủ, thử lại sau.");
+    } finally {
+      setAgentBusy(false);
+    }
+  };
+
+  // Mở màn khi đã đăng nhập ở 'Sẵn sàng' mà chưa cầm phân đơn nào thì tự
+  // lấy cuộc tiếp theo (tương đương bấm nút lấy tay, server tự gán theo
+  // đúng luật xếp hạng). Chỉ chạy 1 lần lúc mở màn: đổi trạng thái và ghi
+  // kết quả xong đã có đường gọi riêng; lần lấy này trả luôn phân đơn đã
+  // tự gán (nếu có), không tạo trùng.
+  const autoAssignedOnLoad = useRef(false);
+  useEffect(() => {
+    if (autoAssignedOnLoad.current) return;
+    autoAssignedOnLoad.current = true;
+    if (agentStatus === "Sẵn sàng" && myActiveAssignments.length === 0) {
+      void fetchNextCall();
+    }
+  }, [agentStatus, fetchNextCall, myActiveAssignments]);
 
   // Tra cứu thông tin đầy đủ của đơn theo mã, để hiện trong dòng việc
   // và thẻ cuộc gọi tiếp theo.
@@ -842,11 +982,11 @@ export default function CskhPage({
   // + đơn đã chuyển vào hàng chờ mà chưa có phân đơn đang hoạt động
   // ("Chờ chia"). Đơn vừa ưu tiên vừa chờ chia chỉ hiện 1 dòng ở phần
   // chờ gọi, trạng thái "Chờ chia", lý do chuyển vào thắng, giữ lý do
-  // ưu tiên + gợi ý nếu có. Đã xử lý: mỗi cuộc gọi đã ghi là 1 dòng
-  // (đơn đã gọi rồi nhưng vẫn còn trong danh sách ưu tiên thì hiện cả
-  // 2: 1 dòng chờ gọi là việc hiện tại, 1 dòng lịch sử là cuộc đã gọi).
-  // Thứ tự: dòng chờ gọi theo hạn giao tăng dần (quá hạn trước), dòng
-  // lịch sử theo thời gian mới nhất trước.
+  // ưu tiên + gợi ý nếu có. Đã xử lý: mỗi cuộc gọi đã ghi là 1 dòng.
+  // Đơn đã có dòng đã xử lý thì không hiện dòng chờ gọi nữa (Đã xử lý
+  // thắng, để không trùng 2 dòng cho cùng 1 mã đơn). Thứ tự: dòng chờ
+  // gọi theo hạn giao tăng dần (quá hạn trước), dòng lịch sử theo thời
+  // gian mới nhất trước.
   const allCallsRows: AllCallsRow[] = useMemo(() => {
     const waitingById = new Map<string, AllCallsRow>();
     for (const row of priorityRows) {
@@ -925,7 +1065,13 @@ export default function CskhPage({
         result: row.result,
       };
     });
-    return [...waiting, ...done];
+    // Đã xử lý thắng: dòng chờ gọi mà mã đơn đã có trong tập đã xử lý
+    // thì bỏ, để cùng 1 mã đơn không hiện 2 dòng.
+    const doneOrderIds = new Set(done.map((row) => row.orderId));
+    return [
+      ...waiting.filter((row) => !doneOrderIds.has(row.orderId)),
+      ...done,
+    ];
   }, [priorityRows, waitingRouted, historyRows, activeAssignmentByOrder, orderInfoById]);
 
   // Lọc danh sách hợp nhất: chip theo trạng thái + ô tìm kiếm theo mã
@@ -974,6 +1120,56 @@ export default function CskhPage({
           end: Math.min(allCallsSafePage * CALL_PAGE_SIZE, filteredAllCalls.length),
           total: filteredAllCalls.length,
         };
+
+  // Thống kê cuộc gọi theo ngày và theo nhân viên, tính sẵn ở server
+  // từ nhật ký cuộc gọi thật: mặc định là hôm nay theo ngày hiện tại
+  // của hệ thống, đổi ô ngày thì tải lại từ /api/call-stats?date=...
+  const [callStats, setCallStats] = useState<ApiCallStats | null>(initialCallStats);
+  const [statsDate, setStatsDate] = useState(initialCallStats?.date ?? "");
+  const [statsBusy, setStatsBusy] = useState(false);
+  const [statsErrorText, setStatsErrorText] = useState("");
+  const fetchCallStats = async (date: string) => {
+    setStatsBusy(true);
+    setStatsErrorText("");
+    try {
+      const response = await fetch(
+        date === "" ? "/api/call-stats" : `/api/call-stats?date=${encodeURIComponent(date)}`,
+      );
+      if (!response.ok) {
+        const data: unknown = await response.json().catch(() => null);
+        const message = (data as { message?: unknown } | null)?.message;
+        setStatsErrorText(
+          typeof message === "string" && message !== ""
+            ? message
+            : `Không tải được thống kê cuộc gọi (${response.status}).`,
+        );
+        return;
+      }
+      const data = (await response.json()) as ApiCallStats;
+      setCallStats(data);
+      setStatsDate(data.date);
+    } catch {
+      setStatsErrorText("Không gọi được máy chủ, thử lại sau.");
+    } finally {
+      setStatsBusy(false);
+    }
+  };
+
+  // Ngày YYYY-MM-DD thành DD/MM/YYYY để hiện tiêu đề, sai thì giữ nguyên.
+  const formatStatsDate = (date: string): string => {
+    const parts = date.split("-");
+    return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : date;
+  };
+
+  const statsAgentColumns: TableColumn<CallStatsAgentRow>[] = [
+    { key: "caller", header: "Nhân viên", render: (row) => <span className="font-medium text-gray-900">{row.caller}</span>, cellClassName: "w-[180px]" },
+    { key: "total", header: "Tổng cuộc gọi", render: (row) => row.total, cellClassName: "w-[120px]" },
+    { key: "success", header: "Thành công", render: (row) => row.success, cellClassName: "w-[110px]" },
+    { key: "failed", header: "Thất bại", render: (row) => row.failed, cellClassName: "w-[110px]" },
+    { key: "noAnswer", header: "Không nghe máy", render: (row) => row.noAnswer, cellClassName: "w-[130px]" },
+    { key: "callback", header: "Hẹn gọi lại", render: (row) => row.callback, cellClassName: "w-[120px]" },
+    { key: "avgDurationSeconds", header: "Thời lượng TB (giây)", render: (row) => row.avgDurationSeconds, cellClassName: "w-[150px]" },
+  ];
 
   const allCallsColumns: TableColumn<AllCallsRow>[] = [
     { key: "orderId", header: "Mã đơn", render: (row) => <span className="font-medium text-gray-900">{row.orderId}</span>, cellClassName: "w-[109px]" },
@@ -1397,6 +1593,95 @@ export default function CskhPage({
 
             {callTab === "overview" && (
               <div>
+                <div className="mb-4">
+                  <p className="mb-2 text-sm font-semibold text-gray-900">
+                    THỐNG KÊ CUỘC GỌI
+                    {callStats !== null ? ` (${formatStatsDate(callStats.date)})` : ""}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label htmlFor="call-stats-date" className="text-sm text-gray-700">
+                      Ngày
+                    </label>
+                    <input
+                      id="call-stats-date"
+                      type="date"
+                      value={statsDate}
+                      disabled={statsBusy}
+                      onChange={(e) => {
+                        const date = e.target.value;
+                        setStatsDate(date);
+                        if (date !== "") void fetchCallStats(date);
+                      }}
+                      aria-label="Ngày thống kê cuộc gọi"
+                      className="h-9 rounded-md border border-gray-300 px-2 text-sm text-gray-900"
+                    />
+                    <button
+                      type="button"
+                      disabled={statsBusy}
+                      onClick={() => void fetchCallStats("")}
+                      className="flex h-9 items-center justify-center rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                    >
+                      {statsBusy ? "Đang tải..." : "Hôm nay"}
+                    </button>
+                  </div>
+                  {callStatsError !== null ? (
+                    <p className="mt-2 text-sm text-gray-700">
+                      {callStatsError === "unauthorized" ? (
+                        <>
+                          Phiên đăng nhập đã hết hạn.{" "}
+                          <Link href="/api/auth/login" className="font-medium text-red-700 underline">
+                            Đăng nhập lại
+                          </Link>{" "}
+                          để xem thống kê cuộc gọi từ API.
+                        </>
+                      ) : (
+                        "Không tải được thống kê cuộc gọi. Tải lại trang để thử lại."
+                      )}
+                    </p>
+                  ) : statsErrorText !== "" ? (
+                    <p className="mt-2 text-sm text-red-700">{statsErrorText}</p>
+                  ) : callStats === null ? (
+                    <p className="mt-2 text-sm text-gray-500">Chưa có thống kê cuộc gọi.</p>
+                  ) : (
+                    <>
+                      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                        <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
+                          <p className="text-sm font-medium text-gray-600">Tổng cuộc gọi</p>
+                          <p className="text-xl font-bold text-slate-900">{callStats.day.total} cuộc</p>
+                        </div>
+                        <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
+                          <p className="text-sm font-medium text-gray-600">Thành công</p>
+                          <p className="text-xl font-bold text-slate-900">{callStats.day.success}</p>
+                        </div>
+                        <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
+                          <p className="text-sm font-medium text-gray-600">Thất bại</p>
+                          <p className="text-xl font-bold text-slate-900">{callStats.day.failed}</p>
+                        </div>
+                        <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
+                          <p className="text-sm font-medium text-gray-600">Không nghe máy</p>
+                          <p className="text-xl font-bold text-slate-900">{callStats.day.noAnswer}</p>
+                        </div>
+                        <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
+                          <p className="text-sm font-medium text-gray-600">Hẹn gọi lại</p>
+                          <p className="text-xl font-bold text-slate-900">{callStats.day.callback}</p>
+                        </div>
+                        <div className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
+                          <p className="text-sm font-medium text-gray-600">Thời lượng TB</p>
+                          <p className="text-xl font-bold text-slate-900">{callStats.day.avgDurationSeconds} giây</p>
+                        </div>
+                      </div>
+                      <div className="mt-3 overflow-x-auto">
+                        <Table
+                          columns={statsAgentColumns}
+                          rows={callStats.byAgent}
+                          rowKey={(row) => row.caller}
+                          emptyText="Chưa có cuộc gọi nào trong ngày này"
+                          bare
+                        />
+                      </div>
+                    </>
+                  )}
+                </div>
                 <p className="mb-2 text-sm font-semibold text-gray-900">
                   TẤT CẢ CUỘC GỌI ({filteredAllCalls.length})
                 </p>
@@ -1474,25 +1759,32 @@ export default function CskhPage({
                 <div className="mb-3 flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    disabled={pausedCalls || nextCallBusy || busyCall !== null}
+                    disabled={agentStatus === "Tạm dừng" || nextCallBusy || busyCall !== null}
                     onClick={() => fetchNextCall()}
                     className="flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white disabled:opacity-50"
                   >
                     {nextCallBusy ? "Đang lấy..." : "Lấy cuộc gọi tiếp theo"}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setPausedCalls((prev) => !prev)}
-                    className={`flex h-9 items-center justify-center rounded-md border px-3 text-sm font-medium ${
-                      pausedCalls
-                        ? "border-primary bg-primary text-white"
-                        : "border-gray-300 bg-white text-gray-700 hover:bg-gray-100"
-                    }`}
-                  >
-                    {pausedCalls ? "Nhận cuộc gọi lại" : "Dừng nhận cuộc gọi"}
-                  </button>
+                  <span className="text-sm text-gray-700">Trạng thái:</span>
+                  {(["Sẵn sàng", "Đang gọi", "Tạm dừng"] as CskhAgentStatusValue[]).map(
+                    (status) => (
+                      <button
+                        key={status}
+                        type="button"
+                        disabled={agentBusy || busyCall !== null}
+                        onClick={() => changeAgentStatus(status)}
+                        className={`flex h-9 items-center justify-center rounded-md border px-3 text-sm font-medium ${
+                          agentStatus === status
+                            ? "border-primary bg-primary text-white"
+                            : "border-gray-300 bg-white text-gray-700 hover:bg-gray-100"
+                        }`}
+                      >
+                        {status}
+                      </button>
+                    ),
+                  )}
                 </div>
-                {!pausedCalls && nextCall !== null && nextCall.assignment !== null && nextCall.order !== null && (
+                {agentStatus !== "Tạm dừng" && nextCall !== null && nextCall.assignment !== null && nextCall.order !== null && (
                   <div className="mb-3 flex flex-col gap-2 rounded-lg border border-red-200 bg-red-50 p-3">
                     <p className="text-sm font-semibold text-gray-900">
                       Cuộc gọi tiếp theo (AI gợi ý)
@@ -1536,6 +1828,8 @@ export default function CskhPage({
                           );
                           if (ok) {
                             setNextCall(null);
+                            // Máy đã chuyển trạng thái sang 'Đang gọi'.
+                            setAgentStatus("Đang gọi");
                           }
                         }}
                         className="flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white disabled:opacity-50"
@@ -1552,14 +1846,14 @@ export default function CskhPage({
                     </div>
                   </div>
                 )}
-                {!pausedCalls && nextCallDone !== "" && (
+                {agentStatus !== "Tạm dừng" && nextCallDone !== "" && (
                   <p className="mb-3 text-sm text-gray-700">{nextCallDone}</p>
                 )}
-                {myAssignments.length === 0 ? (
+                {myActiveAssignments.length === 0 ? (
                   <p className="text-sm text-gray-500">Chưa có đơn nào được chia cho bạn.</p>
                 ) : (
                   <div className="flex flex-col gap-3">
-                    {myAssignments.map((item) => {
+                    {myActiveAssignments.map((item) => {
                       const form = callFormFor(item.id);
                       const durationNumber = Number(form.duration);
                       const durationValid =
@@ -1647,13 +1941,15 @@ export default function CskhPage({
                             <button
                               type="button"
                               disabled={busyCall !== null}
-                              onClick={() =>
-                                postCall(
+                              onClick={async () => {
+                                const ok = await postCall(
                                   `/api/assignments/${item.id}/start`,
                                   {},
                                   `start-${item.id}`,
-                                )
-                              }
+                                );
+                                // Máy đã chuyển trạng thái sang 'Đang gọi'.
+                                if (ok) setAgentStatus("Đang gọi");
+                              }}
                               className="flex h-9 w-fit items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white disabled:opacity-50"
                             >
                               {busyCall === `start-${item.id}` ? "Đang bắt đầu..." : "Bắt đầu gọi"}
@@ -1673,6 +1969,8 @@ export default function CskhPage({
                               >
                                 <option value="Thành công">Thành công</option>
                                 <option value="Thất bại">Thất bại</option>
+                                <option value="Không nghe máy">Không nghe máy</option>
+                                <option value="Hẹn gọi lại">Hẹn gọi lại</option>
                               </select>
                               <input
                                 type="number"
@@ -1775,9 +2073,10 @@ export default function CskhPage({
                                     body,
                                     `log-${item.id}`,
                                   )) as CreateCallLogResponse | null;
-                                  // Ghi kết quả xong thì AI tự nhảy cuộc
-                                  // tiếp theo cho chính người vừa gọi xong,
-                                  // trừ khi đang tạm dừng nhận cuộc gọi.
+                                  // Ghi kết quả xong thì máy tự chuyển
+                                  // trạng thái từ 'Đang gọi' về 'Sẵn sàng';
+                                  // chỉ tự nhảy cuộc tiếp theo khi trạng
+                                  // thái sau khi ghi là 'Sẵn sàng'.
                                   if (data !== null) {
                                     if (data.orderAdjustment !== null) {
                                       setLoggedAdjustments((prev) => ({
@@ -1796,7 +2095,14 @@ export default function CskhPage({
                                         [item.id]: approvalId,
                                       }));
                                     }
-                                    if (!pausedCalls) {
+                                    const statusAfterLog =
+                                      agentStatus === "Đang gọi"
+                                        ? "Sẵn sàng"
+                                        : agentStatus;
+                                    if (agentStatus === "Đang gọi") {
+                                      setAgentStatus("Sẵn sàng");
+                                    }
+                                    if (statusAfterLog === "Sẵn sàng") {
                                       await fetchNextCall();
                                     }
                                   }
@@ -1829,6 +2135,35 @@ export default function CskhPage({
                         </div>
                       );
                     })}
+                  </div>
+                )}
+                {myDoneTodayAssignments.length > 0 && (
+                  <div className="mt-4 rounded-lg border border-gray-200">
+                    <button
+                      type="button"
+                      onClick={() => setDoneTodayOpen((prev) => !prev)}
+                      className="flex h-10 w-full items-center justify-between px-3 text-sm font-semibold text-gray-900"
+                    >
+                      <span>Đã xong hôm nay ({myDoneTodayAssignments.length})</span>
+                      <span className="text-xs font-medium text-gray-500">
+                        {doneTodayOpen ? "Thu gọn" : "Mở ra"}
+                      </span>
+                    </button>
+                    {doneTodayOpen && (
+                      <div className="flex flex-col gap-1 border-t border-gray-100 px-3 py-2">
+                        {myDoneTodayAssignments.map((item) => {
+                          const log = callLogByAssignment.get(item.id);
+                          return (
+                            <p key={item.id} className="text-sm text-gray-700">
+                              Đơn {item.orderId} · Kết quả:{" "}
+                              {log?.result ?? "Hoàn thành"} ·{" "}
+                              {log?.durationSeconds ?? 0} giây ·{" "}
+                              {formatCallTimeVn(log?.createdAt)}
+                            </p>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

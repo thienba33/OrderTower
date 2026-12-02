@@ -223,9 +223,22 @@ export const OUTBOX_ROLES: readonly string[] = [ADMIN, MANAGER];
 // Automation console (run log, trigger job) chỉ dành cho quản trị viên.
 export const AUTOMATION_ROLES: readonly string[] = [ADMIN];
 
-// Telemetry/twin là dữ liệu vận hành; toàn bộ vai nội bộ được đọc. Chỉ vai
-// điều hành được tạo dữ liệu mô phỏng cho demo.
-export const TELEMETRY_READ_ROLES: readonly string[] = INTERNAL_ROLES;
+// Telemetry/twin là dữ liệu vận hành; chỉ vai điều hành được đọc
+// reading và NGSI (nhân viên kho và CSKH không còn được đọc, tài xế
+// cũng không). Chỉ vai điều hành được tạo dữ liệu mô phỏng cho demo.
+// Riêng endpoint twin cho phép thêm vai Tài xế qua cổng role, nhưng
+// service lọc chỉ trả twin của xe tài xế đó (xem TelemetryService).
+export const TELEMETRY_READ_ROLES: readonly string[] = [
+  ADMIN,
+  MANAGER,
+  DISPATCHER,
+];
+export const TWIN_READ_ROLES: readonly string[] = [
+  ADMIN,
+  MANAGER,
+  DISPATCHER,
+  DRIVER,
+];
 export const TELEMETRY_WRITE_ROLES: readonly string[] = [
   ADMIN,
   MANAGER,

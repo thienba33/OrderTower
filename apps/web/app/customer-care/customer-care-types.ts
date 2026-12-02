@@ -143,7 +143,11 @@ export interface ApiAssignment {
   updatedAt: string;
 }
 
-export type CallResult = "Thành công" | "Thất bại";
+export type CallResult =
+  | "Thành công"
+  | "Thất bại"
+  | "Không nghe máy"
+  | "Hẹn gọi lại";
 
 // Điều chỉnh đơn theo kết quả cuộc gọi CSKH (khớp CallOrderAction của
 // API). 'none' là không điều chỉnh; 3 action chỉ ghi nhận không đổi đơn,
@@ -287,6 +291,39 @@ export interface RoutedOrder {
 // khác thì báo tải lại trang. null là tải được. Cùng quy ước như
 // ReturnsError của panel hoàn hàng.
 export type CallsError = "unauthorized" | "load-failed";
+
+// Thống kê cuộc gọi 1 ngày, tính sẵn ở server từ nhật ký cuộc gọi thật
+// (khớp CallStats của API): số liệu cả ngày + từng nhân viên CSKH.
+export interface CallStatsBucket {
+  total: number;
+  success: number;
+  failed: number;
+  noAnswer: number;
+  callback: number;
+  avgDurationSeconds: number;
+}
+
+export interface CallStatsAgentRow extends CallStatsBucket {
+  caller: string;
+}
+
+export interface ApiCallStats {
+  date: string;
+  day: CallStatsBucket;
+  byAgent: CallStatsAgentRow[];
+}
+
+// Lỗi tải thống kê cuộc gọi: cùng quy ước như CallsError.
+export type CallStatsError = "unauthorized" | "load-failed";
+
+// Trạng thái nhận cuộc gọi của nhân viên CSKH (khớp API
+// /cskh-agent-status): sẵn sàng nhận cuộc mới, đang gọi, tạm dừng.
+export type CskhAgentStatusValue = "Sẵn sàng" | "Đang gọi" | "Tạm dừng";
+
+export interface CskhAgentStatus {
+  username: string;
+  status: CskhAgentStatusValue;
+}
 
 // Tài khoản CSKH demo để điều phối viên chọn khi chia đơn gọi điện.
 // demo.cskh-2/3/4 là tài khoản dự kiến tạo thêm trên Keycloak, lúc mới

@@ -15,6 +15,7 @@ import {
   Package,
   PackageCheck,
   Settings,
+  Truck,
   User,
   Zap,
 } from "lucide-react";
@@ -56,6 +57,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/warehouse", icon: Archive, label: "Kho và tồn kho" },
       { href: "/warehouse/my-work", icon: PackageCheck, label: "Việc của tôi" },
       { href: "/fleet-twin", icon: Activity, label: "Giám sát đội xe" },
+      { href: "/dispatch-waves", icon: Truck, label: "Điều xe theo đợt" },
       { href: "/customer-care", icon: Headset, label: "Chăm sóc khách hàng" },
     ],
     label: "Vận hành",

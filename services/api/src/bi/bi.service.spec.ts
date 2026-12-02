@@ -26,6 +26,8 @@ function makeOrder(overrides: Partial<Order> & { id: string }): Order {
     channelId: overrides.channelId ?? 'K-1001',
     customerId: null,
     addressTrust: null,
+    addressLatitude: null,
+    addressLongitude: null,
     addressLevel: null,
     routedToCskhAt: null,
     workflowInstanceId: `WF-${overrides.id}`,

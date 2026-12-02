@@ -535,6 +535,156 @@ export class ShipmentsService implements OnModuleInit {
     return copyShipment(shipment);
   }
 
+  // Điều xe cả đợt trong 1 lần gọi: kiểm tra tài xế + xe sẵn sàng ĐÚNG
+  // 1 lần đầu (dùng requireReadyDriver/Vehicle sẵn có), rồi điều từng
+  // shipment độc lập (không chung 1 giao dịch): shipment nào lỗi trạng
+  // thái hoặc chuyển đơn không được thì ghi vào failed, các shipment còn
+  // lại vẫn điều. Chỉ khi có ít nhất 1 shipment điều được thì tài xế +
+  // xe mới chuyển sang bận, đúng 1 lần cuối. Lỗi ở bước kiểm tra đầu
+  // (sai vai, xe/tài xế không sẵn sàng) thì cả đợt không điều, ném lỗi
+  // luôn thay vì ghi failed: đó là lỗi của cả đợt, không phải của từng
+  // shipment. Dùng cho điều xe theo đợt, nơi dispatch() từng đơn không
+  // làm được vì đơn đầu tiên đã đánh dấu tài xế + xe bận.
+  async dispatchBatch(
+    ids: string[],
+    input: DispatchShipmentInput,
+    caller: Caller,
+    // Thời điểm ghi cho bản ghi: chỉ đường seed lịch sử dùng để lùi
+    // thời gian, vắng thì lấy thời điểm hiện tại.
+    opts?: { at?: string },
+  ): Promise<{
+    dispatched: Shipment[];
+    failed: { shipmentId: string; reason: string }[];
+  }> {
+    const driverId = requireNonEmpty(
+      input.driverId,
+      'Điều xe cần có driverId.',
+    );
+    const vehicleId = requireNonEmpty(
+      input.vehicleId,
+      'Điều xe cần có vehicleId.',
+    );
+    if (ids.length === 0) {
+      throw new BadRequestException('Điều xe theo đợt cần ít nhất 1 shipment.');
+    }
+    // Shipment đầu tiên lấy orderId để ghi audit denied ở bước kiểm tra
+    // đầu; không có thì get ném 404, giống dispatch() từng đơn.
+    const first = await this.get(ids[0]);
+    const now = opts?.at ?? new Date().toISOString();
+    const deny = async (reason: string): Promise<never> => {
+      await this.audit.append({
+        actor: caller.username,
+        role: caller.roles[0] ?? '',
+        action: 'shipment.transition.denied',
+        at: now,
+        orderId: first.orderId,
+        from: first.status,
+        to: 'Đang giao',
+        detail: reason,
+      });
+      throw new ConflictException(reason);
+    };
+    if (!caller.roles.includes(DISPATCHER_ROLE)) {
+      await deny(`Điều xe cần vai ${DISPATCHER_ROLE}.`);
+    }
+    const vehicle = await this.requireReadyVehicle(vehicleId, deny);
+    // Kiểm tra xe trước rồi mới kiểm tra tài xế, giống dispatch() từng
+    // đơn, để lần điều xe lỗi ở cả hai vẫn báo lỗi xe trước.
+    const driver = await this.requireReadyDriver(driverId, deny);
+    const dispatched: Shipment[] = [];
+    const failed: { shipmentId: string; reason: string }[] = [];
+    for (const id of ids) {
+      try {
+        const shipment = await this.get(id);
+        const denyItem = async (reason: string): Promise<never> => {
+          await this.audit.append({
+            actor: caller.username,
+            role: caller.roles[0] ?? '',
+            action: 'shipment.transition.denied',
+            at: now,
+            orderId: shipment.orderId,
+            from: shipment.status,
+            to: 'Đang giao',
+            detail: reason,
+          });
+          throw new ConflictException(reason);
+        };
+        if (
+          shipment.status !== 'Chờ điều xe' &&
+          shipment.status !== 'Giao thất bại'
+        ) {
+          await denyItem(
+            `Shipment ${id} đang ở trạng thái "${shipment.status}", không điều xe được.`,
+          );
+        }
+        await this.precheckOrderMove(
+          shipment.orderId,
+          'Đang giao',
+          caller,
+          false,
+          denyItem,
+        );
+        const from = shipment.status;
+        shipment.status = 'Đang giao';
+        shipment.driverId = driverId;
+        shipment.vehicleId = vehicleId;
+        shipment.updatedAt = now;
+        shipment.history.push({
+          from,
+          to: 'Đang giao',
+          by: caller.username,
+          role: DISPATCHER_ROLE,
+          at: now,
+        });
+        await this.audit.append({
+          actor: caller.username,
+          role: DISPATCHER_ROLE,
+          action: 'shipment.dispatched',
+          at: now,
+          orderId: shipment.orderId,
+          from,
+          to: 'Đang giao',
+          detail: `Tài xế ${driverId}, xe ${vehicleId}.`,
+        });
+        await this.store.save(shipment);
+        // Shipment đã lưu thì đơn mới theo được: rào chắn "đã điều xe"
+        // ở chuyển đơn đọc trạng thái shipment vừa lưu.
+        await this.orders.transitionForShipment(
+          shipment.orderId,
+          { to: 'Đang giao' },
+          caller,
+          { at: now },
+        );
+        // Đơn đã sang Đang giao thì ghi sự kiện Nhận đơn.
+        await this.recordAutoEvent(
+          shipment,
+          'Nhận đơn',
+          caller.username,
+          DISPATCHER_ROLE,
+          undefined,
+          undefined,
+          now,
+        );
+        dispatched.push(copyShipment(shipment));
+      } catch (error) {
+        failed.push({
+          shipmentId: id,
+          reason:
+            error instanceof Error
+              ? error.message
+              : `Không điều được shipment ${id}.`,
+        });
+      }
+    }
+    // Chỉ khi có ít nhất 1 shipment điều được thì tài xế + xe mới sang
+    // bận, đúng 1 lần cuối cho cả đợt.
+    if (dispatched.length > 0) {
+      await this.markVehicleBusy(vehicle.id);
+      await this.markDriverBusy(driver.id);
+    }
+    return { dispatched, failed };
+  }
+
   async deliver(
     id: string,
     input: DeliverShipmentInput,

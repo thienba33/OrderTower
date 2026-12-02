@@ -19,6 +19,8 @@ function order(overrides: Partial<Order> & { id: string }): Order {
     channelId: 'K-1001',
     customerId: null,
     addressTrust: null,
+    addressLatitude: null,
+    addressLongitude: null,
     addressLevel: null,
     routedToCskhAt: null,
     workflowInstanceId: `WF-${id}`,

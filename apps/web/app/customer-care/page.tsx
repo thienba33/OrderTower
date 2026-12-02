@@ -9,11 +9,14 @@ import { callOrderActionText } from "./customer-care-types";
 import type {
   ApiAssignment,
   ApiCallLog,
+  ApiCallStats,
   ApiReturn,
   ApiTicket,
   ApiTicketKpis,
   CallOrderInfo,
+  CallStatsError,
   CallsError,
+  CskhAgentStatus,
   PriorityRow,
   ReturnChannelStat,
   ReturnsError,
@@ -128,7 +131,9 @@ function formatDeadlineTime(iso: string | null): string {
 // Mô tả 1 đơn cho cuộc gọi: lý do, gợi ý, ETA, mốc giao, sản phẩm,
 // kênh. Dùng chung cho bảng đơn ưu tiên và thông tin đầy đủ của dòng
 // việc. Lý do và gợi ý suy ra từ dữ liệu thật, theo thứ tự ưu tiên:
-// tin cậy thấp -> đơn giá trị cao -> sắp/quá SLA -> còn lại.
+// chưa tách địa chỉ -> tin cậy thấp -> đơn giá trị cao -> sắp/quá SLA
+// -> đang Chờ chia -> còn lại. Phải khớp đúng toPriorityRow /
+// toDisplayRow ở services/api/src/ai-assignments/telesale-priority.ts.
 function describeOrderForCall(
   order: ApiOrder,
   channelName: string,
@@ -144,6 +149,8 @@ function describeOrderForCall(
   channel: string;
   withinSlaWindow: boolean;
   lowTrust: boolean;
+  unsplit: boolean;
+  routed: boolean;
 } {
   const deadlineMs = order.deadline === null ? null : Date.parse(order.deadline);
   const validDeadline = deadlineMs !== null && !Number.isNaN(deadlineMs);
@@ -151,10 +158,15 @@ function describeOrderForCall(
   const withinSlaWindow =
     validDeadline && (deadlineMs as number) - now <= SLA_WINDOW_MS;
   const lowTrust = order.addressTrust !== null && order.addressTrust < LOW_TRUST_THRESHOLD;
+  const unsplit = order.addressTrust === null;
+  const routed = order.routedToCskhAt !== null;
 
   let reason: string;
   let suggestion: string;
-  if (lowTrust) {
+  if (unsplit) {
+    reason = "Chưa tách địa chỉ";
+    suggestion = "Tách địa chỉ";
+  } else if (lowTrust) {
     reason = "Địa chỉ độ tin cậy thấp";
     suggestion = "Xác nhận địa chỉ";
   } else if (order.total >= HIGH_VALUE_TOTAL) {
@@ -163,6 +175,9 @@ function describeOrderForCall(
   } else if (withinSlaWindow) {
     reason = overdue ? "Quá SLA giao hẹn" : "Sắp quá SLA giao hẹn";
     suggestion = `Gọi trước ${formatDeadlineTime(order.deadline)}`;
+  } else if (routed) {
+    reason = "Chờ chia cho CSKH";
+    suggestion = "Chia cho CSKH";
   } else {
     reason = "-";
     suggestion = "Nhắc nhận hàng";
@@ -194,6 +209,8 @@ function describeOrderForCall(
     channel: channelName,
     withinSlaWindow,
     lowTrust,
+    unsplit,
+    routed,
   };
 }
 
@@ -254,27 +271,48 @@ function buildCallOrderInfo(
 }
 
 // Đơn nên ưu tiên gọi, giống quy tắc bảng SLA ở màn Tổng quan: đơn chưa kết
-// thúc mà mốc giao đã qua hoặc trong 24 giờ tới, hoặc địa chỉ tin cậy thấp.
+// thúc mà mốc giao đã qua hoặc trong 24 giờ tới, hoặc địa chỉ tin cậy thấp,
+// hoặc chưa tách địa chỉ (tin cậy null), hoặc đang ở Chờ chia (đã chuyển
+// sang hàng chờ CSKH). Phải khớp đúng toPriorityRow ở
+// services/api/src/ai-assignments/telesale-priority.ts. Đơn vừa gọi xong
+// (nhật ký gần nhất có kết quả không phải 'Hẹn gọi lại') thì đánh hoàn
+// thành, không nhảy lại: phải khớp đúng doneOrderIds ở cùng file đó.
 // Chuyển từ màn Telesale cũ sang khi gộp 2 màn thành 1 màn Chăm sóc khách hàng.
 function buildPriorityRows(
   orders: ApiOrder[],
   channels: ApiChannel[],
   products: ApiInventoryItem[],
+  logs: ApiCallLog[],
   now: number,
 ): PriorityRow[] {
   const channelNameById = new Map(channels.map((channel) => [channel.id, channel.name]));
   const productNameBySku = new Map(products.map((product) => [product.sku, product.name]));
   const rows: PriorityRow[] = [];
+  // Kết quả gọi gần nhất của mỗi đơn (mới nhất theo createdAt, hòa thì
+  // id lớn hơn lên trước, giống buildHistoryRows bên dưới).
+  const latestResultByOrder = new Map<string, ApiCallLog["result"]>();
+  const sortedLogs = [...logs].sort(
+    (a, b) =>
+      Date.parse(b.createdAt) - Date.parse(a.createdAt) ||
+      b.id.localeCompare(a.id),
+  );
+  for (const log of sortedLogs) {
+    if (!latestResultByOrder.has(log.orderId)) {
+      latestResultByOrder.set(log.orderId, log.result);
+    }
+  }
 
   for (const order of orders) {
     if (TERMINAL_STATES.includes(order.state)) continue;
+    const latestResult = latestResultByOrder.get(order.id);
+    if (latestResult !== undefined && latestResult !== "Hẹn gọi lại") continue;
     const info = describeOrderForCall(
       order,
       order.channelId === null ? "-" : (channelNameById.get(order.channelId) ?? "-"),
       productNameBySku,
       now,
     );
-    if (!info.withinSlaWindow && !info.lowTrust) continue;
+    if (!info.withinSlaWindow && !info.lowTrust && !info.unsplit && !info.routed) continue;
 
     rows.push({
       id: order.id,
@@ -451,7 +489,7 @@ export default async function CskhPage() {
       fetchList<ApiAssignment>("/assignments?kind=telesale"),
       fetchList<ApiCallLog>("/call-logs"),
     ]);
-    priorityRows = buildPriorityRows(orders, channels, products, Date.now());
+    priorityRows = buildPriorityRows(orders, channels, products, logs, Date.now());
     telesaleAssignments = assignments.filter((item) => item.kind === "telesale");
     callLogs = logs;
     // Lịch sử chỉ gồm cuộc gọi của chính người đăng nhập khi là CSKH
@@ -464,9 +502,10 @@ export default async function CskhPage() {
       ? logs.filter((log) => log.caller === session.username)
       : logs;
     historyRows = buildHistoryRows(historyLogs, orders, channels);
-    // Cờ hạn chế đang hoạt động, để ghi rõ lý do đơn vào hàng chờ: chỉ
-    // lấy khi đọc được (Điều phối viên không có quyền đọc cờ nên API trả
-    // 403; lỗi thì bỏ qua, lý do mặc định là lỗi phân tách).
+    // Cờ hạn chế đang hoạt động, để ghi rõ lý do đơn vào hàng chờ:
+    // Điều phối viên cũng đọc được cờ (quyền đọc mở ở cấp method
+    // trong restricted-flag.controller.ts); lỗi thì bỏ qua, lý do mặc
+    // định là lỗi phân tách.
     let restrictedFlags: ApiRestrictedFlagDetail[] = [];
     try {
       restrictedFlags =
@@ -486,8 +525,13 @@ export default async function CskhPage() {
     // tay cho nhân viên CSKH cụ thể ở mục Chờ chia trong tab Phân chia
     // đơn (mục này tự lọc bỏ đơn đã có phân đơn đang hoạt động). Đơn của
     // khách vừa vào danh sách hạn chế cũng vào đây khi duyệt hạn chế.
+    // Đơn đã kết thúc thì không còn ở hàng chờ nữa.
     routedOrders = orders
-      .filter((order) => order.routedToCskhAt !== null)
+      .filter(
+        (order) =>
+          order.routedToCskhAt !== null &&
+          !TERMINAL_STATES.includes(order.state),
+      )
       .map((order) => ({
         id: order.id,
         customer: order.customer,
@@ -517,6 +561,33 @@ export default async function CskhPage() {
         : "load-failed";
   }
 
+  // Trạng thái nhận cuộc gọi của chính người mở màn (chỉ CSKH mới có):
+  // lỗi tải thì để null, client mặc định 'Sẵn sàng'.
+  let initialAgentStatus: CskhAgentStatus | null = null;
+  if (session.roles.includes("Nhân viên chăm sóc khách hàng")) {
+    try {
+      initialAgentStatus =
+        await fetchObject<CskhAgentStatus>("/cskh-agent-status");
+    } catch {
+      initialAgentStatus = null;
+    }
+  }
+
+  // Thống kê cuộc gọi hôm nay (theo ngày hiện tại của hệ thống): tải
+  // riêng khỏi khối cuộc gọi, lỗi tải chỉ báo lỗi ở khối thống kê, mục
+  // cuộc gọi vẫn hiện như thường. Mặc định là hôm nay, đổi ngày khác
+  // thì client tự gọi /api/call-stats?date=... để tải lại.
+  let callStats: ApiCallStats | null = null;
+  let callStatsError: CallStatsError | null = null;
+  try {
+    callStats = await fetchObject<ApiCallStats>("/call-stats");
+  } catch (error) {
+    callStatsError =
+      error instanceof ApiError && error.status === 401
+        ? "unauthorized"
+        : "load-failed";
+  }
+
   return (
     <CskhClient
       tickets={tickets}
@@ -532,8 +603,11 @@ export default async function CskhPage() {
       historyRows={historyRows}
       routedOrders={routedOrders}
       callsError={callsError}
+      callStats={callStats}
+      callStatsError={callStatsError}
       username={session.username}
       roles={session.roles}
+      initialAgentStatus={initialAgentStatus}
     />
   );
 }

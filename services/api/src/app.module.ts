@@ -15,8 +15,11 @@ import { RolesGuard } from './auth/roles.guard';
 import { BiModule } from './bi/bi.module';
 import { NotificationsModule } from './notifications/notification.module';
 import { ChannelsModule } from './channels/channel.module';
+import { CallStatsModule } from './call-stats/call-stats.module';
+import { CskhAgentStatusModule } from './cskh-agent-status/cskh-agent-status.module';
 import { CustomersModule } from './customers/customer.module';
 import { DeliveryEventsModule } from './delivery-events/delivery-event.module';
+import { DispatchWavesModule } from './dispatch-waves/dispatch-wave.module';
 import { DriversModule } from './drivers/driver.module';
 import { ObservabilityModule } from './observability/observability.module';
 import { RequestLoggingMiddleware } from './observability/request-logging.middleware';
@@ -48,8 +51,11 @@ import { WorkflowModule } from './workflow/workflow.module';
     BiModule,
     NotificationsModule,
     ChannelsModule,
+    CallStatsModule,
+    CskhAgentStatusModule,
     CustomersModule,
     DeliveryEventsModule,
+    DispatchWavesModule,
     DriversModule,
     ObservabilityModule,
     OrdersModule,

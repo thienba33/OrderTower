@@ -15,6 +15,7 @@ import type { AuthenticatedRequest } from '../auth/auth.types';
 import {
   TELEMETRY_READ_ROLES,
   TELEMETRY_WRITE_ROLES,
+  TWIN_READ_ROLES,
 } from '../auth/permissions';
 import { Public } from '../auth/public.decorator';
 import { Roles } from '../auth/roles.decorator';
@@ -75,16 +76,18 @@ export class TelemetryController {
 export class TwinController {
   constructor(private readonly telemetry: TelemetryService) {}
 
+  // Tài xế cũng qua được cổng role, nhưng service chỉ trả twin của xe
+  // tài xế đó (lọc theo người gọi).
   @Get('vehicles')
-  @Roles(...TELEMETRY_READ_ROLES)
-  list() {
-    return this.telemetry.listTwins();
+  @Roles(...TWIN_READ_ROLES)
+  list(@Req() req: AuthenticatedRequest) {
+    return this.telemetry.listTwins(req.user);
   }
 
   @Get('vehicles/:id')
-  @Roles(...TELEMETRY_READ_ROLES)
-  getOne(@Param('id') id: string) {
-    return this.telemetry.getTwin(id);
+  @Roles(...TWIN_READ_ROLES)
+  getOne(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+    return this.telemetry.getTwin(id, req.user);
   }
 }
 

@@ -54,6 +54,7 @@ import type { OrderReturnGate } from './order-return-gate';
 import { OrdersService } from './orders.service';
 import { InMemoryOrderStore, PostgresOrderStore } from './orders.store';
 import type { Order } from './orders.types';
+import type { GeocodeService } from '../address/geocode.service';
 import { RestrictedGuardAdapter } from '../restricted-flags/restricted-guard.adapter';
 import { InMemoryRestrictedFlagStore } from '../restricted-flags/restricted-flag.store';
 import type { RestrictedFlag } from '../restricted-flags/restricted-flag.types';
@@ -77,6 +78,10 @@ class ToggleOutboxStore extends InMemoryOutboxStore {
 async function buildServices(options: {
   withReturnGate?: boolean;
   withRestrictedGuard?: boolean;
+  // Geocode giả: test đếm số lần gọi và trả tọa độ cố định, không gọi
+  // mạng thật. Không truyền thì service không có geocode, đơn không có
+  // tọa độ.
+  geocode?: GeocodeService;
 } = {}): Promise<{
   orders: OrdersService;
   orderStore: InMemoryOrderStore;
@@ -174,6 +179,7 @@ async function buildServices(options: {
     undefined, // outbox: kiểm thử dùng kho bộ nhớ
     undefined, // idSequence: kiểm thử dùng dãy DH- trong bộ nhớ
     options.withRestrictedGuard === true ? restrictedGuard : undefined,
+    options.geocode,
   );
   // Xe và tài xế dùng chung cho ShipmentsService: dispatch chỉ nhận xe
   // thật và tài xế thật nên kiểm thử điều xe phải tạo xe và tài xế trước,
@@ -1150,6 +1156,110 @@ describe('OrdersService', () => {
     expect(updated.addressLevel).toBe('Rủi ro cao');
   });
 
+  // Tọa độ lấy 1 lần lúc tách/xác nhận địa chỉ (update), không geocode
+  // lúc tạo đơn hay mở màn: đơn mới tạo chưa có tọa độ.
+  it('tạo đơn chưa có tọa độ, sửa địa chỉ đủ phần thì geocode 1 lần và lưu lại', async () => {
+    const geocode = {
+      geocode: jest.fn(async () => ({ latitude: 21.0278, longitude: 105.8342 })),
+    } as unknown as GeocodeService;
+    const { orders } = await buildServices({ geocode });
+    const order = await orders.create(createInput('key-1'), COORDINATOR);
+    expect(order.addressLatitude).toBeNull();
+    expect(order.addressLongitude).toBeNull();
+    const updated = await orders.update(order.id, {
+      address: {
+        province: 'Hà Nội',
+        ward: 'Phường Hai Bà Trưng',
+        street: 'Số 8 phố Hàng Bè',
+      },
+    }, COORDINATOR);
+    expect(geocode.geocode).toHaveBeenCalledTimes(1);
+    expect(geocode.geocode).toHaveBeenCalledWith({
+      province: 'Hà Nội',
+      ward: 'Phường Hai Bà Trưng',
+      street: 'Số 8 phố Hàng Bè',
+    });
+    expect(updated.addressLatitude).toBe(21.0278);
+    expect(updated.addressLongitude).toBe(105.8342);
+    // Đọc lại từ kho vẫn còn tọa độ (không phải chỉ có trong bản trả về).
+    expect((await orders.findOne(order.id)).addressLatitude).toBe(21.0278);
+  });
+
+  it('sửa lại cùng địa chỉ thì giữ tọa độ, không geocode lại', async () => {
+    const geocode = {
+      geocode: jest.fn(async () => ({ latitude: 21.0278, longitude: 105.8342 })),
+    } as unknown as GeocodeService;
+    const { orders } = await buildServices({ geocode });
+    const order = await orders.create(createInput('key-1'), COORDINATOR);
+    const sameAddress = {
+      province: 'Hà Nội',
+      ward: 'Phường Hai Bà Trưng',
+      street: 'Số 8 phố Hàng Bè',
+    };
+    await orders.update(order.id, { address: sameAddress }, COORDINATOR);
+    const again = await orders.update(order.id, { address: sameAddress }, COORDINATOR);
+    expect(geocode.geocode).toHaveBeenCalledTimes(1);
+    expect(again.addressLatitude).toBe(21.0278);
+    expect(again.addressLongitude).toBe(105.8342);
+  });
+
+  it('đổi địa chỉ thì geocode lại; geocode lỗi thì tọa độ về null, địa chỉ vẫn lưu', async () => {
+    const geocode = {
+      geocode: jest.fn(async () => ({ latitude: 21.0278, longitude: 105.8342 })),
+    } as unknown as GeocodeService;
+    const { orders } = await buildServices({ geocode });
+    const order = await orders.create(createInput('key-1'), COORDINATOR);
+    await orders.update(order.id, {
+      address: {
+        province: 'Hà Nội',
+        ward: 'Phường Hai Bà Trưng',
+        street: 'Số 8 phố Hàng Bè',
+      },
+    }, COORDINATOR);
+    // Lần đổi địa chỉ sau geocode lỗi: tọa độ cũ không được giữ lại
+    // vì điểm cũ là của địa chỉ khác, chấm sai vị trí.
+    (geocode.geocode as jest.Mock).mockRejectedValueOnce(new Error('Nominatim down'));
+    const moved = await orders.update(order.id, {
+      address: {
+        province: 'Hải Phòng',
+        ward: 'Phường Hồng Bàng',
+        street: 'Số 12 Lê Lợi',
+      },
+    }, COORDINATOR);
+    expect(moved.addressTrust).toBe(100);
+    expect(moved.addressLatitude).toBeNull();
+    expect(moved.addressLongitude).toBeNull();
+  });
+
+  it('địa chỉ thiếu phần thì không geocode, tọa độ null', async () => {
+    const geocode = {
+      geocode: jest.fn(async () => ({ latitude: 21.0278, longitude: 105.8342 })),
+    } as unknown as GeocodeService;
+    const { orders } = await buildServices({ geocode });
+    const order = await orders.create(createInput('key-1'), COORDINATOR);
+    const updated = await orders.update(order.id, {
+      address: { province: 'Hà Nội' },
+    }, COORDINATOR);
+    expect(geocode.geocode).not.toHaveBeenCalled();
+    expect(updated.addressLatitude).toBeNull();
+    expect(updated.addressLongitude).toBeNull();
+  });
+
+  it('không có geocode thì sửa địa chỉ vẫn lưu, tọa độ null', async () => {
+    const { orders } = await buildServices();
+    const order = await orders.create(createInput('key-1'), COORDINATOR);
+    const updated = await orders.update(order.id, {
+      address: {
+        province: 'Hà Nội',
+        ward: 'Phường Hai Bà Trưng',
+        street: 'Số 8 phố Hàng Bè',
+      },
+    }, COORDINATOR);
+    expect(updated.addressTrust).toBe(100);
+    expect(updated.addressLatitude).toBeNull();
+    expect(updated.addressLongitude).toBeNull();
+  });
+
   it('PATCH đổi phone và deadline, total không đổi', async () => {
     const { orders } = await buildServices();
     const order = await orders.create(createInput('key-1'), COORDINATOR);
@@ -1727,7 +1837,7 @@ describe('OrdersService.routeToCskh', () => {
     ).rejects.toThrow('Không tìm thấy đơn DH-9999');
   });
 
-  it('route có lý do hạn chế: đơn đã kết thúc, không có lỗi tách vẫn chuyển được, audit ghi lý do', async () => {
+  it('route có lý do hạn chế: đơn đã kết thúc thì báo 409 kể cả khi có lý do', async () => {
     const services = await buildServices();
     const order = await services.orders.create(createInput('key-route-6'), COORDINATOR);
     await services.orders.transition(
@@ -1735,16 +1845,67 @@ describe('OrdersService.routeToCskh', () => {
       { to: 'Hủy', reason: 'Khách hủy' },
       COORDINATOR,
     );
+    await expect(
+      services.orders.routeToCskh(order.id, MANAGER, {
+        reason: 'khách vào danh sách hạn chế (cờ HG-1001), cần telesale liên hệ giải quyết',
+      }),
+    ).rejects.toThrow('đã kết thúc ở trạng thái "Hủy"');
+    expect(
+      (await services.orders.findOne(order.id)).routedToCskhAt,
+    ).toBeNull();
+  });
+
+  it('route có lý do hạn chế: đơn chưa kết thúc, không có lỗi tách vẫn chuyển được, audit ghi lý do', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(createInput('key-route-7'), COORDINATOR);
     const routed = await services.orders.routeToCskh(order.id, MANAGER, {
       reason: 'khách vào danh sách hạn chế (cờ HG-1001), cần telesale liên hệ giải quyết',
     });
     expect(routed.routedToCskhAt).not.toBeNull();
-    expect(routed.state).toBe('Hủy');
+    expect(routed.state).toBe('Mới tạo');
     const records = (await services.audit.getAll()).filter(
       (record) => record.action === 'order.routed-to-cskh',
     );
     expect(records).toHaveLength(1);
     expect(records[0]?.detail).toContain('khách vào danh sách hạn chế');
+  });
+});
+
+describe('OrdersService.clearCskhRoute', () => {
+  it('xóa cờ đã chuyển: cờ về null, ghi audit unrouted', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(createInput('key-clear-1'), COORDINATOR);
+    await services.orders.routeToCskh(order.id, MANAGER, {
+      reason: 'khách vào danh sách hạn chế (cờ HG-1001), cần telesale liên hệ giải quyết',
+    });
+    expect(
+      (await services.orders.findOne(order.id)).routedToCskhAt,
+    ).not.toBeNull();
+    const cleared = await services.orders.clearCskhRoute(order.id, COORDINATOR);
+    expect(cleared.routedToCskhAt).toBeNull();
+    const records = (await services.audit.getAll()).filter(
+      (record) => record.action === 'order.unrouted-from-cskh',
+    );
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({ actor: 'son', orderId: order.id });
+  });
+
+  it('đơn chưa chuyển thì không làm gì, không ghi audit', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(createInput('key-clear-2'), COORDINATOR);
+    const cleared = await services.orders.clearCskhRoute(order.id, COORDINATOR);
+    expect(cleared.routedToCskhAt).toBeNull();
+    const records = (await services.audit.getAll()).filter(
+      (record) => record.action === 'order.unrouted-from-cskh',
+    );
+    expect(records).toHaveLength(0);
+  });
+
+  it('đơn không có thì báo 404', async () => {
+    const services = await buildServices();
+    await expect(
+      services.orders.clearCskhRoute('DH-9999', COORDINATOR),
+    ).rejects.toThrow('Không tìm thấy đơn DH-9999');
   });
 });
 

@@ -35,6 +35,7 @@
     "start:dev": "nest start --watch",
     "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js",
     "test:watch": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --watch",
+    "backfill:coordinates": "node scripts/backfill-coordinates.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "version": "0.1.0"

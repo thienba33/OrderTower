@@ -66,6 +66,8 @@ function order(id: string): Order {
     channelId: 'K-1001',
     customerId: 'KH-1001',
     addressTrust: 90,
+    addressLatitude: null,
+    addressLongitude: null,
     addressLevel: null,
     routedToCskhAt: null,
     workflowInstanceId: `WF-${id}`,
