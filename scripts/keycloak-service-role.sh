@@ -35,5 +35,15 @@ docker compose exec -T keycloak bash -c '
     --uusername service-account-ordertower-service \
     --cclientid realm-management \
     --rolename manage-users || true
+  client_id="$(/opt/keycloak/bin/kcadm.sh get clients \
+    -r ordertower \
+    -q clientId=ordertower-service \
+    --fields id \
+    --format csv | tail -n 1 | tr -d "\"")"
+  if [ -n "$client_id" ]; then
+    /opt/keycloak/bin/kcadm.sh update "clients/$client_id" \
+      -r ordertower \
+      -s "attributes={\"standard.token.exchange.enabled\":\"true\"}"
+  fi
 '
 echo "Đã gán role dispatcher cho service-account-ordertower-service."

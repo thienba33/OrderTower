@@ -69,8 +69,8 @@
 > Phase 3c đã có BPMN 2.0 export + designer view (MVP);
 > Phase 3d đã persist BPMN import + đồng bộ definition/active sang OMS;
 > Phase 3e đã có PostgREST read-only views;
-> Phase 3f đã có Keycloak service account (client_credentials) + token-exchange
-> feature; Phase 3g đã có user admin API qua service account;
+> Phase 3f đã có Keycloak service account (client_credentials) + standard token
+> exchange V2; Phase 3g đã có user admin API qua service account;
 > BPMN runtime thật, PostgREST JWT/RLS, vector RAG và Phase 4–7 còn tiếp.
 
 ### Phase 0 — Baseline và phát hành (1–2 ngày)
@@ -341,8 +341,10 @@
 - **Đã xong:** client_credentials token có `azp=ordertower-service`,
   `aud=ordertower-web`, `resource_access.ordertower-web.roles=["dispatcher"]`;
   gọi `/api/orders` bằng service token trả 200.
-- **Còn lại:** token exchange thực tế giữa user/service token, user admin API,
-  PostgREST JWT/RLS, BPMN runtime thật, WORM off-site.
+- **Đã xong:** standard token exchange V2 (`standard.token.exchange.enabled`)
+  đổi service token sang token audience `ordertower-web`; gọi `/api/orders`
+  bằng token exchange trả 200.
+- **Còn lại:** PostgREST JWT/RLS, BPMN runtime thật, WORM off-site.
 
 ### Phase 3g — Keycloak user admin API (đã xong)
 
@@ -357,8 +359,7 @@
 - **Đã xong:** list 5 user demo, đọc role `demo.admin` = `admin`; gỡ role
   `admin` khỏi service account thì gọi admin API trả 403, token còn
   `dispatcher`.
-- **Còn lại:** token exchange policy thực tế, PostgREST JWT/RLS, BPMN runtime
-  thật, WORM off-site.
+- **Còn lại:** PostgREST JWT/RLS, BPMN runtime thật, WORM off-site.
 
 ### Phase 4 — Tier 2 Workspace (2–3 tuần)
 

@@ -86,8 +86,9 @@
   ở loopback `:3004`/`:3005`; smoke kiểm tra hai view.
 - Keycloak service account: client confidential `ordertower-service`
   (client_credentials, audience `ordertower-web`), secret
-  `ORDERTOWER_SERVICE_CLIENT_SECRET`; bật feature `token-exchange`;
-  `make keycloak-service-role` gán role `dispatcher` cho service account.
+  `ORDERTOWER_SERVICE_CLIENT_SECRET`; bật standard token exchange V2;
+  `make keycloak-service-role` gán role `dispatcher` + realm-management cho
+  service account.
 - Keycloak user admin API: service account được cấp `view-users`/
   `query-users`/`manage-users`; core-api thêm `/api/admin/users` (list,
   roles, gán/gỡ client role) chỉ cho vai Quản trị viên.

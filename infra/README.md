@@ -84,8 +84,9 @@ make keycloak-service-role
 ```
 
 Script gán role `dispatcher` cho `service-account-ordertower-service` bằng
-`kcadm.sh` (idempotent). Keycloak chạy với feature `token-exchange`; policy
-exchange thực tế chưa cấu hình.
+`kcadm.sh` (idempotent), cấp realm-management và bật standard token exchange.
+Keycloak bật feature `token-exchange`; exchange V2 service→`ordertower-web`
+đã kiểm chứng.
 
 ## 4. Khi thay đổi cấu hình
 

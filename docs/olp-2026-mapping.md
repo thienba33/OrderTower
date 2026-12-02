@@ -25,7 +25,7 @@
 
 | Dịch vụ | Bằng chứng hiện có | Trạng thái | Khoảng trống |
 |---|---|---|---|
-| Identity/SSO | Keycloak 26.8.1, PKCE S256, JWT JWKS, RBAC 7 vai, MFA TOTP admin/manager, tenant claim, service account client_credentials, user admin API, feature token-exchange | **Đạt phần lớn** | Token exchange policy |
+| Identity/SSO | Keycloak 26.8.1, PKCE S256, JWT JWKS, RBAC 7 vai, MFA TOTP admin/manager, tenant claim, service account client_credentials, standard token exchange V2, user admin API | **Đạt** | User self-service admin UI (tùy chọn) |
 | API Gateway | APISIX 3.19 standalone, OIDC, rate limit, security headers; WAF Coraza/CRS | **Đạt** | TLS/mTLS nội bộ, route theo tầng, public OpenAPI |
 | Dữ liệu cấu trúc | Postgres 16, 44 migration, database `ordertower_core`/`ordertower_oms`, schema `core`/`oms`, transaction, RLS, audit hash chain + WORM trigger, search, outbox, PostgREST read-only views | **Đạt** | Temporal, semantic layer, PostgREST JWT/RLS tenant |
 | Dữ liệu phi cấu trúc | SeaweedFS S3, ClamAV INSTREAM, metadata/hash, file API, proof photo, signed URL, retention | **Đạt** | Versioning, full-text, e-Office |
@@ -106,6 +106,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 | Audit outbox | `DH-1025`: 2 event trong `oms.audit_outbox` processed; `core.audit_log.source_event_id` âm; core không còn nhận audit event mới từ OMS |
 | Internal audit ingest | `POST /api/audit/ingest` thiếu token trả 401; token đúng append audit thành công |
 | Keycloak service account | `client_credentials` trả 200, `azp=ordertower-service`, `aud=ordertower-web`, role `dispatcher`; gọi `/api/orders` bằng service token trả 200 |
+| Token exchange V2 | Đổi service token qua token-exchange trả 200, audience `ordertower-web`, role `dispatcher`; gọi `/api/orders` trả 200 |
 | Keycloak user admin API | `/api/admin/users?search=demo` trả 5 user; role `demo.admin` = `admin`; gỡ role `admin` khỏi service account → admin API 403, token còn `dispatcher` |
 | Tenant qua audit HTTP | Event OMS có `tenantId=default`; ingest `tenant-z` ghi `audit_log.tenant_id=tenant-z` |
 | Notifications HTTP | Core internal ingest tạo notification; OMS `GET /api/notifications` qua `HttpNotificationsService` trả cùng item; thiếu token 401 |

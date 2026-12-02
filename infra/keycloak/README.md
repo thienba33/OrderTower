@@ -67,7 +67,8 @@ Realm live hiện đã bật form này.
   `make keycloak-service-role` để gán `dispatcher` và `realm-management`
   (`view-users`, `query-users`, `manage-users`).
 - Core API dùng service token cho `/api/admin/users` (chỉ Quản trị viên).
-- Keycloak bật feature `token-exchange`; policy exchange thực tế chưa cấu hình.
+- Keycloak bật standard token exchange V2; client `ordertower-service` có
+  `standard.token.exchange.enabled=true`.
 
 ## Production
 

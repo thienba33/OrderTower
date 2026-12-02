@@ -185,8 +185,9 @@ Browser
 - API xác thực JWT bằng `jose` + JWKS nội bộ; role map sang 7 vai nghiệp vụ.
 - Service account `ordertower-service` lấy token bằng client_credentials;
   `make keycloak-service-role` gán role `dispatcher` + `realm-management`
-  (`view-users`/`query-users`/`manage-users`); Keycloak bật feature
-  `token-exchange` (chưa cấu hình policy exchange thực tế).
+  (`view-users`/`query-users`/`manage-users`) và bật
+  `standard.token.exchange.enabled`; token exchange V2 service→`ordertower-web`
+  đã kiểm chứng.
 - `admin-users` (core-api) gọi Keycloak Admin API bằng service token:
   list user, đọc/gán/gỡ client role; chỉ vai Quản trị viên.
 - MFA TOTP bắt buộc `demo.admin`/`demo.manager` qua required action.
