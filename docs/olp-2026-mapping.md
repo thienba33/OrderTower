@@ -16,10 +16,10 @@
 
 | Yêu cầu | Hiện trạng | Trạng thái | Hành động |
 |---|---|---|---|
-| Tier 1 headless, không UI | `core-api` (`main.core.ts`) chỉ nạp CoreModule; không có OMS, không UI; OpenAPI core riêng; schema lõi `core` | **Đạt phần lớn** | Còn workflow/approval/storage in-process + chung database; Phase 2b.3 CoreClient |
+| Tier 1 headless, không UI | `core-api` (`main.core.ts`) chỉ nạp CoreModule; không có OMS, không UI; OpenAPI core riêng; schema lõi `core` | **Đạt phần lớn** | Còn workflow/approval/storage in-process + chung database; Phase 2b.4 CoreClient |
 | Tier 2 ứng dụng H-P-D-I | `apps/web/app/workspace/*` có H (my-work, notification), P (e-Office documents, approval), D (BI/cold/catalog + quality), I (assistant); tách route group khỏi OMS | **Đạt phần lớn** | Tách `apps/workspace` thành app riêng; thêm drive/wiki/BPMN designer/vector RAG |
 | Tier 3 ứng dụng nghiệp vụ | `oms-api` (`main.oms.ts`) + `apps/web` route gốc có orders, inventory, shipments, returns, tickets | **Đạt** | Dần dùng core API qua HTTP/outbox; schema `oms` |
-| Phân tách 3 tầng rạch ròi | 2 backend deployable + UI route group; core-api không có OMS; schema dữ liệu tách `core`/`oms` (031-032) | **Đạt phần lớn** | Audit đã outbox; workflow/approval/storage vẫn in-process + chung database; Phase 2b.3 |
+| Phân tách 3 tầng rạch ròi | 2 backend deployable + UI route group; core-api không có OMS; schema dữ liệu tách `core`/`oms` (031-032) | **Đạt phần lớn** | Audit đã outbox + HTTP ingest; workflow/approval/storage vẫn in-process + chung database; Phase 2b.4 |
 
 ## 3. Bốn dịch vụ lõi bắt buộc
 
@@ -27,7 +27,7 @@
 |---|---|---|---|
 | Identity/SSO | Keycloak 26.8.1, PKCE S256, JWT JWKS, RBAC 7 vai, MFA TOTP admin/manager, tenant claim | **Đạt** | Service account, token exchange, user admin API |
 | API Gateway | APISIX 3.19 standalone, OIDC, rate limit, security headers; WAF Coraza/CRS | **Đạt** | TLS/mTLS nội bộ, route theo tầng, public OpenAPI |
-| Dữ liệu cấu trúc | Postgres 16, 35 migration, schema `core`/`oms`, transaction, RLS, audit hash chain, outbox | **Đạt** | Auto API/PostgREST, temporal, semantic layer |
+| Dữ liệu cấu trúc | Postgres 16, 36 migration, schema `core`/`oms`, transaction, RLS, audit hash chain, outbox | **Đạt** | Auto API/PostgREST, temporal, semantic layer |
 | Dữ liệu phi cấu trúc | SeaweedFS S3, ClamAV INSTREAM, metadata/hash, file API, proof photo | **Đạt** | Versioning, signed URL, full-text, e-Office |
 | Workflow | Engine JSON tự viết, 9 trạng thái/10 chuyển, version pinning, task inbox, SLA, approval, deployment | **Đạt một phần** | BPMN 2.0 + designer, delegation, form |
 | Headless/PaaS | `core-api` không UI, chạy độc lập; OpenAPI core chỉ có path lõi; OMS là deployable riêng; schema tách `core`/`oms` | **Đạt phần lớn** | Contract test, SDK, HTTP client/outbox, database riêng |
@@ -62,7 +62,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Tiêu chí | Hiện trạng | Trạng thái | Hành động |
 |---|---|---|---|
-| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 630/630 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
+| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 638/638 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
 | Bản sao toàn văn license | `LICENSES/Apache-2.0.txt`; `LICENSES.md` liệt kê thành phần | **Đạt một phần** | Thêm bản toàn văn MIT/ISC/OFL/MPL/GPL/PostgreSQL/AGPL; `THIRD_PARTY_NOTICES.md` |
 | Source management public | GitHub public, issues/PR template | **Đạt** | `main` cũ 123 commit; merge/release |
 | Build from source | Dockerfile API/web, compose, Makefile; local build pass; CI typecheck/build/test + docker build | **Đạt phần lớn** | Cần clean-clone test và release artifact trên `main` |
@@ -83,10 +83,10 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Kiểm tra | Kết quả |
 |---|---|
-| `npm test -- --runInBand` (services/api) | 66/66 suite, 745/745 test pass, 311,4s |
+| `npm test -- --runInBand` (services/api) | 68/68 suite, 749/749 test pass, 293,6s |
 | `npm run typecheck` + `build` (API) | Pass |
 | `npm run typecheck` + `lint` + `build` (web) | Pass (1 warning hook deps) |
-| `reuse lint` | 630/630 file compliant |
+| `reuse lint` | 638/638 file compliant |
 | `docker compose config -q` | Pass, 13 service |
 | `kubectl kustomize infra/gitops/app` | Pass |
 | Core API health / OMS API health | 200/200 |
@@ -97,13 +97,14 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 | Public tracking | 200, không lộ SĐT/tên khách; địa chỉ đã mask |
 | API bảo vệ thiếu token | 401 |
 | Tách schema dữ liệu | Bảng lõi ở `core` (`audit_log`, `workflow_instances`, `approvals`, `files`, ...); bảng OMS ở `oms` (`orders`, `inventory`, ...); `public` chỉ còn `schema_migrations`; `DB_SEARCH_PATH` core=`core,oms,public`, oms=`oms,core,public` |
-| DB trống chạy migration | 35/35 migration áp dụng; bảng lõi vào `core`, OMS ở `oms`, RLS tenant bật sau migration |
+| DB trống chạy migration | 36/36 migration áp dụng; bảng lõi vào `core`, OMS ở `oms`, RLS tenant bật sau migration |
 | Role DB tách quyền | `core-api` = `ordertower_app` (migration/RLS); `oms-api` = `ordertower_oms` (DML-only). `CREATE TABLE` bằng role OMS bị từ chối |
-| Audit outbox | OMS `AUDIT_MODE=outbox`; event `audit.record` của `DH-1024` được core relay xử lý, `audit_log.source_event_id` có giá trị |
-| Multi-tenant relay | Event tenant-y được core relay append; role OMS không thấy event tenant-y (`oms_visible=0`) |
+| Audit outbox | `DH-1025`: 2 event trong `oms.audit_outbox` processed; `core.audit_log.source_event_id` âm; core không còn nhận audit event mới từ OMS |
+| Internal audit ingest | `POST /api/audit/ingest` thiếu token trả 401; token đúng append audit thành công |
+| Tenant qua audit HTTP | Event OMS có `tenantId=default`; ingest `tenant-z` ghi `audit_log.tenant_id=tenant-z` |
 | Luồng thật sau tách schema | Tạo đơn `DH-1023` → `oms.orders` + `core.audit_log` + `core.workflow_instances` trong cùng transaction |
 | `origin/main` vs `origin/dev` | `0a636ef` (26/11) vs `450d9ec` (01/12), main lệch 123 commit |
-| Migration | 35 file SQL |
+| Migration | 36 file SQL |
 
 ## 9. Tóm tắt khoảng trống ưu tiên
 

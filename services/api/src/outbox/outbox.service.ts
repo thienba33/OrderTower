@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import type { Queryable } from '../db/db.types';
 import { AuditService } from '../audit/audit.service';
+import { TenantContextService } from '../tenant/tenant-context.service';
 import {
   InMemoryOutboxStore,
   OUTBOX_STORE,
@@ -51,6 +52,8 @@ export class OutboxService {
     // canConsumeAudit) để event chờ core xử lý.
     @Optional()
     private readonly audit?: AuditService,
+    @Optional()
+    private readonly tenant?: TenantContextService,
   ) {}
 
   // Ghi event trong cùng transaction với nghiệp vụ khi client được truyền.
@@ -146,7 +149,8 @@ export class OutboxService {
     const role = requiredString(payload.role, 'role');
     const action = requiredString(payload.action, 'action');
     const orderId = requiredString(payload.orderId, 'orderId');
-    await this.audit.append({
+    const tenantId = optionalString(payload.tenantId) ?? undefined;
+    const record = {
       actor,
       role,
       action,
@@ -156,7 +160,10 @@ export class OutboxService {
       detail: optionalString(payload.detail) ?? '',
       at: optionalString(payload.at) ?? undefined,
       sourceEventId: event.id,
-    });
+    };
+    await (this.tenant
+      ? this.tenant.run(tenantId, () => this.audit!.append(record))
+      : this.audit.append(record));
   }
 
   // Đưa event dead-letter trở lại pending để job relay thử lại từ đầu.

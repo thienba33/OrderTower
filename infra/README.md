@@ -114,8 +114,13 @@ trên `core`+`oms`+`public`, không có DDL, và chạy với `DB_RUN_MIGRATIONS
 chỉ `core-api` (role `ordertower_app`) chạy migration/RLS. Đặt
 `ORDERTOWER_OMS_DB_PASSWORD` và `OMS_DATABASE_URL` trong `.env` để dùng
 role riêng; bỏ trống thì OMS fallback `DATABASE_URL`. Với volume đã có dữ
-liệu, chạy `make db-roles` để tạo/cập nhật role và grant. Lộ trình tách
-database hoàn toàn nằm trong `docs/olp-2026-workplan.md` (Phase 2b).
+liệu, chạy `make db-roles` để tạo/cập nhật role và grant.
+
+Audit của OMS ghi vào `oms.audit_outbox`; publisher gọi core-api
+`POST /api/audit/ingest` bằng `INTERNAL_API_TOKEN` (đặt trong `.env`, cùng
+giá trị cho core/OMS) và `CORE_API_URL` (mặc định `http://core-api:3001/api`
+trong compose). Lộ trình tách database hoàn toàn nằm trong
+`docs/olp-2026-workplan.md` (Phase 2b).
 
 Volume mới tự chạy `01-keycloak.sh` rồi `02-ordertower.sh`. Với volume đã
 có dữ liệu, điền mật khẩu mới và cập nhật `DATABASE_URL` trong `.env`, sau

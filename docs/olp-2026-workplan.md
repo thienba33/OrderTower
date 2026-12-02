@@ -51,7 +51,7 @@
 > **Trạng thái nhánh `feat/dx-os-3tier-foundation`:** Phase 0 đã làm phần
 > lớn (trừ merge `dev` → `main` và release); Phase 1/2a/2b.1/2b.2 đã tách
 > được `core-api`/`oms-api` + UI `/workspace/*` + schema `core`/`oms` +
-> role DB DML-only cho OMS; Phase 2b.3 đã có audit outbox + core relay;
+> role DB DML-only cho OMS; Phase 2b.3 đã có audit outbox OMS + HTTP ingest;
 > còn **shared kernel workflow/approval/storage + chung database**.
 > Phase 3 đã có My Work + e-Office documents + catalog/quality;
 > BPMN/designer, drive/wiki, vector RAG và Phase 4–7 còn tiếp.
@@ -108,11 +108,14 @@
 
 ### Phase 2b.3 — Audit outbox + CoreClient (đang làm)
 
-- OMS ghi `audit.record` vào `outbox_events` trong transaction nghiệp vụ
-  (`AUDIT_MODE=outbox`); core relay 5s append vào `audit_log`.
-- `source_event_id` + unique index chống trùng khi relay retry; policy
-  `outbox_relay_all` cho core đọc mọi tenant, role OMS vẫn lọc tenant.
-- **Đã xong:** audit outbox, core relay, idempotency, multi-tenant relay.
+- OMS ghi audit vào `oms.audit_outbox` trong transaction nghiệp vụ
+  (`AUDIT_MODE=outbox`); publisher 5s gọi HTTP `POST /api/audit/ingest`
+  sang core, core append `audit_log`.
+- `source_event_id` + unique index chống trùng; OMS dùng id âm để tránh
+  trùng id outbox core; `INTERNAL_API_TOKEN` bảo vệ endpoint ingest.
+- Payload mang `tenantId`; core chạy lại tenant context trước khi append.
+- **Đã xong:** audit outbox OMS, CoreClient audit ingest, internal token,
+  idempotency, retry/dead-letter.
 - **Còn lại:** CoreClient HTTP cho workflow/approval/notification/storage;
   tách database core/oms; core không chạy migration OMS.
 

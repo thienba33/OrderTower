@@ -36,13 +36,16 @@ Browser ──TLS──▶ Ingress
    kubectl -n ordertower create secret generic ordertower-secrets \
      --from-literal=DATABASE_URL='postgres://ordertower_app:...@postgres:5432/ordertower' \
      --from-literal=OMS_DATABASE_URL='postgres://ordertower_oms:...@postgres:5432/ordertower' \
+     --from-literal=INTERNAL_API_TOKEN='...' \
      --from-literal=S3_ACCESS_KEY='...' \
      --from-literal=S3_SECRET_KEY='...' \
      --from-literal=OPENBAO_TOKEN='...'
    ```
    `OMS_DATABASE_URL` là tùy chọn; bỏ key để OMS dùng `DATABASE_URL`.
    Role `ordertower_oms` chỉ DML, không DDL; core-api là nơi duy nhất chạy
-   migration/RLS.
+   migration/RLS. `INTERNAL_API_TOKEN` bảo vệ audit ingest OMS → core;
+   `CORE_API_URL` nằm trong configmap. NetworkPolicy mở backend → core-api
+   port 3001 cho luồng này.
 4. Keycloak client `ordertower-web` có redirect URI
    `https://ordertower.local/auth/callback` và web origin
    `https://ordertower.local`; `KC_HOSTNAME` trỏ cùng host.

@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: Apache-2.0
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  ForbiddenException,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import { InternalTokenGuard } from '../auth/internal-token.guard';
+import { Public } from '../auth/public.decorator';
+import { TenantContextService } from '../tenant/tenant-context.service';
+import { AuditService } from './audit.service';
+import type { AuditRecord, NewAuditRecord } from './audit.types';
+
+function requiredText(
+  body: Record<string, unknown>,
+  field: string,
+): string {
+  const value = body[field];
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new BadRequestException(`${field} phải là chuỗi không rỗng.`);
+  }
+  return value.trim();
+}
+
+function optionalText(
+  body: Record<string, unknown>,
+  field: string,
+): string | null {
+  const value = body[field];
+  if (value === undefined || value === null) {
+    return null;
+  }
+  if (typeof value !== 'string') {
+    throw new BadRequestException(`${field} phải là chuỗi hoặc null.`);
+  }
+  return value;
+}
+
+// Endpoint nội bộ cho OMS audit outbox. Không dùng token người dùng; bảo vệ
+// bằng INTERNAL_API_TOKEN + NetworkPolicy. Chỉ core-api được nhận ingest.
+@Controller('audit')
+@Public()
+@UseGuards(InternalTokenGuard)
+export class AuditIngestController {
+  constructor(
+    private readonly audit: AuditService,
+    private readonly tenant: TenantContextService,
+  ) {}
+
+  @Post('ingest')
+  async ingest(@Body() body: Record<string, unknown>): Promise<AuditRecord> {
+    if (process.env.DB_APP_ROLE === 'oms') {
+      throw new ForbiddenException(
+        'OMS không nhận audit ingest; endpoint chỉ dành cho core-api.',
+      );
+    }
+    const payload = body ?? {};
+    const sourceEventId = Number(payload.sourceEventId);
+    if (
+      !Number.isSafeInteger(sourceEventId) ||
+      sourceEventId === 0
+    ) {
+      throw new BadRequestException('sourceEventId phải là số nguyên khác 0.');
+    }
+    const at = optionalText(payload, 'at');
+    if (at !== null && Number.isNaN(Date.parse(at))) {
+      throw new BadRequestException('at phải là ISO timestamp hợp lệ.');
+    }
+    const input: NewAuditRecord = {
+      actor: requiredText(payload, 'actor'),
+      role: requiredText(payload, 'role'),
+      action: requiredText(payload, 'action'),
+      orderId: requiredText(payload, 'orderId'),
+      from: optionalText(payload, 'from'),
+      to: optionalText(payload, 'to'),
+      detail: optionalText(payload, 'detail') ?? '',
+      ...(at !== null ? { at } : {}),
+      sourceEventId,
+    };
+    const tenantId = optionalText(payload, 'tenantId');
+    return this.tenant.run(tenantId, () => this.audit.append(input));
+  }
+}

@@ -76,6 +76,9 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: waf
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: backend
       ports:
         - protocol: TCP
           port: 3001
@@ -206,6 +209,13 @@ spec:
       ports:
         - protocol: TCP
           port: 3310
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ordertower-core-api
+      ports:
+        - protocol: TCP
+          port: 3001
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

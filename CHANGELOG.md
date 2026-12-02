@@ -27,10 +27,13 @@
   `oms-api` dùng `ordertower_oms` (DML-only). OMS đặt
   `DB_RUN_MIGRATIONS=false`, chờ schema/RLS sẵn sàng; `make db-roles` tạo
   role trên volume cũ.
-- Audit outbox: `AUDIT_MODE=outbox` cho OMS ghi `audit.record` vào
-  `outbox_events` trong cùng transaction nghiệp vụ; core relay 5s append
-  vào `audit_log` với `source_event_id` chống trùng. Migration 034/035;
-  `outbox_events` có policy riêng cho core relay đọc mọi tenant.
+- Audit outbox: `AUDIT_MODE=outbox` cho OMS ghi audit vào
+  `oms.audit_outbox` trong cùng transaction nghiệp vụ; publisher 5s đẩy
+  qua HTTP `POST /api/audit/ingest` sang core, core append `audit_log` với
+  `source_event_id` chống trùng. Migration 034–036; internal token
+  `INTERNAL_API_TOKEN`.
+- CoreClient HTTP tối thiểu (`core-client/`) cho audit ingest, sẵn sàng
+  mở rộng workflow/approval/notification/storage.
 - Catalog/quality API (`/api/catalog/tables`, `/api/catalog/quality`) và
   UI `/workspace/catalog`; 3 test catalog.
 - Bộ tài liệu OLP 2026: `docs/olp-2026-target-architecture.md`,
@@ -46,12 +49,12 @@
   và audit đổi địa chỉ.
 - `LICENSES.md` bổ sung thành phần hạ tầng/observability còn thiếu;
   `THIRD_PARTY_NOTICES.md` cho license third-party.
-- Bộ test API tăng lên 66 suite / 745 test (thêm PII helper, catalog, audit outbox).
+- Bộ test API tăng lên 68 suite / 749 test (thêm PII helper, catalog, audit outbox).
 
 ### Changed
 
 - README định vị **3 tầng** (Tier 1 core, Tier 2 workspace H-P-D-I, Tier 3
-  OMS), cập nhật 35 migration/745 test/13 service.
+  OMS), cập nhật 36 migration/749 test/13 service.
 - `make down` không còn xóa volume; dùng `make reset` khi muốn seed lại.
 - Prometheus scrape cả `core-api:3001` và `oms-api:3002`; K8s tách target
   `ordertower-core-api`/`ordertower-oms-api`.

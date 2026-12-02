@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Queryable } from '../db/db.types';
 import type { DbService } from '../db/db.service';
+import type { TenantContextService } from '../tenant/tenant-context.service';
 import type { AuditStore } from './audit.store';
 import { OutboxAuditService } from './audit.outbox.service';
 
@@ -25,7 +26,11 @@ const store = {
 describe('OutboxAuditService', () => {
   it('ghi audit.record vào outbox trong transaction hiện tại', async () => {
     const { db, inserts } = makeFakeDb();
-    const service = new OutboxAuditService(store, db);
+    const service = new OutboxAuditService(
+      store,
+      db,
+      { getTenantId: () => 'tenant-a' } as unknown as TenantContextService,
+    );
     const client: Queryable = db;
     const record = await service.append(
       {
@@ -43,9 +48,9 @@ describe('OutboxAuditService', () => {
     expect(record.orderId).toBe('DH-4001');
     expect(record.seq).toBe(0);
     expect(inserts).toHaveLength(1);
-    expect(String(inserts[0][0])).toContain('INSERT INTO outbox_events');
-    expect(inserts[0][1]).toEqual(['DH-4001', expect.any(String)]);
-    const payload = JSON.parse(String((inserts[0][1] as unknown[])[1])) as Record<
+    expect(String(inserts[0][0])).toContain('INSERT INTO audit_outbox');
+    expect(inserts[0][1]).toEqual([expect.any(String)]);
+    const payload = JSON.parse(String((inserts[0][1] as unknown[])[0])) as Record<
       string,
       unknown
     >;
@@ -54,6 +59,7 @@ describe('OutboxAuditService', () => {
       action: 'order.created',
       orderId: 'DH-4001',
       at: '2026-12-02T01:02:03.000Z',
+      tenantId: 'tenant-a',
     });
   });
 
