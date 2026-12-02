@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  ConflictException,
   Inject,
   Injectable,
   Logger,
@@ -15,6 +16,10 @@ import type {
   WorkflowDefinition,
   WorkflowTransition,
 } from './workflow.types';
+import {
+  WORKFLOW_DEFINITION_STORE,
+  type WorkflowDefinitionStore,
+} from './workflow-definition.store';
 import {
   WORKFLOW_VERSION_STORE,
   type WorkflowVersionStore,
@@ -49,6 +54,9 @@ export class WorkflowService implements OnModuleInit, OnApplicationBootstrap {
     @Optional()
     @Inject(WORKFLOW_VERSION_STORE)
     private readonly versionStore?: WorkflowVersionStore,
+    @Optional()
+    @Inject(WORKFLOW_DEFINITION_STORE)
+    private readonly definitionStore?: WorkflowDefinitionStore,
   ) {}
 
   onModuleInit(): void {
@@ -66,6 +74,7 @@ export class WorkflowService implements OnModuleInit, OnApplicationBootstrap {
   // Đọc version active đã được duyệt từ DB sau khi registry file đã nạp.
   // Chạy ở application bootstrap để instance mới dùng đúng version active.
   async onApplicationBootstrap(): Promise<void> {
+    await this.loadStoredDefinitions();
     if (!this.versionStore) {
       return;
     }
@@ -84,12 +93,71 @@ export class WorkflowService implements OnModuleInit, OnApplicationBootstrap {
       const versions = this.definitions.get(definitionId);
       if (!versions?.has(version)) {
         this.logger.warn(
-          `Bỏ qua version active ${definitionId} v${version}: không có file definition tương ứng.`,
+          `Bỏ qua version active ${definitionId} v${version}: không có definition tương ứng.`,
         );
         continue;
       }
       this.activeVersions.set(definitionId, version);
       this.logger.log(`Dùng version active ${definitionId} v${version} từ DB.`);
+    }
+  }
+
+  // Nạp definition import từ BPMN/DB và chọn fallback nếu chưa có active.
+  private async loadStoredDefinitions(): Promise<void> {
+    if (!this.definitionStore) {
+      return;
+    }
+    let stored: WorkflowDefinition[];
+    try {
+      stored = await this.definitionStore.list();
+    } catch (error) {
+      this.logger.warn(
+        `Không đọc được workflow definitions từ DB: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+      return;
+    }
+    for (const definition of stored) {
+      const versions =
+        this.definitions.get(definition.definitionId) ??
+        new Map<string, WorkflowDefinition>();
+      if (versions.has(definition.version)) {
+        this.logger.warn(
+          `Bỏ qua definition DB ${definition.definitionId} v${definition.version}: trùng file.`,
+        );
+        continue;
+      }
+      versions.set(definition.version, definition);
+      this.definitions.set(definition.definitionId, versions);
+      this.logger.log(
+        `Đã nạp definition DB ${definition.definitionId} v${definition.version}.`,
+      );
+    }
+    for (const [definitionId, versions] of this.definitions) {
+      if (!this.activeVersions.has(definitionId)) {
+        this.activeVersions.set(
+          definitionId,
+          this.pickFallbackVersion(versions),
+        );
+      }
+    }
+  }
+
+  // Đăng ký definition vừa import vào registry đang chạy.
+  registerDefinition(definition: WorkflowDefinition): void {
+    const versions =
+      this.definitions.get(definition.definitionId) ??
+      new Map<string, WorkflowDefinition>();
+    if (versions.has(definition.version)) {
+      throw new ConflictException(
+        `Definition ${definition.definitionId} v${definition.version} đã tồn tại.`,
+      );
+    }
+    versions.set(definition.version, definition);
+    this.definitions.set(definition.definitionId, versions);
+    if (!this.activeVersions.has(definition.definitionId)) {
+      this.activeVersions.set(definition.definitionId, definition.version);
     }
   }
 

@@ -67,7 +67,8 @@
 > Phase 3a đã có audit WORM + tra cứu audit;
 > Phase 3b đã có signed URL + retention cho storage;
 > Phase 3c đã có BPMN 2.0 export + designer view (MVP);
-> PostgREST, BPMN import/engine, Keycloak service account, vector RAG và
+> Phase 3d đã persist BPMN import + đồng bộ definition/active sang OMS;
+> BPMN runtime thật, PostgREST, Keycloak service account, vector RAG và
 > Phase 4–7 còn tiếp.
 
 ### Phase 0 — Baseline và phát hành (1–2 ngày)
@@ -299,6 +300,20 @@
   sequenceFlow; round-trip test giữ states/transitions/guards/approvals.
 - **Còn lại:** persist BPMN import thành version mới + engine chạy BPMN;
   PostgREST; Keycloak service account/token exchange; WORM off-site.
+
+### Phase 3d — BPMN import persist + đồng bộ OMS (đã xong)
+
+- Migration 041 tạo `core.workflow_definitions` và
+  `oms.workflow_definitions`; `WorkflowService` nạp definition DB khi
+  bootstrap, chọn fallback nếu chưa có active.
+- `POST /api/workflow/definitions/bpmn/import` (admin/manager) parse BPMN,
+  tự chọn version số kế tiếp nếu `draft`, lưu DB, đăng ký runtime và audit.
+- Core đồng bộ definition mới + version active sang OMS qua
+  `OmsClient` → `/api/internal/workflow/definitions/{import,active}`.
+- **Đã xong:** OMS import `order-flow` v3 qua internal token, active v3 trả
+  definition v3, export BPMN v3 200; đã dọn dữ liệu test.
+- **Còn lại:** BPMN runtime thật (thay state machine JSON), PostgREST,
+  Keycloak service account/token exchange, WORM off-site.
 
 ### Phase 4 — Tier 2 Workspace (2–3 tuần)
 

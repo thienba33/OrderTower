@@ -36,8 +36,14 @@ import {
   WORKFLOW_COMPENSATION_STORE,
 } from './workflow-compensation.store';
 import { WorkflowInternalController } from './workflow.internal.controller';
+import { WorkflowDefinitionInternalController } from './workflow-definition.internal.controller';
 import { WorkflowService } from './workflow.service';
 import { BpmnService } from './bpmn.service';
+import { WorkflowDefinitionService } from './workflow-definition.service';
+import {
+  PostgresWorkflowDefinitionStore,
+  WORKFLOW_DEFINITION_STORE,
+} from './workflow-definition.store';
 
 @Module({
   imports: [
@@ -54,14 +60,22 @@ import { BpmnService } from './bpmn.service';
     WorkflowTaskController,
     WorkflowDeploymentController,
     WorkflowInternalController,
+    WorkflowDefinitionInternalController,
   ],
   providers: [
     WorkflowService,
     BpmnService,
+    WorkflowDefinitionService,
     WorkflowTaskService,
     WorkflowDeploymentService,
     WorkflowCompensationService,
     WorkflowCompensationScheduler,
+    {
+      provide: WORKFLOW_DEFINITION_STORE,
+      useFactory: (db: DbService) =>
+        new PostgresWorkflowDefinitionStore(db),
+      inject: [DbService],
+    },
     {
       provide: WORKFLOW_COMPENSATION_STORE,
       useFactory: (db: DbService) =>
@@ -109,6 +123,7 @@ import { BpmnService } from './bpmn.service';
   exports: [
     WorkflowService,
     BpmnService,
+    WorkflowDefinitionService,
     WorkflowInstanceService,
     WorkflowTaskService,
     WorkflowCompensationService,

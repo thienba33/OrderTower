@@ -9,11 +9,28 @@ import type {
   WorkflowActivationResult,
   WorkflowVersionInfo,
 } from './deployment.types';
+import { WorkflowDefinitionService } from './workflow-definition.service';
+import type { WorkflowDefinition } from './workflow.types';
 
 @Controller('workflow/definitions')
 @Roles(...WORKFLOW_DEPLOY_ROLES)
 export class WorkflowDeploymentController {
-  constructor(private readonly deployments: WorkflowDeploymentService) {}
+  constructor(
+    private readonly deployments: WorkflowDeploymentService,
+    private readonly definitions: WorkflowDefinitionService,
+  ) {}
+
+  @Post('bpmn/import')
+  importBpmn(
+    @Body() body: { xml?: string; reason?: string },
+    @Req() req: AuthenticatedRequest,
+  ): Promise<WorkflowDefinition> {
+    return this.definitions.importBpmn(
+      body?.xml ?? '',
+      body?.reason,
+      req.user,
+    );
+  }
 
   @Get(':definitionId/versions')
   listVersions(@Param('definitionId') definitionId: string): WorkflowVersionInfo {

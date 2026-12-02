@@ -30,7 +30,7 @@ OrderTower hiện có **2 backend deployable + 1 web app chia route group**:
 - Hạ tầng Docker Compose 14 service: PostgreSQL, Keycloak, APISIX, WAF,
   SeaweedFS, ClamAV, OpenBao, core-api, oms-api, db-migrate, web,
   Prometheus, Grafana.
-- 40 migration SQL (001-040); 77 suite / 779 test API; web typecheck/lint/
+- 42 migration SQL (001-041); 78 suite / 783 test API; web typecheck/lint/
   build pass.
 
 Đây là bước tách 3 tầng: **core-api không còn chứa OMS**, UI Tier 2/3 đã
@@ -94,7 +94,7 @@ Browser
 |---|---|
 | `auth` | Xác thực JWT Keycloak qua JWKS, RBAC 7 vai, `AuthGuard`/`RolesGuard` |
 | `tenant` | Claim `tenant_id`, context request, RLS |
-| `workflow` | Registry định nghĩa JSON, instance, task, deployment, SLA; BPMN 2.0 export/preview; OMS dùng CoreClient |
+| `workflow` | Registry JSON từ file + DB, instance, task, deployment, SLA; BPMN 2.0 export/import/preview và đồng bộ OMS |
 | `approvals` | Phê duyệt dùng chung, người xin không tự duyệt; OMS dùng CoreClient |
 | `audit` | Append-only, hash chain SHA-256, WORM trigger, verify + search; ingest nội bộ từ OMS |
 | `storage` | SeaweedFS S3, ClamAV `INSTREAM`, metadata/file, signed URL ngắn hạn, retention scheduler; OMS dùng CoreClient |
@@ -118,7 +118,7 @@ Browser
 ## 4. Dữ liệu và migration
 
 - PostgreSQL 16; migration viết tay trong `services/api/src/db/migrations/`.
-- 40 file: 001 init → 040 audit WORM/search.
+- 42 file: 001 init → 041 workflow definitions core/oms.
 - Các nhóm chính:
   - 001–014: đơn, workflow, audit, shipment, vehicle, driver, event,
     channel, return, customer, assignment, flag, BI, ticket, file.
@@ -135,6 +135,8 @@ Browser
   - 037–038: `oms.id_counters` và `oms.outbox_events` tách khỏi core.
   - 039: `oms.workflow_compensations` cho hàng đợi bù trừ workflow bền vững.
   - 040: trigger append-only (WORM) + index tra cứu `core.audit_log`.
+  - 041: `core.workflow_definitions` + `oms.workflow_definitions` cho
+    BPMN import persist và đồng bộ runtime.
 - `schema_migrations` ghi version; không đổi tên migration đã phát hành.
   Volume cũ có thể còn version cũ (`019_lakehouse_archive`,
   `027_order_history_source_ref`); fresh clone nạp baseline 001-039.
@@ -144,7 +146,7 @@ Browser
   lần cho từng DB; API đặt `DB_RUN_MIGRATIONS=false`.
   `DB_MIGRATION_SCOPE=core|oms` lọc migration theo token `_oms_` trong tên;
   baseline nằm trong `infra/postgres/init/baseline/`.
-  Test pg-mem bỏ qua 031–040 vì không hỗ trợ `ALTER TABLE ... SET SCHEMA`,
+  Test pg-mem bỏ qua 031–041 vì không hỗ trợ `ALTER TABLE ... SET SCHEMA`,
   grant và policy nâng cao.
 - Role DB: `ordertower_app` sở hữu schema/migration và bật RLS;
   `ordertower_oms` chỉ có `SELECT/INSERT/UPDATE/DELETE` trên schema `oms`,
@@ -215,10 +217,10 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 
 ## 8. Kiểm thử và build
 
-- `services/api`: 77 suite / 779 test pass (bao gồm persistence, RLS,
+- `services/api`: 78 suite / 783 test pass (bao gồm persistence, RLS,
   assistant, workflow, archive, telemetry, compensation).
 - `apps/web`: typecheck, lint (1 warning hook deps), build pass.
-- `reuse lint`: 676/676 file compliant.
+- `reuse lint`: 682/682 file compliant.
 - `docker compose config -q`: pass; 14 service (core-api + oms-api +
   db-migrate).
 - `kubectl kustomize infra/gitops/app`: pass.
@@ -239,8 +241,8 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
   restart. Phase 2b còn lại chủ yếu là app workspace riêng (Phase 4).
 - Workspace H-P-D-I đã tách route group `/workspace/*` trong `apps/web`;
   chưa tách thành `apps/workspace` riêng.
-- Workflow engine vẫn là state machine JSON; đã có BPMN 2.0 export/preview
-  và designer view, chưa persist BPMN import thành version hay chạy BPMN.
+- Workflow engine vẫn là state machine JSON; đã có BPMN 2.0 export/import
+  persist, designer view và đồng bộ OMS, chưa chạy BPMN runtime thật.
 - AI là tool-calling + truy vấn từ khóa + citation + fallback luật; chưa
   vector RAG/OCR.
 - Lakehouse là Parquet + manifest; chưa Iceberg/Trino/DuckDB.

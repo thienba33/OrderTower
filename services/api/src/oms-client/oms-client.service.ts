@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Injectable } from '@nestjs/common';
+import type { Caller } from '../auth/auth.types';
+import type { WorkflowDefinition } from '../workflow/workflow.types';
 
 // Client ngược từ core-api sang OMS cho các kiểm tra dữ liệu OMS
 // (workflow task, storage). Dùng INTERNAL_API_TOKEN.
@@ -39,6 +41,28 @@ export class OmsClientService {
       { orderId, username },
     );
     return result.owns;
+  }
+
+  async importWorkflowDefinition(
+    definition: WorkflowDefinition,
+    caller: Caller,
+  ): Promise<WorkflowDefinition> {
+    return this.post<WorkflowDefinition>(
+      '/internal/workflow/definitions/import',
+      { definition, caller },
+    );
+  }
+
+  async setWorkflowActiveVersion(
+    definitionId: string,
+    version: string,
+    caller: Caller,
+  ): Promise<void> {
+    await this.post('/internal/workflow/definitions/active', {
+      definitionId,
+      version,
+      caller,
+    });
   }
 
   private async post<T>(path: string, body: unknown): Promise<T> {
