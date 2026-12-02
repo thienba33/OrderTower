@@ -6,10 +6,14 @@ import {
   Ban,
   BarChart3,
   Bell,
+  Bot,
+  BookOpen,
+  CalendarDays,
   ClipboardList,
   Clock,
   Database,
   FileText,
+  HardDrive,
   Headset,
   Layers,
   LayoutGrid,
@@ -17,6 +21,7 @@ import {
   LocateFixed,
   MapPin,
   Package,
+  Search,
   Settings,
   Sparkles,
   Table2,
@@ -52,13 +57,19 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/workspace", icon: Layers, label: "Không gian H-P-D-I" },
       { href: "/workspace/my-work", icon: ListChecks, label: "Việc của tôi [H]" },
       { href: "/workspace/notifications", icon: Bell, label: "Thông báo [H]" },
+      { href: "/workspace/drive", icon: HardDrive, label: "Drive [H]" },
+      { href: "/workspace/wiki", icon: BookOpen, label: "Wiki [H]" },
+      { href: "/workspace/calendar", icon: CalendarDays, label: "Lịch [H]" },
       { href: "/workspace/documents", icon: FileText, label: "Tài liệu e-Office [P]" },
       { href: "/workspace/approvals", icon: Clock, label: "Hàng đợi duyệt [P]" },
       { href: "/workspace/processes", icon: Workflow, label: "Quy trình BPMN [P]" },
       { href: "/workspace/analytics", icon: BarChart3, label: "BI và DX-Score [D]" },
       { href: "/workspace/catalog", icon: Table2, label: "Catalog và chất lượng [D]" },
       { href: "/workspace/cold-data", icon: Database, label: "Kho dữ liệu lạnh [D]" },
+      { href: "/workspace/map", icon: MapPin, label: "Bản đồ phủ [D]" },
       { href: "/workspace/assistant", icon: Sparkles, label: "Trợ lý AI [I]" },
+      { href: "/workspace/search", icon: Search, label: "Tìm kiếm [I]" },
+      { href: "/workspace/agents", icon: Bot, label: "Agent registry [I]" },
     ],
     label: "Tier 2 · H-P-D-I",
   },
@@ -89,3 +100,11 @@ export const NAV_SECTIONS: NavSection[] = [
     label: "Di động và mô phỏng",
   },
 ];
+
+// Build workspace-only (apps/workspace) ẩn Tier 3 OMS; web đầy đủ giữ nguyên.
+export function visibleNavSections(): NavSection[] {
+  if (process.env.NEXT_PUBLIC_WORKSPACE_ONLY === '1') {
+    return NAV_SECTIONS.filter((section) => section.label.startsWith('Tier 2'));
+  }
+  return NAV_SECTIONS;
+}

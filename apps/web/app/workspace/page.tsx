@@ -166,6 +166,8 @@ export default async function WorkspacePage() {
   if (!canAccessScreen("/workspace", session.roles)) {
     return <AccessDenied roles={session.roles} screenLabel="Không gian H-P-D-I" />;
   }
+  // apps/workspace build độc lập chỉ hiển thị Tier 2, không quảng bá OMS.
+  const showOms = process.env.WORKSPACE_ONLY !== "1";
 
   return (
     <div className="flex flex-col gap-6">
@@ -246,34 +248,36 @@ export default async function WorkspacePage() {
         })}
       </div>
 
-      <section className="rounded-xl border border-slate-200 bg-slate-50 p-5">
-        <div className="flex items-center gap-2">
-          <ClipboardList size={16} className="text-slate-700" aria-hidden="true" />
-          <h2 className="text-base font-semibold text-gray-900">
-            Tier 3 · Ứng dụng nghiệp vụ OrderTower OMS
-          </h2>
-        </div>
-        <p className="mt-1 text-sm text-gray-600">
-          Ứng dụng cắm-rút tiêu thụ dịch vụ lõi. Không chứa UI của nền tảng.
-        </p>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {visibleLinks(OMS_LINKS, session.roles).map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className="group rounded-lg border border-slate-200 bg-white p-4"
-            >
-              <span className="flex items-center justify-between gap-2 text-sm font-medium text-gray-900 group-hover:text-red-700">
-                {link.label}
-                <ArrowRight size={14} className="text-slate-400" aria-hidden="true" />
-              </span>
-              <span className="mt-1 block text-xs leading-5 text-gray-500">
-                {link.description}
-              </span>
-            </Link>
-          ))}
-        </div>
-      </section>
+      {showOms ? (
+        <section className="rounded-xl border border-slate-200 bg-slate-50 p-5">
+          <div className="flex items-center gap-2">
+            <ClipboardList size={16} className="text-slate-700" aria-hidden="true" />
+            <h2 className="text-base font-semibold text-gray-900">
+              Tier 3 · Ứng dụng nghiệp vụ OrderTower OMS
+            </h2>
+          </div>
+          <p className="mt-1 text-sm text-gray-600">
+            Ứng dụng cắm-rút tiêu thụ dịch vụ lõi. Không chứa UI của nền tảng.
+          </p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {visibleLinks(OMS_LINKS, session.roles).map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className="group rounded-lg border border-slate-200 bg-white p-4"
+              >
+                <span className="flex items-center justify-between gap-2 text-sm font-medium text-gray-900 group-hover:text-red-700">
+                  {link.label}
+                  <ArrowRight size={14} className="text-slate-400" aria-hidden="true" />
+                </span>
+                <span className="mt-1 block text-xs leading-5 text-gray-500">
+                  {link.description}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <section className="rounded-xl border border-slate-200 bg-white p-5">
         <h2 className="flex items-center gap-2 text-base font-semibold text-gray-900">

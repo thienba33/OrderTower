@@ -62,7 +62,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Tiêu chí | Hiện trạng | Trạng thái | Hành động |
 |---|---|---|---|
-| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 746/746 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
+| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 791/791 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
 | Bản sao toàn văn license | `LICENSES/Apache-2.0.txt`; `LICENSES.md` liệt kê thành phần | **Đạt một phần** | Thêm bản toàn văn MIT/ISC/OFL/MPL/GPL/PostgreSQL/AGPL; `THIRD_PARTY_NOTICES.md` |
 | Source management public | GitHub public, issues/PR template | **Đạt** | `main` cũ 123 commit; merge/release |
 | Build from source | Dockerfile API/web, compose, Makefile; local build pass; CI typecheck/build/test + docker build | **Đạt phần lớn** | Cần clean-clone test và release artifact trên `main` |
@@ -73,7 +73,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Yêu cầu | Hiện trạng | Trạng thái |
 |---|---|---|
-| Hệ thống chạy thử | Docker Compose 16 service; stack đang chạy; health/public tracking/protected 401 pass | **Đạt** |
+| Hệ thống chạy thử | Docker Compose 17 service; stack đang chạy; health/public tracking/protected 401 pass | **Đạt** |
 | Demo 15 phút | Chưa có runbook final; runbook M2 19/11 lỗi thời | **Chưa** |
 | Slide/sơ đồ | Chưa có trong repo | **Chưa** |
 | Internet demo | Chưa có public URL | **Chưa** (khuyến khích) |
@@ -86,8 +86,8 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 | `npm test -- --runInBand` (services/api) | 87/87 suite, 810/810 test pass |
 | `npm run typecheck` + `build` (API) | Pass |
 | `npm run typecheck` + `lint` + `build` (web) | Pass (1 warning hook deps) |
-| `reuse lint` | 746/746 file compliant |
-| `docker compose config -q` | Pass, 16 service |
+| `reuse lint` | 791/791 file compliant |
+| `docker compose config -q` | Pass, 17 service |
 | `kubectl kustomize infra/gitops/app` | Pass |
 | Core API health / OMS API health | 200/200 |
 | Core API `/api/orders` | 404 (core không nạp OMS) |
@@ -106,6 +106,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 | Bảo mật/PII | Auth guard (public/thiếu token/token sai), internal token timing-safe (503/401/đúng), roles guard, PII address mask, public tracking không street/raw, assistant redaction/guard, tenant RLS, TLS helper |
 | Contract API | `packages/contracts` snapshot OpenAPI core/oms + 4 JSON Schema; `contracts.spec` so khớp, cập nhật bằng `UPDATE_CONTRACTS=1` |
 | Ranh giới module | `libs/core`/`libs/oms` + `dependency-cruiser` rule `core-no-oms`: 291 module, 0 vi phạm; `APP_MODE=core`/`oms` chạy cùng image |
+| Workspace độc lập | `apps/workspace` build/typecheck pass, chạy `:3006`, ẩn OMS; 6 trang mới (drive/wiki/calendar/search/map/agents) render 200 với token; smoke workspace 307 |
 | Audit search | OMS gọi `/api/audit/search?q=DH-1031` qua `CoreClient.searchAudit` → core internal search; trả total=3, items đúng; `from` sai trả 400 |
 | PostgREST core | `:3004/workflow_summary` trả JSON tổng hợp; `:3004/audit_recent` không có detail/PII; OpenAPI 200 |
 | PostgREST OMS | `:3005/order_summary` và `:3005/inventory_status` trả JSON; role `ordertower_read` chỉ SELECT, POST vào view bị từ chối quyền |
@@ -144,8 +145,8 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
    khi merge.
 2. CI typecheck/build/test + clean clone build (CI đã thêm; cần chạy trên PR).
 3. Runbook demo 15 phút (đã có); slide/video/public URL còn thiếu.
-4. `/workspace/*` H-P-D-I + nhãn UI (đã tách route group và hub; cần phát
-   triển nội dung H/P/D/I tiếp).
+4. `/workspace/*` H-P-D-I + nhãn UI (đã có app riêng và mở rộng
+   drive/wiki/calendar/search/map/agents; còn form designer/OCR).
 5. Cookie Secure, public OpenAPI, PII public tracking/audit (đã sửa trong
    nhánh này).
 
@@ -154,8 +155,9 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 1. `core-api`/`oms-api` đã tách deployable + schema `core`/`oms`; shared
    kernel còn in-process nhưng audit/notification/approval/storage/workflow
    đã có CoreClient/outbox; còn SDK/contract client.
-2. UI `/workspace/*` đã tách route group; e-Office documents đã có; còn tách
-   `apps/workspace` thành app riêng + BPMN/form designer + drive/wiki.
+2. UI `/workspace/*` + `apps/workspace` đã có; H/P/D/I đã mở rộng
+   drive/wiki/calendar/search/map/agents; còn form designer, OCR,
+   WebGIS/PostGIS, Kanban.
 3. BPMN 2.0 + designer + runtime, PostgREST đã có; còn search/vector/OCR.
 4. (iii) catalog/quality đã có bản custom; (iv) TLS/mTLS + OpenBao
    production-like đã có profile; còn Velero/DR tự động.

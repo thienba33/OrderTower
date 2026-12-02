@@ -136,6 +136,9 @@
   JSON Schema audit/order/workflow/file; `libs/core`/`libs/oms` boundary;
   `dependency-cruiser` rule `core-no-oms`; `APP_MODE=all|core|oms` qua
   `main.ts`/`bootstrap.ts`, dùng chung TLS.
+- Phase 4 workspace: `apps/workspace` Next.js riêng cổng 3006, SSO Keycloak,
+  ẩn OMS; thêm drive/wiki/calendar/search/map/agents; compose 17 service;
+  web/workspace typecheck/build pass.
 - `scripts/smoke-test.sh` + `make smoke` kiểm tra health, gateway, OpenAPI,
   public tracking và protected 401.
 - CI jobs: reuse, API typecheck/build/test, web typecheck/lint/build,

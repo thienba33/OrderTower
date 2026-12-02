@@ -80,7 +80,7 @@
 > Phase 3m đã có checkpoint replica + SHA-256 + object lock tùy chọn;
 > Phase 3n đã có profile TLS/mTLS + OpenBao production-like;
 > Phase 3o đã có bộ test bảo mật/PII; Phase 3 đạt exit criteria.
-> Phase 4-7 còn tiếp.
+> Phase 4 đã có workspace độc lập + H/P/D/I mở rộng; Phase 5-7 còn tiếp.
 
 ### Phase 0 — Baseline và phát hành (1–2 ngày)
 
@@ -482,15 +482,21 @@
   smoke đạt.
 - **Còn lại:** DAST/pen-test độc lập, test tải/rate limit, audit định kỳ.
 
-### Phase 4 — Tier 2 Workspace (2–3 tuần)
+### Phase 4 — Tier 2 Workspace (đã xong phần lớn)
 
-- `apps/workspace` shell + SSO + role menu.
+- `apps/workspace` Next.js riêng, SSO Keycloak, role menu; compose `:3006`;
+  tái dùng page/component `apps/web` qua `experimental.externalDir` để tránh
+  sao chép, sẽ chuyển sang package chung khi ổn định.
 - H: My Work, notification, drive, wiki, calendar.
-- P: approval center, BPMN task, e-Office, form designer.
-- D: BI, DX-Score, cold data, lineage, quality, catalog, map.
-- I: assistant, search, OCR, agent portal.
-- Flagship: e-Office + notification + audit + AI + lineage.
-- **Exit:** workspace chạy độc lập với OMS; luồng flagship pass.
+- P: approval center, BPMN processes, e-Office documents; form designer chưa.
+- D: BI/DX-Score, cold data, lineage, quality, catalog, map phủ địa lý;
+  WebGIS/PostGIS chưa.
+- I: assistant, search hợp nhất, agent registry; OCR chưa.
+- Flagship e-Office + notification + audit + AI + lineage có sẵn.
+- **Đã kiểm:** workspace typecheck/build pass; 6 trang mới render 200 với
+  token; workspace ẩn OMS; smoke workspace 307; web/workspace build pass.
+- **Exit:** workspace chạy độc lập với OMS ở cổng 3006; flagship pass. Còn
+  form designer, OCR, WebGIS/PostGIS, Kanban.
 
 ### Phase 5 — Bốn nguyên lý (2–3 tuần)
 

@@ -8,12 +8,18 @@ const WORKSPACE_NAV = [
   { href: "/workspace", label: "Tổng quan" },
   { href: "/workspace/my-work", label: "[H] Việc của tôi" },
   { href: "/workspace/notifications", label: "[H] Thông báo" },
+  { href: "/workspace/drive", label: "[H] Drive" },
+  { href: "/workspace/wiki", label: "[H] Wiki" },
+  { href: "/workspace/calendar", label: "[H] Lịch" },
   { href: "/workspace/documents", label: "[P] Tài liệu" },
   { href: "/workspace/approvals", label: "[P] Phê duyệt" },
   { href: "/workspace/assistant", label: "[I] Trợ lý AI" },
+  { href: "/workspace/search", label: "[I] Tìm kiếm" },
+  { href: "/workspace/agents", label: "[I] Agent" },
   { href: "/workspace/analytics", label: "[D] Phân tích" },
   { href: "/workspace/catalog", label: "[D] Catalog/Chất lượng" },
   { href: "/workspace/cold-data", label: "[D] Dữ liệu lạnh" },
+  { href: "/workspace/map", label: "[D] Bản đồ" },
 ];
 
 // Khung điều hướng riêng của Tier 2, tách khỏi menu nghiệp vụ OMS.

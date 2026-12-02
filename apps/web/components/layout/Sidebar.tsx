@@ -6,7 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, X } from "lucide-react";
-import { NAV_SECTIONS, NAV_TOP, type NavLeaf } from "./navigation";
+import { NAV_TOP, visibleNavSections, type NavLeaf } from "./navigation";
 import { allowedScreens } from "@/lib/roles";
 import type { Session } from "@/lib/auth";
 
@@ -21,7 +21,7 @@ function isNavActive(pathname: string, href: string): boolean {
     return false;
   }
   // Tránh highlight nhầm mục cha (vd /admin) khi đang ở mục con riêng (/admin/automation).
-  return !NAV_SECTIONS.some((section) =>
+  return !visibleNavSections().some((section) =>
     section.items.some(
       (other) =>
         other.href !== href &&
@@ -97,13 +97,13 @@ function SidebarBody({
   const allowed = session ? allowedScreens(session.roles) : null;
   const isVisible = (href: string): boolean =>
     allowed === null || allowed.includes(href);
-  const visibleSections = NAV_SECTIONS.map((section) => ({
+  const visibleSections = visibleNavSections().map((section) => ({
     ...section,
     items: section.items.filter((item) => isVisible(item.href)),
   })).filter((section) => section.items.length > 0);
   const showTop = isVisible(NAV_TOP.href);
   const [openSections, setOpenSections] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(NAV_SECTIONS.map((section) => [section.label, true])),
+    Object.fromEntries(visibleNavSections().map((section) => [section.label, true])),
   );
 
   return (

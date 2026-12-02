@@ -63,6 +63,31 @@ jobs:
       - name: Build
         run: npm run build
 
+  workspace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/workspace
+    env:
+      WORKSPACE_ONLY: "1"
+      NEXT_PUBLIC_WORKSPACE_ONLY: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/workspace/package-lock.json
+      - name: Cài dependency
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Build
+        run: npm run build
+
   docker-build:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -72,6 +97,8 @@ jobs:
         run: docker build -t ordertower-api:ci services/api
       - name: Build web image
         run: docker build -t ordertower-web:ci apps/web
+      - name: Build workspace image
+        run: docker build -f apps/workspace/Dockerfile -t ordertower-workspace:ci .
 
   compose:
     runs-on: ubuntu-latest

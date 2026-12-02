@@ -30,8 +30,8 @@ OrderTower hiện có **2 backend deployable + 1 web app chia route group**:
   `ordertower_oms` không có CONNECT vào `ordertower_core`.
 - `db-migrate` chạy migration/RLS một lần cho từng DB trước khi API khởi
   động; `DB_MIGRATION_SCOPE=core|oms` lọc migration theo tên (`_oms_`).
-- Hạ tầng Docker Compose 16 service: PostgreSQL, Keycloak, APISIX, WAF,
-  SeaweedFS, ClamAV, OpenBao, core-api, oms-api, db-migrate,
+- Hạ tầng Docker Compose 17 service: PostgreSQL, Keycloak, APISIX, WAF,
+  SeaweedFS, ClamAV, OpenBao, core-api, oms-api, workspace, db-migrate,
   postgrest-core, postgrest-oms, web, Prometheus, Grafana.
 - 51 migration SQL (001-048); 87 suite / 810 test API; web typecheck/lint/
   build pass.
@@ -258,9 +258,11 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 - `compose.tls.yaml`: `make tls-smoke` 8/8 pass (APISIX TLS, core/oms mTLS,
   OpenBao TLS + AppRole, từ chối client không cert).
 - `apps/web`: typecheck, lint (1 warning hook deps), build pass.
-- `reuse lint`: 746/746 file compliant.
-- `docker compose config -q`: pass; 16 service (core-api + oms-api +
-  db-migrate + postgrest-core/oms).
+- `apps/workspace`: typecheck, lint, build pass; 6 trang H/P/D/I mới render 200
+  với token; smoke workspace 307.
+- `reuse lint`: 791/791 file compliant.
+- `docker compose config -q`: pass; 17 service (core-api + oms-api +
+  workspace + db-migrate + postgrest-core/oms).
 - `kubectl kustomize infra/gitops/app`: pass.
 - CI: reuse, API typecheck/build/test, web typecheck/lint/build, docker build,
   compose.
@@ -277,8 +279,9 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
   qua `OmsClient` HTTP, không query chéo schema. Order + workflow có
   compensation bền vững trong `oms.workflow_compensations`, retry qua
   restart. Phase 2b còn lại chủ yếu là app workspace riêng (Phase 4).
-- Workspace H-P-D-I đã tách route group `/workspace/*` trong `apps/web`;
-  chưa tách thành `apps/workspace` riêng.
+- Workspace H-P-D-I có route group `/workspace/*` trong `apps/web` và app
+  riêng `apps/workspace` (`:3006`, ẩn OMS); app riêng tái dùng page/component
+  web qua `experimental.externalDir` để tránh sao chép.
 - Order-flow vẫn chạy state machine JSON; đã có BPMN 2.0 export/import
   persist, designer view, đồng bộ OMS và BPMN runtime `bpmn-engine` song song
   cho definition BPMN.
