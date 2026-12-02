@@ -121,7 +121,8 @@ Audit của OMS ghi vào `oms.audit_outbox`; publisher gọi core-api
 giá trị cho core/OMS) và `CORE_API_URL` (mặc định `http://core-api:3001/api`
 trong compose). Notifications của OMS dùng `NOTIFICATIONS_MODE=http` và đi
 qua `/api/notifications/internal/*`; approvals dùng `APPROVALS_MODE=http` và
-`/api/approvals/internal/*`; OMS không đọc/ghi trực tiếp bảng core.
+`/api/approvals/internal/*`; storage dùng `STORAGE_MODE=http` và
+`/api/files/internal/*`; OMS không đọc/ghi trực tiếp bảng core.
 Lộ trình tách database hoàn toàn nằm trong `docs/olp-2026-workplan.md`
 (Phase 2b).
 

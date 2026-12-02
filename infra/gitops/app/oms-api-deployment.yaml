@@ -55,6 +55,8 @@ spec:
               value: "http"
             - name: APPROVALS_MODE
               value: "http"
+            - name: STORAGE_MODE
+              value: "http"
             - name: OMS_DATABASE_URL
               valueFrom:
                 secretKeyRef:

@@ -8,6 +8,11 @@ import type {
 } from '../approvals/approval.types';
 import type { Caller } from '../auth/auth.types';
 import type {
+  FileFilters,
+  StoredFile,
+  UploadFileInput,
+} from '../storage/storage.types';
+import type {
   NewNotification,
   Notification,
   NotificationFilters,
@@ -144,6 +149,74 @@ export class CoreClientService {
     return this.postInternal<Approval>('/approvals/internal/mark-applied', {
       id,
       caller,
+    });
+  }
+
+  async uploadFile(
+    input: UploadFileInput,
+    caller: Caller,
+    tenantId?: string,
+  ): Promise<StoredFile> {
+    return this.postInternal<StoredFile>('/files/internal/upload', {
+      input: {
+        ...input,
+        bufferBase64: input.buffer.toString('base64'),
+        buffer: undefined,
+      },
+      caller,
+      tenantId,
+    });
+  }
+
+  async listFiles(
+    filters: FileFilters,
+    caller: Caller,
+  ): Promise<StoredFile[]> {
+    return this.postInternal<StoredFile[]>('/files/internal/list', {
+      filters,
+      caller,
+    });
+  }
+
+  async getFile(id: string, caller: Caller): Promise<StoredFile> {
+    return this.postInternal<StoredFile>('/files/internal/get', {
+      id,
+      caller,
+    });
+  }
+
+  async fileContent(
+    id: string,
+    caller: Caller,
+  ): Promise<{ file: StoredFile; body: Buffer }> {
+    const result = await this.postInternal<{
+      file: StoredFile;
+      bodyBase64: string;
+    }>('/files/internal/content', { id, caller });
+    return { file: result.file, body: Buffer.from(result.bodyBase64, 'base64') };
+  }
+
+  async deleteFile(
+    id: string,
+    reason: string,
+    caller: Caller,
+  ): Promise<StoredFile> {
+    return this.postInternal<StoredFile>('/files/internal/delete', {
+      id,
+      reason,
+      caller,
+    });
+  }
+
+  async getProofPhoto(
+    fileId: string,
+    orderId: string,
+    tenantId?: string,
+  ): Promise<StoredFile> {
+    return this.postInternal<StoredFile>('/files/internal/proof-photo', {
+      fileId,
+      orderId,
+      tenantId,
     });
   }
 

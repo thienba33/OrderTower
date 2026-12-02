@@ -54,7 +54,8 @@
 > role DB DML-only cho OMS; Phase 2b.3 đã có audit outbox OMS + HTTP ingest;
 > Phase 2b.4 đã có notifications qua CoreClient;
 > Phase 2b.6 đã có approvals qua CoreClient;
-> còn **shared kernel workflow/storage + chung database**.
+> Phase 2b.7 đã có storage qua CoreClient;
+> còn **shared kernel workflow + chung database**.
 > Phase 3 đã có My Work + e-Office documents + catalog/quality;
 > BPMN/designer, drive/wiki, vector RAG và Phase 4–7 còn tiếp.
 
@@ -126,7 +127,7 @@
   bằng internal token; OMS không đọc/ghi trực tiếp `core.notifications`.
 - **Đã xong:** list/create/read/read-all qua HTTP, tenant context, 401 khi
   thiếu token.
-- **Còn lại:** CoreClient cho workflow/storage; tách database core/oms;
+- **Còn lại:** CoreClient cho workflow; tách database core/oms;
   core không chạy migration OMS.
 
 ### Phase 2b.6 — Approvals qua CoreClient (đã xong)
@@ -137,8 +138,19 @@
   `core.approvals`.
 - **Đã xong:** request/list/get/decide/mark-applied qua HTTP, caller +
   tenant context, 401 khi thiếu token.
-- **Còn lại:** CoreClient cho workflow/storage; tách database core/oms;
+- **Còn lại:** CoreClient cho workflow; tách database core/oms;
   core không chạy migration OMS.
+
+### Phase 2b.7 — Storage qua CoreClient (đã xong)
+
+- OMS dùng `HttpStorageService` khi `STORAGE_MODE=http`.
+- Core mở `/api/files/internal/*` (upload/list/get/content/delete/
+  proof-photo) bằng internal token; OMS không đọc/ghi trực tiếp
+  `core.files`.
+- **Đã xong:** upload/get/content/delete/proof-photo qua HTTP, base64 cho
+  file nhỏ, ClamAV/S3 do core xử lý.
+- **Còn lại:** CoreClient cho workflow; tách database core/oms; core không
+  chạy migration OMS.
 
 ### Phase 2b — Tách deployable và dữ liệu hoàn toàn
 

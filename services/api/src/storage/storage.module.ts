@@ -1,19 +1,27 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Module } from '@nestjs/common';
 import { AuditModule } from '../audit/audit.module';
+import { AuditService } from '../audit/audit.service';
+import { CoreClientModule } from '../core-client/core-client.module';
+import { CoreClientService } from '../core-client/core-client.service';
 import { DbModule } from '../db/db.module';
 import { DbService } from '../db/db.service';
+import { TenantContextService } from '../tenant/tenant-context.service';
+import { TenantModule } from '../tenant/tenant.module';
 import { ClamAvService } from './clamav.service';
+import { HttpStorageService } from './http-storage.service';
 import { OBJECT_STORAGE, InMemoryObjectStorage, S3ObjectStorage } from './object-storage';
 import { StorageController } from './storage.controller';
+import { StorageInternalController } from './storage.internal.controller';
 import { StorageService } from './storage.service';
 import { FILE_STORE, PostgresFileStore } from './storage.store';
+import type { FileStore } from './storage.types';
+import type { ObjectStorage } from './storage.types';
 
 @Module({
-  imports: [AuditModule, DbModule],
-  controllers: [StorageController],
+  imports: [AuditModule, CoreClientModule, DbModule, TenantModule],
+  controllers: [StorageController, StorageInternalController],
   providers: [
-    StorageService,
     ClamAvService,
     {
       provide: FILE_STORE,
@@ -35,6 +43,31 @@ import { FILE_STORE, PostgresFileStore } from './storage.store';
           process.env.S3_REGION ?? 'us-east-1',
         );
       },
+    },
+    {
+      // OMS gọi core qua HTTP; core-api (và test) dùng S3/DB trực tiếp.
+      provide: StorageService,
+      useFactory: (
+        store: FileStore,
+        objects: ObjectStorage,
+        db: DbService,
+        clamav: ClamAvService,
+        audit: AuditService,
+        core: CoreClientService,
+        tenant: TenantContextService,
+      ) =>
+        process.env.STORAGE_MODE === 'http'
+          ? new HttpStorageService(core, tenant)
+          : new StorageService(store, objects, db, clamav, audit),
+      inject: [
+        FILE_STORE,
+        OBJECT_STORAGE,
+        DbService,
+        ClamAvService,
+        AuditService,
+        CoreClientService,
+        TenantContextService,
+      ],
     },
   ],
   exports: [StorageService, FILE_STORE, OBJECT_STORAGE],
