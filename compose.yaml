@@ -215,6 +215,7 @@ services:
       NOTIFICATIONS_MODE: "direct"
       APPROVALS_MODE: "direct"
       STORAGE_MODE: "direct"
+      WORKFLOW_MODE: "direct"
     depends_on:
       postgres:
         condition: service_healthy
@@ -250,6 +251,7 @@ services:
       NOTIFICATIONS_MODE: "http"
       APPROVALS_MODE: "http"
       STORAGE_MODE: "http"
+      WORKFLOW_MODE: "http"
     depends_on:
       # core-api chạy migration/RLS trước; OMS chờ schema sẵn sàng.
       core-api:

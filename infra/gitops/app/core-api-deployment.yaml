@@ -57,6 +57,8 @@ spec:
               value: "direct"
             - name: STORAGE_MODE
               value: "direct"
+            - name: WORKFLOW_MODE
+              value: "direct"
           readinessProbe:
             httpGet:
               path: /api/health

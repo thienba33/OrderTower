@@ -55,7 +55,8 @@
 > Phase 2b.4 đã có notifications qua CoreClient;
 > Phase 2b.6 đã có approvals qua CoreClient;
 > Phase 2b.7 đã có storage qua CoreClient;
-> còn **shared kernel workflow + chung database**.
+> Phase 2b.8 đã có workflow instance qua CoreClient, OMS bỏ CoreModule tổng;
+> còn **id counters/outbox/version store + chung database + saga**.
 > Phase 3 đã có My Work + e-Office documents + catalog/quality;
 > BPMN/designer, drive/wiki, vector RAG và Phase 4–7 còn tiếp.
 
@@ -151,6 +152,19 @@
   file nhỏ, ClamAV/S3 do core xử lý.
 - **Còn lại:** CoreClient cho workflow; tách database core/oms; core không
   chạy migration OMS.
+
+### Phase 2b.8 — Workflow instance qua CoreClient (đã xong một phần)
+
+- OMS dùng `HttpWorkflowInstanceService` khi `WORKFLOW_MODE=http`.
+- Core mở `/api/workflow/internal/instances/*` (start/transition/get/find/
+  list/suspend/resume/terminate) bằng internal token.
+- OMS không còn import `CoreModule` tổng; chỉ dùng Auth/Tenant/
+  Observability + các module nghiệp vụ.
+- **Đã xong:** start/transition/get/find/list qua HTTP; order `DH-1027`
+  tạo `WF-1139` ở core, chuyển trạng thái đồng bộ.
+- **Còn lại:** workflow deployment/version store, `id_counters`, order
+  outbox vẫn ở core; saga/outbox cho order + workflow; tách database và
+  migration per schema.
 
 ### Phase 2b — Tách deployable và dữ liệu hoàn toàn
 

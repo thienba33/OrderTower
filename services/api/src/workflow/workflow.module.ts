@@ -2,16 +2,24 @@
 import { Module } from '@nestjs/common';
 import { ApprovalsModule } from '../approvals/approval.module';
 import { AuditModule } from '../audit/audit.module';
+import { AuditService } from '../audit/audit.service';
+import { CoreClientModule } from '../core-client/core-client.module';
+import { CoreClientService } from '../core-client/core-client.service';
 import { DbModule } from '../db/db.module';
 import { DbService } from '../db/db.service';
+import { IdSequenceService } from '../db/id-sequence';
+import { TenantContextService } from '../tenant/tenant-context.service';
+import { TenantModule } from '../tenant/tenant.module';
 import { WorkflowDeploymentController } from './deployment.controller';
 import { WorkflowDeploymentService } from './deployment.service';
+import { HttpWorkflowInstanceService } from './http-instance.service';
 import { WorkflowInstanceController } from './instance.controller';
 import { WorkflowInstanceService } from './instance.service';
 import {
   PostgresWorkflowInstanceStore,
   WORKFLOW_INSTANCE_STORE,
 } from './instance.store';
+import type { WorkflowInstanceStore } from './instance.types';
 import {
   PostgresWorkflowVersionStore,
   WORKFLOW_VERSION_STORE,
@@ -19,21 +27,45 @@ import {
 import { WorkflowTaskController } from './task.controller';
 import { WorkflowTaskService } from './task.service';
 import { WorkflowController } from './workflow.controller';
+import { WorkflowInternalController } from './workflow.internal.controller';
 import { WorkflowService } from './workflow.service';
 
 @Module({
-  imports: [ApprovalsModule, AuditModule, DbModule],
+  imports: [ApprovalsModule, AuditModule, CoreClientModule, DbModule, TenantModule],
   controllers: [
     WorkflowController,
     WorkflowInstanceController,
     WorkflowTaskController,
     WorkflowDeploymentController,
+    WorkflowInternalController,
   ],
   providers: [
     WorkflowService,
-    WorkflowInstanceService,
     WorkflowTaskService,
     WorkflowDeploymentService,
+    {
+      // OMS gọi core qua HTTP; core-api (và test) dùng DB trực tiếp.
+      provide: WorkflowInstanceService,
+      useFactory: (
+        workflow: WorkflowService,
+        audit: AuditService,
+        store: WorkflowInstanceStore,
+        sequences: IdSequenceService,
+        core: CoreClientService,
+        tenant: TenantContextService,
+      ) =>
+        process.env.WORKFLOW_MODE === 'http'
+          ? new HttpWorkflowInstanceService(core, tenant)
+          : new WorkflowInstanceService(workflow, audit, store, sequences),
+      inject: [
+        WorkflowService,
+        AuditService,
+        WORKFLOW_INSTANCE_STORE,
+        IdSequenceService,
+        CoreClientService,
+        TenantContextService,
+      ],
+    },
     {
       provide: WORKFLOW_INSTANCE_STORE,
       useFactory: (db: DbService) =>

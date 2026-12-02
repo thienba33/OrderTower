@@ -57,6 +57,8 @@ spec:
               value: "http"
             - name: STORAGE_MODE
               value: "http"
+            - name: WORKFLOW_MODE
+              value: "http"
             - name: OMS_DATABASE_URL
               valueFrom:
                 secretKeyRef:

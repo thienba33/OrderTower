@@ -20,6 +20,24 @@ import type {
   NotificationPage,
 } from '../notifications/notification.types';
 
+import type {
+  StartInstanceInput,
+  TransitionInstanceInput,
+  WorkflowInstance,
+  WorkflowInstanceStatus,
+} from '../workflow/instance.types';
+
+export class CoreClientError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+    public readonly body?: string,
+  ) {
+    super(message);
+    this.name = 'CoreClientError';
+  }
+}
+
 export interface CoreAuditIngest extends NewAuditRecord {
   // OMS dùng id âm để tránh trùng source_event_id với outbox nội bộ core.
   sourceEventId: number;
@@ -220,6 +238,101 @@ export class CoreClientService {
     });
   }
 
+  async startWorkflowInstance(
+    input: StartInstanceInput,
+    caller: Caller,
+    tenantId?: string,
+    at?: string,
+  ): Promise<WorkflowInstance> {
+    return this.postInternal<WorkflowInstance>(
+      '/workflow/internal/instances/start',
+      { input, caller, tenantId, at },
+    );
+  }
+
+  async getWorkflowInstance(
+    id: string,
+    tenantId?: string,
+  ): Promise<WorkflowInstance> {
+    return this.postInternal<WorkflowInstance>(
+      '/workflow/internal/instances/get',
+      { id, tenantId },
+    );
+  }
+
+  async findWorkflowInstance(
+    definitionId: string,
+    businessKey: string,
+    tenantId?: string,
+  ): Promise<WorkflowInstance | null> {
+    return this.postInternal<WorkflowInstance | null>(
+      '/workflow/internal/instances/find',
+      { definitionId, businessKey, tenantId },
+    );
+  }
+
+  async listWorkflowInstances(
+    filters: {
+      definitionId?: string;
+      businessKey?: string;
+      status?: WorkflowInstanceStatus;
+    },
+    tenantId?: string,
+  ): Promise<WorkflowInstance[]> {
+    return this.postInternal<WorkflowInstance[]>(
+      '/workflow/internal/instances/list',
+      { filters, tenantId },
+    );
+  }
+
+  async transitionWorkflowInstance(
+    id: string,
+    input: TransitionInstanceInput,
+    caller: Caller,
+    options?: {
+      skipRoleCheck?: boolean;
+      at?: string;
+      deferDenialAudit?: boolean;
+    },
+  ): Promise<WorkflowInstance> {
+    return this.postInternal<WorkflowInstance>(
+      '/workflow/internal/instances/transition',
+      { id, input, caller, ...options },
+    );
+  }
+
+  async suspendWorkflowInstance(
+    id: string,
+    caller: Caller,
+    reason?: string,
+  ): Promise<WorkflowInstance> {
+    return this.postInternal<WorkflowInstance>(
+      '/workflow/internal/instances/suspend',
+      { id, caller, reason },
+    );
+  }
+
+  async resumeWorkflowInstance(
+    id: string,
+    caller: Caller,
+  ): Promise<WorkflowInstance> {
+    return this.postInternal<WorkflowInstance>(
+      '/workflow/internal/instances/resume',
+      { id, caller },
+    );
+  }
+
+  async terminateWorkflowInstance(
+    id: string,
+    caller: Caller,
+    reason: string,
+  ): Promise<WorkflowInstance> {
+    return this.postInternal<WorkflowInstance>(
+      '/workflow/internal/instances/terminate',
+      { id, caller, reason },
+    );
+  }
+
   private async postInternal<T>(path: string, body: unknown): Promise<T> {
     if (!this.token) {
       throw new Error('Thiếu INTERNAL_API_TOKEN để gọi core-api.');
@@ -235,10 +348,12 @@ export class CoreClientService {
     });
     if (!response.ok) {
       const responseBody = await response.text().catch(() => '');
-      throw new Error(
+      throw new CoreClientError(
+        response.status,
         `core ${path} trả ${response.status}${
           responseBody ? `: ${responseBody.slice(0, 200)}` : ''
         }`,
+        responseBody,
       );
     }
     const text = await response.text();

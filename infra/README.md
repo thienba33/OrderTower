@@ -122,9 +122,10 @@ giá trị cho core/OMS) và `CORE_API_URL` (mặc định `http://core-api:3001
 trong compose). Notifications của OMS dùng `NOTIFICATIONS_MODE=http` và đi
 qua `/api/notifications/internal/*`; approvals dùng `APPROVALS_MODE=http` và
 `/api/approvals/internal/*`; storage dùng `STORAGE_MODE=http` và
-`/api/files/internal/*`; OMS không đọc/ghi trực tiếp bảng core.
-Lộ trình tách database hoàn toàn nằm trong `docs/olp-2026-workplan.md`
-(Phase 2b).
+`/api/files/internal/*`; workflow instance dùng `WORKFLOW_MODE=http` và
+`/api/workflow/internal/instances/*`; OMS không đọc/ghi trực tiếp các bảng
+core tương ứng. Lộ trình tách database hoàn toàn nằm trong
+`docs/olp-2026-workplan.md` (Phase 2b).
 
 Volume mới tự chạy `01-keycloak.sh` rồi `02-ordertower.sh`. Với volume đã
 có dữ liệu, điền mật khẩu mới và cập nhật `DATABASE_URL` trong `.env`, sau
