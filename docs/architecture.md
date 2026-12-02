@@ -30,7 +30,7 @@ OrderTower hiện có **2 backend deployable + 1 web app chia route group**:
 - Hạ tầng Docker Compose 16 service: PostgreSQL, Keycloak, APISIX, WAF,
   SeaweedFS, ClamAV, OpenBao, core-api, oms-api, db-migrate,
   postgrest-core, postgrest-oms, web, Prometheus, Grafana.
-- 44 migration SQL (001-042); 79 suite / 786 test API; web typecheck/lint/
+- 46 migration SQL (001-043); 79 suite / 786 test API; web typecheck/lint/
   build pass.
 
 Đây là bước tách 3 tầng: **core-api không còn chứa OMS**, UI Tier 2/3 đã
@@ -138,6 +138,7 @@ Browser
   - 041: `core.workflow_definitions` + `oms.workflow_definitions` cho
     BPMN import persist và đồng bộ runtime.
   - 042: schema `api` + view read-only cho PostgREST ở core/OMS.
+  - 043: `api.set_tenant()` pre-request + view lọc tenant cho PostgREST.
 - `schema_migrations` ghi version; không đổi tên migration đã phát hành.
   Volume cũ có thể còn version cũ (`019_lakehouse_archive`,
   `027_order_history_source_ref`); fresh clone nạp baseline 001-039.
@@ -147,7 +148,7 @@ Browser
   lần cho từng DB; API đặt `DB_RUN_MIGRATIONS=false`.
   `DB_MIGRATION_SCOPE=core|oms` lọc migration theo token `_oms_` trong tên;
   baseline nằm trong `infra/postgres/init/baseline/`.
-  Test pg-mem bỏ qua 031–042 vì không hỗ trợ `ALTER TABLE ... SET SCHEMA`,
+  Test pg-mem bỏ qua 031–043 vì không hỗ trợ `ALTER TABLE ... SET SCHEMA`,
   grant và policy nâng cao.
 - Role DB: `ordertower_app` sở hữu schema/migration và bật RLS;
   `ordertower_oms` chỉ có `SELECT/INSERT/UPDATE/DELETE` trên schema `oms`,
@@ -173,8 +174,10 @@ Browser
   tải ngắn hạn bằng `S3_PUBLIC_ENDPOINT` (30–3600s). Retention chạy ở core
   theo `FILE_RETENTION_DAYS`/`FILE_RETENTION_INTERVAL_MS`; 0 = tắt.
 - PostgREST: `postgrest-core`/`postgrest-oms` chỉ đọc schema `api` (view tổng
-  hợp, không PII) bằng role `ordertower_read` chỉ SELECT; loopback
-  `:3004`/`:3005`, chưa route qua APISIX/JWT tenant.
+  hợp, không PII) bằng role `ordertower_read` chỉ SELECT; APISIX route
+  `/api/auto/{core,oms}/*` xác thực JWT và chuyển `X-Userinfo`; pre-request
+  `api.set_tenant()` set `app.tenant_id` để view lọc tenant. Loopback
+  `:3004`/`:3005` vẫn chỉ dùng nội bộ.
 
 ## 5. Identity và bảo mật
 
@@ -232,7 +235,7 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 - `services/api`: 79 suite / 786 test pass (bao gồm persistence, RLS,
   assistant, workflow, archive, telemetry, compensation).
 - `apps/web`: typecheck, lint (1 warning hook deps), build pass.
-- `reuse lint`: 690/690 file compliant.
+- `reuse lint`: 692/692 file compliant.
 - `docker compose config -q`: pass; 16 service (core-api + oms-api +
   db-migrate + postgrest-core/oms).
 - `kubectl kustomize infra/gitops/app`: pass.

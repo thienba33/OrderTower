@@ -113,6 +113,7 @@ services:
       PGRST_DB_URI: postgres://ordertower_read:${ORDERTOWER_READ_DB_PASSWORD:?ORDERTOWER_READ_DB_PASSWORD is required}@postgres:5432/ordertower_core
       PGRST_DB_SCHEMAS: api
       PGRST_DB_ANON_ROLE: ordertower_read
+      PGRST_DB_PRE_REQUEST: api.set_tenant
       PGRST_SERVER_PORT: "3000"
       PGRST_LOG_LEVEL: info
     ports:
@@ -128,6 +129,7 @@ services:
       PGRST_DB_URI: postgres://ordertower_read:${ORDERTOWER_READ_DB_PASSWORD:?ORDERTOWER_READ_DB_PASSWORD is required}@postgres:5432/ordertower_oms
       PGRST_DB_SCHEMAS: api
       PGRST_DB_ANON_ROLE: ordertower_read
+      PGRST_DB_PRE_REQUEST: api.set_tenant
       PGRST_SERVER_PORT: "3000"
       PGRST_LOG_LEVEL: info
     ports:

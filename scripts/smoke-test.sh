@@ -62,6 +62,8 @@ wait_for_status "OMS OpenAPI trực tiếp" "$OMS_DIRECT/api/oms/openapi.json" 2
 wait_for_status "OMS OpenAPI qua APISIX" "$GATEWAY/api/oms/openapi.json" 200 || true
 wait_for_status "PostgREST core OpenAPI" "$POSTGREST_CORE/" 200 || true
 wait_for_status "PostgREST OMS OpenAPI" "$POSTGREST_OMS/" 200 || true
+wait_for_status "PostgREST core qua APISIX thi?u token" "$GATEWAY/api/auto/core/workflow_summary" 401 || true
+wait_for_status "PostgREST OMS qua APISIX thi?u token" "$GATEWAY/api/auto/oms/order_summary" 401 || true
 wait_for_status "API bảo vệ trả 401 khi thiếu token" "$GATEWAY/api/orders" 401 || true
 wait_for_status "Keycloak OIDC discovery" "$GATEWAY/realms/ordertower/.well-known/openid-configuration" 200 || true
 wait_for_status "Web tracking" "$WEB/tracking" 200 || true

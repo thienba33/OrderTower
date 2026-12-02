@@ -255,6 +255,8 @@ export class DbService implements Transactional, OnModuleInit, OnModuleDestroy {
           '041_oms_workflow_definitions',
           '042_core_read_views',
           '042_oms_read_views',
+          '043_core_postgrest_tenant',
+          '043_oms_postgrest_tenant',
         ].includes(version)
       ) {
         this.logger.warn(`Bỏ qua ${version} trên pg-mem.`);

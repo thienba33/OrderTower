@@ -71,7 +71,8 @@
 > Phase 3e đã có PostgREST read-only views;
 > Phase 3f đã có Keycloak service account (client_credentials) + standard token
 > exchange V2; Phase 3g đã có user admin API qua service account;
-> BPMN runtime thật, PostgREST JWT/RLS, vector RAG và Phase 4–7 còn tiếp.
+> Phase 3h đã có PostgREST qua APISIX + tenant RLS;
+> BPMN runtime thật, WORM off-site, vector RAG và Phase 4-7 còn tiếp.
 
 ### Phase 0 — Baseline và phát hành (1–2 ngày)
 
@@ -360,6 +361,17 @@
   `admin` khỏi service account thì gọi admin API trả 403, token còn
   `dispatcher`.
 - **Còn lại:** PostgREST JWT/RLS, BPMN runtime thật, WORM off-site.
+
+### Phase 3h — PostgREST qua APISIX + tenant RLS (đã xong)
+
+- APISIX thêm route `/api/auto/core/*` và `/api/auto/oms/*`:
+  xác thực JWT bằng `openid-connect`, chuyển userinfo (base64 JSON) qua
+  `X-Userinfo`, bỏ `Authorization` trước PostgREST.
+- Migration 043 thêm `api.set_tenant()` pre-request: đọc `X-Userinfo`,
+  set `app.tenant_id` trong transaction; view lọc `tenant_id` theo claim.
+- **Đã xong:** không token qua APISIX trả 401; token hợp lệ trả 200;
+  `X-Userinfo tenant-z` trả rỗng, không header trả tenant default.
+- **Còn lại:** BPMN runtime thật, WORM off-site.
 
 ### Phase 4 — Tier 2 Workspace (2–3 tuần)
 
