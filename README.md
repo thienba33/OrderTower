@@ -98,6 +98,7 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 | **Workspace H-P-D-I** | `/workspace` là điểm vào Tier 2; `/workspace/my-work` (H), `/workspace/documents` (P, e-Office), `/workspace/approvals`, `/workspace/notifications`, `/workspace/analytics`, `/workspace/catalog`, `/workspace/cold-data`, `/workspace/assistant`; menu tách khỏi nghiệp vụ OMS |
 | **Tách Tier 1 / Tier 3** | `core-api` (Tier 1) chỉ nạp CoreModule, không có OMS; `oms-api` (Tier 3) nạp nghiệp vụ; WAF route theo path; Core OpenAPI chỉ có path lõi; schema `core`/`oms` + role DB DML-only cho OMS |
 | **Workflow định nghĩa bằng tệp** | Engine riêng trong `services/api/src/workflow/` đọc `order-flow.v1.json` (9 trạng thái, 10 chuyển trạng thái), tách khỏi code nghiệp vụ; BPMN 2.0 export/import persist, designer view `/workspace/processes`, đồng bộ definition/active sang OMS |
+| **PostgREST read-only** | Hai PostgREST `:3004`/`:3005` expose view tổng hợp schema `api`; role `ordertower_read` chỉ SELECT, không PII; smoke kiểm tra `workflow_summary`/`order_summary` |
 | **5 rào chắn & 5 điểm duyệt** | Rào chắn backend kiểm tra trùng mã, tồn kho, độ tin cậy địa chỉ, hướng đóng đơn, phê duyệt sửa đơn đã đóng |
 | **Audit log bất biến** | Mọi thao tác quan trọng ghi vào `audit_log` nối chuỗi hash SHA-256; trigger DB chặn UPDATE/DELETE/TRUNCATE (WORM); `/api/audit/verify` kiểm chứng chuỗi và `/api/audit/search` tra cứu có phân trang |
 | **Bảo mật đa lớp** | Đăng nhập PKCE S256 qua Keycloak (token trong cookie `httpOnly`), MFA TOTP cho admin/manager, APISIX gateway và kiểm tra vai trò `@Roles` (`RolesGuard`) ở API |
@@ -257,7 +258,7 @@ OrderTower/
 │           ├── assistant/         # Trợ lý AI RAG nhẹ, citation, fallback luật
 │           ├── notifications/     # Hộp thư theo vai + đánh dấu đã đọc
 │           ├── seed/              # Nạp dữ liệu lịch sử 112 đơn
-│           └── db/                # Kết nối Postgres + 38 SQL migrations (001..038)
+│           └── db/                # Kết nối Postgres + 44 SQL migrations (001..042)
 ├── packages/
 │   └── shared/                    # Khung kiểu dùng chung (chưa tách ở bản 0.1.0)
 ├── infra/                         # Keycloak realm, APISIX standalone, Postgres init, GitOps
@@ -265,7 +266,7 @@ OrderTower/
 ├── seeds/                         # Dữ liệu mẫu minh họa cũ (API tự seed từ src/**/data/)
 ├── docs/                          # architecture, ADR, OLP 2026 mapping/workplan, demo runbook
 ├── scripts/                       # generate-sample-data, make-release, smoke-test, backup/restore
-├── compose.yaml                   # Hạ tầng 14 dịch vụ Docker Compose (core-api + oms-api + db-migrate)
+├── compose.yaml                   # Hạ tầng 16 dịch vụ Docker Compose (core-api + oms-api + db-migrate)
 ├── Makefile                       # up/up-build/down/reset/build/smoke/lint/release
 ├── CHANGELOG.md                   # Lịch sử phiên bản
 ├── CONTRIBUTING.md                # Hướng dẫn đóng góp và chuẩn PoF
@@ -330,7 +331,7 @@ Mở `.env` và điền các biến bắt buộc trước khi khởi động:
   `db-migrate`. Volume cũ chạy `make db-roles` + `make db-split` sau khi đổi
   mật khẩu.
 
-Khởi động toàn bộ 14 dịch vụ (`postgres`, `keycloak`, `apisix`, `seaweedfs`, `clamav`, `openbao`, `openbao-init`, `db-migrate`, `core-api`, `oms-api`, `waf`, `prometheus`, `grafana`, `web`):
+Khởi động toàn bộ 16 dịch vụ (`postgres`, `keycloak`, `apisix`, `seaweedfs`, `clamav`, `openbao`, `openbao-init`, `db-migrate`, `core-api`, `oms-api`, `postgrest-core`, `postgrest-oms`, `waf`, `prometheus`, `grafana`, `web`):
 
 ```bash
 make up-build

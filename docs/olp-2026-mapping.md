@@ -27,7 +27,7 @@
 |---|---|---|---|
 | Identity/SSO | Keycloak 26.8.1, PKCE S256, JWT JWKS, RBAC 7 vai, MFA TOTP admin/manager, tenant claim | **Đạt** | Service account, token exchange, user admin API |
 | API Gateway | APISIX 3.19 standalone, OIDC, rate limit, security headers; WAF Coraza/CRS | **Đạt** | TLS/mTLS nội bộ, route theo tầng, public OpenAPI |
-| Dữ liệu cấu trúc | Postgres 16, 42 migration, database `ordertower_core`/`ordertower_oms`, schema `core`/`oms`, transaction, RLS, audit hash chain + WORM trigger, search, outbox | **Đạt** | Auto API/PostgREST, temporal, semantic layer |
+| Dữ liệu cấu trúc | Postgres 16, 44 migration, database `ordertower_core`/`ordertower_oms`, schema `core`/`oms`, transaction, RLS, audit hash chain + WORM trigger, search, outbox, PostgREST read-only views | **Đạt** | Temporal, semantic layer, PostgREST JWT/RLS tenant |
 | Dữ liệu phi cấu trúc | SeaweedFS S3, ClamAV INSTREAM, metadata/hash, file API, proof photo, signed URL, retention | **Đạt** | Versioning, full-text, e-Office |
 | Workflow | Engine JSON tự viết, 9 trạng thái/10 chuyển, version pinning, task inbox, SLA, approval, deployment, BPMN 2.0 export/import persist, đồng bộ OMS | **Đạt phần lớn** | BPMN runtime thật, delegation, form designer |
 | Headless/PaaS | `core-api` không UI, chạy độc lập; OpenAPI core chỉ có path lõi; OMS là deployable riêng; database vật lý tách `ordertower_core`/`ordertower_oms` | **Đạt** | Contract test, SDK, HTTP client/outbox |
@@ -62,7 +62,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Tiêu chí | Hiện trạng | Trạng thái | Hành động |
 |---|---|---|---|
-| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 682/682 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
+| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 684/684 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
 | Bản sao toàn văn license | `LICENSES/Apache-2.0.txt`; `LICENSES.md` liệt kê thành phần | **Đạt một phần** | Thêm bản toàn văn MIT/ISC/OFL/MPL/GPL/PostgreSQL/AGPL; `THIRD_PARTY_NOTICES.md` |
 | Source management public | GitHub public, issues/PR template | **Đạt** | `main` cũ 123 commit; merge/release |
 | Build from source | Dockerfile API/web, compose, Makefile; local build pass; CI typecheck/build/test + docker build | **Đạt phần lớn** | Cần clean-clone test và release artifact trên `main` |
@@ -73,7 +73,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Yêu cầu | Hiện trạng | Trạng thái |
 |---|---|---|
-| Hệ thống chạy thử | Docker Compose 14 service; stack đang chạy; health/public tracking/protected 401 pass | **Đạt** |
+| Hệ thống chạy thử | Docker Compose 16 service; stack đang chạy; health/public tracking/protected 401 pass | **Đạt** |
 | Demo 15 phút | Chưa có runbook final; runbook M2 19/11 lỗi thời | **Chưa** |
 | Slide/sơ đồ | Chưa có trong repo | **Chưa** |
 | Internet demo | Chưa có public URL | **Chưa** (khuyến khích) |
@@ -86,8 +86,8 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 | `npm test -- --runInBand` (services/api) | 78/78 suite, 783/783 test pass |
 | `npm run typecheck` + `build` (API) | Pass |
 | `npm run typecheck` + `lint` + `build` (web) | Pass (1 warning hook deps) |
-| `reuse lint` | 682/682 file compliant |
-| `docker compose config -q` | Pass, 14 service |
+| `reuse lint` | 684/684 file compliant |
+| `docker compose config -q` | Pass, 16 service |
 | `kubectl kustomize infra/gitops/app` | Pass |
 | Core API health / OMS API health | 200/200 |
 | Core API `/api/orders` | 404 (core không nạp OMS) |
@@ -101,6 +101,8 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 | Role DB tách quyền | `core-api` = `ordertower_app` (migration/RLS); `oms-api` = `ordertower_oms` (DML-only). OMS không có CONNECT vào `ordertower_core`, không USAGE schema `core` |
 | Audit WORM | `UPDATE`/`DELETE` trực tiếp `core.audit_log` bị trigger từ chối (`audit_log is append-only`); migration 040 |
 | Audit search | OMS gọi `/api/audit/search?q=DH-1031` qua `CoreClient.searchAudit` → core internal search; trả total=3, items đúng; `from` sai trả 400 |
+| PostgREST core | `:3004/workflow_summary` trả JSON tổng hợp; `:3004/audit_recent` không có detail/PII; OpenAPI 200 |
+| PostgREST OMS | `:3005/order_summary` và `:3005/inventory_status` trả JSON; role `ordertower_read` chỉ SELECT, POST vào view bị từ chối quyền |
 | Audit outbox | `DH-1025`: 2 event trong `oms.audit_outbox` processed; `core.audit_log.source_event_id` âm; core không còn nhận audit event mới từ OMS |
 | Internal audit ingest | `POST /api/audit/ingest` thiếu token trả 401; token đúng append audit thành công |
 | Tenant qua audit HTTP | Event OMS có `tenantId=default`; ingest `tenant-z` ghi `audit_log.tenant_id=tenant-z` |
@@ -119,7 +121,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 | Compensation bền vững | `DH-1031` tạo `WF-1143`; probe `WF-999998` vào `oms.workflow_compensations` được scheduler xử lý status `processed`, attempts=1 |
 | Luồng thật sau tách DB | `DH-1031` tạo/transition qua `ordertower_oms` + `ordertower_core`; state và workflow instance đồng bộ |
 | `origin/main` vs `origin/dev` | `0a636ef` (26/11) vs `450d9ec` (01/12), main lệch 123 commit |
-| Migration | 40 file SQL (001-040) |
+| Migration | 44 file SQL (001-042) |
 
 ## 9. Tóm tắt khoảng trống ưu tiên
 

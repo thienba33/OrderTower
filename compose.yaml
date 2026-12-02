@@ -69,6 +69,7 @@ services:
       KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?KEYCLOAK_DB_PASSWORD is required}
       ORDERTOWER_DB_PASSWORD: ${ORDERTOWER_DB_PASSWORD:?ORDERTOWER_DB_PASSWORD is required}
       ORDERTOWER_OMS_DB_PASSWORD: ${ORDERTOWER_OMS_DB_PASSWORD:-}
+      ORDERTOWER_READ_DB_PASSWORD: ${ORDERTOWER_READ_DB_PASSWORD:-}
     ports:
       - "127.0.0.1:55432:5432"
     volumes:
@@ -102,6 +103,38 @@ services:
       postgres:
         condition: service_healthy
     restart: "no"
+
+  # Auto API read-only cho các view tổng hợp trong schema api. Chỉ mở loopback
+  # để demo/kiểm thử; production đặt sau APISIX/NetworkPolicy.
+  postgrest-core:
+    image: postgrest/postgrest:v12.2.12
+    environment:
+      PGRST_DB_URI: postgres://ordertower_read:${ORDERTOWER_READ_DB_PASSWORD:?ORDERTOWER_READ_DB_PASSWORD is required}@postgres:5432/ordertower_core
+      PGRST_DB_SCHEMAS: api
+      PGRST_DB_ANON_ROLE: ordertower_read
+      PGRST_SERVER_PORT: "3000"
+      PGRST_LOG_LEVEL: info
+    ports:
+      - "127.0.0.1:3004:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgrest-oms:
+    image: postgrest/postgrest:v12.2.12
+    environment:
+      PGRST_DB_URI: postgres://ordertower_read:${ORDERTOWER_READ_DB_PASSWORD:?ORDERTOWER_READ_DB_PASSWORD is required}@postgres:5432/ordertower_oms
+      PGRST_DB_SCHEMAS: api
+      PGRST_DB_ANON_ROLE: ordertower_read
+      PGRST_SERVER_PORT: "3000"
+      PGRST_LOG_LEVEL: info
+    ports:
+      - "127.0.0.1:3005:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.1

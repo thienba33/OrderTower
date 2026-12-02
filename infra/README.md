@@ -118,6 +118,11 @@ migration/RLS một lần cho từng DB trước khi API khởi động. Đặt
 có dữ liệu, chạy `make db-roles` và `make db-split` để tạo/cập nhật role,
 database và grant.
 
+PostgREST dùng role `ordertower_read` chỉ SELECT trên schema `api` (view tổng
+hợp không PII) và không có quyền trên schema `core`/`oms`; đặt
+`ORDERTOWER_READ_DB_PASSWORD` trong `.env`. Hai service `postgrest-core`
+(`:3004`) và `postgrest-oms` (`:3005`) chỉ mở loopback để demo/kiểm thử.
+
 Audit của OMS ghi vào `oms.audit_outbox`; publisher gọi core-api
 `POST /api/audit/ingest` bằng `INTERNAL_API_TOKEN` (đặt trong `.env`, cùng
 giá trị cho core/OMS) và `CORE_API_URL` (mặc định `http://core-api:3001/api`

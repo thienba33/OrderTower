@@ -27,10 +27,10 @@ OrderTower hiện có **2 backend deployable + 1 web app chia route group**:
   `ordertower_oms` không có CONNECT vào `ordertower_core`.
 - `db-migrate` chạy migration/RLS một lần cho từng DB trước khi API khởi
   động; `DB_MIGRATION_SCOPE=core|oms` lọc migration theo tên (`_oms_`).
-- Hạ tầng Docker Compose 14 service: PostgreSQL, Keycloak, APISIX, WAF,
-  SeaweedFS, ClamAV, OpenBao, core-api, oms-api, db-migrate, web,
-  Prometheus, Grafana.
-- 42 migration SQL (001-041); 78 suite / 783 test API; web typecheck/lint/
+- Hạ tầng Docker Compose 16 service: PostgreSQL, Keycloak, APISIX, WAF,
+  SeaweedFS, ClamAV, OpenBao, core-api, oms-api, db-migrate,
+  postgrest-core, postgrest-oms, web, Prometheus, Grafana.
+- 44 migration SQL (001-042); 78 suite / 783 test API; web typecheck/lint/
   build pass.
 
 Đây là bước tách 3 tầng: **core-api không còn chứa OMS**, UI Tier 2/3 đã
@@ -118,7 +118,7 @@ Browser
 ## 4. Dữ liệu và migration
 
 - PostgreSQL 16; migration viết tay trong `services/api/src/db/migrations/`.
-- 42 file: 001 init → 041 workflow definitions core/oms.
+- 44 file: 001 init → 042 read-only views core/oms.
 - Các nhóm chính:
   - 001–014: đơn, workflow, audit, shipment, vehicle, driver, event,
     channel, return, customer, assignment, flag, BI, ticket, file.
@@ -137,6 +137,7 @@ Browser
   - 040: trigger append-only (WORM) + index tra cứu `core.audit_log`.
   - 041: `core.workflow_definitions` + `oms.workflow_definitions` cho
     BPMN import persist và đồng bộ runtime.
+  - 042: schema `api` + view read-only cho PostgREST ở core/OMS.
 - `schema_migrations` ghi version; không đổi tên migration đã phát hành.
   Volume cũ có thể còn version cũ (`019_lakehouse_archive`,
   `027_order_history_source_ref`); fresh clone nạp baseline 001-039.
@@ -146,7 +147,7 @@ Browser
   lần cho từng DB; API đặt `DB_RUN_MIGRATIONS=false`.
   `DB_MIGRATION_SCOPE=core|oms` lọc migration theo token `_oms_` trong tên;
   baseline nằm trong `infra/postgres/init/baseline/`.
-  Test pg-mem bỏ qua 031–041 vì không hỗ trợ `ALTER TABLE ... SET SCHEMA`,
+  Test pg-mem bỏ qua 031–042 vì không hỗ trợ `ALTER TABLE ... SET SCHEMA`,
   grant và policy nâng cao.
 - Role DB: `ordertower_app` sở hữu schema/migration và bật RLS;
   `ordertower_oms` chỉ có `SELECT/INSERT/UPDATE/DELETE` trên schema `oms`,
@@ -171,6 +172,9 @@ Browser
 - Storage: metadata/hash ở `core.files`; object ở SeaweedFS S3. API ký URL
   tải ngắn hạn bằng `S3_PUBLIC_ENDPOINT` (30–3600s). Retention chạy ở core
   theo `FILE_RETENTION_DAYS`/`FILE_RETENTION_INTERVAL_MS`; 0 = tắt.
+- PostgREST: `postgrest-core`/`postgrest-oms` chỉ đọc schema `api` (view tổng
+  hợp, không PII) bằng role `ordertower_read` chỉ SELECT; loopback
+  `:3004`/`:3005`, chưa route qua APISIX/JWT tenant.
 
 ## 5. Identity và bảo mật
 
@@ -220,9 +224,9 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 - `services/api`: 78 suite / 783 test pass (bao gồm persistence, RLS,
   assistant, workflow, archive, telemetry, compensation).
 - `apps/web`: typecheck, lint (1 warning hook deps), build pass.
-- `reuse lint`: 682/682 file compliant.
-- `docker compose config -q`: pass; 14 service (core-api + oms-api +
-  db-migrate).
+- `reuse lint`: 684/684 file compliant.
+- `docker compose config -q`: pass; 16 service (core-api + oms-api +
+  db-migrate + postgrest-core/oms).
 - `kubectl kustomize infra/gitops/app`: pass.
 - CI: reuse, API typecheck/build/test, web typecheck/lint/build, docker build,
   compose.

@@ -9,6 +9,8 @@ set -euo pipefail
 
 API_DIRECT="${API_DIRECT:-http://127.0.0.1:3001}"
 OMS_DIRECT="${OMS_DIRECT:-http://127.0.0.1:3003}"
+POSTGREST_CORE="${POSTGREST_CORE:-http://127.0.0.1:3004}"
+POSTGREST_OMS="${POSTGREST_OMS:-http://127.0.0.1:3005}"
 GATEWAY="${GATEWAY:-http://127.0.0.1:9080}"
 WEB="${WEB:-http://127.0.0.1:3000}"
 WAIT_SECONDS="${WAIT_SECONDS:-90}"
@@ -58,6 +60,8 @@ wait_for_status "Core API health qua APISIX" "$GATEWAY/api/health" 200 || true
 wait_for_status "Core OpenAPI công khai qua APISIX" "$GATEWAY/api/openapi.json" 200 || true
 wait_for_status "OMS OpenAPI trực tiếp" "$OMS_DIRECT/api/oms/openapi.json" 200 || true
 wait_for_status "OMS OpenAPI qua APISIX" "$GATEWAY/api/oms/openapi.json" 200 || true
+wait_for_status "PostgREST core OpenAPI" "$POSTGREST_CORE/" 200 || true
+wait_for_status "PostgREST OMS OpenAPI" "$POSTGREST_OMS/" 200 || true
 wait_for_status "API bảo vệ trả 401 khi thiếu token" "$GATEWAY/api/orders" 401 || true
 wait_for_status "Keycloak OIDC discovery" "$GATEWAY/realms/ordertower/.well-known/openid-configuration" 200 || true
 wait_for_status "Web tracking" "$WEB/tracking" 200 || true
@@ -96,6 +100,25 @@ if printf '%s' "$openapi_body" | grep -q '"openapi"'; then
   pass "OpenAPI có trường openapi"
 else
   fail "OpenAPI không đúng định dạng"
+fi
+
+postgrest_core_body="$(
+  curl -sS --max-time 10 "$POSTGREST_CORE/workflow_summary?limit=1" 2>/dev/null || true
+)"
+if printf '%s' "$postgrest_core_body" | grep -q '^\[';
+then
+  pass "PostgREST core trả workflow_summary"
+else
+  fail "PostgREST core không trả workflow_summary"
+fi
+postgrest_oms_body="$(
+  curl -sS --max-time 10 "$POSTGREST_OMS/order_summary?limit=1" 2>/dev/null || true
+)"
+if printf '%s' "$postgrest_oms_body" | grep -q '^\[';
+then
+  pass "PostgREST OMS trả order_summary"
+else
+  fail "PostgREST OMS không trả order_summary"
 fi
 
 printf '\n'

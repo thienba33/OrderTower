@@ -68,8 +68,9 @@
 > Phase 3b đã có signed URL + retention cho storage;
 > Phase 3c đã có BPMN 2.0 export + designer view (MVP);
 > Phase 3d đã persist BPMN import + đồng bộ definition/active sang OMS;
-> BPMN runtime thật, PostgREST, Keycloak service account, vector RAG và
-> Phase 4–7 còn tiếp.
+> Phase 3e đã có PostgREST read-only views;
+> BPMN runtime thật, Keycloak service account, vector RAG và Phase 4–7
+> còn tiếp.
 
 ### Phase 0 — Baseline và phát hành (1–2 ngày)
 
@@ -314,6 +315,18 @@
   definition v3, export BPMN v3 200; đã dọn dữ liệu test.
 - **Còn lại:** BPMN runtime thật (thay state machine JSON), PostgREST,
   Keycloak service account/token exchange, WORM off-site.
+
+### Phase 3e — PostgREST read-only views (đã xong)
+
+- Migration 042 tạo schema `api` + view tổng hợp không PII:
+  core `workflow_summary`, `audit_recent`, `approval_summary`, `file_summary`;
+  OMS `order_summary`, `inventory_status`, `shipment_summary`.
+- Role `ordertower_read` chỉ SELECT trên schema `api`, không USAGE schema
+  `core`/`oms`; PostgREST chạy loopback `:3004`/`:3005`.
+- **Đã xong:** `workflow_summary`/`order_summary` trả JSON; POST vào view bị
+  từ chối quyền; smoke có 2 check PostgREST.
+- **Còn lại:** JWT/RLS theo tenant cho PostgREST, route qua APISIX, BPMN
+  runtime thật, Keycloak service account/token exchange, WORM off-site.
 
 ### Phase 4 — Tier 2 Workspace (2–3 tuần)
 

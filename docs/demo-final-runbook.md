@@ -8,7 +8,7 @@
 
 ## 1. Trước khi demo (checklist)
 
-- [ ] Docker Desktop chạy; `docker compose ps` đủ 14 service (openbao-init
+- [ ] Docker Desktop chạy; `docker compose ps` đủ 16 service (openbao-init
       exited là bình thường).
 - [ ] `make smoke` pass.
 - [ ] Đã reset dữ liệu seed: `make reset && make up-build` (xóa volume).

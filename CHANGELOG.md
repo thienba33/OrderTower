@@ -79,6 +79,11 @@
   `oms.workflow_definitions`; import BPMN tự chọn version kế tiếp, lưu DB,
   đăng ký runtime, audit; core đồng bộ definition và version active sang OMS
   qua internal token. Engine vẫn chạy state machine JSON.
+- PostgREST read-only: migration 042 tạo schema `api` + view tổng hợp ở core
+  (`workflow_summary`, `audit_recent`, `approval_summary`, `file_summary`) và
+  OMS (`order_summary`, `inventory_status`, `shipment_summary`); role
+  `ordertower_read` chỉ SELECT; compose thêm `postgrest-core`/`postgrest-oms`
+  ở loopback `:3004`/`:3005`; smoke kiểm tra hai view.
 - Tách database vật lý: `ordertower_core` (Tier 1) và `ordertower_oms`
   (Tier 3); baseline schema riêng trong `infra/postgres/init/baseline/`.
   `db-migrate` chạy migration/RLS một lần cho từng DB; core-api/oms-api đặt
@@ -105,7 +110,7 @@
 ### Changed
 
 - README định vị **3 tầng** (Tier 1 core, Tier 2 workspace H-P-D-I, Tier 3
-  OMS), cập nhật 42 migration/783 test/14 service.
+  OMS), cập nhật 44 migration/783 test/16 service.
 - `make down` không còn xóa volume; dùng `make reset` khi muốn seed lại.
 - Prometheus scrape cả `core-api:3001` và `oms-api:3002`; K8s tách target
   `ordertower-core-api`/`ordertower-oms-api`.
