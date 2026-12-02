@@ -8,6 +8,7 @@ import { ChevronDown } from "lucide-react";
 import { ShortHash } from "@/components/ui/ShortHash";
 import { Table, type TableColumn } from "@/components/ui/Table";
 import { trustLevel } from "@/data/address-split";
+import { displayActor } from "@/lib/display-actor";
 import {
   ORDER_STATUS_PILL,
   ORDER_TRUST_TEXT,
@@ -441,7 +442,7 @@ export default function OrderDetailClient({
 
   const auditColumns: TableColumn<ApiAuditRecord>[] = [
     { key: "time", header: "Thời gian", render: (row) => formatShortDateTime(row.at), cellClassName: "text-xs text-gray-700", headerClassName: "w-[139px]" },
-    { key: "actor", header: "Người thực hiện", render: (row) => row.actor, cellClassName: "text-xs text-gray-700", headerClassName: "w-[179px]" },
+    { key: "actor", header: "Người thực hiện", render: (row) => displayActor(row.actor), cellClassName: "text-xs text-gray-700", headerClassName: "w-[179px]" },
     { key: "action", header: "Hành động", render: (row) => row.action, cellClassName: "text-xs text-gray-700", headerClassName: "w-[259px]" },
     { key: "note", header: "Lý do / ghi chú", render: (row) => row.detail, cellClassName: "text-xs text-gray-700", headerClassName: "w-[259px]" },
     { key: "hash", header: "Mã kiểm chứng", render: (row) => <ShortHash hash={row.hash} />, cellClassName: "text-xs text-gray-700", headerClassName: "w-[220px]" },
