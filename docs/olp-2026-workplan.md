@@ -77,7 +77,8 @@
 > Phase 3k đã có BPMN runtime thật (bpmn-engine) cho definition BPMN;
 > Phase 3l đã có storage versioning (documentId + version + current);
 > Phase 3m đã có checkpoint replica + SHA-256 + object lock tùy chọn;
-> TLS/mTLS, test bảo mật/PII và Phase 4-7 còn tiếp.
+> Phase 3n đã có profile TLS/mTLS + OpenBao production-like;
+> Phase 3o đã có bộ test bảo mật/PII; Phase 4-7 còn tiếp.
 
 ### Phase 0 — Baseline và phát hành (1–2 ngày)
 
@@ -431,7 +432,8 @@
   `documentId/version/isCurrent`; OMS dùng CoreClient như cũ.
 - **Đã xong:** upload `F-1014` là version 2 của `F-1013`, bản 1 thành
   `is_current=false`, bản 2 `true`; đã dọn dữ liệu test.
-- **Còn lại:** object lock thật/replication vùng độc lập, TLS/mTLS, test bảo mật/PII.
+- **Còn lại:** object lock thật/replication vùng độc lập, TLS production
+  (cert-manager/CA thật), test bảo mật/PII.
 
 ### Phase 3m — WORM replica + object lock (đã xong một phần)
 
@@ -444,7 +446,34 @@
 - **Đã xong:** checkpoint #7 seq=1512 có sha256 + replica key; verify
   `valid=true`; bucket replica được tạo tự động.
 - **Còn lại:** object lock thật trên storage hỗ trợ (SeaweedFS local chưa
-  bật), replication sang vùng/account độc lập, TLS/mTLS, test bảo mật/PII.
+  bật), replication sang vùng/account độc lập.
+
+### Phase 3n — TLS/mTLS nội bộ + OpenBao production-like (đã xong một phần)
+
+- Overlay `compose.tls.yaml`: APISIX HTTPS `:9443`; core-api/oms-api HTTPS
+  bắt buộc client cert; Caddy WAF và OMS→core (undici Agent) trình client
+  cert; Prometheus scrape HTTPS + mTLS.
+- `scripts/gen-dev-certs.sh` sinh CA/cert; `gen-apisix-tls-config.sh` ghép
+  `ssls` cho APISIX; cert/private key đã gitignore.
+- OpenBao: Raft storage, TLS, AppRole `ordertower-api`, audit file
+  declarative, init/unseal script; entrypoint API hỗ trợ AppRole + CA/client
+  cert, fallback env khi tắt.
+- **Đã kiểm:** `make tls-smoke` 8/8 đạt (APISIX 9443, core/oms mTLS, từ chối
+  client không cert, OpenBao health + AppRole, 401); smoke HTTP đạt với
+  `SMOKE_SKIP_DIRECT=1`; OMS→core internal notifications trả 201 qua mTLS.
+- **Còn lại:** cert-manager/CA thật, Keycloak/web sau TLS ingress, Postgres
+  TLS verify client, secret mount thay volume demo.
+
+### Phase 3o — Bộ test bảo mật/PII (đã xong)
+
+- Thêm `auth.guard.spec.ts` (endpoint public, thiếu token/Bearer rỗng, token
+  sai, token hợp lệ gắn user) và `internal-token.guard.spec.ts` (503 thiếu
+  env, 401 thiếu/sai/khác độ dài, header dạng mảng).
+- Nhóm test bảo mật/PII gồm: auth guard, internal token, roles guard, PII
+  address, public tracking, assistant redaction/guard, tenant RLS, TLS helper.
+- **Đã kiểm:** 7 test mới pass; full suite 85/804 test pass; smoke và TLS
+  smoke đạt.
+- **Còn lại:** DAST/pen-test độc lập, test tải/rate limit, audit định kỳ.
 
 ### Phase 4 — Tier 2 Workspace (2–3 tuần)
 

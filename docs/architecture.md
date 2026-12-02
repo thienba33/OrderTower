@@ -30,7 +30,7 @@ OrderTower hiện có **2 backend deployable + 1 web app chia route group**:
 - Hạ tầng Docker Compose 16 service: PostgreSQL, Keycloak, APISIX, WAF,
   SeaweedFS, ClamAV, OpenBao, core-api, oms-api, db-migrate,
   postgrest-core, postgrest-oms, web, Prometheus, Grafana.
-- 51 migration SQL (001-048); 82 suite / 795 test API; web typecheck/lint/
+- 51 migration SQL (001-048); 85 suite / 804 test API; web typecheck/lint/
   build pass.
 
 Đây là bước tách 3 tầng: **core-api không còn chứa OMS**, UI Tier 2/3 đã
@@ -208,6 +208,12 @@ Browser
 - Internal token `INTERNAL_API_TOKEN` cho audit ingest OMS → core; so sánh
   timing-safe, endpoint từ chối OMS và request thiếu/sai token. Có thể thay
   dần bằng service account/mTLS.
+- Profile TLS/mTLS (`compose.tls.yaml`): APISIX HTTPS `:9443`; core-api/
+  oms-api HTTPS bắt buộc client cert (`TLS_REQUEST_CERT`); Caddy WAF và
+  OMS→core (undici Agent) dùng client cert; Prometheus scrape HTTPS + mTLS.
+  OpenBao production-like: Raft, TLS, AppRole, audit file declarative.
+  Script `scripts/gen-dev-certs.sh` chỉ dùng local; production dùng
+  cert-manager/CA thật. Web/Keycloak local vẫn HTTP sau TLS ingress ở K8s.
 - RLS tenant; audit hash chain + trigger append-only (WORM) chặn
   UPDATE/DELETE/TRUNCATE; tra cứu audit qua `/api/audit/search`; file ClamAV
   fail-closed.
@@ -238,14 +244,16 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 | (i) Hot/cold | Archive Parquet/S3 + manifest + cold analytics + scheduler; chưa purge OLTP |
 | (ii) IT/OT | Telemetry HTTP + twin + NGSI-LD tối giản; mô phỏng |
 | (iii) Governance | Lineage DX-Score + feedback; chưa catalog/quality toàn hệ |
-| (iv) Zero-Trust | WAF, ClamAV, OpenBao dev, RLS, SSO, NetworkPolicy, ArgoCD, backup/restore; chưa DR tự động |
+| (iv) Zero-Trust | WAF, ClamAV, OpenBao dev/prod TLS + AppRole, RLS, SSO, mTLS nội bộ profile, NetworkPolicy, ArgoCD, backup/restore; chưa DR tự động |
 
 ## 8. Kiểm thử và build
 
-- `services/api`: 82 suite / 795 test pass (bao gồm persistence, RLS,
-  assistant, workflow, archive, telemetry, compensation).
+- `services/api`: 85 suite / 804 test pass (bao gồm persistence, RLS,
+  assistant, workflow, archive, telemetry, compensation, auth/PII/TLS).
+- `compose.tls.yaml`: `make tls-smoke` 8/8 pass (APISIX TLS, core/oms mTLS,
+  OpenBao TLS + AppRole, từ chối client không cert).
 - `apps/web`: typecheck, lint (1 warning hook deps), build pass.
-- `reuse lint`: 713/713 file compliant.
+- `reuse lint`: 728/728 file compliant.
 - `docker compose config -q`: pass; 16 service (core-api + oms-api +
   db-migrate + postgrest-core/oms).
 - `kubectl kustomize infra/gitops/app`: pass.

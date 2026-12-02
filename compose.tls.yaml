@@ -1,0 +1,147 @@
+# SPDX-License-Identifier: Apache-2.0
+# Overlay TLS/mTLS nội bộ cho local demo:
+#   docker compose -f compose.yaml -f compose.tls.yaml up -d --build
+# Sinh cert trước bằng `make tls-certs` (scripts/gen-dev-certs.sh).
+# Không dùng file này cho production nguyên trạng: production cần CA thật,
+# secret mount (CSI/External Secrets) và OpenBao unseal key tách người giữ.
+services:
+  apisix:
+    ports:
+      - "9443:9443"
+    volumes:
+      - ./infra/apisix/apisix.tls.yaml:/usr/local/apisix/conf/apisix.yaml:ro
+      - ./infra/tls/certs/apisix.crt:/usr/local/apisix/conf/cert/ssl_PLACE_HOLDER.crt:ro
+      - ./infra/tls/certs/apisix.key:/usr/local/apisix/conf/cert/ssl_PLACE_HOLDER.key:ro
+
+  openbao:
+    command: []
+    user: "0:0"
+    entrypoint: ["/bin/sh", "/bao/config/run.sh"]
+    environment:
+      BAO_DEV_ROOT_TOKEN_ID: ""
+      BAO_ADDR: https://127.0.0.1:8200
+    cap_add:
+      - IPC_LOCK
+    volumes:
+      - ./infra/openbao/prod/config.hcl:/bao/config/config.hcl:ro
+      - ./infra/openbao/prod/run.sh:/bao/config/run.sh:ro
+      - ./infra/tls/certs:/bao/tls:ro
+      - bao-data:/bao/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "bao status -address=https://127.0.0.1:8200 -ca-cert=/bao/tls/ca.crt >/dev/null 2>&1; code=$$?; [ $$code -eq 0 ] || [ $$code -eq 2 ]",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  openbao-init:
+    user: "0:0"
+    environment:
+      BAO_ADDR: https://openbao:8200
+      BAO_CACERT: /bao/tls/ca.crt
+      BAO_TOKEN: ""
+    volumes:
+      - ./infra/openbao/prod/init.sh:/bao/config/init.sh:ro
+      - ./infra/openbao/prod/init-entry.sh:/bao/config/init-entry.sh:ro
+      - ./infra/openbao/prod/policy.hcl:/bao/config/policy.hcl:ro
+      - ./infra/tls/certs:/bao/tls:ro
+      - bao-data:/bao/data
+      - bao-approle:/bao/approle
+    entrypoint: ["/bin/sh", "/bao/config/init-entry.sh"]
+
+  core-api:
+    environment:
+      OPENBAO_ADDR: https://openbao:8200
+      OPENBAO_TOKEN: ""
+      OPENBAO_CACERT: /certs/ca.crt
+      OPENBAO_ROLE_ID_FILE: /bao/approle/role-id
+      OPENBAO_SECRET_ID_FILE: /bao/approle/secret-id
+      OPENBAO_REQUIRED: "1"
+      TLS_CERT_FILE: /certs/core-api.crt
+      TLS_KEY_FILE: /certs/core-api.key
+      TLS_CA_FILE: /certs/ca.crt
+      TLS_REQUEST_CERT: "true"
+      TLS_REJECT_UNAUTHORIZED: "true"
+    volumes:
+      - ./infra/tls/certs:/certs:ro
+      - bao-approle:/bao/approle:ro
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "curl",
+          "-fsS",
+          "--cacert",
+          "/certs/ca.crt",
+          "--cert",
+          "/certs/client.crt",
+          "--key",
+          "/certs/client.key",
+          "https://127.0.0.1:3001/api/health",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  oms-api:
+    environment:
+      CORE_API_URL: https://core-api:3001/api
+      CORE_API_TLS_CA_FILE: /certs/ca.crt
+      CORE_API_TLS_CERT_FILE: /certs/client.crt
+      CORE_API_TLS_KEY_FILE: /certs/client.key
+      OPENBAO_ADDR: https://openbao:8200
+      OPENBAO_TOKEN: ""
+      OPENBAO_CACERT: /certs/ca.crt
+      OPENBAO_ROLE_ID_FILE: /bao/approle/role-id
+      OPENBAO_SECRET_ID_FILE: /bao/approle/secret-id
+      OPENBAO_REQUIRED: "1"
+      TLS_CERT_FILE: /certs/oms-api.crt
+      TLS_KEY_FILE: /certs/oms-api.key
+      TLS_CA_FILE: /certs/ca.crt
+      TLS_REQUEST_CERT: "true"
+      TLS_REJECT_UNAUTHORIZED: "true"
+    volumes:
+      - ./infra/tls/certs:/certs:ro
+      - bao-approle:/bao/approle:ro
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "curl",
+          "-fsS",
+          "--cacert",
+          "/certs/ca.crt",
+          "--cert",
+          "/certs/client.crt",
+          "--key",
+          "/certs/client.key",
+          "https://127.0.0.1:3002/api/health",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  waf:
+    command:
+      ["caddy", "run", "--config", "/etc/caddy/Caddyfile.tls", "--adapter", "caddyfile"]
+    volumes:
+      - ./infra/waf/Caddyfile.tls:/etc/caddy/Caddyfile.tls:ro
+      - ./infra/tls/certs:/certs:ro
+
+  prometheus:
+    command:
+      - --config.file=/etc/prometheus/prometheus.tls.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+    volumes:
+      - ./infra/observability/prometheus.tls.yml:/etc/prometheus/prometheus.tls.yml:ro
+      - ./infra/tls/certs:/etc/prometheus/certs:ro
+
+volumes:
+  bao-data:
+  bao-approle:

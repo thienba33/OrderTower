@@ -331,10 +331,11 @@ nằm ở [`gitops/`](gitops/README.md). App dùng Ingress TLS + NetworkPolicy
 default-deny; API chỉ có ClusterIP, chi tiết ở
 [`gitops/app/README.md`](gitops/app/README.md).
 
-## OpenBao dev
+## OpenBao dev + profile TLS
 
 `openbao` + `openbao-init` seed KV v2 `secret/ordertower` (DB URL, S3 key,
 Keycloak admin, demo password). API entrypoint đọc secret khi
-`OPENBAO_ENABLED=1`; fallback env nếu tắt. Chi tiết rotate/token/HSM ở
-[`openbao/README.md`](openbao/README.md). Đây là dev server/root token, không
-dùng cho production. OpenBao (MPL 2.0) thay Vault (BUSL) để giữ lõi nguồn mở.
+`OPENBAO_ENABLED=1`; fallback env nếu tắt. Profile `compose.tls.yaml` chạy
+Raft + TLS + AppRole + audit file; chi tiết rotate/token/HSM ở
+[`openbao/README.md`](openbao/README.md). Dev server/root token không dùng cho
+production. OpenBao (MPL 2.0) thay Vault (BUSL) để giữ lõi nguồn mở.

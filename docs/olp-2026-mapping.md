@@ -26,7 +26,7 @@
 | Dịch vụ | Bằng chứng hiện có | Trạng thái | Khoảng trống |
 |---|---|---|---|
 | Identity/SSO | Keycloak 26.8.1, PKCE S256, JWT JWKS, RBAC 7 vai, MFA TOTP admin/manager, tenant claim, service account client_credentials, standard token exchange V2, user admin API | **Đạt** | User self-service admin UI (tùy chọn) |
-| API Gateway | APISIX 3.19 standalone, OIDC, rate limit, security headers; WAF Coraza/CRS | **Đạt** | TLS/mTLS nội bộ, route theo tầng, public OpenAPI |
+| API Gateway | APISIX 3.19 standalone, OIDC, rate limit, security headers; WAF Coraza/CRS; profile TLS/mTLS nội bộ | **Đạt** | TLS ingress production, route theo tầng, public OpenAPI |
 | Dữ liệu cấu trúc | Postgres 16, 51 migration, database `ordertower_core`/`ordertower_oms`, schema `core`/`oms`, transaction, RLS, audit hash chain + WORM trigger, search, outbox, PostgREST read-only views + APISIX JWT/tenant | **Đạt** | Temporal, semantic layer |
 | Dữ liệu phi cấu trúc | SeaweedFS S3, ClamAV INSTREAM, metadata/hash, file API, proof photo, versioning, signed URL, retention | **Đạt** | Full-text, e-Office |
 | Workflow | Engine JSON tự viết, 9 trạng thái/10 chuyển, version pinning, task inbox, SLA, approval, deployment, BPMN 2.0 export/import persist, BPMN runtime `bpmn-engine`, đồng bộ OMS, uỷ quyền task | **Đạt phần lớn** | Form designer, tích hợp order-flow sang BPMN |
@@ -42,7 +42,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 | (i) Hot/cold + lakehouse | Archive đơn đóng → Parquet/S3, manifest, cold analytics, scheduler 24h, `ARCHIVE_RETENTION_DAYS` | **Đạt lite** | Chưa purge OLTP; chưa DuckDB/Trino; retention chưa là vòng đời đầy đủ |
 | (ii) IT/OT + twin | Telemetry HTTP, device key, twin online/stale/offline, NGSI-LD tối giản, UI `/fleet-twin` | **Đạt lite** | Chưa MQTT/Orion/PostGIS/thiết bị thật; mô phỏng |
 | (iii) Governance + lineage | Lineage snapshot → P/D/I/H → recommendation → order/audit/archive; DX-Score; catalog bảng + quality checks (`/workspace/catalog`); feedback | **Đạt lite** | Chưa OpenMetadata/DataHub; quality mới 8 check |
-| (iv) Zero-Trust + GitOps + recovery | WAF, ClamAV, OpenBao, RLS, SSO, rate limit, NetworkPolicy, ArgoCD core/oms/web, TLS ingress, backup/restore | **Đạt một phần** | Compose HTTP; OpenBao dev; telemetry key tĩnh; chưa Velero/DR tự động |
+| (iv) Zero-Trust + GitOps + recovery | WAF, ClamAV, OpenBao TLS/AppRole, RLS, SSO, rate limit, NetworkPolicy, ArgoCD core/oms/web, TLS ingress, profile TLS/mTLS compose, backup/restore | **Đạt phần lớn** | HSM/CA thật, telemetry key tĩnh, chưa Velero/DR tự động |
 
 ## 5. Bảy lớp tham chiếu
 
@@ -51,7 +51,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 | Lớp | Có | Thiếu | Trạng thái |
 |---|---|---|---|
 | L1 Giao diện | Next.js, Tailwind, web theo vai | WebSocket, mobile native | Một phần |
-| L2 Biên mạng | APISIX, Keycloak, OpenBao, ClamAV, Coraza | MFA toàn bộ, PKI/HSM thật, mTLS | Mạnh một phần |
+| L2 Biên mạng | APISIX, Keycloak, OpenBao TLS/AppRole, ClamAV, Coraza, profile TLS/mTLS | MFA toàn bộ, PKI/HSM thật, mTLS toàn bộ service | Mạnh một phần |
 | L3 Tác nghiệp | Postgres, workflow, lakehouse-lite, lineage | PostGIS, Orion/NGSI-LD đầy đủ, auto API | Một phần |
 | L4 Tự động hóa | GitHub Actions, ArgoCD app/observability | Flowable/n8n/Kestra, Velero, GitOps full | Yếu |
 | L5 Dữ liệu lớn | SeaweedFS, Parquet cold, audit hash chain + WORM trigger, checkpoint S3 primary + replica + SHA-256, Object Lock tùy chọn | Kafka/NATS, Iceberg, ImmuDB, replication vùng độc lập | Một phần |
@@ -62,7 +62,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Tiêu chí | Hiện trạng | Trạng thái | Hành động |
 |---|---|---|---|
-| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 713/713 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
+| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 728/728 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
 | Bản sao toàn văn license | `LICENSES/Apache-2.0.txt`; `LICENSES.md` liệt kê thành phần | **Đạt một phần** | Thêm bản toàn văn MIT/ISC/OFL/MPL/GPL/PostgreSQL/AGPL; `THIRD_PARTY_NOTICES.md` |
 | Source management public | GitHub public, issues/PR template | **Đạt** | `main` cũ 123 commit; merge/release |
 | Build from source | Dockerfile API/web, compose, Makefile; local build pass; CI typecheck/build/test + docker build | **Đạt phần lớn** | Cần clean-clone test và release artifact trên `main` |
@@ -83,10 +83,10 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Kiểm tra | Kết quả |
 |---|---|
-| `npm test -- --runInBand` (services/api) | 82/82 suite, 795/795 test pass |
+| `npm test -- --runInBand` (services/api) | 85/85 suite, 804/804 test pass |
 | `npm run typecheck` + `build` (API) | Pass |
 | `npm run typecheck` + `lint` + `build` (web) | Pass (1 warning hook deps) |
-| `reuse lint` | 713/713 file compliant |
+| `reuse lint` | 728/728 file compliant |
 | `docker compose config -q` | Pass, 16 service |
 | `kubectl kustomize infra/gitops/app` | Pass |
 | Core API health / OMS API health | 200/200 |
@@ -101,6 +101,9 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 | Role DB tách quyền | `core-api` = `ordertower_app` (migration/RLS); `oms-api` = `ordertower_oms` (DML-only). OMS không có CONNECT vào `ordertower_core`, không USAGE schema `core` |
 | Audit WORM | `UPDATE`/`DELETE` trực tiếp `core.audit_log` bị trigger từ chối (`audit_log is append-only`); migration 040 |
 | Audit checkpoint | Checkpoint #7 seq=1512 có SHA-256; ghi primary + replica bucket `ordertower-audit-replica`; verify trả `valid=true`, object/replica/chain khớp; bảng checkpoint append-only; Object Lock bật qua `AUDIT_WORM_OBJECT_LOCK` khi bucket hỗ trợ |
+| TLS/mTLS nội bộ | `make tls-smoke` 8/8: APISIX 9443 TLS, core/oms HTTPS bắt buộc client cert, từ chối client không cert, OpenBao TLS + AppRole, API 401 |
+| OpenBao production-like | Raft + TLS + audit file declarative; AppRole `ordertower-api` login OK; KV `secret/ordertower`; API entrypoint đọc secret qua AppRole (không dùng root token) |
+| Bảo mật/PII | Auth guard (public/thiếu token/token sai), internal token timing-safe (503/401/đúng), roles guard, PII address mask, public tracking không street/raw, assistant redaction/guard, tenant RLS, TLS helper |
 | Audit search | OMS gọi `/api/audit/search?q=DH-1031` qua `CoreClient.searchAudit` → core internal search; trả total=3, items đúng; `from` sai trả 400 |
 | PostgREST core | `:3004/workflow_summary` trả JSON tổng hợp; `:3004/audit_recent` không có detail/PII; OpenAPI 200 |
 | PostgREST OMS | `:3005/order_summary` và `:3005/inventory_status` trả JSON; role `ordertower_read` chỉ SELECT, POST vào view bị từ chối quyền |

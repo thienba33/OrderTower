@@ -68,15 +68,15 @@ import { TenantModule } from '../tenant/tenant.module';
         const replica = replicaBucket
           ? new S3ObjectStorage(
               replicaBucket,
-              process.env.AUDIT_REPLICA_S3_ENDPOINT ?? endpoint,
-              process.env.AUDIT_REPLICA_S3_ACCESS_KEY ??
-                process.env.S3_ACCESS_KEY ??
+              process.env.AUDIT_REPLICA_S3_ENDPOINT || endpoint,
+              process.env.AUDIT_REPLICA_S3_ACCESS_KEY ||
+                process.env.S3_ACCESS_KEY ||
                 '',
-              process.env.AUDIT_REPLICA_S3_SECRET_KEY ??
-                process.env.S3_SECRET_KEY ??
+              process.env.AUDIT_REPLICA_S3_SECRET_KEY ||
+                process.env.S3_SECRET_KEY ||
                 '',
-              process.env.AUDIT_REPLICA_S3_REGION ??
-                process.env.S3_REGION ??
+              process.env.AUDIT_REPLICA_S3_REGION ||
+                process.env.S3_REGION ||
                 'us-east-1',
               undefined,
               objectLock,

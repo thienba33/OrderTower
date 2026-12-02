@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-import { Injectable } from '@nestjs/common';
+import { readFileSync } from 'node:fs';
+import { Injectable, type OnModuleDestroy } from '@nestjs/common';
+import { Agent, fetch as undiciFetch } from 'undici';
 import type { NewAuditRecord } from '../audit/audit.types';
 import type {
   AuditRecord,
@@ -53,11 +55,34 @@ export interface CoreAuditIngest extends NewAuditRecord {
 // Client HTTP tối thiểu từ OMS sang core-api cho các nghiệp vụ Tier 1.
 // Hiện chỉ có audit ingest; workflow/approval/storage sẽ chuyển dần.
 @Injectable()
-export class CoreClientService {
+export class CoreClientService implements OnModuleDestroy {
   private readonly baseUrl = (
     process.env.CORE_API_URL ?? 'http://core-api:3001/api'
   ).replace(/\/+$/, '');
   private readonly token = (process.env.INTERNAL_API_TOKEN ?? '').trim();
+  // mTLS tới core-api khi có CA/cert/key nội bộ; không cấu hình thì dùng HTTP.
+  private readonly dispatcher?: Agent;
+
+  constructor() {
+    const caFile = process.env.CORE_API_TLS_CA_FILE;
+    const certFile = process.env.CORE_API_TLS_CERT_FILE;
+    const keyFile = process.env.CORE_API_TLS_KEY_FILE;
+    if (caFile || certFile || keyFile) {
+      this.dispatcher = new Agent({
+        connect: {
+          ...(caFile ? { ca: readFileSync(caFile) } : {}),
+          ...(certFile ? { cert: readFileSync(certFile) } : {}),
+          ...(keyFile ? { key: readFileSync(keyFile) } : {}),
+          rejectUnauthorized:
+            process.env.CORE_API_TLS_REJECT_UNAUTHORIZED !== 'false',
+        },
+      });
+    }
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    await this.dispatcher?.close();
+  }
 
   async ingestAudit(input: CoreAuditIngest): Promise<void> {
     await this.postInternal('/audit/ingest', input);
@@ -403,7 +428,7 @@ export class CoreClientService {
     if (!this.token) {
       throw new Error('Thiếu INTERNAL_API_TOKEN để gọi core-api.');
     }
-    const response = await fetch(`${this.baseUrl}${path}`, {
+    const options = {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -411,7 +436,13 @@ export class CoreClientService {
       },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(5000),
-    });
+    };
+    const response = this.dispatcher
+      ? await undiciFetch(`${this.baseUrl}${path}`, {
+          ...options,
+          dispatcher: this.dispatcher,
+        })
+      : await fetch(`${this.baseUrl}${path}`, options);
     if (!response.ok) {
       const responseBody = await response.text().catch(() => '');
       throw new CoreClientError(

@@ -101,16 +101,16 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 | **PostgREST read-only** | Hai PostgREST `:3004`/`:3005` expose view tổng hợp schema `api`; role `ordertower_read` chỉ SELECT, không PII; APISIX `/api/auto/{core,oms}/*` xác thực JWT và lọc tenant qua `api.set_tenant()` |
 | **5 rào chắn & 5 điểm duyệt** | Rào chắn backend kiểm tra trùng mã, tồn kho, độ tin cậy địa chỉ, hướng đóng đơn, phê duyệt sửa đơn đã đóng |
 | **Audit log bất biến** | Mọi thao tác quan trọng ghi vào `audit_log` nối chuỗi hash SHA-256; trigger DB chặn UPDATE/DELETE/TRUNCATE (WORM); `/api/audit/verify` kiểm chứng chuỗi, `/api/audit/search` tra cứu; checkpoint định kỳ ra S3 primary + replica kèm SHA-256, Object Lock tùy chọn (`AUDIT_WORM_OBJECT_LOCK`) để đối chiếu off-site |
-| **Bảo mật đa lớp** | Đăng nhập PKCE S256 qua Keycloak (token trong cookie `httpOnly`), MFA TOTP cho admin/manager, service account `ordertower-service` (client_credentials), standard token exchange V2, user admin API, APISIX gateway và kiểm tra vai trò `@Roles` (`RolesGuard`) ở API |
+| **Bảo mật đa lớp** | Đăng nhập PKCE S256 qua Keycloak (token trong cookie `httpOnly`), MFA TOTP cho admin/manager, service account `ordertower-service` (client_credentials), standard token exchange V2, user admin API, APISIX gateway và kiểm tra vai trò `@Roles` (`RolesGuard`) ở API; profile TLS/mTLS nội bộ (`compose.tls.yaml`) |
 | **Tenant/RLS** | Claim `tenant_id` (fallback `default`), `tenant_id` trên bảng nghiệp vụ, trigger gán tenant và `FORCE ROW LEVEL SECURITY` trên Postgres runtime; audit giữ chuỗi hash toàn cục |
 | **Observability** | JSON access log kèm `requestId`/`tenantId`, `/api/metrics`, Prometheus + Grafana, backup/restore PostgreSQL và GitOps manifest |
-| **OpenBao dev** | KV v2 `secret/ordertower` cho DB/S3/Keycloak/demo (MPL 2.0); API đọc secret qua entrypoint, fallback env; tài liệu rotate/AppRole/HSM |
+| **OpenBao** | Dev: KV v2 `secret/ordertower` cho DB/S3/Keycloak/demo. Profile TLS: Raft storage, HTTPS, AppRole `ordertower-api`, audit file declarative, unseal/init script; API đọc secret qua AppRole, fallback env khi tắt (MPL 2.0) |
 | **Automation nội bộ** | Scheduler 15s/60s/24h: outbox relay có retry/dead-letter, SLA scan tạo notification/escalation, lakehouse archive theo retention; audit outbox publisher 5s; run log + console admin |
 | **Zero-Trust/GitOps** | core-api/oms-api chỉ loopback ở compose; role DB DML-only cho OMS; K8s manifest core-api/oms-api/web + TLS ingress + NetworkPolicy default-deny; ArgoCD Application; cookie `Secure` theo env |
 | **Trợ lý AI** | Agent hội thoại: OpenAPI tool catalog, lịch sử server-side, tìm/chi tiết đơn, đội xe, timeline, shipment, SLA, duyệt, tồn kho, cold data; **draft nhập kho + confirmation gate**; citation, redaction PII, metrics/alert, fallback luật, Qwen 27B |
 | **Lưu trữ file kiểm dịch** | Ảnh bằng chứng giao hàng và chứng từ tải qua API lưu trên SeaweedFS S3, quét ClamAV qua giao thức `INSTREAM`; versioning theo `documentId`, signed URL ngắn hạn và retention xóa mềm + xóa object |
 | **Nguồn mở chuẩn PoF** | Giấy phép Apache 2.0, kiểm tra REUSE/SPDX trong CI, đầy đủ `CHANGELOG.md`, `LICENSES.md` và SBOM CycloneDX 1.7 |
-| **Kiểm thử & CI** | 82 suite / 795 test API (gồm persistence, RLS, assistant), typecheck/build/lint web; CI chạy reuse, API, web, docker build và compose |
+| **Kiểm thử & CI** | 85 suite / 804 test API (gồm persistence, RLS, assistant, auth/PII/TLS), typecheck/build/lint web; CI chạy reuse, API, web, docker build và compose |
 
 ---
 
@@ -347,6 +347,27 @@ make smoke
 > - `keycloak` cần khoảng 60–90 giây để import realm `ordertower`.
 > - `clamav` cần thời gian tải cơ sở dữ liệu chữ ký mã độc. Nếu máy có tài nguyên hạn chế và không muốn chạy ClamAV, có thể đặt `CLAMAV_ENABLED=false` trong `.env`.
 > - Dự án build và chạy từ mã nguồn sạch mà không cần sửa thủ công header giấy phép.
+
+### 2b. Profile TLS/mTLS + OpenBao production-like
+
+Overlay `compose.tls.yaml` bật HTTPS/mTLS nội bộ mà không đổi stack dev mặc định:
+
+```bash
+make tls-up       # sinh CA/cert dev + chạy overlay
+SMOKE_SKIP_DIRECT=1 make smoke
+make tls-smoke    # APISIX 9443, core/oms mTLS, OpenBao TLS + AppRole
+make tls-reset    # xóa volume Raft/AppRole khi muốn init lại từ đầu
+```
+
+- APISIX thêm HTTPS `https://localhost:9443`; HTTP `:9080` vẫn giữ cho web local.
+- `core-api`/`oms-api` chỉ nhận HTTPS + client cert; Caddy WAF và OMS→core
+  (undici Agent) trình client cert.
+- OpenBao chạy Raft + TLS + AppRole + audit file; unseal/root token nằm trong
+  volume `bao-data` (chỉ dùng demo, production tách người giữ key).
+- Cert nằm ở `infra/tls/certs/` (đã gitignore); cần `openssl` để sinh cert
+  dev; production dùng cert-manager/CA thật, không dùng script dev.
+- Web/Keycloak local vẫn HTTP; production đặt sau ingress TLS và cập nhật
+  `KC_HOSTNAME`/issuer tương ứng.
 
 ### 2. Kiểm tra dịch vụ sau khi khởi động
 

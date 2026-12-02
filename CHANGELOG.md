@@ -103,6 +103,16 @@
   `replica_key`; sink ghi primary + replica bucket/endpoint cấu hình qua
   `AUDIT_REPLICA_S3_*`, verify so hash cả hai; `AUDIT_WORM_OBJECT_LOCK=true`
   gửi Object Lock COMPLIANCE với `AUDIT_WORM_RETENTION_DAYS` nếu bucket hỗ trợ.
+- TLS/mTLS nội bộ: `compose.tls.yaml` bật APISIX HTTPS `:9443`, core-api/
+  oms-api HTTPS bắt buộc client cert, Caddy WAF + OMS→core (undici Agent)
+  trình client cert, Prometheus scrape mTLS; `scripts/gen-dev-certs.sh` và
+  `gen-apisix-tls-config.sh` sinh CA/cert dev (gitignore).
+- OpenBao production-like: Raft storage, TLS, AppRole `ordertower-api`,
+  audit file declarative, init/unseal script; API entrypoint hỗ trợ AppRole +
+  CA/client cert, vẫn fallback env khi tắt OpenBao.
+- Bộ test bảo mật/PII: thêm `auth.guard.spec` (public/thiếu token/token sai)
+  và `internal-token.guard.spec` (503/401/header mảng); gộp nhóm auth, roles,
+  PII, public tracking, assistant redaction/guard, tenant RLS, TLS helper.
 - Keycloak service account: client confidential `ordertower-service`
   (client_credentials, audience `ordertower-web`), secret
   `ORDERTOWER_SERVICE_CLIENT_SECRET`; bật standard token exchange V2;
@@ -132,12 +142,12 @@
   và audit đổi địa chỉ.
 - `LICENSES.md` bổ sung thành phần hạ tầng/observability còn thiếu;
   `THIRD_PARTY_NOTICES.md` cho license third-party.
-- Bộ test API tăng lên 82 suite / 795 test (thêm PII helper, catalog, audit outbox, notifications/approvals/storage/workflow HTTP, OmsClient, saga-lite, compensation queue, audit search, signed URL/retention, BPMN).
+- Bộ test API tăng lên 85 suite / 804 test (thêm PII helper, catalog, audit outbox, notifications/approvals/storage/workflow HTTP, OmsClient, saga-lite, compensation queue, audit search, signed URL/retention, BPMN).
 
 ### Changed
 
 - README định vị **3 tầng** (Tier 1 core, Tier 2 workspace H-P-D-I, Tier 3
-  OMS), cập nhật 51 migration/795 test/16 service.
+  OMS), cập nhật 51 migration/804 test/16 service.
 - `make down` không còn xóa volume; dùng `make reset` khi muốn seed lại.
 - Prometheus scrape cả `core-api:3001` và `oms-api:3002`; K8s tách target
   `ordertower-core-api`/`ordertower-oms-api`.

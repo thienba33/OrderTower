@@ -4,7 +4,8 @@
 # web và các route công khai/protected quan trọng. Không cần token.
 # Dùng: ./scripts/smoke-test.sh
 # Env: API_DIRECT, OMS_DIRECT, GATEWAY, WEB, WAIT_SECONDS,
-#      SMOKE_ORDER_ID, SMOKE_PHONE.
+#      SMOKE_ORDER_ID, SMOKE_PHONE, SMOKE_SKIP_DIRECT (1 = bỏ check HTTP trực
+#      tiếp khi API chạy HTTPS/mTLS, dùng scripts/smoke-tls.sh để check TLS).
 set -euo pipefail
 
 API_DIRECT="${API_DIRECT:-http://127.0.0.1:3001}"
@@ -54,11 +55,15 @@ printf '  OMS API:    %s\n' "$OMS_DIRECT"
 printf '  Gateway:    %s\n' "$GATEWAY"
 printf '  Web:        %s\n\n' "$WEB"
 
-wait_for_status "Core API health trực tiếp" "$API_DIRECT/api/health" 200 || true
-wait_for_status "OMS API health trực tiếp" "$OMS_DIRECT/api/health" 200 || true
+if [ "${SMOKE_SKIP_DIRECT:-0}" != "1" ]; then
+  wait_for_status "Core API health trực tiếp" "$API_DIRECT/api/health" 200 || true
+  wait_for_status "OMS API health trực tiếp" "$OMS_DIRECT/api/health" 200 || true
+fi
 wait_for_status "Core API health qua APISIX" "$GATEWAY/api/health" 200 || true
 wait_for_status "Core OpenAPI công khai qua APISIX" "$GATEWAY/api/openapi.json" 200 || true
-wait_for_status "OMS OpenAPI trực tiếp" "$OMS_DIRECT/api/oms/openapi.json" 200 || true
+if [ "${SMOKE_SKIP_DIRECT:-0}" != "1" ]; then
+  wait_for_status "OMS OpenAPI trực tiếp" "$OMS_DIRECT/api/oms/openapi.json" 200 || true
+fi
 wait_for_status "OMS OpenAPI qua APISIX" "$GATEWAY/api/oms/openapi.json" 200 || true
 wait_for_status "PostgREST core OpenAPI" "$POSTGREST_CORE/" 200 || true
 wait_for_status "PostgREST OMS OpenAPI" "$POSTGREST_OMS/" 200 || true
