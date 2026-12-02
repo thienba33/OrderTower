@@ -26,7 +26,9 @@
 //   thêm sản phẩm và sửa giá chỉ Quản lý/Admin làm.
 // - Màn CSKH chỉ CSKH và Điều phối viên (chia đơn); Quản lý xem hiệu
 //   suất CSKH qua Tổng quan/BI, không xem ticket.
-// - Quản trị viên xem tất cả màn.
+// - Quản trị viên xem tất cả màn trừ Việc của tôi của nhân viên kho
+//   (/warehouse/my-work): màn đó chỉ nhân viên kho thấy, để hàng đợi
+//   đóng gói của từng người không lộ sang tài khoản quản trị.
 // - Màn Theo dõi (/tracking) cho mọi vai đã đăng nhập.
 // - Tài khoản có nhiều vai thì hợp nhất các màn được phép.
 // - Vai nào không có trong bảng (không ánh xạ được từ Keycloak) thì chỉ
@@ -58,7 +60,10 @@ export const SCREEN_ORDER: readonly string[] = [
 ];
 
 export const ROLE_SCREENS: Record<string, readonly string[]> = {
-  "Quản trị viên": SCREEN_ORDER,
+  // Quản trị viên xem tất cả màn trừ Việc của tôi của nhân viên kho.
+  "Quản trị viên": SCREEN_ORDER.filter(
+    (screen) => screen !== "/warehouse/my-work",
+  ),
   "Quản lý": [
     "/",
     "/notifications",
