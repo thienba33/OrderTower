@@ -3,8 +3,9 @@ import type { Order } from '../orders/orders.types';
 import type { Shipment } from '../shipments/shipment.types';
 
 // Trạng thái đợt giao: 'Đang giao' sau khi áp dụng, 'Hoàn thành' khi mọi
-// shipment trong đợt đã 'Đã giao'. Không có trạng thái chờ duyệt lưu bền:
-// việc duyệt diễn ra ở modal client trước khi bấm áp dụng.
+// shipment trong đợt đã xong việc ('Đã giao' hoặc 'Đã hủy' khi đơn bị hủy
+// theo ticket). Không có trạng thái chờ duyệt lưu bền: việc duyệt diễn ra
+// ở modal client trước khi bấm áp dụng.
 export type DispatchWaveStatus = 'Đang giao' | 'Hoàn thành';
 
 // 1 đơn trong đợt, theo thứ tự giao (position 0 là giao đầu tiên).

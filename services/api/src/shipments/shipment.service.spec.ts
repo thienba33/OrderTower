@@ -805,6 +805,109 @@ describe('ShipmentsService', () => {
     expect(again.status).toBe('Chờ điều xe');
   });
 
+  it('cancelForOrder hủy shipment Chờ điều xe theo ticket, không cần vai Điều phối viên', async () => {
+    const services = await buildServices();
+    const { order, shipment } = await createShipmentReady(services);
+    const cancelled = await services.shipments.cancelForOrder(
+      order.id,
+      'Đơn hủy theo ticket YC-032 đã duyệt.',
+      MANAGER,
+    );
+    expect(cancelled).toHaveLength(1);
+    expect(cancelled[0].id).toBe(shipment.id);
+    expect(cancelled[0].status).toBe('Đã hủy');
+    expect(cancelled[0].history.at(-1)).toMatchObject({
+      to: 'Đã hủy',
+      by: 'quan-ly',
+    });
+    expect(await actionCount(services.audit, 'shipment.cancelled')).toBe(1);
+    // cancelForOrder chỉ hủy shipment, không đổi trạng thái đơn (đơn
+    // đổi sau ở applyTicketDecision).
+    expect((await services.orders.findOne(order.id)).state).toBe(
+      'Chờ điều xe',
+    );
+  });
+
+  it('cancelForOrder hủy shipment Đang giao và trả xe, tài xế về Sẵn sàng', async () => {
+    const services = await buildServices();
+    const { order, shipment } = await createShipmentReady(services);
+    const vehicle = await createVehicleReady(services);
+    const driver = await createDriverReady(services);
+    await services.shipments.dispatch(
+      shipment.id,
+      { driverId: driver.id, vehicleId: vehicle.id },
+      COORDINATOR,
+    );
+    const cancelled = await services.shipments.cancelForOrder(
+      order.id,
+      'Đơn hủy theo ticket YC-032 đã duyệt.',
+      MANAGER,
+    );
+    expect(cancelled).toHaveLength(1);
+    expect(cancelled[0].status).toBe('Đã hủy');
+    expect((await services.vehicles.get(vehicle.id)).status).toBe('Sẵn sàng');
+    expect((await services.drivers.get(driver.id)).status).toBe('Sẵn sàng');
+    // Không ghi sự kiện giao thất bại: đơn sắp bị hủy, không quay lại
+    // hàng đợi điều xe.
+    expect((await services.orders.findOne(order.id)).state).toBe('Đang giao');
+  });
+
+  it('cancelForOrder không có shipment đang chạy thì trả về rỗng, gọi lại vẫn rỗng', async () => {
+    const services = await buildServices();
+    const { order, shipment } = await createShipmentReady(services);
+    await services.shipments.cancelForOrder(
+      order.id,
+      'Đơn hủy theo ticket YC-032 đã duyệt.',
+      MANAGER,
+    );
+    expect(
+      await services.shipments.cancelForOrder(
+        order.id,
+        'Đơn hủy theo ticket YC-032 đã duyệt.',
+        MANAGER,
+      ),
+    ).toEqual([]);
+    expect(await services.shipments.get(shipment.id)).toMatchObject({
+      status: 'Đã hủy',
+    });
+    // Đơn chưa từng có shipment: cũng trả về rỗng.
+    const other = await createOrderReady(services.orders, 'key-no-ship');
+    expect(
+      await services.shipments.cancelForOrder(
+        other.id,
+        'Đơn hủy theo ticket YC-032 đã duyệt.',
+        MANAGER,
+      ),
+    ).toEqual([]);
+  });
+
+  it('cancelForOrder giữ nguyên shipment Giao thất bại làm lịch sử', async () => {
+    const services = await buildServices();
+    const { order, shipment } = await createShipmentReady(services);
+    const vehicle = await createVehicleReady(services);
+    const driver = await createDriverReady(services);
+    await services.shipments.dispatch(
+      shipment.id,
+      { driverId: driver.id, vehicleId: vehicle.id },
+      COORDINATOR,
+    );
+    await services.shipments.fail(
+      shipment.id,
+      { reason: 'Khách không nghe máy' },
+      DRIVER,
+    );
+    expect(
+      await services.shipments.cancelForOrder(
+        order.id,
+        'Đơn hủy theo ticket YC-032 đã duyệt.',
+        MANAGER,
+      ),
+    ).toEqual([]);
+    expect((await services.shipments.get(shipment.id)).status).toBe(
+      'Giao thất bại',
+    );
+  });
+
   it('get không tìm thấy thì 404, list lọc theo đơn và trạng thái', async () => {
     const services = await buildServices();
     await expect(services.shipments.get('GH-9999')).rejects.toThrow(

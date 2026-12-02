@@ -3,10 +3,12 @@ import { Body, Controller, Get, Param, Patch, Post, Query, Req } from '@nestjs/c
 import type { AuthenticatedRequest } from '../auth/auth.types';
 import { TICKET_READ_ROLES } from '../auth/permissions';
 import { Roles } from '../auth/roles.decorator';
+import { APPROVER_ROLES } from '../approvals/approval.service';
 import { TicketsService } from './tickets.service';
 import type {
   ChangeTicketStatusInput,
   CreateTicketInput,
+  DecideTicketInput,
   Ticket,
   TicketChannel,
   TicketKpis,
@@ -67,5 +69,39 @@ export class TicketsController {
     @Req() req: AuthenticatedRequest,
   ): Promise<Ticket> {
     return this.tickets.changeStatus(id, body, req.user);
+  }
+
+  // Duyệt/từ chối/áp ticket hủy/hoàn ở hàng chờ duyệt. @Roles ở method
+  // thắng @Roles ở class (RolesGuard dùng getAllAndOverride) nên 3
+  // endpoint này chỉ Quản lý/Quản trị viên vào được, dù class cho phép
+  // CSKH và Điều phối viên đọc. Quyền chi tiết (không tự duyệt ticket
+  // của mình) kiểm trong service, giống hàng chờ duyệt phê duyệt.
+  @Post(':id/approve')
+  @Roles(...APPROVER_ROLES)
+  approve(
+    @Param('id') id: string,
+    @Body() body: DecideTicketInput,
+    @Req() req: AuthenticatedRequest,
+  ): Promise<Ticket> {
+    return this.tickets.approve(id, body ?? {}, req.user);
+  }
+
+  @Post(':id/reject')
+  @Roles(...APPROVER_ROLES)
+  reject(
+    @Param('id') id: string,
+    @Body() body: DecideTicketInput,
+    @Req() req: AuthenticatedRequest,
+  ): Promise<Ticket> {
+    return this.tickets.reject(id, body ?? {}, req.user);
+  }
+
+  @Post(':id/apply')
+  @Roles(...APPROVER_ROLES)
+  apply(
+    @Param('id') id: string,
+    @Req() req: AuthenticatedRequest,
+  ): Promise<Ticket> {
+    return this.tickets.apply(id, req.user);
   }
 }

@@ -434,6 +434,55 @@ describe('DispatchWaveService', () => {
     ).not.toBeNull();
   });
 
+  it('đợt hoàn thành khi đơn còn lại bị hủy theo ticket, không kẹt ở Đang giao', async () => {
+    const services = await buildServices();
+    const driver = await services.drivers.create(
+      { name: 'Nam', phone: '0901234567', username: 'nam' },
+      DISPATCHER,
+    );
+    const vehicle = await services.vehicles.create(
+      { plate: '29A-12345', type: 'Xe máy' },
+      DISPATCHER,
+    );
+    const orders = [
+      await createOrderReady(services.orders, 'cancel-wave-1'),
+      await createOrderReady(services.orders, 'cancel-wave-2'),
+    ];
+    const created = await services.waves.create(
+      {
+        driverId: driver.id,
+        vehicleId: vehicle.id,
+        orderIds: orders.map((order) => order.id),
+      },
+      DISPATCHER,
+    );
+    const waveId = created.wave?.id ?? '';
+    const active = await services.waves.myActive(DRIVER_NAM);
+    expect(active).not.toBeNull();
+    // Giao xong đơn đầu.
+    await services.shipments.deliver(
+      active?.items[0].shipment.id ?? '',
+      { proofPhotoKey: 'proof-1' },
+      DRIVER_NAM,
+    );
+    expect((await services.waves.get(waveId, DISPATCHER)).status).toBe(
+      'Đang giao',
+    );
+    // Đơn còn lại bị hủy theo ticket: shipment sang Đã hủy.
+    const cancelled = await services.shipments.cancelForOrder(
+      orders[1].id,
+      'Đơn hủy theo ticket YC-032 đã duyệt.',
+      MANAGER,
+    );
+    expect(cancelled).toHaveLength(1);
+    expect(cancelled[0].status).toBe('Đã hủy');
+    // Đợt tự hoàn thành, tài xế hết đợt đang chạy và nhận đợt mới được.
+    expect(await services.waves.myActive(DRIVER_NAM)).toBeNull();
+    expect((await services.waves.get(waveId, DISPATCHER)).status).toBe(
+      'Hoàn thành',
+    );
+  });
+
   it('requestWave tối đa 1 đang chờ, còn đợt đang giao thì 409, Điều phối viên thấy tất cả', async () => {
     const services = await buildServices();
     await services.drivers.create(

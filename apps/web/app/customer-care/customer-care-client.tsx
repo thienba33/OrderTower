@@ -9,6 +9,7 @@ import { Modal } from "../../components/ui/Modal";
 import { Pagination } from "../../components/ui/Pagination";
 import { Table, type TableColumn } from "../../components/ui/Table";
 import {
+  APPROVAL_TICKET_TYPES,
   CSKH_KPIS,
   TICKET_CHANNELS,
   TICKET_STATUSES,
@@ -78,13 +79,27 @@ interface CskhClientProps {
 
 const PAGE_SIZE = 6;
 
-// Trạng thái kế tiếp khi đổi trạng thái ticket: chỉ đi xuôi 1 bước,
-// không nhảy cóc, không quay lại trạng thái trước.
-const NEXT_TICKET_STATUS: Record<Exclude<TicketStatus, "Đã đóng">, TicketStatus> = {
+// Trạng thái kế tiếp khi đổi trạng thái ticket luồng cũ: chỉ đi xuôi 1
+// bước, không nhảy cóc, không quay lại trạng thái trước. Ticket ở hàng
+// chờ duyệt (Chờ duyệt/Đã duyệt/Từ chối) không có trạng thái kế tiếp ở
+// đây mà dùng duyệt/từ chối/áp ở màn Hàng chờ duyệt ticket.
+type LegacyTicketStatus = "Mới" | "Đang xử lý" | "Chờ khách";
+const NEXT_TICKET_STATUS: Record<LegacyTicketStatus, TicketStatus> = {
   "Mới": "Đang xử lý",
   "Đang xử lý": "Chờ khách",
   "Chờ khách": "Đã đóng",
 };
+
+function nextTicketStatus(status: TicketStatus): TicketStatus | null {
+  if (
+    status === "Mới" ||
+    status === "Đang xử lý" ||
+    status === "Chờ khách"
+  ) {
+    return NEXT_TICKET_STATUS[status];
+  }
+  return null;
+}
 
 const ticketColumns: TableColumn<TicketRow>[] = [
   { key: "id", header: "Mã YC", render: (row) => <span className="font-medium text-gray-900">{row.id}</span>, cellClassName: "w-[100px]" },
@@ -254,7 +269,7 @@ export default function CskhPage({
   const [formOpen, setFormOpen] = useState(false);
   const [formCustomer, setFormCustomer] = useState("");
   const [formOrderId, setFormOrderId] = useState("");
-  const [formType, setFormType] = useState<TicketType>("Giao trễ");
+  const [formType, setFormType] = useState<TicketType>("Hủy đơn");
   const [formChannel, setFormChannel] = useState<TicketChannel>("Chat");
   const [formContent, setFormContent] = useState("");
   // Lỗi và trạng thái bận của thao tác ticket (tạo mới, đổi trạng thái).
@@ -334,16 +349,16 @@ export default function CskhPage({
   const openForm = () => {
     setFormCustomer("");
     setFormOrderId("");
-    setFormType("Giao trễ");
+    setFormType("Hủy đơn");
     setFormChannel("Chat");
     setFormContent("");
     setTicketFormError("");
     setFormOpen(true);
   };
 
-  // Tạo ticket mới qua API rồi tải lại dữ liệu server; ticket mới có
-  // trạng thái "Mới", chưa gán người xử lý, hiện đầu bảng. Lỗi hiện
-  // message của API trong form.
+  // Tạo ticket hủy/hoàn mới qua API rồi tải lại dữ liệu server; ticket
+  // mới vào thẳng hàng chờ duyệt (trạng thái "Chờ duyệt"), chưa gán
+  // người xử lý, hiện đầu bảng. Lỗi hiện message của API trong form.
   const submitTicket = async () => {
     if (!formCustomer.trim() || !formOrderId.trim() || !formContent.trim()) return;
     setBusyTicket("create");
@@ -1209,7 +1224,7 @@ export default function CskhPage({
   // liệu server. Ẩn/hiện nút chỉ là tiện ích giao diện; API kiểm tra
   // lại vai trò và trạng thái ở mỗi thao tác.
   const changeTicketStatus = async (row: TicketRow) => {
-    const next = row.status === "Đã đóng" ? null : NEXT_TICKET_STATUS[row.status];
+    const next = nextTicketStatus(row.status);
     if (!next) return;
     setBusyTicket(`status-${row.id}`);
     setTicketErrorText("");
@@ -1238,8 +1253,9 @@ export default function CskhPage({
   };
 
   // Bảng ticket thêm cột Thao tác khi vai được ghi: nút chuyển sang trạng
-  // thái kế tiếp, chỉ hiện khi ticket chưa đóng. Vai không được ghi thì
-  // bảng giữ nguyên 9 cột đóng băng.
+  // thái kế tiếp, chỉ hiện khi ticket luồng cũ chưa đóng. Ticket ở hàng
+  // chờ duyệt thì hiện nhãn chờ, quyết định ở màn Hàng chờ duyệt ticket;
+  // vai không được ghi thì bảng giữ nguyên 9 cột đóng băng.
   const ticketTableColumns: TableColumn<TicketRow>[] = canWriteTicket
     ? [
         ...ticketColumns,
@@ -1247,9 +1263,17 @@ export default function CskhPage({
           key: "action",
           header: "Thao tác",
           render: (row) => {
-            const next = row.status === "Đã đóng" ? null : NEXT_TICKET_STATUS[row.status];
+            const next = nextTicketStatus(row.status);
             if (!next) {
-              return <span className="text-xs text-gray-400">Đã đóng</span>;
+              const label =
+                row.status === "Đã đóng"
+                  ? "Đã đóng"
+                  : row.status === "Từ chối"
+                    ? "Đã từ chối"
+                    : row.status === "Đã duyệt"
+                      ? "Đã duyệt - chờ áp"
+                      : "Chờ duyệt";
+              return <span className="text-xs text-gray-400">{label}</span>;
             }
             const busy = busyTicket === `status-${row.id}`;
             return (
@@ -1345,7 +1369,7 @@ export default function CskhPage({
             onClick={openForm}
             className="flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white"
           >
-            Tạo yêu cầu hỗ trợ
+            Tạo ticket hủy / hoàn
           </button>
         )}
       </div>
@@ -2245,7 +2269,7 @@ export default function CskhPage({
       <Modal
         open={formOpen}
         onClose={() => setFormOpen(false)}
-        title="Tạo yêu cầu hỗ trợ"
+        title="Tạo ticket hủy / hoàn đơn"
         footer={
           <>
             <button
@@ -2261,7 +2285,7 @@ export default function CskhPage({
               disabled={!formCustomer.trim() || !formOrderId.trim() || !formContent.trim() || busyTicket !== null}
               className="flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white disabled:opacity-50"
             >
-              {busyTicket === "create" ? "Đang tạo..." : "Tạo yêu cầu"}
+              {busyTicket === "create" ? "Đang tạo..." : "Tạo ticket"}
             </button>
           </>
         }
@@ -2297,10 +2321,13 @@ export default function CskhPage({
               onChange={(e) => setFormType(e.target.value as TicketType)}
               className="h-10 rounded-md border border-gray-300 px-3 text-sm text-gray-700"
             >
-              {TICKET_TYPES.map((type) => (
+              {APPROVAL_TICKET_TYPES.map((type) => (
                 <option key={type} value={type}>{type}</option>
               ))}
             </select>
+            <p className="text-xs text-gray-500">
+              Ticket vào hàng chờ duyệt, Quản lý hoặc Quản trị viên duyệt rồi tự áp lên đơn.
+            </p>
           </div>
           <div className="flex flex-col gap-1.5">
             <label htmlFor="ticket-channel" className="text-sm font-medium text-gray-700">Kênh</label>

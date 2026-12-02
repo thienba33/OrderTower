@@ -10,14 +10,29 @@
 // trang 1; "Đã đóng hôm nay 8" là số đóng trong ngày, không phải số dòng
 // "Đã đóng" trong bảng 14 bản ghi.
 
-export type TicketStatus = "Mới" | "Đang xử lý" | "Chờ khách" | "Đã đóng";
+export type TicketStatus =
+  | "Mới"
+  | "Đang xử lý"
+  | "Chờ khách"
+  | "Đã đóng"
+  | "Chờ duyệt"
+  | "Đã duyệt"
+  | "Từ chối";
 
+// 5 loại đầu là loại của dữ liệu mẫu đóng băng; "Hủy đơn" thêm cho hàng
+// chờ duyệt ticket (chỉ hủy và hoàn mới vào hàng chờ duyệt).
 export type TicketType =
   | "Giao trễ"
   | "Hoàn hàng"
   | "Đổi địa chỉ"
   | "Xác nhận COD"
-  | "Hỏi sản phẩm";
+  | "Hỏi sản phẩm"
+  | "Hủy đơn";
+
+// Chỉ 2 loại này vào hàng chờ duyệt: form tạo ticket mới chỉ cho 2 loại
+// này, ticket cũ thuộc 3 loại kia vẫn đọc được như cũ và không xuất
+// hiện trong hàng chờ duyệt.
+export const APPROVAL_TICKET_TYPES: TicketType[] = ["Hủy đơn", "Hoàn hàng"];
 
 export type TicketChannel = "Điện thoại" | "Chat" | "Web";
 
@@ -39,6 +54,9 @@ export const TICKET_STATUSES: TicketStatus[] = [
   "Đang xử lý",
   "Chờ khách",
   "Đã đóng",
+  "Chờ duyệt",
+  "Đã duyệt",
+  "Từ chối",
 ];
 
 export const TICKET_TYPES: TicketType[] = [
@@ -47,6 +65,7 @@ export const TICKET_TYPES: TicketType[] = [
   "Đổi địa chỉ",
   "Xác nhận COD",
   "Hỏi sản phẩm",
+  "Hủy đơn",
 ];
 
 export const TICKET_CHANNELS: TicketChannel[] = ["Điện thoại", "Chat", "Web"];
@@ -65,6 +84,9 @@ export const TICKET_STATUS_PILL: Record<TicketStatus, string> = {
   "Đang xử lý": "bg-amber-50 text-amber-800",
   "Chờ khách": "bg-yellow-50 text-yellow-800",
   "Đã đóng": "bg-green-50 text-green-700",
+  "Chờ duyệt": "bg-orange-50 text-orange-800",
+  "Đã duyệt": "bg-blue-50 text-blue-700",
+  "Từ chối": "bg-gray-100 text-gray-600",
 };
 
 // 6 dòng trên trang 1 của thiết kế, giữ nguyên từng giá trị.

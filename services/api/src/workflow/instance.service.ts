@@ -355,6 +355,80 @@ export class WorkflowInstanceService implements OnModuleInit {
     return copyInstance(instance);
   }
 
+  // Áp quyết định ngoài định nghĩa workflow (ticket hủy/hoàn đã duyệt):
+  // định nghĩa đơn hàng chỉ cho "Hủy" từ "Mới tạo"/"Đã kiểm tra" và
+  // "Hoàn" từ "Đã giao", nên transition() (kiểm canTransition theo
+  // định nghĩa) luôn từ chối áp ticket cho đơn ở trạng thái khác. Đường
+  // này không dùng định nghĩa mà chỉ kiểm 2 điều kiện an toàn: instance
+  // đang active và trạng thái đích là trạng thái cuối (không có chuyển
+  // ra). Ghi lịch sử + audit y như chuyển thường để đơn và instance
+  // không lệch nhau; đơn áp xong thì instance cũng xong (completed).
+  // Quyền duyệt/áp nằm ở TicketsService, method này không tự kiểm vai.
+  async applyExternalDecision(
+    id: string,
+    to: string,
+    caller: Caller,
+    options?: {
+      reason?: string;
+      handling?: string;
+      at?: string;
+      client?: Queryable;
+    },
+  ): Promise<WorkflowInstance> {
+    const instance = await this.get(id, options?.client, true);
+    const now = options?.at ?? new Date().toISOString();
+    if (instance.status !== 'active') {
+      throw new ConflictException(
+        `Workflow instance ${id} đang ở trạng thái "${instance.status}", không áp được quyết định ngoài.`,
+      );
+    }
+    if (
+      !this.workflow.isTerminalState(
+        instance.definitionId,
+        to,
+        instance.definitionVersion,
+      )
+    ) {
+      throw new ConflictException(
+        `Không áp được quyết định ngoài sang "${to}" vì trạng thái này không phải trạng thái cuối.`,
+      );
+    }
+    const from = instance.currentState;
+    const role = caller.roles[0] ?? '';
+    instance.currentState = to;
+    instance.status = 'completed';
+    instance.updatedAt = now;
+    instance.history.push({
+      from,
+      to,
+      by: caller.username,
+      role,
+      at: now,
+      ...(options?.reason ? { reason: options.reason } : {}),
+      ...(options?.handling ? { handling: options.handling } : {}),
+    });
+    await this.audit.append(
+      {
+        actor: caller.username,
+        role,
+        action: 'workflow.instance.transition',
+        at: now,
+        orderId: instance.businessKey,
+        from,
+        to,
+        detail: [
+          options?.reason ? `Lý do: ${options.reason}.` : null,
+          options?.handling ? `Hướng xử lý: ${options.handling}.` : null,
+        ]
+          .filter((part): part is string => part !== null)
+          .join(' '),
+      },
+      options?.client,
+    );
+    await this.store.save(instance, options?.client);
+    return copyInstance(instance);
+  }
+
   async terminate(
     id: string,
     caller: Caller,
