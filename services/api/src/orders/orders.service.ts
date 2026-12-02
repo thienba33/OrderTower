@@ -40,6 +40,11 @@ import type { Return } from '../returns/return.types';
 import { WorkflowInstanceService } from '../workflow/instance.service';
 import type { WorkflowInstance } from '../workflow/instance.types';
 import { WorkflowTransitionDeniedError } from '../workflow/instance.types';
+import { WorkflowCompensationService } from '../workflow/workflow-compensation.service';
+import type {
+  WorkflowCompensationAction,
+  WorkflowCompensationPayload,
+} from '../workflow/workflow-compensation.types';
 import { WorkflowService } from '../workflow/workflow.service';
 import { InMemoryOrderStore, ORDER_STORE } from './orders.store';
 import type { OrderStore } from './orders.types';
@@ -181,6 +186,10 @@ export class OrdersService implements OnModuleInit {
     private readonly outbox?: OutboxService,
     @Optional()
     private readonly idSequence?: IdSequenceService,
+    // Hàng đợi bù trừ bền vững của OMS. Optional để test dựng service bằng
+    // tay vẫn chạy; khi có, lỗi transaction được ghi lại và retry qua restart.
+    @Optional()
+    private readonly compensations?: WorkflowCompensationService,
   ) {}
 
   // Nạp 8 đơn mẫu qua đường dịch vụ thật (create rồi transition hợp lệ
@@ -657,21 +666,21 @@ export class OrdersService implements OnModuleInit {
       });
     } catch (error) {
       if (startedInstanceId && process.env.WORKFLOW_MODE === 'http') {
-        await this.instances
-          .terminate(
-            startedInstanceId,
+        const instanceId = startedInstanceId;
+        await this.compensateWorkflow(
+          'terminate',
+          {
+            instanceId,
             caller,
-            'OMS order transaction failed; compensate workflow start',
-          )
-          .catch((compensationError: unknown) => {
-            this.logger.error(
-              `Không bù trừ được workflow ${startedInstanceId}: ${
-                compensationError instanceof Error
-                  ? compensationError.message
-                  : String(compensationError)
-              }`,
-            );
-          });
+            reason: 'OMS order transaction failed; compensate workflow start',
+          },
+          () =>
+            this.instances.terminate(
+              instanceId,
+              caller,
+              'OMS order transaction failed; compensate workflow start',
+            ),
+        );
       }
       throw error;
     }
@@ -802,22 +811,24 @@ export class OrdersService implements OnModuleInit {
       );
     } catch (error) {
       if (transitioned && process.env.WORKFLOW_MODE === 'http') {
-        await this.instances
-          .revertTransition(
-            transitioned.instanceId,
-            transitioned.to,
+        const { instanceId, to } = transitioned;
+        await this.compensateWorkflow(
+          'revert',
+          {
+            instanceId,
+            expectedTo: to,
             caller,
-            'OMS order transaction failed; compensate workflow transition',
-          )
-          .catch((compensationError: unknown) => {
-            this.logger.error(
-              `Không bù trừ được workflow ${transitioned?.instanceId}: ${
-                compensationError instanceof Error
-                  ? compensationError.message
-                  : String(compensationError)
-              }`,
-            );
-          });
+            reason:
+              'OMS order transaction failed; compensate workflow transition',
+          },
+          () =>
+            this.instances.revertTransition(
+              instanceId,
+              to,
+              caller,
+              'OMS order transaction failed; compensate workflow transition',
+            ),
+        );
       }
       if (error instanceof OrderTransitionDeniedError) {
         // Transaction đã rollback; ghi audit denial ở giao dịch riêng để
@@ -836,6 +847,35 @@ export class OrdersService implements OnModuleInit {
       }
       throw error;
     }
+  }
+
+  // Ghi compensation vào hàng đợi bền vững để scheduler retry qua restart.
+  // Nếu không ghi được (DB lỗi, chưa cấu hình store) thì gọi thẳng như trước
+  // để không mất cơ hội bù trừ; lỗi bù trừ chỉ log, không che lỗi gốc.
+  private async compensateWorkflow(
+    action: WorkflowCompensationAction,
+    payload: WorkflowCompensationPayload,
+    fallback: () => Promise<unknown>,
+  ): Promise<void> {
+    if (this.compensations) {
+      try {
+        await this.compensations.enqueue(action, payload);
+        return;
+      } catch (error) {
+        this.logger.error(
+          `Không ghi được compensation ${action} cho workflow ${payload.instanceId}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
+    }
+    await fallback().catch((error: unknown) => {
+      this.logger.error(
+        `Không bù trừ trực tiếp được workflow ${payload.instanceId}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    });
   }
 
   private async applyTransitionInTransaction(

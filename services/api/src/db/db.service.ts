@@ -5,13 +5,26 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from '@ne
 import { Pool } from 'pg';
 import { TenantContextService } from '../tenant/tenant-context.service';
 import type { Queryable, QueryResultLike, Transactional } from './db.types';
-import { buildTenancyRlsSql } from './tenancy-rls';
+import {
+  buildTenancyRlsSql,
+  type TenancyScope,
+} from './tenancy-rls';
 
 function normalizeSearchPath(value: string | undefined): string {
   const raw = (value ?? 'public').trim();
   if (!/^[a-zA-Z0-9_]+(,[a-zA-Z0-9_]+)*$/.test(raw)) {
     throw new Error(
       `DB_SEARCH_PATH không hợp lệ: "${raw}". Chỉ cho phép schema cách nhau bởi dấu phẩy.`,
+    );
+  }
+  return raw;
+}
+
+function normalizeMigrationScope(value: string | undefined): TenancyScope {
+  const raw = (value ?? 'all').trim();
+  if (raw !== 'all' && raw !== 'core' && raw !== 'oms') {
+    throw new Error(
+      `DB_MIGRATION_SCOPE không hợp lệ: "${raw}". Chỉ nhận all, core hoặc oms.`,
     );
   }
   return raw;
@@ -36,6 +49,9 @@ export class DbService implements Transactional, OnModuleInit, OnModuleDestroy {
   private readonly migrationsEnabled: boolean;
   private readonly migrationWaitMs: number;
   private readonly appRole: string;
+  // Sau khi tách database vật lý, core chỉ chạy migration core và OMS chỉ
+  // chạy migration OMS. 'all' giữ hành vi cũ cho database chung/pg-mem.
+  private readonly migrationScope: TenancyScope;
 
   // pool chỉ dùng cho kiểm thử: truyền pool của pg-mem để chạy trên DB ảo
   // mà không cần máy chủ Postgres. Khi không truyền, đọc DATABASE_URL.
@@ -51,6 +67,9 @@ export class DbService implements Transactional, OnModuleInit, OnModuleDestroy {
     this.searchPath = normalizeSearchPath(process.env.DB_SEARCH_PATH);
     this.migrationsEnabled = process.env.DB_RUN_MIGRATIONS !== 'false';
     this.appRole = process.env.DB_APP_ROLE === 'oms' ? 'oms' : 'core';
+    this.migrationScope = normalizeMigrationScope(
+      process.env.DB_MIGRATION_SCOPE,
+    );
     this.migrationWaitMs = Number(process.env.DB_MIGRATION_WAIT_MS ?? 60000);
     if (!Number.isFinite(this.migrationWaitMs) || this.migrationWaitMs <= 0) {
       throw new Error(
@@ -159,6 +178,8 @@ export class DbService implements Transactional, OnModuleInit, OnModuleDestroy {
   // OMS khởi động có thể nhanh hơn core-api. Chờ bảng lõi tồn tại và RLS đã
   // bật thay vì chạy DDL trùng lặp. Dùng pg_class nên role DML-only đọc được.
   private async waitForSchema(): Promise<void> {
+    const schema = this.appRole === 'oms' ? 'oms' : 'core';
+    const table = this.appRole === 'oms' ? 'orders' : 'workflow_instances';
     const deadline = Date.now() + this.migrationWaitMs;
     for (;;) {
       try {
@@ -166,11 +187,12 @@ export class DbService implements Transactional, OnModuleInit, OnModuleDestroy {
           `SELECT 1
              FROM pg_class c
              JOIN pg_namespace n ON n.oid = c.relnamespace
-            WHERE n.nspname = 'core'
-              AND c.relname = 'workflow_instances'
+            WHERE n.nspname = $1
+              AND c.relname = $2
               AND c.relrowsecurity
               AND c.relforcerowsecurity
             LIMIT 1`,
+          [schema, table],
         );
         if (result.rows.length > 0) {
           return;
@@ -180,8 +202,8 @@ export class DbService implements Transactional, OnModuleInit, OnModuleDestroy {
       }
       if (Date.now() >= deadline) {
         throw new Error(
-          `Schema core chưa sẵn sàng sau ${this.migrationWaitMs}ms. ` +
-            'Chạy core-api trước để áp dụng migration và RLS.',
+          `Schema ${schema} chưa sẵn sàng sau ${this.migrationWaitMs}ms. ` +
+            'Chạy migration (db-migrate) trước khi khởi động API.',
         );
       }
       await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -190,7 +212,7 @@ export class DbService implements Transactional, OnModuleInit, OnModuleDestroy {
 
   // Tạo trigger gán tenant_id và bật RLS. Idempotent để restart vẫn an toàn.
   private async applyTenancyRls(): Promise<void> {
-    await this.query(buildTenancyRlsSql());
+    await this.query(buildTenancyRlsSql(this.migrationScope));
     this.logger.log('Đã áp dụng RLS tenant cho các bảng nghiệp vụ.');
   }
 
@@ -208,6 +230,7 @@ export class DbService implements Transactional, OnModuleInit, OnModuleDestroy {
     const dir = this.resolveMigrationsDir();
     const files = readdirSync(dir)
       .filter((file) => file.endsWith('.sql'))
+      .filter((file) => this.matchesMigrationScope(file))
       .sort();
     for (const file of files) {
       const version = file.replace(/\.sql$/, '');
@@ -226,6 +249,7 @@ export class DbService implements Transactional, OnModuleInit, OnModuleDestroy {
           '036_oms_audit_outbox',
           '037_oms_id_counters',
           '038_oms_outbox',
+          '039_workflow_compensations',
         ].includes(version)
       ) {
         this.logger.warn(`Bỏ qua ${version} trên pg-mem.`);
@@ -241,6 +265,17 @@ export class DbService implements Transactional, OnModuleInit, OnModuleDestroy {
       }, 'public');
       this.logger.log(`Đã áp dụng migration ${version}.`);
     }
+  }
+
+  // Quy ước tên file: migration của OMS chứa token `_oms_` (ví dụ
+  // 040_oms_workflow_compensations.sql); còn lại thuộc core. Database chung
+  // hoặc pg-mem dùng scope 'all' để giữ nguyên lịch sử 001-039.
+  private matchesMigrationScope(file: string): boolean {
+    if (this.migrationScope === 'all') {
+      return true;
+    }
+    const isOms = /(^|_)oms(_|\.)/.test(file);
+    return this.migrationScope === 'oms' ? isOms : !isOms;
   }
 
   // Trả về tập phiên bản đã áp dụng; bảng chưa tồn tại nghĩa là chưa có gì.

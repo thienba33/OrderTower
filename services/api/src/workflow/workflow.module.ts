@@ -29,6 +29,12 @@ import {
 import { WorkflowTaskController } from './task.controller';
 import { WorkflowTaskService } from './task.service';
 import { WorkflowController } from './workflow.controller';
+import { WorkflowCompensationScheduler } from './workflow-compensation.scheduler';
+import { WorkflowCompensationService } from './workflow-compensation.service';
+import {
+  PostgresWorkflowCompensationStore,
+  WORKFLOW_COMPENSATION_STORE,
+} from './workflow-compensation.store';
 import { WorkflowInternalController } from './workflow.internal.controller';
 import { WorkflowService } from './workflow.service';
 
@@ -52,6 +58,14 @@ import { WorkflowService } from './workflow.service';
     WorkflowService,
     WorkflowTaskService,
     WorkflowDeploymentService,
+    WorkflowCompensationService,
+    WorkflowCompensationScheduler,
+    {
+      provide: WORKFLOW_COMPENSATION_STORE,
+      useFactory: (db: DbService) =>
+        new PostgresWorkflowCompensationStore(db),
+      inject: [DbService],
+    },
     {
       // OMS gọi core qua HTTP; core-api (và test) dùng DB trực tiếp.
       provide: WorkflowInstanceService,
@@ -94,6 +108,7 @@ import { WorkflowService } from './workflow.service';
     WorkflowService,
     WorkflowInstanceService,
     WorkflowTaskService,
+    WorkflowCompensationService,
     WORKFLOW_VERSION_STORE,
   ],
 })

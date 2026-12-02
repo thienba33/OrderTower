@@ -24,46 +24,82 @@ WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'ordertower_oms')
 \gexec
 ALTER ROLE ordertower_oms WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
   NOREPLICATION NOBYPASSRLS PASSWORD :'oms_password';
-REVOKE ALL ON DATABASE ordertower FROM PUBLIC;
-GRANT CONNECT, TEMPORARY, CREATE ON DATABASE ordertower TO ordertower_app;
-GRANT CONNECT, TEMPORARY ON DATABASE ordertower TO ordertower_oms;
+COMMIT;
+-- CREATE DATABASE không chạy được trong transaction. DB core do entrypoint
+-- tạo qua POSTGRES_DB; DB OMS tạo thêm ở đây cho volume mới.
+SELECT 'CREATE DATABASE ordertower_core OWNER ordertower_app'
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'ordertower_core')
+\gexec
+SELECT 'CREATE DATABASE ordertower_oms OWNER ordertower_app'
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'ordertower_oms')
+\gexec
+SQL
+
+psql --set ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres <<'SQL'
+BEGIN;
+-- Tách quyền truy cập: OMS không được CONNECT vào database core.
+REVOKE ALL ON DATABASE ordertower_core FROM PUBLIC;
+GRANT CONNECT, TEMPORARY, CREATE ON DATABASE ordertower_core TO ordertower_app;
+REVOKE CONNECT ON DATABASE ordertower_core FROM ordertower_oms;
+REVOKE ALL ON DATABASE ordertower_oms FROM PUBLIC;
+GRANT CONNECT, TEMPORARY ON DATABASE ordertower_oms TO ordertower_app;
+GRANT CONNECT, TEMPORARY ON DATABASE ordertower_oms TO ordertower_oms;
 REVOKE CONNECT ON DATABASE keycloak FROM PUBLIC;
 GRANT CONNECT ON DATABASE keycloak TO keycloak;
 COMMIT;
 
-\connect ordertower
-BEGIN;
+\connect ordertower_core
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE, CREATE ON SCHEMA public TO ordertower_app;
--- Tier 1 core schema. App role owns it so migration 031 can move core tables.
-CREATE SCHEMA IF NOT EXISTS core AUTHORIZATION ordertower_app;
-GRANT USAGE, CREATE ON SCHEMA core TO ordertower_app;
--- Tier 3 OMS schema. App role owns it so migration 032 can move OMS tables.
-CREATE SCHEMA IF NOT EXISTS oms AUTHORIZATION ordertower_app;
-GRANT USAGE, CREATE ON SCHEMA oms TO ordertower_app;
--- OMS chỉ đọc/ghi dữ liệu, không tạo bảng hay chạy migration.
-GRANT USAGE ON SCHEMA public, core, oms TO ordertower_oms;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public, core, oms
-  TO ordertower_oms;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public, core, oms TO ordertower_oms;
-GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public, core, oms TO ordertower_oms;
-ALTER DEFAULT PRIVILEGES FOR ROLE ordertower_app IN SCHEMA public
-  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ordertower_oms;
-ALTER DEFAULT PRIVILEGES FOR ROLE ordertower_app IN SCHEMA public
-  GRANT USAGE, SELECT ON SEQUENCES TO ordertower_oms;
-ALTER DEFAULT PRIVILEGES FOR ROLE ordertower_app IN SCHEMA public
-  GRANT EXECUTE ON FUNCTIONS TO ordertower_oms;
-ALTER DEFAULT PRIVILEGES FOR ROLE ordertower_app IN SCHEMA core
-  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ordertower_oms;
-ALTER DEFAULT PRIVILEGES FOR ROLE ordertower_app IN SCHEMA core
-  GRANT USAGE, SELECT ON SEQUENCES TO ordertower_oms;
-ALTER DEFAULT PRIVILEGES FOR ROLE ordertower_app IN SCHEMA core
-  GRANT EXECUTE ON FUNCTIONS TO ordertower_oms;
-ALTER DEFAULT PRIVILEGES FOR ROLE ordertower_app IN SCHEMA oms
-  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ordertower_oms;
-ALTER DEFAULT PRIVILEGES FOR ROLE ordertower_app IN SCHEMA oms
-  GRANT USAGE, SELECT ON SEQUENCES TO ordertower_oms;
-ALTER DEFAULT PRIVILEGES FOR ROLE ordertower_app IN SCHEMA oms
-  GRANT EXECUTE ON FUNCTIONS TO ordertower_oms;
-COMMIT;
+SELECT (EXISTS (
+  SELECT 1
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+   WHERE n.nspname = 'core' AND c.relkind = 'r'
+))::text AS has_core \gset
+\if :has_core
+\echo 'Schema core đã có bảng; bỏ qua baseline.'
+\else
+\i /docker-entrypoint-initdb.d/baseline/core.sql
+\endif
+RESET ROLE;
+DO $$
+BEGIN
+  IF EXISTS (SELECT FROM pg_namespace WHERE nspname = 'core') THEN
+    EXECUTE 'GRANT USAGE, CREATE ON SCHEMA core TO ordertower_app';
+  END IF;
+END
+$$;
+
+\connect ordertower_oms
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+GRANT USAGE, CREATE ON SCHEMA public TO ordertower_app;
+SELECT (EXISTS (
+  SELECT 1
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+   WHERE n.nspname = 'oms' AND c.relkind = 'r'
+))::text AS has_oms \gset
+\if :has_oms
+\echo 'Schema oms đã có bảng; bỏ qua baseline.'
+\else
+\i /docker-entrypoint-initdb.d/baseline/oms.sql
+\endif
+RESET ROLE;
+-- OMS chỉ dùng schema oms + public để đặt search_path; không có quyền DDL.
+DO $$
+BEGIN
+  IF EXISTS (SELECT FROM pg_namespace WHERE nspname = 'oms') THEN
+    EXECUTE 'REVOKE ALL ON SCHEMA public FROM ordertower_oms';
+    EXECUTE 'GRANT USAGE ON SCHEMA public, oms TO ordertower_oms';
+    EXECUTE 'REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ordertower_oms';
+    EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA oms TO ordertower_oms';
+    EXECUTE 'GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA oms TO ordertower_oms';
+    EXECUTE 'GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA oms TO ordertower_oms';
+    EXECUTE 'ALTER DEFAULT PRIVILEGES FOR ROLE ordertower_app IN SCHEMA oms GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ordertower_oms';
+    EXECUTE 'ALTER DEFAULT PRIVILEGES FOR ROLE ordertower_app IN SCHEMA oms GRANT USAGE, SELECT ON SEQUENCES TO ordertower_oms';
+    EXECUTE 'ALTER DEFAULT PRIVILEGES FOR ROLE ordertower_app IN SCHEMA oms GRANT EXECUTE ON FUNCTIONS TO ordertower_oms';
+  END IF;
+END
+$$;
 SQL

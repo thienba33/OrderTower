@@ -10,7 +10,7 @@ cd "$ROOT_DIR"
 
 BACKUP_DIR="${BACKUP_DIR:-backups}"
 POSTGRES_USER="${POSTGRES_USER:-ordertower}"
-POSTGRES_DB="${POSTGRES_DB:-ordertower}"
+POSTGRES_DB="${POSTGRES_DB:-ordertower_core}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 FILE="$BACKUP_DIR/${POSTGRES_DB}-${STAMP}.dump"
 

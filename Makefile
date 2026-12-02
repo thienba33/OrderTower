@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Các lệnh vận hành dự án.
-.PHONY: up up-build down reset build logs smoke lint release backup restore db-roles
+.PHONY: up up-build down reset build logs smoke lint release backup restore db-roles db-split db-migrate
 
 up:
 	docker compose up -d
@@ -34,7 +34,8 @@ release:
 	./scripts/make-release.sh $(VERSION)
 
 backup:
-	./scripts/backup-postgres.sh
+	POSTGRES_DB=ordertower_core ./scripts/backup-postgres.sh
+	POSTGRES_DB=ordertower_oms ./scripts/backup-postgres.sh
 
 restore:
 	RESTORE_YES=1 ./scripts/restore-postgres.sh $(FILE)
@@ -42,3 +43,11 @@ restore:
 # Tạo/cập nhật role DML-only cho OMS trên volume đã có dữ liệu.
 db-roles:
 	docker compose exec -T postgres bash /docker-entrypoint-initdb.d/02-ordertower.sh
+
+# Tách database chung ordertower thành ordertower_core + ordertower_oms.
+db-split:
+	SPLIT_YES=1 ./scripts/split-databases.sh
+
+# Chạy migration/RLS một lần cho từng database vật lý.
+db-migrate:
+	docker compose run --rm db-migrate

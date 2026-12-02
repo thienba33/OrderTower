@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: Apache-2.0
+# Migration/RLS một lần cho từng database vật lý trước khi API phục vụ.
+# Job idempotent: schema_migrations đã có 001-039 thì chỉ áp migration mới.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ordertower-db-migrate
+  labels:
+    app.kubernetes.io/name: ordertower-db-migrate
+    app.kubernetes.io/part-of: ordertower
+    app.kubernetes.io/component: backend
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ordertower-db-migrate
+        app.kubernetes.io/part-of: ordertower
+        app.kubernetes.io/component: backend
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: db-migrate
+          image: ordertower-api:0.1.0
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - >
+              DB_MIGRATION_SCOPE=core DB_SEARCH_PATH=core,public node dist/db/migrate.js &&
+              DB_MIGRATION_SCOPE=oms DB_SEARCH_PATH=oms,public DATABASE_URL="$OMS_MIGRATIONS_DATABASE_URL" node dist/db/migrate.js
+          envFrom:
+            - configMapRef:
+                name: ordertower-api-config
+            - secretRef:
+                name: ordertower-secrets
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL

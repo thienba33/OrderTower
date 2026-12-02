@@ -60,7 +60,9 @@
 > Phase 2b.10 đã đưa audit read/workflow version/SLA qua CoreClient;
 > Phase 2b.11 đã có OmsClient ngược, core không query chéo OMS;
 > Phase 2b.12 đã có saga-lite bù trừ order + workflow;
-> còn **outbox/saga bền vững + tách database vật lý + migration per schema**.
+> Phase 2b.13 đã có hàng đợi compensation bền vững + tách database vật lý
+> `ordertower_core`/`ordertower_oms` + migration per schema;
+> còn app workspace riêng (Phase 4), BPMN/designer, drive/wiki, vector RAG.
 > Phase 3 đã có My Work + e-Office documents + catalog/quality;
 > BPMN/designer, drive/wiki, vector RAG và Phase 4–7 còn tiếp.
 
@@ -201,8 +203,8 @@
   chéo schema `oms` nữa.
 - **Đã xong:** upload `F-1013` qua core vẫn kiểm tra order OMS; workflow
   tasks trả 200; OMS không đọc core, core không query OMS.
-- **Còn lại:** tách database vật lý + migration per schema; saga order +
-  workflow.
+- **Còn lại:** (đã xử lý ở Phase 2b.13) tách database vật lý + migration per
+  schema; compensation bền vững.
 
 ### Phase 2b.12 — Saga-lite bù trừ order + workflow (đã xong một phần)
 
@@ -217,6 +219,23 @@
   sẵn sàng.
 - **Còn lại:** outbox/saga bền vững (retry qua restart), tách database vật
   lý + migration per schema.
+
+### Phase 2b.13 — Compensation bền vững + tách database vật lý (đã xong)
+
+- Migration 039 tạo `oms.workflow_compensations`; `WorkflowCompensationService`
+  ghi hành động terminate/revert trong cùng catch của OrdersService, scheduler
+  5s xử lý, backoff 10s→300s, dead sau 5 lần. Enqueue lỗi thì fallback gọi
+  trực tiếp.
+- Tách database: `ordertower_core` (Tier 1) và `ordertower_oms` (Tier 3);
+  baseline schema riêng trong `infra/postgres/init/baseline/`.
+- `db-migrate` chạy migration/RLS một lần cho từng DB; `DB_MIGRATION_SCOPE`
+  lọc migration core/oms; API đặt `DB_RUN_MIGRATIONS=false` và chờ schema.
+- `make db-split` tách volume cũ, giữ `ordertower` làm backup; role
+  `ordertower_oms` mất CONNECT vào DB core, chỉ DML trên schema `oms`.
+- **Đã xong:** `DH-1031` tạo/transition qua hai DB; compensation probe
+  `WF-999998` được scheduler xử lý; core không còn schema `oms`, OMS không
+  còn schema `core`.
+- **Còn lại:** app workspace riêng (Phase 4).
 
 ### Phase 2b — Tách deployable và dữ liệu hoàn toàn
 

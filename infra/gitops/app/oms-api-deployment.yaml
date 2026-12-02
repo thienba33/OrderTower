@@ -44,8 +44,10 @@ spec:
             - name: PORT
               value: "3002"
             - name: DB_SEARCH_PATH
-              value: "oms,core,public"
+              value: "oms,public"
             - name: DB_APP_ROLE
+              value: "oms"
+            - name: DB_MIGRATION_SCOPE
               value: "oms"
             - name: DB_RUN_MIGRATIONS
               value: "false"

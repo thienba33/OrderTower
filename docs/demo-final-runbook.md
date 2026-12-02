@@ -8,7 +8,7 @@
 
 ## 1. Trước khi demo (checklist)
 
-- [ ] Docker Desktop chạy; `docker compose ps` đủ 13 service (openbao-init
+- [ ] Docker Desktop chạy; `docker compose ps` đủ 14 service (openbao-init
       exited là bình thường).
 - [ ] `make smoke` pass.
 - [ ] Đã reset dữ liệu seed: `make reset && make up-build` (xóa volume).
@@ -99,8 +99,7 @@ nằm ở Tier 3 bên dưới.
   twin mô phỏng HTTP (chưa MQTT/Orion); lineage trong phạm vi DX-Score;
   GitOps mới cho app/observability; AI tool-calling + fallback luật (chưa
   vector RAG).
-- Roadmap: audit OMS đã qua outbox + HTTP ingest, notifications + approvals + storage + workflow instance/audit read/version đã qua CoreClient; OMS không đọc/ghi bảng core; core đọc OMS qua OmsClient; còn database riêng + saga, tách app workspace, e-Office, BPMN, vector RAG,
-  DR tự động.
+- Roadmap: audit OMS đã qua outbox + HTTP ingest, notifications + approvals + storage + workflow instance/audit read/version đã qua CoreClient; OMS không đọc/ghi bảng core; core đọc OMS qua OmsClient; database vật lý đã tách `ordertower_core`/`ordertower_oms`; compensation bền vững trong `oms.workflow_compensations`; còn tách app workspace, e-Office, BPMN, vector RAG, DR tự động.
 
 ## 4. Phương án dự phòng
 

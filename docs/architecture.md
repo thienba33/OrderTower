@@ -17,28 +17,32 @@ OrderTower hiện có **2 backend deployable + 1 web app chia route group**:
   `OmsModule` (orders, inventory, shipments, returns, tickets, ...).
 - `apps/web` (Next.js): Tier 2 dưới `/workspace/*`; Tier 3 OMS ở các route
   gốc (`/orders`, `/warehouse`, `/distribution`, ...); tài xế `/driver`.
-- Dữ liệu tách schema: bảng lõi ở `core`, bảng OMS ở `oms`, `public` chỉ
-  còn `schema_migrations`; `core-api` dùng
-  `DB_SEARCH_PATH=core,oms,public`, `oms-api` dùng
-  `oms,core,public`, migration luôn chạy với `public`.
+- Dữ liệu tách database vật lý: `ordertower_core` (schema `core`) cho Tier 1
+  và `ordertower_oms` (schema `oms`) cho Tier 3; mỗi DB chỉ còn
+  `schema_migrations` ở `public`. `core-api` dùng `DB_SEARCH_PATH=core,public`,
+  `oms-api` dùng `oms,public`.
 - Tách quyền DB: `core-api` dùng role `ordertower_app` (owner/migration +
   RLS); `oms-api` dùng role `ordertower_oms` chỉ DML, không DDL, và chờ
   schema/RLS sẵn sàng (`DB_APP_ROLE=oms`, `DB_RUN_MIGRATIONS=false`).
-- Hạ tầng Docker Compose 13 service: PostgreSQL, Keycloak, APISIX, WAF,
-  SeaweedFS, ClamAV, OpenBao, core-api, oms-api, web, Prometheus, Grafana.
-- 38 migration SQL (001-038); 74 suite / 762 test API; web typecheck/lint/
+  `ordertower_oms` không có CONNECT vào `ordertower_core`.
+- `db-migrate` chạy migration/RLS một lần cho từng DB trước khi API khởi
+  động; `DB_MIGRATION_SCOPE=core|oms` lọc migration theo tên (`_oms_`).
+- Hạ tầng Docker Compose 14 service: PostgreSQL, Keycloak, APISIX, WAF,
+  SeaweedFS, ClamAV, OpenBao, core-api, oms-api, db-migrate, web,
+  Prometheus, Grafana.
+- 39 migration SQL (001-039); 76 suite / 771 test API; web typecheck/lint/
   build pass.
 
 Đây là bước tách 3 tầng: **core-api không còn chứa OMS**, UI Tier 2/3 đã
-tách route group, dữ liệu đã tách schema (`core`/`oms`, `public` chỉ còn
-`schema_migrations`) và OMS dùng role DML-only. Audit của OMS đã đi qua
+tách route group, dữ liệu đã tách database vật lý (`ordertower_core`/
+`ordertower_oms`) và OMS dùng role DML-only. Audit của OMS đã đi qua
 outbox + HTTP ingest (`audit.record`); notifications, approvals, storage và
 workflow instance đã đi qua CoreClient HTTP. OMS không còn import
 `CoreModule` tổng; id counters và order outbox đã tách sang `oms`; audit
 read và workflow version store cũng đi qua CoreClient. OMS **không còn đọc/
 ghi dữ liệu bảng core**; core đọc dữ liệu OMS (workflow task/storage) qua
-`OmsClient` HTTP, không query chéo schema. Tuy vậy vẫn chung PostgreSQL,
-migration do core chạy và chưa có saga đầy đủ.
+`OmsClient` HTTP, không query chéo schema. Compensation order/workflow nằm
+trong `oms.workflow_compensations` và retry qua restart.
 
 ## 2. Luồng chạy hiện tại
 
@@ -114,7 +118,7 @@ Browser
 ## 4. Dữ liệu và migration
 
 - PostgreSQL 16; migration viết tay trong `services/api/src/db/migrations/`.
-- 38 file: 001 init → 038 oms_outbox.
+- 39 file: 001 init → 039 workflow_compensations.
 - Các nhóm chính:
   - 001–014: đơn, workflow, audit, shipment, vehicle, driver, event,
     channel, return, customer, assignment, flag, BI, ticket, file.
@@ -129,23 +133,28 @@ Browser
     core relay đọc outbox mọi tenant.
   - 036: `oms.audit_outbox` + publisher OMS đẩy audit qua HTTP sang core.
   - 037–038: `oms.id_counters` và `oms.outbox_events` tách khỏi core.
+  - 039: `oms.workflow_compensations` cho hàng đợi bù trừ workflow bền vững.
 - `schema_migrations` ghi version; không đổi tên migration đã phát hành.
   Volume cũ có thể còn version cũ (`019_lakehouse_archive`,
-  `027_order_history_source_ref`); fresh clone chạy 38 file.
-- `DB_SEARCH_PATH`: `core-api` = `core,oms,public`, `oms-api` =
-  `oms,core,public`. Migration luôn chạy với `public`;
-  `schema_migrations` giữ ở `public`.
-  Test pg-mem bỏ qua 031–036 vì không hỗ trợ `ALTER TABLE ... SET SCHEMA`,
+  `027_order_history_source_ref`); fresh clone nạp baseline 001-039.
+- Database vật lý: `ordertower_core` (schema `core`) và `ordertower_oms`
+  (schema `oms`). `DB_SEARCH_PATH`: core = `core,public`, OMS = `oms,public`.
+  `schema_migrations` giữ ở `public` mỗi DB. `db-migrate` chạy DDL/RLS một
+  lần cho từng DB; API đặt `DB_RUN_MIGRATIONS=false`.
+  `DB_MIGRATION_SCOPE=core|oms` lọc migration theo token `_oms_` trong tên;
+  baseline nằm trong `infra/postgres/init/baseline/`.
+  Test pg-mem bỏ qua 031–039 vì không hỗ trợ `ALTER TABLE ... SET SCHEMA`,
   grant và policy nâng cao.
 - Role DB: `ordertower_app` sở hữu schema/migration và bật RLS;
-  `ordertower_oms` chỉ có `SELECT/INSERT/UPDATE/DELETE` trên
-  `core`+`oms`+`public`, `USAGE/SELECT` trên sequence, `EXECUTE` function —
-  không `CREATE`.
-  `oms-api` đặt `DB_RUN_MIGRATIONS=false` và chờ `core.workflow_instances`
-  có RLS trước khi phục vụ; chỉ `core-api` chạy migration/RLS.
+  `ordertower_oms` chỉ có `SELECT/INSERT/UPDATE/DELETE` trên schema `oms`,
+  `USAGE/SELECT` trên sequence, `EXECUTE` function — không `CREATE`, không
+  CONNECT vào `ordertower_core`.
+  `oms-api` chờ `oms.orders` có RLS trước khi phục vụ; `core-api` chờ
+  `core.workflow_instances`. Chỉ `db-migrate` chạy migration/RLS.
   `DB_APP_ROLE=oms` buộc OMS đọc `OMS_DATABASE_URL`; core-api luôn dùng
   `DATABASE_URL` kể cả khi secret dùng chung envFrom.
-  Volume cũ chạy `make db-roles` để tạo/cập nhật role và grant.
+  Volume cũ chạy `make db-roles` và `make db-split` để tạo/cập nhật role,
+  database và grant.
 - RLS: `tenant_id` + trigger + `FORCE ROW LEVEL SECURITY`; audit giữ chuỗi
   hash toàn cục. `outbox_events` có policy riêng cho `ordertower_app` để
   relay nền đọc mọi tenant; role OMS vẫn bị lọc theo tenant.
@@ -200,29 +209,28 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 
 ## 8. Kiểm thử và build
 
-- `services/api`: 74 suite / 762 test pass (bao gồm persistence, RLS,
-  assistant, workflow, archive, telemetry).
+- `services/api`: 76 suite / 771 test pass (bao gồm persistence, RLS,
+  assistant, workflow, archive, telemetry, compensation).
 - `apps/web`: typecheck, lint (1 warning hook deps), build pass.
-- `reuse lint`: 658/658 file compliant.
-- `docker compose config -q`: pass; 13 service (core-api + oms-api).
+- `reuse lint`: 670/670 file compliant.
+- `docker compose config -q`: pass; 14 service (core-api + oms-api +
+  db-migrate).
 - `kubectl kustomize infra/gitops/app`: pass.
 - CI: reuse, API typecheck/build/test, web typecheck/lint/build, docker build,
   compose.
 
 ## 9. Giới hạn đã biết
 
-- Core/OMS đã tách deployable, schema (`core`/`oms`) và role DB
-  (`ordertower_app` vs `ordertower_oms` DML-only); audit OMS đã qua
-  `oms.audit_outbox` + HTTP ingest, notifications/approvals/storage/workflow
-  instance, audit read và workflow version store đã qua CoreClient; OMS
-  không còn import `CoreModule` tổng; `id_counters` và order outbox đã tách
-  sang schema `oms`. OMS **không còn đọc/ghi dữ liệu bảng core**; core đọc
-  dữ liệu OMS (workflow task/storage) qua `OmsClient` HTTP, không query chéo
-  schema. Tuy vậy vẫn chung PostgreSQL, migration do core chạy. Order +
-  workflow có saga-lite bù trừ (terminate/revert khi transaction OMS lỗi)
-  nhưng chưa có outbox/saga bền vững qua restart, nên lỗi hiếm vẫn có thể
-  lệch trạng thái. Phase 2b còn lại là tách database + migration per schema
-  + saga bền vững.
+- Core/OMS đã tách deployable, database vật lý (`ordertower_core`/
+  `ordertower_oms`) và role DB (`ordertower_app` vs `ordertower_oms`
+  DML-only); audit OMS đã qua `oms.audit_outbox` + HTTP ingest,
+  notifications/approvals/storage/workflow instance, audit read và workflow
+  version store đã qua CoreClient; OMS không còn import `CoreModule` tổng;
+  `id_counters` và order outbox đã tách sang schema `oms`. OMS **không còn
+  đọc/ghi dữ liệu bảng core**; core đọc dữ liệu OMS (workflow task/storage)
+  qua `OmsClient` HTTP, không query chéo schema. Order + workflow có
+  compensation bền vững trong `oms.workflow_compensations`, retry qua
+  restart. Phase 2b còn lại chủ yếu là app workspace riêng (Phase 4).
 - Workspace H-P-D-I đã tách route group `/workspace/*` trong `apps/web`;
   chưa tách thành `apps/workspace` riêng.
 - Workflow là state machine JSON; chưa BPMN 2.0/designer.

@@ -16,10 +16,10 @@
 
 | Yêu cầu | Hiện trạng | Trạng thái | Hành động |
 |---|---|---|---|
-| Tier 1 headless, không UI | `core-api` (`main.core.ts`) chỉ nạp CoreModule; không có OMS, không UI; OpenAPI core riêng; schema lõi `core` | **Đạt phần lớn** | Còn outbox/saga bền vững + tách database vật lý + migration per schema; Phase 2b.13 |
+| Tier 1 headless, không UI | `core-api` (`main.core.ts`) chỉ nạp CoreModule; không có OMS, không UI; OpenAPI core riêng; database `ordertower_core`, schema lõi `core` | **Đạt** | Còn app workspace riêng (Phase 4) |
 | Tier 2 ứng dụng H-P-D-I | `apps/web/app/workspace/*` có H (my-work, notification), P (e-Office documents, approval), D (BI/cold/catalog + quality), I (assistant); tách route group khỏi OMS | **Đạt phần lớn** | Tách `apps/workspace` thành app riêng; thêm drive/wiki/BPMN designer/vector RAG |
-| Tier 3 ứng dụng nghiệp vụ | `oms-api` (`main.oms.ts`) + `apps/web` route gốc có orders, inventory, shipments, returns, tickets | **Đạt** | Dần dùng core API qua HTTP/outbox; schema `oms` |
-| Phân tách 3 tầng rạch ròi | 2 backend deployable + UI route group; core-api không có OMS; schema dữ liệu tách `core`/`oms` (031-032) | **Đạt phần lớn** | Audit + notifications + approvals + storage + workflow instance đã qua CoreClient; OMS bỏ CoreModule tổng; audit read/workflow version/SLA đã qua CoreClient; core đọc OMS qua OmsClient HTTP; OMS không đọc/ghi bảng core; có saga-lite bù trừ order/workflow; còn DB chung/saga bền vững; Phase 2b.13 |
+| Tier 3 ứng dụng nghiệp vụ | `oms-api` (`main.oms.ts`) + `apps/web` route gốc có orders, inventory, shipments, returns, tickets; database `ordertower_oms` | **Đạt** | Dần dùng core API qua HTTP/outbox; schema `oms` |
+| Phân tách 3 tầng rạch ròi | 2 backend deployable + UI route group; core-api không có OMS; database vật lý `ordertower_core`/`ordertower_oms` (migration 031-039) | **Đạt** | Audit + notifications + approvals + storage + workflow instance đã qua CoreClient; OMS bỏ CoreModule tổng; audit read/workflow version/SLA đã qua CoreClient; core đọc OMS qua OmsClient HTTP; OMS không đọc/ghi bảng core; compensation bền vững trong `oms.workflow_compensations`; role OMS không CONNECT DB core |
 
 ## 3. Bốn dịch vụ lõi bắt buộc
 
@@ -27,10 +27,10 @@
 |---|---|---|---|
 | Identity/SSO | Keycloak 26.8.1, PKCE S256, JWT JWKS, RBAC 7 vai, MFA TOTP admin/manager, tenant claim | **Đạt** | Service account, token exchange, user admin API |
 | API Gateway | APISIX 3.19 standalone, OIDC, rate limit, security headers; WAF Coraza/CRS | **Đạt** | TLS/mTLS nội bộ, route theo tầng, public OpenAPI |
-| Dữ liệu cấu trúc | Postgres 16, 38 migration, schema `core`/`oms`, transaction, RLS, audit hash chain, outbox | **Đạt** | Auto API/PostgREST, temporal, semantic layer |
+| Dữ liệu cấu trúc | Postgres 16, 39 migration, database `ordertower_core`/`ordertower_oms`, schema `core`/`oms`, transaction, RLS, audit hash chain, outbox | **Đạt** | Auto API/PostgREST, temporal, semantic layer |
 | Dữ liệu phi cấu trúc | SeaweedFS S3, ClamAV INSTREAM, metadata/hash, file API, proof photo | **Đạt** | Versioning, signed URL, full-text, e-Office |
 | Workflow | Engine JSON tự viết, 9 trạng thái/10 chuyển, version pinning, task inbox, SLA, approval, deployment | **Đạt một phần** | BPMN 2.0 + designer, delegation, form |
-| Headless/PaaS | `core-api` không UI, chạy độc lập; OpenAPI core chỉ có path lõi; OMS là deployable riêng; schema tách `core`/`oms` | **Đạt phần lớn** | Contract test, SDK, HTTP client/outbox, database riêng |
+| Headless/PaaS | `core-api` không UI, chạy độc lập; OpenAPI core chỉ có path lõi; OMS là deployable riêng; database vật lý tách `ordertower_core`/`ordertower_oms` | **Đạt** | Contract test, SDK, HTTP client/outbox |
 
 **Kết luận:** 4/4 nhóm dịch vụ bắt buộc có chức năng chạy thật. Nếu rubric chỉ
 kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phase 1–2b.
@@ -62,7 +62,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Tiêu chí | Hiện trạng | Trạng thái | Hành động |
 |---|---|---|---|
-| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 658/658 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
+| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 670/670 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
 | Bản sao toàn văn license | `LICENSES/Apache-2.0.txt`; `LICENSES.md` liệt kê thành phần | **Đạt một phần** | Thêm bản toàn văn MIT/ISC/OFL/MPL/GPL/PostgreSQL/AGPL; `THIRD_PARTY_NOTICES.md` |
 | Source management public | GitHub public, issues/PR template | **Đạt** | `main` cũ 123 commit; merge/release |
 | Build from source | Dockerfile API/web, compose, Makefile; local build pass; CI typecheck/build/test + docker build | **Đạt phần lớn** | Cần clean-clone test và release artifact trên `main` |
@@ -73,21 +73,21 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Yêu cầu | Hiện trạng | Trạng thái |
 |---|---|---|
-| Hệ thống chạy thử | Docker Compose 13 service; stack đang chạy; health/public tracking/protected 401 pass | **Đạt** |
+| Hệ thống chạy thử | Docker Compose 14 service; stack đang chạy; health/public tracking/protected 401 pass | **Đạt** |
 | Demo 15 phút | Chưa có runbook final; runbook M2 19/11 lỗi thời | **Chưa** |
 | Slide/sơ đồ | Chưa có trong repo | **Chưa** |
 | Internet demo | Chưa có public URL | **Chưa** (khuyến khích) |
 | Kể chuyện H-P-D-I | Có tính năng nhưng UI chưa nhãn H-P-D-I; `/workspace` mới thêm hub | **Đạt một phần** |
 
-## 8. Bằng chứng kiểm chứng (01/12/2026)
+## 8. Bằng chứng kiểm chứng (02/12/2026)
 
 | Kiểm tra | Kết quả |
 |---|---|
-| `npm test -- --runInBand` (services/api) | 74/74 suite, 762/762 test pass, 305,1s |
+| `npm test -- --runInBand` (services/api) | 76/76 suite, 771/771 test pass |
 | `npm run typecheck` + `build` (API) | Pass |
 | `npm run typecheck` + `lint` + `build` (web) | Pass (1 warning hook deps) |
-| `reuse lint` | 658/658 file compliant |
-| `docker compose config -q` | Pass, 13 service |
+| `reuse lint` | 670/670 file compliant |
+| `docker compose config -q` | Pass, 14 service |
 | `kubectl kustomize infra/gitops/app` | Pass |
 | Core API health / OMS API health | 200/200 |
 | Core API `/api/orders` | 404 (core không nạp OMS) |
@@ -96,9 +96,9 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 | `/workspace/*` | Có route; `/notifications`, `/approval-queue` cũ trả 404 |
 | Public tracking | 200, không lộ SĐT/tên khách; địa chỉ đã mask |
 | API bảo vệ thiếu token | 401 |
-| Tách schema dữ liệu | Bảng lõi ở `core` (`audit_log`, `workflow_instances`, `approvals`, `files`, ...); bảng OMS ở `oms` (`orders`, `inventory`, ...); `public` chỉ còn `schema_migrations`; `DB_SEARCH_PATH` core=`core,oms,public`, oms=`oms,core,public` |
-| DB trống chạy migration | 38/38 migration áp dụng; bảng lõi vào `core`, OMS ở `oms`, RLS tenant bật sau migration |
-| Role DB tách quyền | `core-api` = `ordertower_app` (migration/RLS); `oms-api` = `ordertower_oms` (DML-only). `CREATE TABLE` bằng role OMS bị từ chối |
+| Tách database vật lý | `ordertower_core` chỉ có schema `core` (9 bảng); `ordertower_oms` chỉ có schema `oms` (31 bảng); `public` mỗi DB chỉ còn `schema_migrations` |
+| Migration per schema | Baseline 001-039 nạp sẵn; `db-migrate` chạy `DB_MIGRATION_SCOPE=core` rồi `oms`; API đặt `DB_RUN_MIGRATIONS=false` |
+| Role DB tách quyền | `core-api` = `ordertower_app` (migration/RLS); `oms-api` = `ordertower_oms` (DML-only). OMS không có CONNECT vào `ordertower_core`, không USAGE schema `core` |
 | Audit outbox | `DH-1025`: 2 event trong `oms.audit_outbox` processed; `core.audit_log.source_event_id` âm; core không còn nhận audit event mới từ OMS |
 | Internal audit ingest | `POST /api/audit/ingest` thiếu token trả 401; token đúng append audit thành công |
 | Tenant qua audit HTTP | Event OMS có `tenantId=default`; ingest `tenant-z` ghi `audit_log.tenant_id=tenant-z` |
@@ -110,9 +110,10 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 | Audit read/version/SLA | OMS audit list 1501 bản ghi qua core HTTP; workflow version qua HTTP; SLA scan dùng instances HTTP thay vì join core |
 | OmsClient ngược | Upload `F-1013` qua core vẫn kiểm tra order OMS; workflow tasks trả 200; không query chéo schema |
 | Saga-lite | `DH-1030` tạo/transition bình thường; `revertTransition` nội bộ sẵn sàng; lỗi create/transition được terminate/revert |
-| Luồng thật sau tách schema | Tạo đơn `DH-1023` → `oms.orders` + `core.audit_log` + `core.workflow_instances` trong cùng transaction |
+| Compensation bền vững | `DH-1031` tạo `WF-1143`; probe `WF-999998` vào `oms.workflow_compensations` được scheduler xử lý status `processed`, attempts=1 |
+| Luồng thật sau tách DB | `DH-1031` tạo/transition qua `ordertower_oms` + `ordertower_core`; state và workflow instance đồng bộ |
 | `origin/main` vs `origin/dev` | `0a636ef` (26/11) vs `450d9ec` (01/12), main lệch 123 commit |
-| Migration | 38 file SQL |
+| Migration | 39 file SQL (001-039) |
 
 ## 9. Tóm tắt khoảng trống ưu tiên
 

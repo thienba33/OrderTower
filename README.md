@@ -83,13 +83,13 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 > `core-api`/`oms-api` đã tách deployable; UI Tier 2 đã tách `/workspace/*`.
 > Dữ liệu đã tách schema: bảng lõi ở schema `core`, bảng OMS ở `oms`,
 > `public` chỉ còn `schema_migrations`; `DB_SEARCH_PATH` khác nhau cho từng
-> API; OMS dùng role DML-only `ordertower_oms`, chỉ core-api chạy
-> migration/RLS; audit + notifications + approvals + storage + workflow của OMS đi qua CoreClient HTTP.
-> Giai đoạn chuyển tiếp: OMS không còn đọc/ghi dữ liệu bảng core, nhưng core
-> vẫn đọc `oms.orders`/`oms.shipments` cho workflow task/storage; vẫn chung
-> PostgreSQL. Core đọc OMS qua `OmsClient` HTTP, OMS đọc core qua
-> CoreClient. Đã có saga-lite bù trừ order + workflow; outbox/saga bền vững,
-> database riêng và app workspace riêng thuộc Phase 2b.13 và Phase 4.
+> API; OMS dùng role DML-only `ordertower_oms`. Database vật lý đã tách:
+> `ordertower_core` cho Tier 1 và `ordertower_oms` cho Tier 3; `db-migrate`
+> chạy migration/RLS một lần cho từng DB trước khi API khởi động.
+> Audit + notifications + approvals + storage + workflow của OMS đi qua
+> CoreClient HTTP; core đọc OMS qua `OmsClient` HTTP. Hàng đợi
+> `oms.workflow_compensations` bù trừ order/workflow bền vững qua restart.
+> App workspace riêng thuộc Phase 4.
 
 ### Điểm nổi bật của giải pháp
 
@@ -109,7 +109,7 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 | **Trợ lý AI** | Agent hội thoại: OpenAPI tool catalog, lịch sử server-side, tìm/chi tiết đơn, đội xe, timeline, shipment, SLA, duyệt, tồn kho, cold data; **draft nhập kho + confirmation gate**; citation, redaction PII, metrics/alert, fallback luật, Qwen 27B |
 | **Lưu trữ file kiểm dịch** | Ảnh bằng chứng giao hàng và chứng từ tải qua API lưu trên SeaweedFS S3, quét ClamAV qua giao thức `INSTREAM` |
 | **Nguồn mở chuẩn PoF** | Giấy phép Apache 2.0, kiểm tra REUSE/SPDX trong CI, đầy đủ `CHANGELOG.md`, `LICENSES.md` và SBOM CycloneDX 1.7 |
-| **Kiểm thử & CI** | 74 suite / 762 test API (gồm persistence, RLS, assistant), typecheck/build/lint web; CI chạy reuse, API, web, docker build và compose |
+| **Kiểm thử & CI** | 76 suite / 771 test API (gồm persistence, RLS, assistant), typecheck/build/lint web; CI chạy reuse, API, web, docker build và compose |
 
 ---
 
@@ -145,13 +145,14 @@ Tier 1  DX-OS Open-Core (headless)
 ```
 
 > `core-api` chỉ nạp module lõi; `oms-api` nạp nghiệp vụ OMS. Hai API dùng
-> chung PostgreSQL nhưng khác `search_path`: core đọc/ghi schema `core`
-> trước, OMS đọc/ghi `oms` trước. OMS dùng role `ordertower_oms` chỉ DML,
-> không chạy migration/RLS; audit OMS đi qua `oms.audit_outbox` + HTTP ingest,
-> notifications, approvals, storage, workflow instance đi qua CoreClient
-> thay vì đọc/ghi trực tiếp. OMS không còn đọc/ghi dữ liệu bảng core; core
-> vẫn đọc OMS qua OmsClient cho workflow task/storage; saga-lite đã bù trừ
-> create/transition; Phase 2b.13 sẽ làm outbox/saga bền vững + tách database.
+> hai database vật lý riêng: core đọc/ghi `ordertower_core` (schema `core`),
+> OMS đọc/ghi `ordertower_oms` (schema `oms`). OMS dùng role `ordertower_oms`
+> chỉ DML, không chạy migration/RLS; `db-migrate` áp DDL/RLS một lần cho từng
+> DB. Audit OMS đi qua `oms.audit_outbox` + HTTP ingest, notifications,
+> approvals, storage, workflow instance đi qua CoreClient thay vì đọc/ghi
+> trực tiếp. OMS không còn đọc/ghi dữ liệu bảng core; core đọc OMS qua
+> OmsClient cho workflow task/storage. Compensation order/workflow nằm trong
+> `oms.workflow_compensations` và retry qua restart.
 
 - **Workflow engine:** Hiện tại dùng mô-đun Workflow trong
   `services/api/src/workflow/`, đọc tệp JSON có phiên bản để kiểm soát
@@ -264,7 +265,7 @@ OrderTower/
 ├── seeds/                         # Dữ liệu mẫu minh họa cũ (API tự seed từ src/**/data/)
 ├── docs/                          # architecture, ADR, OLP 2026 mapping/workplan, demo runbook
 ├── scripts/                       # generate-sample-data, make-release, smoke-test, backup/restore
-├── compose.yaml                   # Hạ tầng 13 dịch vụ Docker Compose (core-api + oms-api)
+├── compose.yaml                   # Hạ tầng 14 dịch vụ Docker Compose (core-api + oms-api + db-migrate)
 ├── Makefile                       # up/up-build/down/reset/build/smoke/lint/release
 ├── CHANGELOG.md                   # Lịch sử phiên bản
 ├── CONTRIBUTING.md                # Hướng dẫn đóng góp và chuẩn PoF
@@ -318,15 +319,17 @@ Mở `.env` và điền các biến bắt buộc trước khi khởi động:
 - `POSTGRES_ADMIN_PASSWORD`, `ORDERTOWER_DB_PASSWORD`, `KEYCLOAK_DB_PASSWORD`
 - `KEYCLOAK_ADMIN_USERNAME`, `KEYCLOAK_ADMIN_PASSWORD`
 - `ORDERTOWER_DEMO_PASSWORD` (mật khẩu cho 14 tài khoản demo `demo.*`)
-- Cập nhật mật khẩu tương ứng trong `DATABASE_URL`
-- `DB_SEARCH_PATH` chỉ cần khi chạy API ngoài compose (`core,oms,public` cho
-  core-api, `oms,core,public` cho oms-api)
+- Cập nhật mật khẩu tương ứng trong `DATABASE_URL` (core) và
+  `OMS_DATABASE_URL`/`OMS_MIGRATIONS_DATABASE_URL` (OMS)
+- `DB_SEARCH_PATH` chỉ cần khi chạy API ngoài compose (`core,public` cho
+  core-api, `oms,public` cho oms-api)
 - `INTERNAL_API_TOKEN` cho audit ingest OMS → core; đặt chuỗi ngẫu nhiên dài
-- `ORDERTOWER_OMS_DB_PASSWORD`/`OMS_DATABASE_URL` (tùy chọn): role OMS chỉ
-  DML. Bỏ trống để OMS dùng chung role app; volume cũ chạy `make db-roles`
-  sau khi đổi mật khẩu.
+- `ORDERTOWER_OMS_DB_PASSWORD`/`OMS_DATABASE_URL`: role OMS chỉ DML, không
+  CONNECT database core. `OMS_MIGRATIONS_DATABASE_URL` dùng role app cho
+  `db-migrate`. Volume cũ chạy `make db-roles` + `make db-split` sau khi đổi
+  mật khẩu.
 
-Khởi động toàn bộ 13 dịch vụ (`postgres`, `keycloak`, `apisix`, `seaweedfs`, `clamav`, `openbao`, `openbao-init`, `core-api`, `oms-api`, `waf`, `prometheus`, `grafana`, `web`):
+Khởi động toàn bộ 14 dịch vụ (`postgres`, `keycloak`, `apisix`, `seaweedfs`, `clamav`, `openbao`, `openbao-init`, `db-migrate`, `core-api`, `oms-api`, `waf`, `prometheus`, `grafana`, `web`):
 
 ```bash
 make up-build

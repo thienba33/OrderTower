@@ -18,4 +18,18 @@ describe('buildTenancyRlsSql', () => {
     expect(sql).toContain('BEFORE INSERT ON audit_log');
     expect(sql).not.toContain('ENABLE ROW LEVEL SECURITY audit_log');
   });
+
+  it('scope core chỉ áp bảng core, scope oms chỉ áp bảng OMS', () => {
+    const core = buildTenancyRlsSql('core');
+    expect(core).toContain('CREATE POLICY tenant_isolation ON workflow_instances');
+    expect(core).toContain('BEFORE INSERT ON audit_log');
+    expect(core).not.toContain('CREATE POLICY tenant_isolation ON orders');
+    expect(core).not.toContain('CREATE POLICY tenant_isolation ON shipments');
+
+    const oms = buildTenancyRlsSql('oms');
+    expect(oms).toContain('CREATE POLICY tenant_isolation ON orders');
+    expect(oms).toContain('CREATE POLICY tenant_isolation ON outbox_events');
+    expect(oms).not.toContain('CREATE POLICY tenant_isolation ON workflow_instances');
+    expect(oms).not.toContain('BEFORE INSERT ON audit_log');
+  });
 });

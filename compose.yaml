@@ -62,7 +62,7 @@ services:
     environment:
       POSTGRES_USER: ordertower
       POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?POSTGRES_ADMIN_PASSWORD is required}
-      POSTGRES_DB: ordertower
+      POSTGRES_DB: ordertower_core
       KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?KEYCLOAK_DB_PASSWORD is required}
       ORDERTOWER_DB_PASSWORD: ${ORDERTOWER_DB_PASSWORD:?ORDERTOWER_DB_PASSWORD is required}
       ORDERTOWER_OMS_DB_PASSWORD: ${ORDERTOWER_OMS_DB_PASSWORD:-}
@@ -74,10 +74,31 @@ services:
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
 
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ordertower -d ordertower"]
+      test: ["CMD-SHELL", "pg_isready -U ordertower -d postgres"]
       interval: 5s
       timeout: 5s
       retries: 20
+
+  # Migration một lần cho từng database vật lý, chạy trước core-api/oms-api.
+  # Dùng role app (owner) để DDL; runtime API không chạy migration.
+  db-migrate:
+    build: ./services/api
+    command:
+      - sh
+      - -c
+      - >
+        DB_MIGRATION_SCOPE=core DB_SEARCH_PATH=core,public node dist/db/migrate.js &&
+        DB_MIGRATION_SCOPE=oms DB_SEARCH_PATH=oms,public DATABASE_URL="$OMS_MIGRATIONS_DATABASE_URL" node dist/db/migrate.js
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
+      OMS_DATABASE_URL: ${OMS_DATABASE_URL:?OMS_DATABASE_URL is required}
+      OMS_MIGRATIONS_DATABASE_URL: ${OMS_MIGRATIONS_DATABASE_URL:?OMS_MIGRATIONS_DATABASE_URL is required}
+      DB_RUN_MIGRATIONS: "true"
+      NODE_ENV: production
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.1
@@ -209,15 +230,18 @@ services:
     environment:
       <<: *api-environment
       PORT: "3001"
-      DB_SEARCH_PATH: "core,oms,public"
+      DB_SEARCH_PATH: "core,public"
       DB_APP_ROLE: "core"
-      DB_RUN_MIGRATIONS: "true"
+      DB_MIGRATION_SCOPE: "core"
+      DB_RUN_MIGRATIONS: "false"
       AUDIT_MODE: "direct"
       NOTIFICATIONS_MODE: "direct"
       APPROVALS_MODE: "direct"
       STORAGE_MODE: "direct"
       WORKFLOW_MODE: "direct"
     depends_on:
+      db-migrate:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       seaweedfs:
@@ -243,18 +267,23 @@ services:
     environment:
       <<: *api-environment
       PORT: "3002"
-      DB_SEARCH_PATH: "oms,core,public"
-      # OMS dùng role DML-only và chờ core-api áp dụng migration/RLS.
+      DB_SEARCH_PATH: "oms,public"
+      # OMS dùng role DML-only; db-migrate đã áp schema/RLS trước khi API lên.
       DB_APP_ROLE: "oms"
-      OMS_DATABASE_URL: ${OMS_DATABASE_URL:-}
+      DB_MIGRATION_SCOPE: "oms"
+      OMS_DATABASE_URL: ${OMS_DATABASE_URL:?OMS_DATABASE_URL is required}
       DB_RUN_MIGRATIONS: "false"
       AUDIT_MODE: "outbox"
       NOTIFICATIONS_MODE: "http"
       APPROVALS_MODE: "http"
       STORAGE_MODE: "http"
       WORKFLOW_MODE: "http"
+      # Chu kỳ quét hàng đợi bù trừ workflow; OMS sở hữu bảng compensation.
+      WORKFLOW_COMPENSATION_INTERVAL_MS: ${WORKFLOW_COMPENSATION_INTERVAL_MS:-5000}
     depends_on:
-      # core-api chạy migration/RLS trước; OMS chờ schema sẵn sàng.
+      db-migrate:
+        condition: service_completed_successfully
+      # OMS cần core-api healthy cho CoreClient HTTP.
       core-api:
         condition: service_healthy
       postgres:

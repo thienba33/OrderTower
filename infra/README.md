@@ -103,18 +103,20 @@ docker compose down
 PostgreSQL chỉ mở `127.0.0.1:5432` trên máy host. User `ordertower` giữ
 vai trò quản trị; backend dùng `ordertower_app`, không có quyền superuser,
 tạo database, tạo role hoặc vượt RLS. User ứng dụng được kết nối, tạo bảng
-trong schema `public` và schema `core` của database `ordertower` để chạy
-migration, nhưng không được kết nối database `keycloak`. Keycloak giữ user
-riêng `keycloak`. Bảng lõi Tier 1 nằm ở schema `core`, bảng OMS ở schema
-`oms`, `public` chỉ còn `schema_migrations`; `core-api` dùng
-`DB_SEARCH_PATH=core,oms,public`, `oms-api` dùng `oms,core,public`.
+trong schema `core` của database `ordertower_core` và schema `oms` của
+database `ordertower_oms` để chạy migration, nhưng không được kết nối
+database `keycloak`. Keycloak giữ user riêng `keycloak`. Mỗi database chỉ
+còn `schema_migrations` ở `public`; `core-api` dùng
+`DB_SEARCH_PATH=core,public`, `oms-api` dùng `oms,public`.
 
 `oms-api` dùng role `ordertower_oms` chỉ có `SELECT/INSERT/UPDATE/DELETE`
-trên `core`+`oms`+`public`, không có DDL, và chạy với `DB_RUN_MIGRATIONS=false`;
-chỉ `core-api` (role `ordertower_app`) chạy migration/RLS. Đặt
-`ORDERTOWER_OMS_DB_PASSWORD` và `OMS_DATABASE_URL` trong `.env` để dùng
-role riêng; bỏ trống thì OMS fallback `DATABASE_URL`. Với volume đã có dữ
-liệu, chạy `make db-roles` để tạo/cập nhật role và grant.
+trên schema `oms`, không có DDL, không CONNECT vào `ordertower_core`, và chạy
+với `DB_RUN_MIGRATIONS=false`. `db-migrate` dùng role `ordertower_app` chạy
+migration/RLS một lần cho từng DB trước khi API khởi động. Đặt
+`ORDERTOWER_OMS_DB_PASSWORD`, `OMS_DATABASE_URL` và
+`OMS_MIGRATIONS_DATABASE_URL` trong `.env` để dùng role riêng. Với volume đã
+có dữ liệu, chạy `make db-roles` và `make db-split` để tạo/cập nhật role,
+database và grant.
 
 Audit của OMS ghi vào `oms.audit_outbox`; publisher gọi core-api
 `POST /api/audit/ingest` bằng `INTERNAL_API_TOKEN` (đặt trong `.env`, cùng
@@ -127,13 +129,19 @@ qua `/api/notifications/internal/*`; approvals dùng `APPROVALS_MODE=http` và
 core tương ứng. `oms.id_counters` và `oms.outbox_events` đã tách khỏi core;
 audit read/workflow version cũng qua HTTP. OMS không còn đọc/ghi dữ liệu
 bảng core; core đọc OMS qua `OmsClient` HTTP cho workflow task/storage.
-Order + workflow có saga-lite bù trừ terminate/revert; outbox/saga bền vững
-và tách database vẫn còn. Lộ trình tách database hoàn toàn nằm trong
-`docs/olp-2026-workplan.md` (Phase 2b).
+Order + workflow có hàng đợi bù trừ bền vững
+`oms.workflow_compensations`; scheduler OMS retry terminate/revert qua
+restart. Baseline schema riêng nằm trong `infra/postgres/init/baseline/`.
 
 Volume mới tự chạy `01-keycloak.sh` rồi `02-ordertower.sh`. Với volume đã
 có dữ liệu, điền mật khẩu mới và cập nhật `DATABASE_URL` trong `.env`, sau
 đó áp dụng mà không xóa volume:
+
+> Volume cũ đang dùng database chung `ordertower`: chạy `make db-split`
+> trước (tạo `ordertower_core`/`ordertower_oms`, copy dữ liệu, cấp quyền),
+> cập nhật `.env` rồi `docker compose up -d --build`. `make db-roles` chỉ
+> dùng để đồng bộ role/grant sau khi đã tách; script bỏ qua baseline nếu
+> schema đã có bảng.
 
 ```bash
 docker compose up -d --no-deps --wait postgres
