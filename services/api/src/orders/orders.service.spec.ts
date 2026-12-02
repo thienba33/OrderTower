@@ -593,39 +593,62 @@ describe('OrdersService', () => {
     });
   });
 
-  it('tồn kho không đủ thì chặn đóng gói, đơn giữ nguyên trạng thái', async () => {
-    const { orders, audit, inventory } = await buildServices();
-    const order = await orders.create({
-      ...createInput('key-1'),
-      items: [{ sku: 'NM-40', quantity: 9999 }],
-    }, COORDINATOR);
-    await orders.transition(order.id, { to: 'Đã kiểm tra' }, COORDINATOR);
-    await orders.transition(order.id, { to: 'Chờ kho' }, COORDINATOR);
+  it('tồn kho không đủ thì chặn ngay lúc tạo đơn, không tạo đơn', async () => {
+    const { orders, inventory } = await buildServices();
     await expect(
-      orders.transition(order.id, { to: 'Đang đóng gói' }, WAREHOUSE),
+      orders.create({
+        ...createInput('key-1'),
+        items: [{ sku: 'NM-40', quantity: 9999 }],
+      }, COORDINATOR),
     ).rejects.toThrow('Tồn kho không đủ');
-    expect((await orders.findOne(order.id)).state).toBe('Chờ kho');
+    expect(await orders.list()).toHaveLength(0);
     expect(await inventory.get('NM-40')).toMatchObject({
       stock: 452,
       reserved: 0,
     });
+  });
+
+  it('SKU không có trong kho thì chặn ngay lúc tạo đơn', async () => {
+    const { orders } = await buildServices();
+    await expect(
+      orders.create({
+        ...createInput('key-1'),
+        items: [{ sku: 'XX-00', quantity: 1 }],
+      }, COORDINATOR),
+    ).rejects.toThrow('không có trong kho');
+    expect(await orders.list()).toHaveLength(0);
+  });
+
+  it('tồn kho tụt sau lúc tạo thì guard đóng gói vẫn chặn, đơn giữ nguyên trạng thái', async () => {
+    const { orders, audit, inventory } = await buildServices();
+    // Kho NM-40 có 452: 2 đơn cùng tạo lúc kho đủ cho từng đơn, đơn đầu
+    // đóng hàng giữ 400, đơn sau chỉ còn 52 nên guard đóng gói chặn.
+    const first = await orders.create({
+      ...createInput('key-1'),
+      items: [{ sku: 'NM-40', quantity: 400 }],
+    }, COORDINATOR);
+    const second = await orders.create({
+      ...createInput('key-2'),
+      items: [{ sku: 'NM-40', quantity: 100 }],
+    }, COORDINATOR);
+    for (const order of [first, second]) {
+      await orders.transition(order.id, { to: 'Đã kiểm tra' }, COORDINATOR);
+      await orders.transition(order.id, { to: 'Chờ kho' }, COORDINATOR);
+    }
+    const packed = await orders.transition(first.id, { to: 'Đang đóng gói' }, WAREHOUSE);
+    expect(packed.state).toBe('Đang đóng gói');
+    expect(await inventory.get('NM-40')).toMatchObject({
+      stock: 52,
+      reserved: 400,
+    });
+    await expect(
+      orders.transition(second.id, { to: 'Đang đóng gói' }, WAREHOUSE),
+    ).rejects.toThrow('Tồn kho không đủ');
+    expect((await orders.findOne(second.id)).state).toBe('Chờ kho');
     const denied = (await audit.getAll()).filter(
       (record) => record.action === 'order.transition.denied',
     );
     expect(denied).toHaveLength(1);
-  });
-
-  it('SKU không có trong kho thì chặn đóng gói', async () => {
-    const { orders } = await buildServices();
-    const order = await orders.create({
-      ...createInput('key-1'),
-      items: [{ sku: 'XX-00', quantity: 1 }],
-    }, COORDINATOR);
-    await orders.transition(order.id, { to: 'Đã kiểm tra' }, COORDINATOR);
-    await orders.transition(order.id, { to: 'Chờ kho' }, COORDINATOR);
-    await expect(
-      orders.transition(order.id, { to: 'Đang đóng gói' }, WAREHOUSE),
-    ).rejects.toThrow('không có trong kho');
   });
 
   it('tạo đơn lưu mức tin cậy địa chỉ tính từ địa chỉ', async () => {
