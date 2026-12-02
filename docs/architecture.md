@@ -250,9 +250,10 @@ Browser
 | Tier 3 OMS | `/orders`, `/orders/[id]`, `/warehouse`, `/distribution`, `/customer-care`, `/restricted-list`, `/address-split`, `/fleet-twin` |
 | Quản trị | `/admin` (audit, workflow), `/admin/automation` |
 
-Menu sidebar tách Tier 2 thành 4 nhóm H/P/D/I (có chấm màu nhận diện) và
-`Tier 3 · Nghiệp vụ OMS`. Layout `/workspace` dùng subnav hai cấp: 5 tab
-nhóm luôn hiện, tab con chỉ hiện theo nhóm đang mở.
+Menu sidebar của app workspace chỉ còn 5 mục cấp 1 (Tổng quan + H/P/D/I);
+mục con nằm ở subnav hai cấp của `/workspace` (5 tab nhóm, tab con chỉ hiện
+theo nhóm đang mở). Bản web all-in-one vẫn giữ sidebar đầy đủ, nhóm Tier 2
+có chấm màu nhận diện; Tier 3 tách riêng `Tier 3 · Nghiệp vụ OMS`.
 
 ## 7. Bốn nguyên lý — trạng thái hiện tại
 

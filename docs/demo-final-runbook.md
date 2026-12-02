@@ -47,9 +47,9 @@ Mật khẩu: `ORDERTOWER_DEMO_PASSWORD` trong `.env`.
 - PoF: Apache-2.0, REUSE, SBOM, CI, release; **không** dùng Vault/Redpanda
   vì license không OSI.
 
-**Mở:** `/workspace` — thanh tab H/P/D/I hai cấp (5 tab nhóm, tab con chỉ
-hiện theo nhóm đang mở) và 4 khối H/P/D/I; giải thích đây là Tier 2; OMS
-nằm ở Tier 3 bên dưới.
+**Mở:** `/workspace` — sidebar 5 mục cấp 1 (Tổng quan + H/P/D/I), thanh tab
+hai cấp (5 tab nhóm, tab con chỉ hiện theo nhóm đang mở) và 4 khối H/P/D/I;
+giải thích đây là Tier 2; OMS nằm ở Tier 3 bên dưới.
 
 ### 2:00–5:00 — Tier 1: SSO, gateway, audit, storage
 

@@ -10,6 +10,10 @@ import { visibleNavSections, visibleNavTop, type NavLeaf } from "./navigation";
 import { allowedScreens } from "@/lib/roles";
 import type { Session } from "@/lib/auth";
 
+function isActivePath(pathname: string, href: string): boolean {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
 function isNavActive(pathname: string, href: string): boolean {
   if (href === "/") {
     return pathname === "/";
@@ -101,10 +105,12 @@ function SidebarBody({
     ...section,
     items: section.items.filter((item) => isVisible(item.href)),
   })).filter((section) => section.items.length > 0);
+  const workspaceOnly = process.env.NEXT_PUBLIC_WORKSPACE_ONLY === '1';
+  const pathname = usePathname();
   const topItem = visibleNavTop();
   const showTop = isVisible(topItem.href);
   const [openSections, setOpenSections] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(visibleNavSections().map((section) => [section.label, true])),
+    Object.fromEntries(visibleSections.map((section) => [section.label, true])),
   );
 
   return (
@@ -145,46 +151,99 @@ function SidebarBody({
               <NavRow item={topItem} collapsed={collapsed} onNavigate={onNavigate} />
             </li>
           ) : null}
-          {visibleSections.map((section) => {
-            const open = openSections[section.label] ?? true;
-            return (
-              <li key={section.label} className="space-y-1">
-                {collapsed ? null : (
-                  <button
-                    type="button"
-                    aria-expanded={open}
-                    onClick={() =>
-                      setOpenSections((prev) => ({ ...prev, [section.label]: !open }))
-                    }
-                    className="flex h-9 w-full items-center justify-between gap-2 px-3 text-left text-xs font-medium text-slate-500"
-                  >
-                    <span className="flex min-w-0 items-center gap-2">
-                      {section.accentClass ? (
-                        <span
-                          aria-hidden="true"
-                          className={`h-1.5 w-1.5 shrink-0 rounded-full ${section.accentClass}`}
+          {workspaceOnly
+            ? visibleSections.map((section) => {
+                const first = section.items[0];
+                const active = section.items.some((item) =>
+                  isActivePath(pathname, item.href),
+                );
+                const label = section.label.replace(
+                  /^Tier 2 — [HPDI] · /,
+                  '',
+                );
+                return (
+                  <li key={section.label}>
+                    <Link
+                      href={first.href}
+                      onClick={onNavigate}
+                      aria-current={active ? "true" : undefined}
+                      title={collapsed ? label : undefined}
+                      className={
+                        collapsed
+                          ? active
+                            ? "flex h-10 items-center justify-center rounded-md bg-primary text-sm font-medium text-white"
+                            : "flex h-10 items-center justify-center rounded-md text-sm font-medium text-slate-700 hover:bg-slate-100"
+                          : active
+                            ? "flex h-10 items-center gap-3 rounded-md bg-primary px-3 text-sm font-medium text-white"
+                            : "flex h-10 items-center gap-3 rounded-md px-3 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                      }
+                    >
+                      <span
+                        className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-[10px] font-semibold ${
+                          active
+                            ? "bg-white/15 text-white"
+                            : section.badgeClass ??
+                              "bg-slate-100 text-slate-600"
+                        }`}
+                      >
+                        {section.code ?? label.charAt(0)}
+                      </span>
+                      {collapsed ? null : (
+                        <span className="min-w-0 flex-1 truncate">{label}</span>
+                      )}
+                    </Link>
+                  </li>
+                );
+              })
+            : visibleSections.map((section) => {
+                const open = openSections[section.label] ?? true;
+                return (
+                  <li key={section.label} className="space-y-1">
+                    {collapsed ? null : (
+                      <button
+                        type="button"
+                        aria-expanded={open}
+                        onClick={() =>
+                          setOpenSections((prev) => ({
+                            ...prev,
+                            [section.label]: !open,
+                          }))
+                        }
+                        className={`flex h-9 w-full items-center justify-between gap-2 rounded-md px-3 text-left text-[13px] font-medium transition-colors hover:bg-slate-100 ${
+                          open ? "text-slate-900" : "text-slate-600"
+                        }`}
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          {section.accentClass ? (
+                            <span
+                              aria-hidden="true"
+                              className={`h-1.5 w-1.5 shrink-0 rounded-full ${section.accentClass}`}
+                            />
+                          ) : null}
+                          <span className="truncate">{section.label}</span>
+                        </span>
+                        <ChevronDown
+                          size={14}
+                          className={`shrink-0 transition-transform ${open ? "" : "-rotate-90"}`}
                         />
-                      ) : null}
-                      <span className="truncate">{section.label}</span>
-                    </span>
-                    <ChevronDown
-                      size={14}
-                      className={`shrink-0 transition-transform ${open ? "" : "-rotate-90"}`}
-                    />
-                  </button>
-                )}
-                {open && (
-                  <ul className={`space-y-1 ${collapsed ? "" : "pl-3"}`}>
-                    {section.items.map((item) => (
-                      <li key={item.href}>
-                        <NavRow item={item} collapsed={collapsed} onNavigate={onNavigate} />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            );
-          })}
+                      </button>
+                    )}
+                    {open && (
+                      <ul className={`space-y-1 ${collapsed ? "" : "pl-3"}`}>
+                        {section.items.map((item) => (
+                          <li key={item.href}>
+                            <NavRow
+                              item={item}
+                              collapsed={collapsed}
+                              onNavigate={onNavigate}
+                            />
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                );
+              })}
         </ul>
       </nav>
 

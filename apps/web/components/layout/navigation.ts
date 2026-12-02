@@ -26,6 +26,9 @@ export type NavLeaf = {
 export type NavSection = {
   /** Chấm màu nhận diện không gian H-P-D-I (tùy chọn). */
   accentClass?: string;
+  /** Mã và màu badge của không gian H-P-D-I (tùy chọn). */
+  badgeClass?: string;
+  code?: string;
   items: NavLeaf[];
   label: string;
 };
@@ -41,6 +44,8 @@ export const NAV_TOP: NavLeaf = {
 // danh sách 19 mục dài. Thanh tab trong workspace dùng cùng nguồn dữ liệu.
 const WORKSPACE_SECTIONS: NavSection[] = WORKSPACE_SPACES.map((space) => ({
   accentClass: space.dotClass,
+  badgeClass: space.badgeClass,
+  code: space.code,
   label: `Tier 2 — ${space.code} · ${space.title}`,
   items: space.items.map((item) => ({
     href: item.href,

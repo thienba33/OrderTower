@@ -7,8 +7,8 @@
 
 - Workspace Tier 2 dùng thanh tab hai cấp theo 4 nhóm H/P/D/I: 5 tab nhóm
   luôn hiện, tab con chỉ hiện theo nhóm đang mở; bỏ thanh 19 tab dàn ngang.
-  Sidebar chia 4 nhóm H/P/D/I có chấm màu; `/` của app workspace chuyển về
-  `/workspace`.
+  Sidebar app workspace chỉ còn 5 mục cấp 1 (Tổng quan + H/P/D/I), mục con
+  nằm ở tab cấp 2; `/` của app workspace chuyển về `/workspace`.
 - Workspace Tier 2 `/workspace` gom 4 không gian H-P-D-I, menu sidebar tách
   `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; các màn Tier 2 chuyển vào
   `/workspace/notifications`, `/workspace/approvals`, `/workspace/analytics`,
