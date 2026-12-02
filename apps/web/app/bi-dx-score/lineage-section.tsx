@@ -40,15 +40,29 @@ const INPUT_LABEL: Record<string, string> = {
   stock: "Tồn kho",
   daysLeft: "Còn (ngày)",
   avgDailySales: "Bán/ngày",
+  forecast7d: "Dự báo 7 ngày",
+  velocityPerDay: "Bán/ngày",
+  leadTimeDays: "Thời gian nhập hàng (ngày)",
+  channelReturnRate: "Tỷ lệ hoàn kênh",
+  overallReturnRate: "Tỷ lệ hoàn chung",
+  gapPercentagePoints: "Chênh lệch (điểm %)",
+  channelReturns: "Đơn hoàn kênh",
+  channelDelivered: "Đơn đã giao kênh",
+  overallReturns: "Tổng đơn hoàn",
+  overallDelivered: "Tổng đơn đã giao",
 };
 
 function formatInputs(
   inputs: Record<string, number | string | null>,
 ): string {
-  const entries = Object.entries(inputs).slice(0, 4);
+  // Chỉ hiện đầu vào có nhãn tiếng Việt; khóa nào chưa có nhãn thì bỏ
+  // qua thay vì in tên khóa thô ra màn hình.
+  const entries = Object.entries(inputs)
+    .filter(([key]) => Object.prototype.hasOwnProperty.call(INPUT_LABEL, key))
+    .slice(0, 4);
   if (entries.length === 0) return "--";
   return entries
-    .map(([key, value]) => `${INPUT_LABEL[key] ?? key}: ${value ?? "--"}`)
+    .map(([key, value]) => `${INPUT_LABEL[key]}: ${value ?? "--"}`)
     .join(", ");
 }
 
