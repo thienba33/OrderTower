@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import PackingSlipSection from "@/components/PackingSlipSection";
 import type { ApiInventoryItem } from "../../orders-types";
-import type { ApiOrderDetail, ApiShipment } from "../order-detail-types";
+import type { ApiOrderDetail } from "../order-detail-types";
 
 // Ngày hiện tại dạng "DD/MM/YYYY" giờ Việt Nam, dùng làm ngày in phiếu.
 function formatPrintDate(date: Date): string {
@@ -41,14 +41,10 @@ const PRINT_STYLE = `
 
 export default function PackingSlipClient({
   order,
-  shipments,
   products,
-  shipmentLoadFailed,
 }: {
   order: ApiOrderDetail;
-  shipments: ApiShipment[];
   products: ApiInventoryItem[];
-  shipmentLoadFailed: boolean;
 }) {
   // Ngày in lấy sau khi mount để giờ máy chủ lúc render và giờ trình
   // duyệt không lệch nhau gây cảnh báo hydration.
@@ -75,9 +71,7 @@ export default function PackingSlipClient({
 
       <PackingSlipSection
         order={order}
-        shipments={shipments}
         products={products}
-        shipmentLoadFailed={shipmentLoadFailed}
         printDate={printDate}
       />
     </div>

@@ -6,7 +6,7 @@ import { getSession } from "@/lib/auth";
 import { canAccessScreen } from "@/lib/roles";
 import { AccessDenied } from "@/components/layout/AccessDenied";
 import PackingSlipClient from "./packing-slip-client";
-import type { ApiOrderDetail, ApiShipment } from "../order-detail-types";
+import type { ApiOrderDetail } from "../order-detail-types";
 import type { ApiInventoryItem } from "../../orders-types";
 
 // Gọi API, lỗi mạng thì trả null để trang quyết định hiện báo lỗi.
@@ -69,9 +69,8 @@ export default async function PackingSlipPage({ params }: { params: { id: string
     return <AccessDenied roles={session.roles} screenLabel="Phiếu đóng gói" />;
   }
 
-  const [orderRes, shipmentsRes, inventoryRes] = await Promise.all([
+  const [orderRes, inventoryRes] = await Promise.all([
     safeFetch(`/orders/${encodeURIComponent(id)}`),
-    safeFetch(`/shipments?orderId=${encodeURIComponent(id)}`),
     safeFetch("/inventory"),
   ]);
 
@@ -100,27 +99,10 @@ export default async function PackingSlipPage({ params }: { params: { id: string
     return errorView("API trả về dữ liệu không đúng dạng.");
   }
 
-  // Chuyến giao là dữ liệu phụ: lỗi tải thì vẫn hiện phiếu, chỉ báo
-  // không tải được chuyến giao thay vì ghi "Chưa điều xe".
-  let shipments: ApiShipment[] = [];
-  let shipmentLoadFailed = false;
-  if (shipmentsRes === null || !shipmentsRes.ok) {
-    shipmentLoadFailed = true;
-  } else {
-    const shipmentsRaw: unknown = await shipmentsRes.json().catch(() => null);
-    if (!Array.isArray(shipmentsRaw)) {
-      shipmentLoadFailed = true;
-    } else {
-      shipments = shipmentsRaw as ApiShipment[];
-    }
-  }
-
   return (
     <PackingSlipClient
       order={order as ApiOrderDetail}
-      shipments={shipments}
       products={products as ApiInventoryItem[]}
-      shipmentLoadFailed={shipmentLoadFailed}
     />
   );
 }
