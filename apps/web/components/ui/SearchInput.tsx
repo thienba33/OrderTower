@@ -6,6 +6,7 @@ import { Search, X } from "lucide-react";
 export type SearchInputProps = {
   value: string;
   onChange: (value: string) => void;
+  onSubmit?: (value: string) => void;
   placeholder?: string;
   ariaLabel?: string;
   className?: string;
@@ -14,12 +15,19 @@ export type SearchInputProps = {
 export function SearchInput({
   value,
   onChange,
+  onSubmit,
   placeholder = "Tìm kiếm",
   ariaLabel = "Tìm kiếm",
   className = "",
 }: SearchInputProps) {
   return (
-    <div className={`relative ${className}`}>
+    <form
+      className={`relative ${className}`}
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit?.(value);
+      }}
+    >
       <Search
         size={16}
         aria-hidden="true"
@@ -43,6 +51,6 @@ export function SearchInput({
           <X size={16} />
         </button>
       )}
-    </div>
+    </form>
   );
 }
