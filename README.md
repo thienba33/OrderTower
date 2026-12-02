@@ -106,12 +106,13 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 | **Observability** | JSON access log kèm `requestId`/`tenantId`, `/api/metrics`, Prometheus + Grafana, backup/restore PostgreSQL và GitOps manifest |
 | **OpenBao** | Dev: KV v2 `secret/ordertower` cho DB/S3/Keycloak/demo. Profile TLS: Raft storage, HTTPS, AppRole `ordertower-api`, audit file declarative, unseal/init script; API đọc secret qua AppRole, fallback env khi tắt (MPL 2.0) |
 | **Automation nội bộ** | Scheduler 15s/60s/24h: outbox relay có retry/dead-letter, SLA scan tạo notification/escalation, lakehouse archive theo retention; audit outbox publisher 5s; run log + console admin |
+| **Telemetry/WebGIS** | HTTP ingest + MQTT Mosquitto, twin/NGSI-LD, PostGIS `Point(4326)` + GIST, GeoJSON `/api/telemetry/map`, bản đồ đội xe trên workspace |
 | **Zero-Trust/GitOps** | core-api/oms-api chỉ loopback ở compose; role DB DML-only cho OMS; K8s manifest core-api/oms-api/web + TLS ingress + NetworkPolicy default-deny; ArgoCD Application; cookie `Secure` theo env |
 | **Trợ lý AI** | Agent hội thoại: OpenAPI tool catalog, lịch sử server-side, tìm/chi tiết đơn, đội xe, timeline, shipment, SLA, duyệt, tồn kho, cold data; **draft nhập kho + confirmation gate**; citation, redaction PII, metrics/alert, fallback luật, Qwen 27B |
 | **Lưu trữ file kiểm dịch** | Ảnh bằng chứng giao hàng và chứng từ tải qua API lưu trên SeaweedFS S3, quét ClamAV qua giao thức `INSTREAM`; versioning theo `documentId`, signed URL ngắn hạn và retention xóa mềm + xóa object |
 | **Hợp đồng API** | Snapshot OpenAPI Tier 1/Tier 3 + JSON Schema audit/order/workflow/file trong `packages/contracts`; test so spec với snapshot, cập nhật có kiểm soát |
 | **Nguồn mở chuẩn PoF** | Giấy phép Apache 2.0, kiểm tra REUSE/SPDX trong CI, đầy đủ `CHANGELOG.md`, `LICENSES.md` và SBOM CycloneDX 1.7 |
-| **Kiểm thử & CI** | 89 suite / 816 test API (gồm persistence, RLS, assistant, auth/PII/TLS), typecheck/build/lint web; CI chạy reuse, API, web, docker build và compose |
+| **Kiểm thử & CI** | 90 suite / 820 test API (gồm persistence, RLS, assistant, auth/PII/TLS), typecheck/build/lint web; CI chạy reuse, API, web, docker build và compose |
 
 ---
 
@@ -268,7 +269,7 @@ OrderTower/
 │           ├── assistant/         # Trợ lý AI RAG nhẹ, citation, fallback luật
 │           ├── notifications/     # Hộp thư theo vai + đánh dấu đã đọc
 │           ├── seed/              # Nạp dữ liệu lịch sử 112 đơn
-│           └── db/                # Kết nối Postgres + 52 SQL migrations (001..049)
+│           └── db/                # Kết nối Postgres + 53 SQL migrations (001..050)
 ├── packages/
 │   └── shared/                    # Khung kiểu dùng chung (chưa tách ở bản 0.1.0)
 ├── infra/                         # Keycloak realm, APISIX standalone, Postgres init, GitOps
@@ -276,7 +277,7 @@ OrderTower/
 ├── seeds/                         # Dữ liệu mẫu minh họa cũ (API tự seed từ src/**/data/)
 ├── docs/                          # architecture, ADR, OLP 2026 mapping/workplan, demo runbook
 ├── scripts/                       # generate-sample-data, make-release, smoke-test, backup/restore
-├── compose.yaml                   # Hạ tầng 17 dịch vụ Docker Compose (core-api + oms-api + workspace + db-migrate)
+├── compose.yaml                   # Hạ tầng 18 dịch vụ Docker Compose (core-api + oms-api + workspace + db-migrate)
 ├── Makefile                       # up/up-build/down/reset/build/smoke/lint/release
 ├── CHANGELOG.md                   # Lịch sử phiên bản
 ├── CONTRIBUTING.md                # Hướng dẫn đóng góp và chuẩn PoF
@@ -344,7 +345,7 @@ Mở `.env` và điền các biến bắt buộc trước khi khởi động:
   `db-migrate`. Volume cũ chạy `make db-roles` + `make db-split` sau khi đổi
   mật khẩu.
 
-Khởi động toàn bộ 17 dịch vụ (`postgres`, `keycloak`, `apisix`, `seaweedfs`, `clamav`, `openbao`, `openbao-init`, `db-migrate`, `core-api`, `oms-api`, `postgrest-core`, `postgrest-oms`, `waf`, `prometheus`, `grafana`, `web`, `workspace`):
+Khởi động toàn bộ 18 dịch vụ (`postgres`, `keycloak`, `apisix`, `seaweedfs`, `clamav`, `openbao`, `openbao-init`, `mosquitto`, `db-migrate`, `core-api`, `oms-api`, `postgrest-core`, `postgrest-oms`, `waf`, `prometheus`, `grafana`, `web`, `workspace`):
 
 ```bash
 make up-build
@@ -431,6 +432,7 @@ make lint    # yêu cầu đã cài reuse CLI
 - [docs/olp-2026-mapping.md](docs/olp-2026-mapping.md) — Đối chiếu đề OLP 2026: yêu cầu → bằng chứng → khoảng trống
 - [packages/contracts](packages/contracts/README.md) — Snapshot OpenAPI Tier 1/3 + JSON Schema contract
 - [apps/workspace](apps/workspace/README.md) — App Tier 2 độc lập (H-P-D-I) chạy cổng 3006
+- [docs/backup-restore.md](docs/backup-restore.md) — Backup, restore drill và manifest Velero/pgBackRest
 - [docs/olp-2026-target-architecture.md](docs/olp-2026-target-architecture.md) — Kiến trúc đích 3 tầng DX-OS Open-Core
 - [docs/olp-2026-workplan.md](docs/olp-2026-workplan.md) — Work package, phase, acceptance criteria
 - [docs/demo-final-runbook.md](docs/demo-final-runbook.md) — Kịch bản demo 15 phút + fallback

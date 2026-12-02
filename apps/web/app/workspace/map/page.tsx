@@ -12,10 +12,9 @@ interface OrderItem {
   address?: { province?: string; ward?: string } | null;
 }
 
-interface VehicleTwin {
-  vehicle: { id: string; plate: string; type: string; status: string };
-  status: "online" | "stale" | "offline";
-  lastReading: { lat: number; lng: number; recordedAt: string } | null;
+interface TelemetryFeature {
+  geometry: { type: "Point"; coordinates: [number, number] };
+  properties: { vehicleId: string; recordedAt: string };
 }
 
 async function fetchOrders(): Promise<OrderItem[]> {
@@ -30,13 +29,16 @@ async function fetchOrders(): Promise<OrderItem[]> {
   }
 }
 
-async function fetchTwins(): Promise<VehicleTwin[]> {
+async function fetchTelemetry(): Promise<TelemetryFeature[]> {
   try {
-    const response = await apiFetch("/twins/vehicles");
+    const response = await apiFetch("/telemetry/map");
     if (!response.ok) {
       return [];
     }
-    return (await response.json()) as VehicleTwin[];
+    const data = (await response.json()) as {
+      features?: TelemetryFeature[];
+    };
+    return data.features ?? [];
   } catch {
     return [];
   }
@@ -51,7 +53,7 @@ export default async function MapPage() {
     return <AccessDenied roles={session.roles} screenLabel="Bản đồ" />;
   }
   const orders = await fetchOrders();
-  const twins = await fetchTwins();
+  const features = await fetchTelemetry();
   const provinces = new Map<string, number>();
   const wards = new Map<string, number>();
   let unknown = 0;
@@ -75,13 +77,18 @@ export default async function MapPage() {
   // Bounding box Việt Nam (xấp xỉ) để chiếu lat/lng lên SVG.
   const W = 620;
   const H = 720;
-  const points = twins
-    .filter((twin) => twin.lastReading)
-    .map((twin) => {
-      const reading = twin.lastReading as { lat: number; lng: number };
-      const x = ((reading.lng - 102) / (110.5 - 102)) * W;
-      const y = ((23.5 - reading.lat) / (23.5 - 8.5)) * H;
-      return { twin, x, y };
+  const points = features
+    .map((feature) => {
+      const [lng, lat] = feature.geometry.coordinates;
+      const x = ((lng - 102) / (110.5 - 102)) * W;
+      const y = ((23.5 - lat) / (23.5 - 8.5)) * H;
+      const ageMinutes = Math.max(
+        0,
+        (Date.now() - Date.parse(feature.properties.recordedAt)) / 60000,
+      );
+      const status =
+        ageMinutes <= 5 ? "online" : ageMinutes <= 30 ? "stale" : "offline";
+      return { feature, x, y, status, ageMinutes };
     })
     .filter(
       (point) =>
@@ -117,7 +124,7 @@ export default async function MapPage() {
             Bản đồ đội xe (telemetry)
           </h2>
           <span className="text-xs text-gray-500">
-            {points.length}/{twins.length} xe có toạ độ
+            {points.length}/{features.length} xe có toạ độ
           </span>
         </div>
         <div className="mt-3 overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
@@ -143,16 +150,16 @@ export default async function MapPage() {
               </pattern>
             </defs>
             <rect width={W} height={H} fill="url(#grid)" />
-            {points.map(({ twin, x, y }) => (
-              <g key={twin.vehicle.id}>
+            {points.map(({ feature, x, y, status, ageMinutes }) => (
+              <g key={feature.properties.vehicleId}>
                 <circle
                   cx={x}
                   cy={y}
-                  r={twin.status === "online" ? 9 : 7}
+                  r={status === "online" ? 9 : 7}
                   fill={
-                    twin.status === "online"
+                    status === "online"
                       ? "#dc2626"
-                      : twin.status === "stale"
+                      : status === "stale"
                         ? "#f59e0b"
                         : "#94a3b8"
                   }
@@ -165,7 +172,7 @@ export default async function MapPage() {
                   fill="#334155"
                   fontFamily="monospace"
                 >
-                  {twin.vehicle.plate}
+                  {feature.properties.vehicleId} · {Math.round(ageMinutes)}m
                 </text>
               </g>
             ))}
@@ -181,7 +188,7 @@ export default async function MapPage() {
           <span className="inline-flex items-center gap-1">
             <span className="h-2 w-2 rounded-full bg-slate-400" /> offline
           </span>
-          <span>Toạ độ lấy từ reading telemetry mới nhất; PostGIS là hạng mục mở rộng.</span>
+          <span>Toạ độ lấy từ PostGIS telemetry mới nhất (geom Point 4326).</span>
         </div>
       </section>
 

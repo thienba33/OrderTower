@@ -80,7 +80,8 @@
 > Phase 3m đã có checkpoint replica + SHA-256 + object lock tùy chọn;
 > Phase 3n đã có profile TLS/mTLS + OpenBao production-like;
 > Phase 3o đã có bộ test bảo mật/PII; Phase 3 đạt exit criteria.
-> Phase 4 đã có workspace độc lập + H/P/D/I mở rộng; Phase 5-7 còn tiếp.
+> Phase 4 đã có workspace độc lập + H/P/D/I mở rộng;
+> Phase 5 đã có MQTT/PostGIS + backup manifest; Phase 6-7 còn tiếp.
 
 ### Phase 0 — Baseline và phát hành (1–2 ngày)
 
@@ -500,13 +501,20 @@
 - **Exit:** workspace chạy độc lập với OMS ở cổng 3006; flagship pass. Còn
   PostGIS/WebGIS backend thật.
 
-### Phase 5 — Bốn nguyên lý (2–3 tuần)
+### Phase 5 — Bốn nguyên lý (đang làm, phần lớn đã có)
 
-- (i) Archive/purge/retention + DuckDB cold query + lineage.
-- (ii) MQTT/HTTP telemetry, twin, NGSI-LD, PostGIS/WebGIS.
-- (iii) Catalog, quality rules, data contract, lineage toàn BI.
-- (iv) TLS/mTLS, OpenBao production, NetworkPolicy, PII, GitOps full,
-  Velero/pgBackRest, restore drill.
+- (i) Archive/purge/retention + Parquet cold query + lineage đã có; DuckDB
+  native chưa tích hợp.
+- (ii) HTTP telemetry/twin/NGSI-LD đã có; thêm MQTT Mosquitto + subscriber,
+  PostGIS extension + `geom Point(4326)` + GIST index, endpoint
+  `/api/telemetry/map` GeoJSON và bản đồ đội xe trên workspace.
+- (iii) Catalog, quality rules, data contract (`packages/contracts`) và
+  lineage BI đã có.
+- (iv) TLS profile, OpenBao production-like, NetworkPolicy, PII, ArgoCD đã có;
+  thêm manifest Velero/pgBackRest + `docs/backup-restore.md`; còn
+  cert-manager/CA thật và chạy restore drill thật.
+- **Exit:** mỗi nguyên lý có demo script + test + số liệu. Hiện (i)–(iii) đạt
+  phần lớn; (iv) còn DR/drill thực tế.
 - **Exit:** mỗi nguyên lý có demo script + test + số liệu.
 
 ### Phase 6 — PoF và release (1 tuần)

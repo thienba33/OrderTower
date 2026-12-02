@@ -31,10 +31,10 @@ workspace Tier 2 độc lập):
   `ordertower_oms` không có CONNECT vào `ordertower_core`.
 - `db-migrate` chạy migration/RLS một lần cho từng DB trước khi API khởi
   động; `DB_MIGRATION_SCOPE=core|oms` lọc migration theo tên (`_oms_`).
-- Hạ tầng Docker Compose 17 service: PostgreSQL, Keycloak, APISIX, WAF,
-  SeaweedFS, ClamAV, OpenBao, core-api, oms-api, workspace, db-migrate,
-  postgrest-core, postgrest-oms, web, Prometheus, Grafana.
-- 52 migration SQL (001-049); 89 suite / 816 test API; web typecheck/lint/
+- Hạ tầng Docker Compose 18 service: PostgreSQL + PostGIS, Keycloak, APISIX,
+  WAF, SeaweedFS, ClamAV, OpenBao, Mosquitto, core-api, oms-api, workspace,
+  db-migrate, postgrest-core, postgrest-oms, web, Prometheus, Grafana.
+- 53 migration SQL (001-050); 90 suite / 820 test API; web typecheck/lint/
   build pass.
 
 Đây là bước tách 3 tầng: **core-api không còn chứa OMS**, UI Tier 2/3 đã
@@ -148,6 +148,8 @@ Browser
   - 046: `core.bpmn_runtime_instances` cho BPMN runtime `bpmn-engine`.
   - 047: `document_id`/`version`/`is_current` cho versioning file.
   - 048: `sha256` + `replica_key` cho checkpoint audit.
+  - 049: `core.form_definitions`/`core.form_submissions` cho form designer.
+  - 050: PostGIS `geom Point(4326)` + GIST cho telemetry.
 - `schema_migrations` ghi version; không đổi tên migration đã phát hành.
   Volume cũ có thể còn version cũ (`019_lakehouse_archive`,
   `027_order_history_source_ref`); fresh clone nạp baseline 001-039.
@@ -157,7 +159,7 @@ Browser
   lần cho từng DB; API đặt `DB_RUN_MIGRATIONS=false`.
   `DB_MIGRATION_SCOPE=core|oms` lọc migration theo token `_oms_` trong tên;
   baseline nằm trong `infra/postgres/init/baseline/`.
-  Test pg-mem bỏ qua 031–049 vì không hỗ trợ `ALTER TABLE ... SET SCHEMA`,
+  Test pg-mem bỏ qua 031–050 vì không hỗ trợ `ALTER TABLE ... SET SCHEMA`,
   grant và policy nâng cao.
 - Role DB: `ordertower_app` sở hữu schema/migration và bật RLS;
   `ordertower_oms` chỉ có `SELECT/INSERT/UPDATE/DELETE` trên schema `oms`,
@@ -252,7 +254,7 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 
 ## 8. Kiểm thử và build
 
-- `services/api`: 89 suite / 816 test pass (bao gồm persistence, RLS,
+- `services/api`: 90 suite / 820 test pass (bao gồm persistence, RLS,
   assistant, workflow, archive, telemetry, compensation, auth/PII/TLS,
   contract snapshot, APP_MODE, forms/OCR).
 - `npm run lint:deps`: 302 module, 0 vi phạm core → OMS.
@@ -261,8 +263,8 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 - `apps/web`: typecheck, lint (1 warning hook deps), build pass.
 - `apps/workspace`: typecheck, lint, build pass; 6 trang H/P/D/I mới render 200
   với token; smoke workspace 307.
-- `reuse lint`: 812/812 file compliant.
-- `docker compose config -q`: pass; 17 service (core-api + oms-api +
+- `reuse lint`: 824/824 file compliant.
+- `docker compose config -q`: pass; 18 service (core-api + oms-api +
   workspace + db-migrate + postgrest-core/oms).
 - `kubectl kustomize infra/gitops/app`: pass.
 - CI: reuse, API typecheck/build/test, web typecheck/lint/build, docker build,

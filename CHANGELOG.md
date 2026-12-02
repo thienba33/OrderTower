@@ -139,8 +139,11 @@
 - Phase 4 workspace: `apps/workspace` Next.js riêng cổng 3006, SSO Keycloak,
   ẩn OMS; thêm drive/wiki/calendar/search/map/agents/forms/kanban/OCR;
   migration 049 `core.form_definitions`/`core.form_submissions`; OCR
-  tesseract trong API image; compose 17 service; web/workspace
+  tesseract trong API image; compose 18 service; web/workspace
   typecheck/lint/build pass.
+- Phase 5a: Mosquitto MQTT + subscriber telemetry; Postgres PostGIS
+  (`geom Point(4326)`, GIST) + GeoJSON `/api/telemetry/map`; manifest
+  Velero/pgBackRest + `docs/backup-restore.md`.
 - `scripts/smoke-test.sh` + `make smoke` kiểm tra health, gateway, OpenAPI,
   public tracking và protected 401.
 - CI jobs: reuse, API typecheck/build/test, web typecheck/lint/build,
@@ -151,12 +154,12 @@
   và audit đổi địa chỉ.
 - `LICENSES.md` bổ sung thành phần hạ tầng/observability còn thiếu;
   `THIRD_PARTY_NOTICES.md` cho license third-party.
-- Bộ test API tăng lên 89 suite / 816 test (thêm PII helper, catalog, audit outbox, notifications/approvals/storage/workflow HTTP, OmsClient, saga-lite, compensation queue, audit search, signed URL/retention, BPMN, contract snapshot, APP_MODE, forms/OCR).
+- Bộ test API tăng lên 90 suite / 820 test (thêm PII helper, catalog, audit outbox, notifications/approvals/storage/workflow HTTP, OmsClient, saga-lite, compensation queue, audit search, signed URL/retention, BPMN, contract snapshot, APP_MODE, forms/OCR, MQTT/PostGIS).
 
 ### Changed
 
 - README định vị **3 tầng** (Tier 1 core, Tier 2 workspace H-P-D-I, Tier 3
-  OMS), cập nhật 52 migration/816 test/17 service.
+  OMS), cập nhật 53 migration/820 test/18 service.
 - `make down` không còn xóa volume; dùng `make reset` khi muốn seed lại.
 - Prometheus scrape cả `core-api:3001` và `oms-api:3002`; K8s tách target
   `ordertower-core-api`/`ordertower-oms-api`.

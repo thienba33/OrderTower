@@ -8,6 +8,7 @@
     "bpmn-engine": "^26.0.6",
     "fast-xml-parser": "^5.12.1",
     "jose": "6.2.17",
+    "mqtt": "^5.17.0",
     "parquetjs-lite": "^0.8.7",
     "pg": "^8.23.1",
     "reflect-metadata": "0.2.2",

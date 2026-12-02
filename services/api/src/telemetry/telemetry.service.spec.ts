@@ -214,6 +214,28 @@ describe('TelemetryService', () => {
     expect(twins[2].driver).toBeNull();
   });
 
+  it('trả GeoJSON điểm telemetry mới nhất theo xe', async () => {
+    await service.ingest({
+      deviceId: 'IOT-XE-1001',
+      vehicleId: 'XE-1001',
+      lat: 21.0278,
+      lng: 105.8342,
+      recordedAt: '2026-01-01T00:00:00.000Z',
+    });
+    await service.ingest({
+      deviceId: 'IOT-XE-1001',
+      vehicleId: 'XE-1001',
+      lat: 21.1,
+      lng: 105.9,
+      recordedAt: '2026-01-01T00:00:01.000Z',
+    });
+    const map = await service.mapPoints();
+    expect(map.type).toBe('FeatureCollection');
+    expect(map.features).toHaveLength(1);
+    expect(map.features[0].geometry.coordinates).toEqual([105.9, 21.1]);
+    expect(map.features[0].properties.vehicleId).toBe('XE-1001');
+  });
+
   it('trả NGSI-LD Vehicle với toạ độ [lng, lat] và tài xế', async () => {
     const now = new Date().toISOString();
     await store.save(reading('XE-1001', now));

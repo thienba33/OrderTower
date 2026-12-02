@@ -45,6 +45,15 @@ WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'ordertower_oms')
 \gexec
 SQL
 
+# PostGIS là extension không trusted; chỉ superuser tạo được. Tạo sẵn ở cả
+# hai DB để migration (role app) chỉ thêm cột/trigger/index.
+psql --set ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname ordertower_core <<'SQL'
+CREATE EXTENSION IF NOT EXISTS postgis;
+SQL
+psql --set ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname ordertower_oms <<'SQL'
+CREATE EXTENSION IF NOT EXISTS postgis;
+SQL
+
 psql --set ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres <<'SQL'
 BEGIN;
 -- Tách quyền truy cập: OMS không được CONNECT vào database core.

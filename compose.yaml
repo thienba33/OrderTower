@@ -30,6 +30,7 @@ x-api-environment: &api-environment
   AUTOMATION_ENABLED: ${AUTOMATION_ENABLED:-1}
   OCR_ENABLED: ${OCR_ENABLED:-true}
   OCR_LANGUAGES: ${OCR_LANGUAGES:-vie+eng}
+  MQTT_URL: ${MQTT_URL:-mqtt://mosquitto:1883}
   AUTOMATION_OUTBOX_INTERVAL_MS: ${AUTOMATION_OUTBOX_INTERVAL_MS:-15000}
   AUTOMATION_SLA_INTERVAL_MS: ${AUTOMATION_SLA_INTERVAL_MS:-60000}
   AUTOMATION_ARCHIVE_INTERVAL_MS: ${AUTOMATION_ARCHIVE_INTERVAL_MS:-86400000}
@@ -74,7 +75,7 @@ x-api-environment: &api-environment
 
 services:
   postgres:
-    image: postgres:16
+    build: ./infra/postgres
     environment:
       POSTGRES_USER: ordertower
       POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?POSTGRES_ADMIN_PASSWORD is required}
@@ -193,6 +194,13 @@ services:
     volumes:
       - ./infra/apisix/config.yaml:/usr/local/apisix/conf/config.yaml:ro
       - ./infra/apisix/apisix.yaml:/usr/local/apisix/conf/apisix.yaml:ro
+
+  mosquitto:
+    image: eclipse-mosquitto:2.0.20
+    ports:
+      - "127.0.0.1:1883:1883"
+    volumes:
+      - ./infra/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
 
   seaweedfs:
     # Chế độ mini: master, volume, filer và cổng S3 trong một tiến trình.

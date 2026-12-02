@@ -186,6 +186,31 @@ export class TelemetryService {
     return this.store.listRecent(limit);
   }
 
+  async mapPoints(): Promise<{
+    type: 'FeatureCollection';
+    features: Array<{
+      type: 'Feature';
+      geometry: { type: 'Point'; coordinates: [number, number] };
+      properties: { vehicleId: string; recordedAt: string };
+    }>;
+  }> {
+    const points = await this.store.listLatestPoints(MAX_LIMIT);
+    return {
+      type: 'FeatureCollection',
+      features: points.map((point) => ({
+        type: 'Feature',
+        geometry: {
+          type: 'Point',
+          coordinates: [point.lng, point.lat],
+        },
+        properties: {
+          vehicleId: point.vehicleId,
+          recordedAt: point.recordedAt,
+        },
+      })),
+    };
+  }
+
   async listTwins(): Promise<VehicleTwin[]> {
     const [vehicles, shipments, drivers] = await Promise.all([
       this.vehicles.list(),
