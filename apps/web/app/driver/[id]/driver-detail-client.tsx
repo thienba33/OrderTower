@@ -9,6 +9,7 @@ import { ChevronDown, ChevronLeft } from "lucide-react";
 import { DriverPhone } from "@/components/driver/DriverPhone";
 import { Modal } from "@/components/ui/Modal";
 import { formatMoney } from "@/data/orders";
+import { displayActor } from "@/lib/display-actor";
 import {
   DRIVER_SHIPMENT_LABEL,
   DRIVER_SHIPMENT_PILL,
@@ -85,10 +86,6 @@ function PhoneHeader({ title }: { title: string }) {
       <div className="h-px shrink-0 bg-slate-200" />
     </>
   );
-}
-
-function displayActor(actor: string): string {
-  return actor.trim().toLowerCase() === "seed" ? "Hệ thống" : actor;
 }
 
 function PhoneNotice({ title, message, login }: { title: string; message: string; login?: boolean }) {
