@@ -251,10 +251,10 @@ Browser
 | Tier 3 OMS | `/orders`, `/orders/[id]`, `/warehouse`, `/distribution`, `/customer-care`, `/restricted-list`, `/address-split`, `/fleet-twin` |
 | Quản trị | `/admin` (audit, workflow), `/admin/automation` |
 
-Sidebar của web app `:3000` chia Tier 2 thành 4 nhóm H/P/D/I dạng
-accordion: chỉ nhóm đang dùng mở ra các tab con; Tier 3 là nhóm menu riêng
-bên dưới. Trang `/workspace` là hub H-P-D-I; không cần cổng UI thứ hai cho
-demo.
+Sidebar của web app `:3000` có folder `Tier 2 — Không gian số H-P-D-I` bọc
+4 nhóm H/P/D/I; mỗi folder mở độc lập, không đóng folder khác. Tier 3 là
+nhóm menu riêng bên dưới. Trang `/workspace` là hub H-P-D-I; không cần cổng
+UI thứ hai cho demo.
 
 ## 7. Bốn nguyên lý — trạng thái hiện tại
 

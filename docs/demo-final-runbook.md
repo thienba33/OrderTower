@@ -47,9 +47,10 @@ Mật khẩu: `ORDERTOWER_DEMO_PASSWORD` trong `.env`.
 - PoF: Apache-2.0, REUSE, SBOM, CI, release; **không** dùng Vault/Redpanda
   vì license không OSI.
 
-**Mở:** `http://localhost:3000/workspace` — sidebar accordion `Tier 2 · H/P/D/I`
-(chỉ nhóm đang dùng mở ra các tab con) và 4 khối H/P/D/I; giải thích đây là
-Tier 2; Tier 3 OMS là nhóm menu riêng bên dưới, cùng một web app `:3000`.
+**Mở:** `http://localhost:3000/workspace` — sidebar có folder
+`Tier 2 — Không gian số H-P-D-I` bọc H/P/D/I; mở folder này không đóng folder
+khác; bên trong mỗi nhóm là các tab con. Giải thích đây là Tier 2; Tier 3 OMS
+là nhóm menu riêng bên dưới, cùng một web app `:3000`.
 
 ### 2:00–5:00 — Tier 1: SSO, gateway, audit, storage
 

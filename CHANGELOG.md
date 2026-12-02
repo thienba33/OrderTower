@@ -5,8 +5,9 @@
 
 ### Added
 
-- UI Tier 2 dùng một web app `:3000`: sidebar accordion `Tier 2 · H/P/D/I`,
-  chỉ nhóm đang dùng mở ra các tab con; bỏ thanh 19 tab dàn ngang.
+- UI Tier 2 dùng một web app `:3000`: sidebar có folder
+  `Tier 2 — Không gian số H-P-D-I` bọc H/P/D/I; mỗi folder mở độc lập,
+  không đóng folder khác; bỏ thanh 19 tab dàn ngang.
   `apps/workspace`/`apps/oms` là app tách rời tùy chọn, không chạy mặc định.
 - Compose còn 18 service (bỏ `workspace`/`oms-web` khỏi stack mặc định);
   Tier 2 và Tier 3 cùng chạy trong `web` `:3000`.

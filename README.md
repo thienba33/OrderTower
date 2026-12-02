@@ -97,7 +97,7 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 
 | Đặc điểm | Mô tả |
 |----------|-------|
-| **Workspace H-P-D-I** | Một web app `:3000`: sidebar accordion `Tier 2 · H/P/D/I`, mỗi nhóm mở ra các tab con; H: my-work, notifications, drive, wiki, calendar; P: documents, approvals, BPMN, forms, Kanban; D: analytics, catalog, cold-data, map; I: assistant, search, agents, OCR; Tier 3 OMS là nhóm menu riêng bên dưới |
+| **Workspace H-P-D-I** | Một web app `:3000`: sidebar có folder `Tier 2 — Không gian số H-P-D-I` bọc H/P/D/I; mỗi folder mở độc lập, không đóng folder khác; H: my-work, notifications, drive, wiki, calendar; P: documents, approvals, BPMN, forms, Kanban; D: analytics, catalog, cold-data, map; I: assistant, search, agents, OCR; Tier 3 OMS là nhóm menu riêng bên dưới |
 | **Tách Tier 1 / Tier 3** | `core-api` (Tier 1) chỉ nạp CoreModule; `oms-api` (Tier 3) chỉ nghiệp vụ; `insight-api` (Tier 2) cho BI/catalog/archive/assistant/telemetry; cùng image chạy `APP_MODE=all\|core\|oms\|insight`; `libs/core`/`libs/oms`/`libs/insight` + `dependency-cruiser`; WAF route theo path; schema `core`/`oms` + role DB DML-only cho OMS |
 | **Workflow định nghĩa bằng tệp** | Engine riêng trong `services/api/src/workflow/` đọc `order-flow.v1.json` (9 trạng thái, 10 chuyển trạng thái), tách khỏi code nghiệp vụ; BPMN 2.0 export/import persist, designer view `/workspace/processes`, BPMN runtime `bpmn-engine`, đồng bộ definition/active sang OMS, uỷ quyền task |
 | **PostgREST read-only** | Hai PostgREST `:3004`/`:3005` expose view tổng hợp schema `api`; role `ordertower_read` chỉ SELECT, không PII; APISIX `/api/auto/{core,oms}/*` xác thực JWT và lọc tenant qua `api.set_tenant()` |
@@ -197,8 +197,8 @@ Xem phân tích chi tiết các mô-đun, migration và giới hạn đã biết
   guardrail và fallback luật; `/workspace/search` tìm đơn/tài liệu/audit;
   `/workspace/agents` xem registry tool/agent; `/workspace/ocr` OCR ảnh/PDF
   bằng tesseract.
-- **Menu Tier 2:** sidebar chia `Tier 2 · H/P/D/I`; mỗi nhóm mở ra các tab
-  con, chỉ một nhóm mở tại một thời điểm. Demo dùng một web app `:3000`.
+- **Menu Tier 2:** sidebar có folder `Tier 2 — Không gian số H-P-D-I`; bên
+  trong là H/P/D/I, mỗi folder mở độc lập. Demo dùng một web app `:3000`.
 
 ### Luồng đơn hàng và kho
 
@@ -386,7 +386,7 @@ make tls-reset    # xóa volume Raft/AppRole khi muốn init lại từ đầu
 | Dịch vụ | Địa chỉ | Ghi chú |
 |---------|---------|---------|
 | **Web điều hành** | http://localhost:3000 | Chuyển hướng đăng nhập Keycloak |
-| **Workspace H-P-D-I** | http://localhost:3000/workspace | Tier 2 trong web; sidebar accordion H/P/D/I; cần đăng nhập |
+| **Workspace H-P-D-I** | http://localhost:3000/workspace | Tier 2 trong web; folder Tier 2 bọc H/P/D/I; cần đăng nhập |
 | **OMS UI** | http://localhost:3000/orders | Tier 3 trong cùng web app; cần đăng nhập |
 | **Insight API (Tier 2)** | http://localhost:3008/api/health | BI/catalog/archive/assistant/telemetry; chỉ loopback |
 | **Tra cứu đơn công khai** | http://localhost:3000/tracking | Không cần đăng nhập (ví dụ `DH-1001` / `0901234501`) |

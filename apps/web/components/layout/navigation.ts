@@ -6,6 +6,7 @@ import {
   Ban,
   ClipboardList,
   Headset,
+  Layers,
   LayoutGrid,
   LocateFixed,
   MapPin,
@@ -26,6 +27,10 @@ export type NavLeaf = {
 export type NavSection = {
   /** Chấm màu nhận diện không gian H-P-D-I (tùy chọn). */
   accentClass?: string;
+  /** Nhóm con (dùng cho folder Tier 2 bọc H/P/D/I). */
+  children?: NavSection[];
+  /** Icon nhóm (tùy chọn). */
+  icon?: LucideIcon;
   items: NavLeaf[];
   label: string;
 };
@@ -38,10 +43,10 @@ export const NAV_TOP: NavLeaf = {
 };
 
 // Tầng 2 chia theo đúng 4 không gian H-P-D-I để sidebar không còn một
-// danh sách 19 mục dài. Thanh tab trong workspace dùng cùng nguồn dữ liệu.
+// danh sách 19 mục dài.
 const WORKSPACE_SECTIONS: NavSection[] = WORKSPACE_SPACES.map((space) => ({
   accentClass: space.dotClass,
-  label: `Tier 2 · ${space.code} — ${space.title.replace(/ số$/, '')}`,
+  label: `${space.code} — ${space.title.replace(/ số$/, '')}`,
   items: space.items.map((item) => ({
     href: item.href,
     icon: item.icon,
@@ -49,10 +54,21 @@ const WORKSPACE_SECTIONS: NavSection[] = WORKSPACE_SPACES.map((space) => ({
   })),
 }));
 
+// Folder cha "Tier 2 — Không gian số H-P-D-I" bọc 4 nhóm H/P/D/I và trang
+// tổng quan. Mở folder này không đóng các folder khác.
+const TIER2_GROUP: NavSection = {
+  icon: Layers,
+  label: "Tier 2 — Không gian số H-P-D-I",
+  items: [
+    { href: "/workspace", icon: LayoutGrid, label: "Tổng quan H-P-D-I" },
+  ],
+  children: WORKSPACE_SECTIONS,
+};
+
 // Nhóm theo dòng không gian năng lực H-P-D-I của đề OLP 2026, tách khỏi
 // nghiệp vụ OMS (Tier 3) để người xem thấy rõ ranh giới 3 tầng.
 export const NAV_SECTIONS: NavSection[] = [
-  ...WORKSPACE_SECTIONS,
+  TIER2_GROUP,
   {
     items: [
       { href: "/orders", icon: ClipboardList, label: "Đơn hàng" },
@@ -96,13 +112,10 @@ export function visibleNavSections(): NavSection[] {
   return NAV_SECTIONS;
 }
 
-// Trong không gian H-P-D-I, "Tổng quan" trỏ về trang `/workspace`; ở các
-// khu vực khác (OMS, admin) vẫn trỏ về trang chủ nghiệp vụ `/`.
-export function visibleNavTop(pathname?: string): NavLeaf {
-  if (
-    pathname?.startsWith('/workspace') ||
-    process.env.NEXT_PUBLIC_WORKSPACE_ONLY === '1'
-  ) {
+// App workspace tách rời chỉ có Tier 2 nên "Tổng quan" trỏ thẳng `/workspace`;
+// web chính giữ "Tổng quan" là trang chủ nghiệp vụ `/`.
+export function visibleNavTop(): NavLeaf {
+  if (process.env.NEXT_PUBLIC_WORKSPACE_ONLY === '1') {
     return { href: "/workspace", icon: LayoutGrid, label: "Tổng quan" };
   }
   return NAV_TOP;
