@@ -41,7 +41,6 @@ import { WorkflowInstanceService } from '../workflow/instance.service';
 import type { WorkflowInstance } from '../workflow/instance.types';
 import { WorkflowTransitionDeniedError } from '../workflow/instance.types';
 import { WorkflowService } from '../workflow/workflow.service';
-import { transitionRoles } from '../workflow/workflow.types';
 import { InMemoryOrderStore, ORDER_STORE } from './orders.store';
 import type { OrderStore } from './orders.types';
 import {
@@ -865,26 +864,32 @@ export class OrdersService implements OnModuleInit {
       instance.definitionVersion,
     );
     // Vai kiểm theo bản active đã duyệt, không theo bản đã pin của đơn:
-    // quyền mở rộng (ví dụ thêm vai cho 2 chuyển xác nhận địa chỉ ở v3)
-    // áp dụng cho cả đơn đang chạy, trong khi trạng thái và rào chắn vẫn
-    // theo bản đã pin. Bản active không có chuyển này thì dùng vai của
-    // bản đã pin. Đường shipment (checkRole = false) vẫn bỏ qua vai như cũ.
+    // quyền mở rộng (ví dụ thêm vai cho 2 chuyển xác nhận địa chỉ ở
+    // v3) áp dụng cho cả đơn đang chạy, trong khi trạng thái và rào chắn
+    // vẫn theo bản đã pin. Bản active không có chuyển này thì kiểm vai
+    // theo bản đã pin. Đường shipment (checkRole = false) vẫn bỏ qua
+    // vai như cũ.
+    let matchedRole: string | null = null;
     if (checkRole && transition) {
-      const activeTransition = this.workflow.getTransition(
+      let roleCheck = this.workflow.canTransition(
         'order-flow',
         order.state,
         input.to,
+        caller.roles,
       );
-      const allowedRoles = transitionRoles(activeTransition ?? transition);
-      if (!caller.roles.some((role) => allowedRoles.includes(role))) {
-        deny(
-          allowedRoles.length === 1
-            ? `Chuyển này yêu cầu vai "${allowedRoles[0]}", người gọi không có vai này.`
-            : `Chuyển này yêu cầu một trong các vai ${allowedRoles
-                .map((role) => `"${role}"`)
-                .join(', ')}, người gọi không có vai nào trong số này.`,
+      if (!roleCheck.allowed && roleCheck.requiredRole === null) {
+        roleCheck = this.workflow.canTransition(
+          'order-flow',
+          order.state,
+          input.to,
+          caller.roles,
+          instance.definitionVersion,
         );
       }
+      if (!roleCheck.allowed) {
+        deny(roleCheck.reason ?? 'Chuyển trạng thái không được phép.');
+      }
+      matchedRole = roleCheck.requiredRole;
     }
     let consumeStock = false;
     // Hướng xử lý dùng cho phần còn lại của luồng: chuỗi tự gõ, hoặc
@@ -996,7 +1001,12 @@ export class OrdersService implements OnModuleInit {
         },
         caller,
         {
-          skipRoleCheck: !checkRole,
+          // Vai đã kiểm ở trên theo bản active (đường trực tiếp) hoặc
+          // không kiểm vai (đường shipment, vai đã kiểm ở quy tắc
+          // shipment); instance.service giữ kiểm vai theo bản đã pin
+          // cho mặt quản trị engine, nên đường chuyển đơn luôn bỏ qua
+          // kiểm vai ở đây để 2 nơi không cãi nhau về bản nào.
+          skipRoleCheck: true,
           at: now,
           client,
           deferDenialAudit: true,
@@ -1015,8 +1025,11 @@ export class OrdersService implements OnModuleInit {
     // là vai thực tế của caller, không phải requiredRole của workflow. Ví dụ
     // tài xế báo giao thất bại: transition yêu cầu Điều phối viên nhưng actor
     // là Tài xế. Seed dùng caller nhiều vai nên vẫn giữ requiredRole.
+    // Đường trực tiếp ghi vai đã khớp ở role-check (vai thật của người
+    // làm, ví dụ Quản lý xác nhận đơn khi v3 mở vai), không phải vai
+    // chính của chuyển.
     const recordedRole = checkRole
-      ? (check.requiredRole ?? caller.roles[0] ?? '')
+      ? (matchedRole ?? check.requiredRole ?? caller.roles[0] ?? '')
       : caller.roles.length === 1
         ? (caller.roles[0] ?? '')
         : (check.requiredRole ?? caller.roles[0] ?? '');
