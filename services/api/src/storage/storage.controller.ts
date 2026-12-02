@@ -26,6 +26,7 @@ interface UploadFileBody {
   orderId?: string;
   title?: string;
   category?: string;
+  documentId?: string;
 }
 
 @Controller('files')
@@ -61,6 +62,7 @@ export class StorageController {
         orderId: body.orderId ?? null,
         title: body.title ?? null,
         category: body.category ?? null,
+        documentId: body.documentId ?? null,
       },
       req.user,
     );
@@ -72,6 +74,8 @@ export class StorageController {
     @Query('orderId') orderId?: string,
     @Query('kind') kind?: string,
     @Query('status') status?: string,
+    @Query('documentId') documentId?: string,
+    @Query('latestOnly') latestOnly?: string,
     @Query('includeDeleted') includeDeleted?: string,
   ) {
     const filters: FileFilters = {
@@ -80,6 +84,8 @@ export class StorageController {
         ? { kind: kind as FileKind }
         : {}),
       ...(status ? { status: status as FileFilters['status'] } : {}),
+      ...(documentId ? { documentId } : {}),
+      latestOnly: latestOnly === 'true',
       includeDeleted: includeDeleted === 'true',
     };
     return this.storage.listForCaller(filters, req.user);

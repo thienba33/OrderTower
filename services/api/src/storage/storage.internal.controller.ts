@@ -88,6 +88,7 @@ export class StorageInternalController {
       orderId: optionalText(raw.orderId),
       title: optionalText(raw.title),
       category: optionalText(raw.category),
+      documentId: optionalText(raw.documentId),
     };
     const tenantId =
       typeof payload.tenantId === 'string' ? payload.tenantId : caller.tenantId;

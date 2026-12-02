@@ -148,6 +148,27 @@ export class StorageService implements OnModuleInit {
       }
     }
     const id = `F-${String(this.nextNumber++).padStart(4, '0')}`;
+    const requestedDocumentId = optionalText(input.documentId);
+    let documentId = id;
+    let version = 1;
+    let previousCurrent: StoredFile | undefined;
+    if (requestedDocumentId !== null) {
+      const versions = await this.store.findByDocument(requestedDocumentId);
+      if (versions.length === 0) {
+        throw new BadRequestException(
+          `Không tìm thấy tài liệu ${requestedDocumentId} để tạo phiên bản mới.`,
+        );
+      }
+      const current = versions.find((item) => item.isCurrent) ?? versions[versions.length - 1];
+      if (current.orderId !== orderId || current.kind !== input.kind) {
+        throw new BadRequestException(
+          `Tài liệu ${requestedDocumentId} thuộc đơn/loại khác, không tạo phiên bản được.`,
+        );
+      }
+      documentId = requestedDocumentId;
+      version = Math.max(...versions.map((item) => item.version)) + 1;
+      previousCurrent = versions.find((item) => item.isCurrent);
+    }
     const now = new Date().toISOString();
     const objectKey = `files/${input.kind}/${orderId ?? 'general'}/${id}-${safeName(
       input.originalName,
@@ -165,6 +186,9 @@ export class StorageService implements OnModuleInit {
     }
     const file: StoredFile = {
       id,
+      documentId,
+      version,
+      isCurrent: true,
       ownerId: caller.userId,
       ownerUsername: caller.username,
       orderId,
@@ -183,6 +207,10 @@ export class StorageService implements OnModuleInit {
       deletedAt: null,
       deleteReason: null,
     };
+    if (previousCurrent) {
+      previousCurrent.isCurrent = false;
+      await this.store.save(previousCurrent);
+    }
     await this.store.save(file);
     await this.audit?.append({
       actor: caller.username,
@@ -191,7 +219,7 @@ export class StorageService implements OnModuleInit {
       orderId: orderId ?? id,
       from: null,
       to: file.status,
-      detail: `${file.kind} ${file.id}, ${file.originalName}, sha256 ${file.sha256}`,
+      detail: `${file.kind} ${file.id} (${documentId} v${version}), ${file.originalName}, sha256 ${file.sha256}`,
     });
     if (file.status === 'infected') {
       throw new BadRequestException(
@@ -217,6 +245,12 @@ export class StorageService implements OnModuleInit {
     }
     if (filters.status !== undefined) {
       files = files.filter((file) => file.status === filters.status);
+    }
+    if (filters.documentId !== undefined) {
+      files = files.filter((file) => file.documentId === filters.documentId);
+    }
+    if (filters.latestOnly) {
+      files = files.filter((file) => file.isCurrent);
     }
     if (isDriverOnly(caller.roles)) {
       const allowed = await this.allowedOrderIds(caller.username);

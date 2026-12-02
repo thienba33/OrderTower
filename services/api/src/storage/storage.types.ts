@@ -15,6 +15,10 @@ export type FileStatus = 'pending' | 'clean' | 'infected' | 'deleted';
 // trong Postgres; chỉ có objectKey, hash và thông tin kiểm tra.
 export interface StoredFile {
   id: string;
+  // Mã tài liệu ổn định qua các phiên bản; lần đầu bằng id.
+  documentId: string;
+  version: number;
+  isCurrent: boolean;
   ownerId: string;
   ownerUsername: string;
   orderId: string | null;
@@ -38,12 +42,15 @@ export interface FileFilters {
   orderId?: string;
   kind?: FileKind;
   status?: FileStatus;
+  documentId?: string;
+  latestOnly?: boolean;
   includeDeleted?: boolean;
 }
 
 export interface FileStore {
   save(file: StoredFile): Promise<void>;
   findById(id: string): Promise<StoredFile | null>;
+  findByDocument(documentId: string): Promise<StoredFile[]>;
   list(): Promise<StoredFile[]>;
 }
 
@@ -56,6 +63,8 @@ export interface UploadFileInput {
   orderId?: string | null;
   title?: string | null;
   category?: string | null;
+  // Mã tài liệu để tạo phiên bản mới; bỏ trống thì tạo tài liệu mới.
+  documentId?: string | null;
 }
 
 export interface StoredObject {

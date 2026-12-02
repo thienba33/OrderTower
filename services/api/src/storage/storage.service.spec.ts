@@ -221,4 +221,61 @@ describe('StorageService', () => {
       service.contentForCaller(oldFile.id, DISPATCHER),
     ).rejects.toThrow();
   });
+
+  it('tạo phiên bản mới theo documentId và giữ bản cũ', async () => {
+    const { service } = buildServices();
+    const v1 = await service.upload(
+      {
+        buffer: IMAGE,
+        originalName: 'hop-dong.pdf',
+        mime: 'application/pdf',
+        size: IMAGE.length,
+        kind: 'document',
+      },
+      DISPATCHER,
+    );
+    expect(v1.documentId).toBe(v1.id);
+    expect(v1.version).toBe(1);
+    expect(v1.isCurrent).toBe(true);
+
+    const v2 = await service.upload(
+      {
+        buffer: Buffer.from('hop-dong-v2'),
+        originalName: 'hop-dong-v2.pdf',
+        mime: 'application/pdf',
+        size: 12,
+        kind: 'document',
+        documentId: v1.documentId,
+      },
+      DISPATCHER,
+    );
+    expect(v2.documentId).toBe(v1.documentId);
+    expect(v2.version).toBe(2);
+    expect(v2.isCurrent).toBe(true);
+
+    const all = await service.listForCaller(
+      { documentId: v1.documentId },
+      DISPATCHER,
+    );
+    expect(all).toHaveLength(2);
+    const latest = await service.listForCaller(
+      { documentId: v1.documentId, latestOnly: true },
+      DISPATCHER,
+    );
+    expect(latest).toHaveLength(1);
+    expect(latest[0].id).toBe(v2.id);
+    await expect(
+      service.upload(
+        {
+          buffer: IMAGE,
+          originalName: 'x.pdf',
+          mime: 'application/pdf',
+          size: IMAGE.length,
+          kind: 'document',
+          documentId: 'F-9999',
+        },
+        DISPATCHER,
+      ),
+    ).rejects.toThrow('Không tìm thấy tài liệu');
+  });
 });

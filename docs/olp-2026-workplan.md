@@ -75,9 +75,8 @@
 > Phase 3i đã có audit checkpoint ra object storage (WORM off-site lite);
 > Phase 3j đã có uỷ quyền task workflow (delegation);
 > Phase 3k đã có BPMN runtime thật (bpmn-engine) cho definition BPMN;
-> storage versioning, WORM thật, TLS/mTLS, test bảo mật/PII và
-> Phase 4-7 còn tiếp.
-> test bảo mật/PII và Phase 4-7 còn tiếp.
+> Phase 3l đã có storage versioning (documentId + version + current);
+> WORM thật, TLS/mTLS, test bảo mật/PII và Phase 4-7 còn tiếp.
 
 ### Phase 0 — Baseline và phát hành (1–2 ngày)
 
@@ -420,6 +419,18 @@
   chuyển sang task "Chờ kho"; get trả `running`/`DH-9201`; đã dọn instance
   test.
 - **Còn lại:** storage versioning, WORM thật, TLS/mTLS, test bảo mật/PII.
+
+### Phase 3l — Storage versioning (đã xong)
+
+- Migration 047 thêm `document_id`, `version`, `is_current` vào `core.files`;
+  backfill file cũ thành document riêng version 1.
+- Upload có `documentId` tạo version kế tiếp, đánh dấu bản cũ không còn
+  current; upload không có `documentId` tạo tài liệu mới.
+- API list hỗ trợ `documentId` + `latestOnly`; metadata trả
+  `documentId/version/isCurrent`; OMS dùng CoreClient như cũ.
+- **Đã xong:** upload `F-1014` là version 2 của `F-1013`, bản 1 thành
+  `is_current=false`, bản 2 `true`; đã dọn dữ liệu test.
+- **Còn lại:** WORM thật, TLS/mTLS, test bảo mật/PII.
 
 ### Phase 4 — Tier 2 Workspace (2–3 tuần)
 
