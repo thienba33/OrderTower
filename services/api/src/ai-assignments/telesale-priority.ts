@@ -6,8 +6,10 @@ import type { Order } from '../orders/orders.types';
 // (bản dự thảo AI chia đơn, câu 13: v1 nhân đôi luật ở API, khóa bằng test
 // chung). Luật này phải khớp đúng buildPriorityRows ở
 // apps/web/app/customer-care/page.tsx: đơn chưa kết thúc mà mốc giao đã qua
-// hoặc trong 24 giờ tới, hoặc địa chỉ tin cậy thấp, hoặc chưa tách địa chỉ
-// (tin cậy null), hoặc đang ở Chờ chia (đã chuyển sang hàng chờ CSKH).
+// hoặc trong 24 giờ tới, hoặc địa chỉ tin cậy thấp, hoặc đang lỗi phân
+// tách (address.splitError có giá trị), hoặc đang ở Chờ chia (đã chuyển
+// sang hàng chờ CSKH). Đơn chưa tách địa chỉ (tin cậy null) KHÔNG phải
+// ứng viên: tách địa chỉ là việc bấm nút Tách, không cần gọi điện.
 // Thứ hạng theo ETA tăng dần: quá hạn trước, không có mốc giao xuống cuối.
 export const SLA_WINDOW_MS = 24 * 60 * 60 * 1000;
 export const HIGH_VALUE_TOTAL = 300000;
@@ -59,17 +61,20 @@ export function toDisplayRow(
     validDeadline && (deadlineMs as number) - now <= SLA_WINDOW_MS;
   const lowTrust =
     order.addressTrust !== null && order.addressTrust < LOW_TRUST_THRESHOLD;
-  // Chưa tách địa chỉ (tin cậy null) là lý do riêng, lên trước cả tin
-  // cậy thấp; đơn đang ở Chờ chia thì lý do chờ chia đứng sau SLA (đơn
-  // chờ chia mà đã quá/sắp quá hạn thì lý do SLA nói rõ hơn).
-  const unsplit = order.addressTrust === null;
+  // Lỗi phân tách là lý do riêng, lên trước cả tin cậy thấp (đơn lỗi
+  // tách thường cũng có tin cậy thấp hoặc null); đơn đang ở Chờ chia thì
+  // lý do chờ chia đứng sau SLA (đơn chờ chia mà đã quá/sắp quá hạn thì
+  // lý do SLA nói rõ hơn).
+  const splitError =
+    order.address?.splitError !== undefined &&
+    order.address.splitError !== null;
   const routed = order.routedToCskhAt !== null;
 
   let reason: string;
   let suggestion: string;
-  if (unsplit) {
-    reason = 'Chưa tách địa chỉ';
-    suggestion = 'Tách địa chỉ';
+  if (splitError) {
+    reason = 'Lỗi phân tách';
+    suggestion = 'Gọi xác nhận địa chỉ';
   } else if (lowTrust) {
     reason = 'Địa chỉ độ tin cậy thấp';
     suggestion = 'Xác nhận địa chỉ';
@@ -116,9 +121,10 @@ export function toDisplayRow(
 }
 
 // Tính hàng ưu tiên cho 1 đơn. Trả null khi đơn không phải ứng viên ưu tiên
-// (đã kết thúc, hoặc mốc giao còn xa và địa chỉ tin cậy đủ và đã tách và
-// không ở Chờ chia). Tin cậy null (chưa tách) và đơn đang Chờ chia đều là
-// ứng viên dù mốc giao còn xa.
+// (đã kết thúc, hoặc mốc giao còn xa và địa chỉ tin cậy đủ và không lỗi
+// tách và không ở Chờ chia). Đơn lỗi phân tách và đơn đang Chờ chia đều
+// là ứng viên dù mốc giao còn xa. Đơn chưa tách (tin cậy null, không có
+// splitError) thì không phải ứng viên.
 export function toPriorityRow(
   order: Order,
   now: number,
@@ -131,9 +137,11 @@ export function toPriorityRow(
     validDeadline && (deadlineMs as number) - now <= SLA_WINDOW_MS;
   const lowTrust =
     order.addressTrust !== null && order.addressTrust < LOW_TRUST_THRESHOLD;
-  const unsplit = order.addressTrust === null;
+  const splitError =
+    order.address?.splitError !== undefined &&
+    order.address.splitError !== null;
   const routed = order.routedToCskhAt !== null;
-  if (!withinSlaWindow && !lowTrust && !unsplit && !routed) return null;
+  if (!withinSlaWindow && !lowTrust && !splitError && !routed) return null;
   return toDisplayRow(order, now);
 }
 

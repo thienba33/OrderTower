@@ -114,19 +114,68 @@ describe('toPriorityRow', () => {
     ).toBeNull();
   });
 
-  it('đơn chưa tách địa chỉ (tin cậy null) là ứng viên dù mốc giao còn xa, lý do chưa tách lên trước', () => {
+  it('đơn chưa tách địa chỉ (tin cậy null, không lỗi) hạn xa thì KHÔNG còn là ứng viên', () => {
+    expect(
+      toPriorityRow(
+        makeOrder({
+          deadline: '2026-12-05T10:00:00+07:00',
+          addressTrust: null,
+        }),
+        NOW,
+      ),
+    ).toBeNull();
+  });
+
+  it('đơn lỗi phân tách là ứng viên dù mốc giao còn xa, lý do lỗi tách lên trước', () => {
     const row = toPriorityRow(
       makeOrder({
         deadline: '2026-12-05T10:00:00+07:00',
         addressTrust: null,
+        address: {
+          raw: 'Phường Không Có, Hà Nội',
+          splitError: {
+            code: 'ward-not-in-province',
+            message: "Phường 'Phường Không Có' không có trong tỉnh 'Hà Nội'.",
+          },
+        },
       }),
       NOW,
     );
     expect(row).toMatchObject({
-      reason: 'Chưa tách địa chỉ',
-      suggestion: 'Tách địa chỉ',
+      reason: 'Lỗi phân tách',
+      suggestion: 'Gọi xác nhận địa chỉ',
       etaMinutes: expect.any(Number),
     });
+  });
+
+  it('đơn lỗi phân tách mà tin cậy cũng thấp thì lý do lỗi tách lên trước tin cậy thấp', () => {
+    const row = toPriorityRow(
+      makeOrder({
+        deadline: '2026-12-05T10:00:00+07:00',
+        addressTrust: 40,
+        address: {
+          raw: 'Phường Không Có, Hà Nội',
+          splitError: {
+            code: 'ward-not-found',
+            message: 'Không xác định được phường/xã.',
+          },
+        },
+      }),
+      NOW,
+    );
+    expect(row).toMatchObject({ reason: 'Lỗi phân tách' });
+  });
+
+  it('splitError null (đã xóa lỗi) thì không tính là lỗi tách', () => {
+    expect(
+      toPriorityRow(
+        makeOrder({
+          deadline: '2026-12-05T10:00:00+07:00',
+          address: { raw: 'Số 1 phố Hàng Bè, Hà Nội', splitError: null },
+        }),
+        NOW,
+      ),
+    ).toBeNull();
   });
 
   it('đơn đang Chờ chia là ứng viên dù mốc giao còn xa và tin cậy đủ, lý do chờ chia', () => {
@@ -203,14 +252,35 @@ describe('toDisplayRow', () => {
     });
   });
 
-  it('đơn chưa tách địa chỉ thì lý do chưa tách, dù không phải ứng viên SLA', () => {
+  it('đơn lỗi phân tách thì lý do lỗi tách, dù không phải ứng viên SLA', () => {
+    const row = toDisplayRow(
+      makeOrder({
+        deadline: '2026-12-05T10:00:00+07:00',
+        addressTrust: null,
+        address: {
+          raw: 'Phường Không Có, Hà Nội',
+          splitError: {
+            code: 'ward-not-in-province',
+            message: "Phường 'Phường Không Có' không có trong tỉnh 'Hà Nội'.",
+          },
+        },
+      }),
+      NOW,
+    );
+    expect(row).toMatchObject({
+      reason: 'Lỗi phân tách',
+      suggestion: 'Gọi xác nhận địa chỉ',
+    });
+  });
+
+  it('đơn chưa tách (tin cậy null, không lỗi) thì lý do -, không còn lý do chưa tách', () => {
     const row = toDisplayRow(
       makeOrder({ deadline: '2026-12-05T10:00:00+07:00', addressTrust: null }),
       NOW,
     );
     expect(row).toMatchObject({
-      reason: 'Chưa tách địa chỉ',
-      suggestion: 'Tách địa chỉ',
+      reason: '-',
+      suggestion: 'Nhắc nhận hàng',
     });
   });
 

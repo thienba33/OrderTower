@@ -131,7 +131,7 @@ function formatDeadlineTime(iso: string | null): string {
 // Mô tả 1 đơn cho cuộc gọi: lý do, gợi ý, ETA, mốc giao, sản phẩm,
 // kênh. Dùng chung cho bảng đơn ưu tiên và thông tin đầy đủ của dòng
 // việc. Lý do và gợi ý suy ra từ dữ liệu thật, theo thứ tự ưu tiên:
-// chưa tách địa chỉ -> tin cậy thấp -> đơn giá trị cao -> sắp/quá SLA
+// lỗi phân tách -> tin cậy thấp -> đơn giá trị cao -> sắp/quá SLA
 // -> đang Chờ chia -> còn lại. Phải khớp đúng toPriorityRow /
 // toDisplayRow ở services/api/src/ai-assignments/telesale-priority.ts.
 function describeOrderForCall(
@@ -149,7 +149,7 @@ function describeOrderForCall(
   channel: string;
   withinSlaWindow: boolean;
   lowTrust: boolean;
-  unsplit: boolean;
+  splitError: boolean;
   routed: boolean;
 } {
   const deadlineMs = order.deadline === null ? null : Date.parse(order.deadline);
@@ -158,14 +158,15 @@ function describeOrderForCall(
   const withinSlaWindow =
     validDeadline && (deadlineMs as number) - now <= SLA_WINDOW_MS;
   const lowTrust = order.addressTrust !== null && order.addressTrust < LOW_TRUST_THRESHOLD;
-  const unsplit = order.addressTrust === null;
+  const splitError =
+    order.address?.splitError !== undefined && order.address.splitError !== null;
   const routed = order.routedToCskhAt !== null;
 
   let reason: string;
   let suggestion: string;
-  if (unsplit) {
-    reason = "Chưa tách địa chỉ";
-    suggestion = "Tách địa chỉ";
+  if (splitError) {
+    reason = "Lỗi phân tách";
+    suggestion = "Gọi xác nhận địa chỉ";
   } else if (lowTrust) {
     reason = "Địa chỉ độ tin cậy thấp";
     suggestion = "Xác nhận địa chỉ";
@@ -209,7 +210,7 @@ function describeOrderForCall(
     channel: channelName,
     withinSlaWindow,
     lowTrust,
-    unsplit,
+    splitError,
     routed,
   };
 }
@@ -272,8 +273,10 @@ function buildCallOrderInfo(
 
 // Đơn nên ưu tiên gọi, giống quy tắc bảng SLA ở màn Tổng quan: đơn chưa kết
 // thúc mà mốc giao đã qua hoặc trong 24 giờ tới, hoặc địa chỉ tin cậy thấp,
-// hoặc chưa tách địa chỉ (tin cậy null), hoặc đang ở Chờ chia (đã chuyển
-// sang hàng chờ CSKH). Phải khớp đúng toPriorityRow ở
+// hoặc đang lỗi phân tách (address.splitError có giá trị), hoặc đang ở
+// Chờ chia (đã chuyển sang hàng chờ CSKH). Đơn chưa tách địa chỉ (tin cậy
+// null, không có splitError) thì không phải ứng viên: tách địa chỉ là việc
+// bấm nút Tách, không cần gọi điện. Phải khớp đúng toPriorityRow ở
 // services/api/src/ai-assignments/telesale-priority.ts. Đơn vừa gọi xong
 // (nhật ký gần nhất có kết quả không phải 'Hẹn gọi lại') thì đánh hoàn
 // thành, không nhảy lại: phải khớp đúng doneOrderIds ở cùng file đó.
@@ -312,7 +315,7 @@ function buildPriorityRows(
       productNameBySku,
       now,
     );
-    if (!info.withinSlaWindow && !info.lowTrust && !info.unsplit && !info.routed) continue;
+    if (!info.withinSlaWindow && !info.lowTrust && !info.splitError && !info.routed) continue;
 
     rows.push({
       id: order.id,

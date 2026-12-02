@@ -51,7 +51,7 @@ export class TelesaleService {
 
   // Tự động gán cuộc cho nhân viên đang 'Sẵn sàng' mà chưa cầm cuộc nào:
   // kênh gán thêm, không thay thế nút lấy tay (next). Dùng đúng luật xếp
-  // hạng của next(): đơn Chờ chia + đơn chưa tách địa chỉ đều là ứng viên,
+  // hạng của next(): đơn Chờ chia + đơn lỗi phân tách đều là ứng viên,
   // xếp theo hạn giao gần nhất; đơn đã có phân đơn telesale đang hoạt động
   // thì next() bỏ qua. Trả null (không tạo gì, không báo lỗi) khi không đủ
   // điều kiện tự gán: sai vai, đang 'Tạm dừng'/'Đang gọi', hoặc đang cầm 1

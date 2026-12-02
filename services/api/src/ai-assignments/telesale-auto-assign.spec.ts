@@ -148,6 +148,39 @@ function isoFromNow(ms: number): string {
   return new Date(Date.now() + ms).toISOString();
 }
 
+// Đơn lỗi phân tách, mốc giao còn xa (7 ngày): tạo bằng chuỗi thô rồi ghi
+// lỗi qua đường sửa đơn (chỉ ghi lỗi, giữ nguyên địa chỉ và tin cậy null).
+async function createSplitErrorOrder(
+  services: Awaited<ReturnType<typeof buildServices>>,
+  key: string,
+): Promise<Order> {
+  const order = await services.orders.create(
+    {
+      idempotencyKey: key,
+      customer: 'Hộ nước mắm A',
+      channelId: 'K-1001',
+      items: [{ sku: 'NM-40', quantity: 1 }],
+      address: { raw: 'Phường Không Có, Hà Nội' },
+      deadline: isoFromNow(7 * 24 * 60 * 60 * 1000),
+    },
+    DISPATCHER,
+  );
+  expect(order.addressTrust).toBeNull();
+  await services.orders.update(
+    order.id,
+    {
+      address: {
+        splitError: {
+          code: 'ward-not-in-province',
+          message: "Phường 'Phường Không Có' không có trong tỉnh 'Hà Nội'.",
+        },
+      },
+    },
+    DISPATCHER,
+  );
+  return services.orders.findOne(order.id);
+}
+
 describe('Telesale auto-assign (mục 10)', () => {
   it('chuyển Tạm dừng sang Sẵn sàng thì tự gán cuộc ưu tiên cao nhất, ghi audit ai-next-call.created', async () => {
     const services = await buildServices();
@@ -184,20 +217,9 @@ describe('Telesale auto-assign (mục 10)', () => {
     expect(created[0]).toMatchObject({ actor: 'lan', orderId: overdue.id });
   });
 
-  it('nhân viên mặc định Sẵn sàng (chưa có dòng trạng thái) thì setOwnStatus Sẵn sàng vẫn tự gán đơn chưa tách địa chỉ', async () => {
+  it('nhân viên mặc định Sẵn sàng (chưa có dòng trạng thái) thì setOwnStatus Sẵn sàng vẫn tự gán đơn lỗi phân tách', async () => {
     const services = await buildServices();
-    const order = await services.orders.create(
-      {
-        idempotencyKey: 'key-auto-unsplit',
-        customer: 'Hộ nước mắm A',
-        channelId: 'K-1001',
-        items: [{ sku: 'NM-40', quantity: 1 }],
-        address: { raw: 'Số 12 ngõ không tên, chỗ nào không rõ' },
-        deadline: isoFromNow(7 * 24 * 60 * 60 * 1000),
-      },
-      DISPATCHER,
-    );
-    expect(order.addressTrust).toBeNull();
+    const order = await createSplitErrorOrder(services, 'key-auto-split-error');
     expect(await services.agentStatus.getStatus('lan')).toBe('Sẵn sàng');
     await services.agentStatus.setOwnStatus(CSKH_LAN, 'Sẵn sàng');
     const assigned = await services.assignments.list({
