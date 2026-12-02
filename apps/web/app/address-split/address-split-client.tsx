@@ -19,6 +19,7 @@ import {
 } from "@/data/address-split";
 import type { ApiOrderDetail } from "../orders/[id]/order-detail-types";
 import type { ApiWorkflowTransition } from "../orders/[id]/order-detail-types";
+import { transitionRoles } from "../orders/[id]/order-detail-types";
 import type {
   AddressProposal,
   RowSplit,
@@ -377,10 +378,12 @@ function AiResult({
 export default function AddressSplitClient({
   orders,
   transitions,
+  transitionsFailed,
   roles,
 }: {
   orders: ApiOrderDetail[];
   transitions: ApiWorkflowTransition[];
+  transitionsFailed: boolean;
   roles: string[];
 }) {
   const router = useRouter();
@@ -394,18 +397,30 @@ export default function AddressSplitClient({
     roles.includes("Quản trị viên") ||
     roles.includes("Quản lý");
 
+  // Xác nhận địa chỉ ở tab Xác nhận: Điều phối viên, Quản trị viên và
+  // Quản lý đều làm được (luồng v3 mở 2 chuyển Mới tạo -> Đã kiểm tra và
+  // Đã kiểm tra -> Chờ kho cho 3 vai này). Chỉ nhân viên CSKH thuần là
+  // không xác nhận được. Tài khoản không đủ vai thì mọi checkbox đều
+  // khóa, nút Xác nhận cũng khóa, nên màn hình phải ghi rõ lý do thay
+  // vì im lặng.
+  const canConfirm =
+    roles.includes("Điều phối viên") ||
+    roles.includes("Quản trị viên") ||
+    roles.includes("Quản lý");
+
   // Bước tiếp theo của 1 đơn theo định nghĩa luồng: chuyển mà vai của
   // người dùng được làm, bỏ qua Hủy. Đơn đã qua bước địa chỉ (Chờ kho
   // trở đi) không có bước tiếp theo ở đây nên không có checkbox. Luồng
-  // yêu cầu vai Điều phối viên cho 2 chuyển Mới tạo -> Đã kiểm tra và
-  // Đã kiểm tra -> Chờ kho, nên Quản trị viên/CSKH không xác nhận được.
+  // yêu cầu 1 trong 3 vai Điều phối viên, Quản trị viên, Quản lý cho 2
+  // chuyển Mới tạo -> Đã kiểm tra và Đã kiểm tra -> Chờ kho, nên nhân
+  // viên CSKH thuần không xác nhận được.
   const forwardTransitionFor = (
     order: ApiOrderDetail,
   ): ApiWorkflowTransition | undefined => {
     const found = transitions.find(
       (transition) =>
         transition.from === order.state &&
-        roles.includes(transition.role) &&
+        transitionRoles(transition).some((role) => roles.includes(role)) &&
         transition.to !== "Hủy",
     );
     if (!found) return undefined;
@@ -423,6 +438,47 @@ export default function AddressSplitClient({
       }
     }
     return found;
+  };
+
+  // Lý do 1 đơn chưa đủ điều kiện xác nhận, để hiện ngay trong dòng thay
+  // vì chỉ khóa checkbox: sai vai, tin cậy dưới 70, không tải được định
+  // nghĩa luồng, hoặc trạng thái không có bước tiếp theo. Trả null khi
+  // đủ điều kiện (khớp đúng forwardTransitionFor để 2 chỗ không lệch).
+  const confirmBlockReason = (
+    order: ApiOrderDetail,
+  ): { kind: "role" | "trust" | "load" | "state"; text: string } | null => {
+    if (forwardTransitionFor(order) !== undefined) return null;
+    if (transitionsFailed) {
+      return { kind: "load", text: "Không tải được định nghĩa luồng." };
+    }
+    const next = transitions.find(
+      (transition) => transition.from === order.state && transition.to !== "Hủy",
+    );
+    if (!next) {
+      return { kind: "state", text: "Trạng thái này không xác nhận được ở đây." };
+    }
+    const allowedRoles = transitionRoles(next);
+    if (!allowedRoles.some((role) => roles.includes(role))) {
+      return {
+        kind: "role",
+        text:
+          allowedRoles.length === 1
+            ? `Chỉ vai ${allowedRoles[0]} mới xác nhận được.`
+            : `Chỉ các vai ${allowedRoles.join(", ")} mới xác nhận được.`,
+      };
+    }
+    if (
+      (next.from === "Mới tạo" && next.to === "Đã kiểm tra") ||
+      (next.from === "Đã kiểm tra" && next.to === "Chờ kho")
+    ) {
+      if (order.addressTrust === null || order.addressTrust < 70) {
+        return {
+          kind: "trust",
+          text: `Độ tin cậy ${order.addressTrust ?? "chưa có"} dưới 70, sửa địa chỉ trước.`,
+        };
+      }
+    }
+    return { kind: "state", text: "Trạng thái này không xác nhận được ở đây." };
   };
 
   // Đơn chờ tách: chưa tách, chưa chấm điểm (tin cậy null, không có lỗi
@@ -600,6 +656,28 @@ export default function AddressSplitClient({
   ).length;
   const confirmAllPageSelected =
     confirmEligiblePaged.length > 0 && confirmSelectedOnPage === confirmEligiblePaged.length;
+
+  // Tổng hợp trên trang này có bao nhiêu đơn chưa đủ điều kiện và vì
+  // sao, để người dùng thấy ngay mà không cần mở từng dòng.
+  const confirmBlockedPaged = confirmPaged
+    .map((order) => confirmBlockReason(order))
+    .filter(
+      (reason): reason is NonNullable<ReturnType<typeof confirmBlockReason>> =>
+        reason !== null,
+    );
+  const confirmBlockedSummary = (() => {
+    if (confirmBlockedPaged.length === 0) return null;
+    const parts: string[] = [];
+    const roleCount = confirmBlockedPaged.filter((reason) => reason.kind === "role").length;
+    const trustCount = confirmBlockedPaged.filter((reason) => reason.kind === "trust").length;
+    const loadCount = confirmBlockedPaged.filter((reason) => reason.kind === "load").length;
+    const stateCount = confirmBlockedPaged.filter((reason) => reason.kind === "state").length;
+    if (roleCount > 0) parts.push(`${roleCount} đơn chưa đúng vai`);
+    if (trustCount > 0) parts.push(`${trustCount} đơn độ tin cậy dưới 70`);
+    if (loadCount > 0) parts.push(`${loadCount} đơn không tải được định nghĩa luồng`);
+    if (stateCount > 0) parts.push(`${stateCount} đơn trạng thái không xác nhận được`);
+    return `Trang này có ${confirmBlockedPaged.length} đơn chưa đủ điều kiện xác nhận: ${parts.join(", ")}.`;
+  })();
 
   const toggleConfirmOne = (id: string) => {
     setConfirmSelected((prev) => {
@@ -1393,12 +1471,16 @@ export default function AddressSplitClient({
     {
       key: "order",
       header: "Đơn/Khách",
-      render: (order) => (
-        <span className="flex flex-col gap-0.5 text-xs">
-          <span className="font-medium text-gray-900">{order.id}</span>
-          <span className="text-gray-500">{order.customer}</span>
-        </span>
-      ),
+      render: (order) => {
+        const reason = confirmBlockReason(order);
+        return (
+          <span className="flex flex-col gap-0.5 text-xs">
+            <span className="font-medium text-gray-900">{order.id}</span>
+            <span className="text-gray-500">{order.customer}</span>
+            {reason !== null && <span className="text-red-700">{reason.text}</span>}
+          </span>
+        );
+      },
       headerClassName: "w-[110px]",
     },
     {
@@ -1822,6 +1904,11 @@ export default function AddressSplitClient({
 
       {tab === "confirm" && (
         <>
+          {transitionsFailed && (
+            <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+              Không tải được định nghĩa luồng nên không xác nhận được đơn nào. Thử tải lại trang.
+            </p>
+          )}
           <div className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-4">
             <div className="flex flex-wrap items-center gap-3">
               <div className="relative w-[340px] max-w-full">
@@ -1906,12 +1993,18 @@ export default function AddressSplitClient({
               type="button"
               onClick={confirmSelectedOrders}
               disabled={confirmSelected.size === 0 || confirmBusy}
-              title="Chỉ đơn Mới tạo hoặc Đã kiểm tra, đúng vai trò Điều phối viên."
+              title="Chỉ đơn Mới tạo hoặc Đã kiểm tra, đúng vai Điều phối viên, Quản trị viên hoặc Quản lý."
               className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Xác nhận
             </button>
           </div>
+          {!canConfirm && (
+            <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+              Chỉ Điều phối viên, Quản trị viên hoặc Quản lý mới xác nhận được đơn. Tài khoản hiện tại:{" "}
+              {roles.length > 0 ? roles.join(", ") : "không có vai trò nào"}.
+            </p>
+          )}
           {confirmSelected.size > 0 && (
             <div className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-3">
               <p className="text-sm font-semibold text-gray-600">{confirmSelected.size} dòng đã được chọn</p>
@@ -1937,6 +2030,9 @@ export default function AddressSplitClient({
           )}
           {confirmError !== null && (
             <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{confirmError}</p>
+          )}
+          {confirmBlockedSummary !== null && (
+            <p className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700">{confirmBlockedSummary}</p>
           )}
 
           <section aria-label="Hàng đợi xác nhận địa chỉ" className="overflow-hidden rounded-lg border border-gray-200 bg-white">

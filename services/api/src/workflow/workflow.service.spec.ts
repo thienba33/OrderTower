@@ -187,4 +187,87 @@ describe('WorkflowService', () => {
     const service = new WorkflowService();
     expect(() => service.onModuleInit()).toThrow('không nằm trong states');
   });
+
+  it('chuyển mở cho nhiều vai: vai nào trong danh sách cũng qua, vai ngoài bị chặn kèm đủ danh sách', () => {
+    const base = loadService().getDefinition('order-flow');
+    const multi = {
+      ...base,
+      version: '2',
+      transitions: base.transitions.map((transition) =>
+        transition.from === 'Mới tạo' && transition.to === 'Đã kiểm tra'
+          ? {
+              ...transition,
+              roles: ['Điều phối viên', 'Quản trị viên', 'Quản lý'],
+            }
+          : transition,
+      ),
+    };
+    writeDefinition('order-flow.v1.json', base);
+    writeDefinition('order-flow.v2.json', multi);
+    const service = loadService();
+    service.setActiveVersion('order-flow', '2');
+    const manager = service.canTransition(
+      'order-flow',
+      'Mới tạo',
+      'Đã kiểm tra',
+      ['Quản lý'],
+      '2',
+    );
+    expect(manager).toEqual({
+      allowed: true,
+      requiredRole: 'Quản lý',
+      reason: null,
+    });
+    const admin = service.canTransition(
+      'order-flow',
+      'Mới tạo',
+      'Đã kiểm tra',
+      ['Quản trị viên'],
+      '2',
+    );
+    expect(admin.allowed).toBe(true);
+    expect(admin.requiredRole).toBe('Quản trị viên');
+    const cskh = service.canTransition(
+      'order-flow',
+      'Mới tạo',
+      'Đã kiểm tra',
+      ['Nhân viên chăm sóc khách hàng'],
+      '2',
+    );
+    expect(cskh.allowed).toBe(false);
+    expect(cskh.requiredRole).toBe('Điều phối viên');
+    expect(cskh.reason).toContain('Quản trị viên');
+    expect(cskh.reason).toContain('Quản lý');
+    // Chuyển 1 vai như cũ không đổi: tin nhắn từ chối giữ nguyên dạng cũ.
+    const driver = service.canTransition(
+      'order-flow',
+      'Đã kiểm tra',
+      'Chờ kho',
+      ['Tài xế'],
+      '2',
+    );
+    expect(driver.allowed).toBe(false);
+    expect(driver.reason).toBe(
+      'Chuyển này yêu cầu vai "Điều phối viên", người gọi không có vai này.',
+    );
+  });
+
+  it('roles phải chứa role chính và không được rỗng, nếu không chặn khởi động', () => {
+    const base = loadService().getDefinition('order-flow');
+    const bad = {
+      ...base,
+      version: '2',
+      transitions: base.transitions.map((transition) =>
+        transition.from === 'Mới tạo' && transition.to === 'Đã kiểm tra'
+          ? { ...transition, roles: ['Quản trị viên'] }
+          : transition,
+      ),
+    };
+    writeDefinition('order-flow.v1.json', base);
+    writeDefinition('order-flow.v2.json', bad);
+    const service = new WorkflowService();
+    expect(() => service.onModuleInit()).toThrow(
+      'roles của transition phải chứa role chính',
+    );
+  });
 });

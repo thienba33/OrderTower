@@ -26,6 +26,7 @@ import type {
   ApiVehicle,
   ApiWorkflowTransition,
 } from "./order-detail-types";
+import { transitionRoles } from "./order-detail-types";
 
 const INPUT_CLASS =
   "h-10 w-full rounded-md border border-gray-300 bg-white px-3 text-sm text-gray-700 outline-none focus:border-gray-500";
@@ -153,7 +154,8 @@ export default function OrderDetailClient({
     () =>
       transitions.filter(
         (transition) =>
-          transition.from === order.state && roles.includes(transition.role),
+          transition.from === order.state &&
+          transitionRoles(transition).some((role) => roles.includes(role)),
       ),
     [transitions, order.state, roles],
   );

@@ -332,6 +332,43 @@ describe('OrdersService', () => {
     expect(await audit.getAll()).toHaveLength(2);
   });
 
+  it('v3 mở vai xác nhận địa chỉ: Quản lý và Quản trị viên xác nhận được đơn đã pin v1, CSKH vẫn bị chặn', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(
+      createInput('key-v3-roles'),
+      COORDINATOR,
+    );
+    expect(order.state).toBe('Mới tạo');
+    // Đơn pin v1 (bản active mặc định là bản thấp nhất); kích hoạt v3.
+    services.workflow.setActiveVersion('order-flow', '3');
+    const ADMIN: Caller = {
+      userId: 'user-admin',
+      username: 'admin',
+      roles: ['Quản trị viên'],
+    };
+    const checked = await services.orders.transition(
+      order.id,
+      { to: 'Đã kiểm tra' },
+      MANAGER,
+    );
+    expect(checked.state).toBe('Đã kiểm tra');
+    const stocked = await services.orders.transition(
+      order.id,
+      { to: 'Chờ kho' },
+      ADMIN,
+    );
+    expect(stocked.state).toBe('Chờ kho');
+    // CSKH thuần vẫn bị chặn ở cả 2 chuyển.
+    const order2 = await services.orders.create(
+      createInput('key-v3-roles-2'),
+      COORDINATOR,
+    );
+    await expect(
+      services.orders.transition(order2.id, { to: 'Đã kiểm tra' }, CSKH),
+    ).rejects.toThrow('một trong các vai');
+    expect((await services.orders.findOne(order2.id)).state).toBe('Mới tạo');
+  });
+
   it('đơn đi tròn 9 trạng thái tới Hoàn', async () => {
     const { orders, audit, instances, shipments, vehicles, drivers } =
       await buildServices();

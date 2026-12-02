@@ -844,11 +844,13 @@ export class OrdersService implements OnModuleInit {
         `Không tìm thấy workflow instance của đơn ${id}.`,
       );
     }
+    // Kiểm tra chuyển có trong định nghĩa theo bản đã pin của đơn (không
+    // truyền roles nên chỉ kiểm tra chuyển có tồn tại, không kiểm tra vai).
     const check = this.workflow.canTransition(
       'order-flow',
       order.state,
       input.to,
-      checkRole ? caller.roles : undefined,
+      undefined,
       instance.definitionVersion,
     );
     if (!check.allowed) {
@@ -861,6 +863,34 @@ export class OrdersService implements OnModuleInit {
       input.to,
       instance.definitionVersion,
     );
+    // Vai kiểm theo bản active đã duyệt, không theo bản đã pin của đơn:
+    // quyền mở rộng (ví dụ thêm vai cho 2 chuyển xác nhận địa chỉ ở
+    // v3) áp dụng cho cả đơn đang chạy, trong khi trạng thái và rào chắn
+    // vẫn theo bản đã pin. Bản active không có chuyển này thì kiểm vai
+    // theo bản đã pin. Đường shipment (checkRole = false) vẫn bỏ qua
+    // vai như cũ.
+    let matchedRole: string | null = null;
+    if (checkRole && transition) {
+      let roleCheck = this.workflow.canTransition(
+        'order-flow',
+        order.state,
+        input.to,
+        caller.roles,
+      );
+      if (!roleCheck.allowed && roleCheck.requiredRole === null) {
+        roleCheck = this.workflow.canTransition(
+          'order-flow',
+          order.state,
+          input.to,
+          caller.roles,
+          instance.definitionVersion,
+        );
+      }
+      if (!roleCheck.allowed) {
+        deny(roleCheck.reason ?? 'Chuyển trạng thái không được phép.');
+      }
+      matchedRole = roleCheck.requiredRole;
+    }
     let consumeStock = false;
     // Hướng xử lý dùng cho phần còn lại của luồng: chuỗi tự gõ, hoặc
     // suy ra từ trả hàng đã duyệt khi đóng đơn bằng returnId.
@@ -971,7 +1001,12 @@ export class OrdersService implements OnModuleInit {
         },
         caller,
         {
-          skipRoleCheck: !checkRole,
+          // Vai đã kiểm ở trên theo bản active (đường trực tiếp) hoặc
+          // không kiểm vai (đường shipment, vai đã kiểm ở quy tắc
+          // shipment); instance.service giữ kiểm vai theo bản đã pin
+          // cho mặt quản trị engine, nên đường chuyển đơn luôn bỏ qua
+          // kiểm vai ở đây để 2 nơi không cãi nhau về bản nào.
+          skipRoleCheck: true,
           at: now,
           client,
           deferDenialAudit: true,
@@ -990,8 +1025,11 @@ export class OrdersService implements OnModuleInit {
     // là vai thực tế của caller, không phải requiredRole của workflow. Ví dụ
     // tài xế báo giao thất bại: transition yêu cầu Điều phối viên nhưng actor
     // là Tài xế. Seed dùng caller nhiều vai nên vẫn giữ requiredRole.
+    // Đường trực tiếp ghi vai đã khớp ở role-check (vai thật của người
+    // làm, ví dụ Quản lý xác nhận đơn khi v3 mở vai), không phải vai
+    // chính của chuyển.
     const recordedRole = checkRole
-      ? (check.requiredRole ?? caller.roles[0] ?? '')
+      ? (matchedRole ?? check.requiredRole ?? caller.roles[0] ?? '')
       : caller.roles.length === 1
         ? (caller.roles[0] ?? '')
         : (check.requiredRole ?? caller.roles[0] ?? '');
