@@ -30,7 +30,7 @@ OrderTower hiện có **2 backend deployable + 1 web app chia route group**:
 - Hạ tầng Docker Compose 16 service: PostgreSQL, Keycloak, APISIX, WAF,
   SeaweedFS, ClamAV, OpenBao, core-api, oms-api, db-migrate,
   postgrest-core, postgrest-oms, web, Prometheus, Grafana.
-- 48 migration SQL (001-045); 81 suite / 792 test API; web typecheck/lint/
+- 49 migration SQL (001-046); 82 suite / 793 test API; web typecheck/lint/
   build pass.
 
 Đây là bước tách 3 tầng: **core-api không còn chứa OMS**, UI Tier 2/3 đã
@@ -94,7 +94,7 @@ Browser
 |---|---|
 | `auth` | Xác thực JWT Keycloak qua JWKS, RBAC 7 vai, `AuthGuard`/`RolesGuard` |
 | `tenant` | Claim `tenant_id`, context request, RLS |
-| `workflow` | Registry JSON từ file + DB, instance, task, deployment, SLA, uỷ quyền task; BPMN 2.0 export/import/preview và đồng bộ OMS |
+| `workflow` | Registry JSON từ file + DB, instance, task, deployment, SLA, uỷ quyền task; BPMN 2.0 export/import/preview, BPMN runtime `bpmn-engine`, đồng bộ OMS |
 | `approvals` | Phê duyệt dùng chung, người xin không tự duyệt; OMS dùng CoreClient |
 | `audit` | Append-only, hash chain SHA-256, WORM trigger, verify + search; ingest nội bộ từ OMS |
 | `storage` | SeaweedFS S3, ClamAV `INSTREAM`, metadata/file, signed URL ngắn hạn, retention scheduler; OMS dùng CoreClient |
@@ -141,6 +141,7 @@ Browser
   - 043: `api.set_tenant()` pre-request + view lọc tenant cho PostgREST.
   - 044: `core.audit_checkpoints` append-only cho checkpoint ra S3.
   - 045: `core.workflow_task_delegations` cho uỷ quyền task.
+  - 046: `core.bpmn_runtime_instances` cho BPMN runtime `bpmn-engine`.
 - `schema_migrations` ghi version; không đổi tên migration đã phát hành.
   Volume cũ có thể còn version cũ (`019_lakehouse_archive`,
   `027_order_history_source_ref`); fresh clone nạp baseline 001-039.
@@ -150,7 +151,7 @@ Browser
   lần cho từng DB; API đặt `DB_RUN_MIGRATIONS=false`.
   `DB_MIGRATION_SCOPE=core|oms` lọc migration theo token `_oms_` trong tên;
   baseline nằm trong `infra/postgres/init/baseline/`.
-  Test pg-mem bỏ qua 031–045 vì không hỗ trợ `ALTER TABLE ... SET SCHEMA`,
+  Test pg-mem bỏ qua 031–046 vì không hỗ trợ `ALTER TABLE ... SET SCHEMA`,
   grant và policy nâng cao.
 - Role DB: `ordertower_app` sở hữu schema/migration và bật RLS;
   `ordertower_oms` chỉ có `SELECT/INSERT/UPDATE/DELETE` trên schema `oms`,
@@ -237,10 +238,10 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 
 ## 8. Kiểm thử và build
 
-- `services/api`: 81 suite / 792 test pass (bao gồm persistence, RLS,
+- `services/api`: 82 suite / 793 test pass (bao gồm persistence, RLS,
   assistant, workflow, archive, telemetry, compensation).
 - `apps/web`: typecheck, lint (1 warning hook deps), build pass.
-- `reuse lint`: 705/705 file compliant.
+- `reuse lint`: 711/711 file compliant.
 - `docker compose config -q`: pass; 16 service (core-api + oms-api +
   db-migrate + postgrest-core/oms).
 - `kubectl kustomize infra/gitops/app`: pass.
@@ -261,8 +262,9 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
   restart. Phase 2b còn lại chủ yếu là app workspace riêng (Phase 4).
 - Workspace H-P-D-I đã tách route group `/workspace/*` trong `apps/web`;
   chưa tách thành `apps/workspace` riêng.
-- Workflow engine vẫn là state machine JSON; đã có BPMN 2.0 export/import
-  persist, designer view và đồng bộ OMS, chưa chạy BPMN runtime thật.
+- Order-flow vẫn chạy state machine JSON; đã có BPMN 2.0 export/import
+  persist, designer view, đồng bộ OMS và BPMN runtime `bpmn-engine` song song
+  cho definition BPMN.
 - AI là tool-calling + truy vấn từ khóa + citation + fallback luật; chưa
   vector RAG/OCR.
 - Lakehouse là Parquet + manifest; chưa Iceberg/Trino/DuckDB.

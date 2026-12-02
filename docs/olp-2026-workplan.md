@@ -74,7 +74,9 @@
 > Phase 3h đã có PostgREST qua APISIX + tenant RLS;
 > Phase 3i đã có audit checkpoint ra object storage (WORM off-site lite);
 > Phase 3j đã có uỷ quyền task workflow (delegation);
-> BPMN runtime thật, storage versioning, WORM thật, TLS/mTLS,
+> Phase 3k đã có BPMN runtime thật (bpmn-engine) cho definition BPMN;
+> storage versioning, WORM thật, TLS/mTLS, test bảo mật/PII và
+> Phase 4-7 còn tiếp.
 > test bảo mật/PII và Phase 4-7 còn tiếp.
 
 ### Phase 0 — Baseline và phát hành (1–2 ngày)
@@ -405,6 +407,19 @@
   migration 045 đã áp dụng.
 - **Còn lại:** BPMN runtime thật (thay state machine JSON), storage
   versioning, WORM thật, TLS/mTLS, test bảo mật/PII.
+
+### Phase 3k — BPMN runtime thật (đã xong)
+
+- Thêm dependency `bpmn-engine`; runtime song song với state machine JSON.
+- Migration 046 tạo `core.bpmn_runtime_instances` (state JSONB + tasks).
+- API: `POST /api/workflow/bpmn/runtime/instances`,
+  `GET .../:id`, `POST .../:id/tasks/:taskId/complete`.
+- State engine được serialize/recover qua restart; userTask signal để đi
+  tiếp; task list lấy từ `execution.getPostponed()`.
+- **Đã xong:** start `order-flow` dừng ở task "Đã kiểm tra"; complete
+  chuyển sang task "Chờ kho"; get trả `running`/`DH-9201`; đã dọn instance
+  test.
+- **Còn lại:** storage versioning, WORM thật, TLS/mTLS, test bảo mật/PII.
 
 ### Phase 4 — Tier 2 Workspace (2–3 tuần)
 
