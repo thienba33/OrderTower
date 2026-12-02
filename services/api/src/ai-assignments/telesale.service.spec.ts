@@ -150,6 +150,39 @@ async function completeCall(
   );
 }
 
+// Đơn lỗi phân tách, mốc giao còn xa (7 ngày): tạo bằng chuỗi thô rồi ghi
+// lỗi qua đường sửa đơn (chỉ ghi lỗi, giữ nguyên địa chỉ và tin cậy null).
+async function createSplitErrorOrder(
+  services: Awaited<ReturnType<typeof buildServices>>,
+  key: string,
+): Promise<Order> {
+  const order = await services.orders.create(
+    {
+      idempotencyKey: key,
+      customer: 'Hộ nước mắm A',
+      channelId: 'K-1001',
+      items: [{ sku: 'NM-40', quantity: 1 }],
+      address: { raw: 'Phường Không Có, Hà Nội' },
+      deadline: isoFromNow(7 * 24 * 60 * 60 * 1000),
+    },
+    DISPATCHER,
+  );
+  expect(order.addressTrust).toBeNull();
+  await services.orders.update(
+    order.id,
+    {
+      address: {
+        splitError: {
+          code: 'ward-not-in-province',
+          message: "Phường 'Phường Không Có' không có trong tỉnh 'Hà Nội'.",
+        },
+      },
+    },
+    DISPATCHER,
+  );
+  return services.orders.findOne(order.id);
+}
+
 describe('TelesaleService.next', () => {
   it('đơn quá hạn lên trước: tạo phân đơn telesale cho người gọi, ghi audit ai-next-call.created', async () => {
     const services = await buildServices();
@@ -312,7 +345,7 @@ describe('TelesaleService.next', () => {
     });
   });
 
-  it('đơn chưa tách địa chỉ (tin cậy null) hạn xa là ứng viên, lý do chưa tách', async () => {
+  it('đơn chưa tách địa chỉ (tin cậy null, không lỗi) hạn xa thì next không chọn nữa', async () => {
     const services = await buildServices();
     const order = await services.orders.create(
       {
@@ -326,11 +359,55 @@ describe('TelesaleService.next', () => {
       DISPATCHER,
     );
     expect(order.addressTrust).toBeNull();
+    expect(order.address?.splitError).toBeUndefined();
+    const result = await services.telesale.next(CSKH_LAN);
+    expect(result).toEqual({
+      assignment: null,
+      order: null,
+      reason: 'Đã hết đơn cần ưu tiên gọi.',
+      existing: false,
+    });
+  });
+
+  it('đơn lỗi phân tách hạn xa là ứng viên, lý do Lỗi phân tách, không cần Chuyển CSKH trước', async () => {
+    const services = await buildServices();
+    const order = await createSplitErrorOrder(services, 'key-split-error');
+    expect(order.routedToCskhAt).toBeNull();
     const result = await services.telesale.next(CSKH_LAN);
     expect(result.assignment?.orderId).toBe(order.id);
     expect(result.order).toMatchObject({
       orderId: order.id,
-      reason: 'Chưa tách địa chỉ',
+      reason: 'Lỗi phân tách',
+      suggestion: 'Gọi xác nhận địa chỉ',
+    });
+  });
+
+  it('đơn lỗi phân tách ghi Thành công xong thì next không chọn lại', async () => {
+    const services = await buildServices();
+    const order = await createSplitErrorOrder(services, 'key-split-done');
+    const first = await services.telesale.next(CSKH_LAN);
+    expect(first.assignment?.orderId).toBe(order.id);
+    await completeCall(services, first.assignment?.id as string, CSKH_LAN, 'Thành công');
+    const second = await services.telesale.next(CSKH_LAN);
+    expect(second).toEqual({
+      assignment: null,
+      order: null,
+      reason: 'Đã hết đơn cần ưu tiên gọi.',
+      existing: false,
+    });
+  });
+
+  it('đơn lỗi phân tách ghi Hẹn gọi lại thì next vẫn chọn được đơn đó', async () => {
+    const services = await buildServices();
+    const order = await createSplitErrorOrder(services, 'key-split-callback');
+    const first = await services.telesale.next(CSKH_LAN);
+    expect(first.assignment?.orderId).toBe(order.id);
+    await completeCall(services, first.assignment?.id as string, CSKH_LAN, 'Hẹn gọi lại');
+    const second = await services.telesale.next(CSKH_LAN);
+    expect(second.assignment?.orderId).toBe(order.id);
+    expect(second.order).toMatchObject({
+      orderId: order.id,
+      reason: 'Lỗi phân tách',
     });
   });
 

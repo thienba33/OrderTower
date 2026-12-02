@@ -26,13 +26,15 @@ export interface ApiOrder {
   addressLevel: ApiAddressLevel | null;
   // Địa chỉ đơn: API /orders trả đủ trường này (địa chỉ đã tách hoặc
   // chuỗi thô lúc tạo đơn); màn Danh sách không dùng nên trước đây kiểu
-  // này không khai. Màn CSKH nối địa chỉ đầy đủ vào dòng việc.
+  // này không khai. Màn CSKH nối địa chỉ đầy đủ vào dòng việc, và đọc
+  // splitError để biết đơn đang lỗi phân tách (ứng viên gọi).
   address?: {
     province?: string;
     district?: string;
     ward?: string;
     street?: string;
     raw?: string;
+    splitError?: { code: string; message: string } | null;
   };
   // Thời điểm đơn lỗi tách được chuyển sang hàng chờ CSKH, null khi
   // chưa chuyển (API Order.routedToCskhAt).
