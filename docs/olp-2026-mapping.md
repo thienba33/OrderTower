@@ -28,7 +28,7 @@
 | Identity/SSO | Keycloak 26.8.1, PKCE S256, JWT JWKS, RBAC 7 vai, MFA TOTP admin/manager, tenant claim | **Đạt** | Service account, token exchange, user admin API |
 | API Gateway | APISIX 3.19 standalone, OIDC, rate limit, security headers; WAF Coraza/CRS | **Đạt** | TLS/mTLS nội bộ, route theo tầng, public OpenAPI |
 | Dữ liệu cấu trúc | Postgres 16, 40 migration, database `ordertower_core`/`ordertower_oms`, schema `core`/`oms`, transaction, RLS, audit hash chain + WORM trigger, search, outbox | **Đạt** | Auto API/PostgREST, temporal, semantic layer |
-| Dữ liệu phi cấu trúc | SeaweedFS S3, ClamAV INSTREAM, metadata/hash, file API, proof photo | **Đạt** | Versioning, signed URL, full-text, e-Office |
+| Dữ liệu phi cấu trúc | SeaweedFS S3, ClamAV INSTREAM, metadata/hash, file API, proof photo, signed URL, retention | **Đạt** | Versioning, full-text, e-Office |
 | Workflow | Engine JSON tự viết, 9 trạng thái/10 chuyển, version pinning, task inbox, SLA, approval, deployment | **Đạt một phần** | BPMN 2.0 + designer, delegation, form |
 | Headless/PaaS | `core-api` không UI, chạy độc lập; OpenAPI core chỉ có path lõi; OMS là deployable riêng; database vật lý tách `ordertower_core`/`ordertower_oms` | **Đạt** | Contract test, SDK, HTTP client/outbox |
 
@@ -62,7 +62,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Tiêu chí | Hiện trạng | Trạng thái | Hành động |
 |---|---|---|---|
-| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 671/671 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
+| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 672/672 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
 | Bản sao toàn văn license | `LICENSES/Apache-2.0.txt`; `LICENSES.md` liệt kê thành phần | **Đạt một phần** | Thêm bản toàn văn MIT/ISC/OFL/MPL/GPL/PostgreSQL/AGPL; `THIRD_PARTY_NOTICES.md` |
 | Source management public | GitHub public, issues/PR template | **Đạt** | `main` cũ 123 commit; merge/release |
 | Build from source | Dockerfile API/web, compose, Makefile; local build pass; CI typecheck/build/test + docker build | **Đạt phần lớn** | Cần clean-clone test và release artifact trên `main` |
@@ -83,10 +83,10 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Kiểm tra | Kết quả |
 |---|---|
-| `npm test -- --runInBand` (services/api) | 76/76 suite, 774/774 test pass |
+| `npm test -- --runInBand` (services/api) | 76/76 suite, 776/776 test pass |
 | `npm run typecheck` + `build` (API) | Pass |
 | `npm run typecheck` + `lint` + `build` (web) | Pass (1 warning hook deps) |
-| `reuse lint` | 671/671 file compliant |
+| `reuse lint` | 672/672 file compliant |
 | `docker compose config -q` | Pass, 14 service |
 | `kubectl kustomize infra/gitops/app` | Pass |
 | Core API health / OMS API health | 200/200 |
@@ -107,6 +107,8 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 | Notifications HTTP | Core internal ingest tạo notification; OMS `GET /api/notifications` qua `HttpNotificationsService` trả cùng item; thiếu token 401 |
 | Approvals HTTP | OMS `POST /api/approvals` tạo `AP-1002` qua CoreClient; OMS/core list cùng thấy; internal thiếu token 401 |
 | Storage HTTP | OMS upload `F-1011` qua CoreClient; OMS/core get cùng file; content bytes khớp; internal thiếu token 401 |
+| Storage signed URL | `F-1013` ký URL 120s qua OMS → core; GET URL trả 200 `image/png`; expires ngoài 30–3600 trả 400 |
+| Storage retention | Unit test file cũ 10 ngày bị xóa mềm + xóa object, file mới giữ `clean`; scheduler tắt khi `FILE_RETENTION_DAYS=0` |
 | Workflow HTTP | Order `DH-1027` tạo `WF-1139` ở core qua CoreClient; transition `Đã kiểm tra` đồng bộ OMS/core; history=2 |
 | ID counters/outbox OMS | `DH-1028` dùng `oms.id_counters`; event `order.created` nằm `oms.outbox_events`; `core.outbox_events` không có event mới |
 | Audit read/version/SLA | OMS audit list 1501 bản ghi qua core HTTP; workflow version qua HTTP; SLA scan dùng instances HTTP thay vì join core |

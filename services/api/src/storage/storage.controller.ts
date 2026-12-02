@@ -98,6 +98,19 @@ export class StorageController {
     });
   }
 
+  @Get(':id/download-url')
+  downloadUrl(
+    @Param('id') id: string,
+    @Req() req: AuthenticatedRequest,
+    @Query('expires') expires?: string,
+  ) {
+    return this.storage.createDownloadUrl(
+      id,
+      req.user,
+      expires === undefined ? undefined : Number(expires),
+    );
+  }
+
   @Get(':id')
   getOne(
     @Param('id') id: string,

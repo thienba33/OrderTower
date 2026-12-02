@@ -14,6 +14,7 @@ import type {
 } from '../approvals/approval.types';
 import type { Caller } from '../auth/auth.types';
 import type {
+  FileDownloadUrl,
   FileFilters,
   StoredFile,
   UploadFileInput,
@@ -235,6 +236,18 @@ export class CoreClientService {
       bodyBase64: string;
     }>('/files/internal/content', { id, caller });
     return { file: result.file, body: Buffer.from(result.bodyBase64, 'base64') };
+  }
+
+  async fileDownloadUrl(
+    id: string,
+    caller: Caller,
+    expiresSeconds?: number,
+  ): Promise<FileDownloadUrl> {
+    return this.postInternal<FileDownloadUrl>('/files/internal/download-url', {
+      id,
+      caller,
+      ...(expiresSeconds !== undefined ? { expiresSeconds } : {}),
+    });
   }
 
   async deleteFile(

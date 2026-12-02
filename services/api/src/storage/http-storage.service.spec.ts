@@ -21,6 +21,10 @@ function makeCore() {
     })),
     deleteFile: jest.fn(async () => ({ id: 'F-1001', status: 'deleted' })),
     getProofPhoto: jest.fn(async () => ({ id: 'F-1001' })),
+    fileDownloadUrl: jest.fn(async () => ({
+      url: 'memory://signed',
+      expiresAt: '2026-01-01T00:05:00.000Z',
+    })),
   };
 }
 
@@ -43,12 +47,14 @@ describe('HttpStorageService', () => {
     await service.listForCaller({ orderId: 'DH-1' }, caller);
     await service.getForCaller('F-1001', caller);
     await service.contentForCaller('F-1001', caller);
+    await service.createDownloadUrl('F-1001', caller, 120);
     await service.delete('F-1001', 'test', caller);
 
     expect(core.uploadFile).toHaveBeenCalledWith(input, caller, 'tenant-a');
     expect(core.listFiles).toHaveBeenCalledWith({ orderId: 'DH-1' }, caller);
     expect(core.getFile).toHaveBeenCalledWith('F-1001', caller);
     expect(core.fileContent).toHaveBeenCalledWith('F-1001', caller);
+    expect(core.fileDownloadUrl).toHaveBeenCalledWith('F-1001', caller, 120);
     expect(core.deleteFile).toHaveBeenCalledWith('F-1001', 'test', caller);
   });
 

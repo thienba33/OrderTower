@@ -67,6 +67,11 @@
   `core.audit_log`, thêm index thời gian/actor/action/order; `GET
   /api/audit/search` hỗ trợ q/actor/action/orderId/from/to/limit/offset;
   OMS gọi qua `CoreClient.searchAudit` → `/api/audit/internal/search`.
+- Storage signed URL + retention: `ObjectStorage.presignGet` dùng
+  `@aws-sdk/s3-request-presigner` và `S3_PUBLIC_ENDPOINT`; API
+  `GET /api/files/:id/download-url?expires=...` (30–3600s), OMS qua
+  CoreClient. `StorageRetentionScheduler` quét `FILE_RETENTION_DAYS`, xóa mềm
+  metadata + xóa object, audit `file.retention_deleted`.
 - Tách database vật lý: `ordertower_core` (Tier 1) và `ordertower_oms`
   (Tier 3); baseline schema riêng trong `infra/postgres/init/baseline/`.
   `db-migrate` chạy migration/RLS một lần cho từng DB; core-api/oms-api đặt
@@ -88,12 +93,12 @@
   và audit đổi địa chỉ.
 - `LICENSES.md` bổ sung thành phần hạ tầng/observability còn thiếu;
   `THIRD_PARTY_NOTICES.md` cho license third-party.
-- Bộ test API tăng lên 76 suite / 774 test (thêm PII helper, catalog, audit outbox, notifications/approvals/storage/workflow HTTP, OmsClient, saga-lite, compensation queue, audit search).
+- Bộ test API tăng lên 76 suite / 776 test (thêm PII helper, catalog, audit outbox, notifications/approvals/storage/workflow HTTP, OmsClient, saga-lite, compensation queue, audit search, signed URL/retention).
 
 ### Changed
 
 - README định vị **3 tầng** (Tier 1 core, Tier 2 workspace H-P-D-I, Tier 3
-  OMS), cập nhật 40 migration/774 test/14 service.
+  OMS), cập nhật 40 migration/776 test/14 service.
 - `make down` không còn xóa volume; dùng `make reset` khi muốn seed lại.
 - Prometheus scrape cả `core-api:3001` và `oms-api:3002`; K8s tách target
   `ordertower-core-api`/`ordertower-oms-api`.

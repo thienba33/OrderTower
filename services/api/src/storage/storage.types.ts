@@ -63,11 +63,23 @@ export interface StoredObject {
   contentType: string | null;
 }
 
+export interface FileDownloadUrl {
+  url: string;
+  expiresAt: string;
+}
+
+export interface RetentionResult {
+  scanned: number;
+  deleted: number;
+  objectsDeleted: number;
+}
+
 export interface ObjectStorage {
   ensureBucket(): Promise<void>;
   put(key: string, body: Buffer, contentType: string): Promise<void>;
   get(key: string): Promise<StoredObject>;
   delete(key: string): Promise<void>;
+  presignGet(key: string, expiresSeconds: number): Promise<string>;
 }
 
 export type ClamScanStatus = 'clean' | 'infected' | 'error';

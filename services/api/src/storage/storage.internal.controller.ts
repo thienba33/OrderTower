@@ -136,6 +136,25 @@ export class StorageInternalController {
     return { file: result.file, bodyBase64: result.body.toString('base64') };
   }
 
+  @Post('download-url')
+  downloadUrl(
+    @Body() body: Record<string, unknown>,
+  ): Promise<{ url: string; expiresAt: string }> {
+    this.assertCore();
+    const payload = body ?? {};
+    const caller = callerFrom(
+      (payload.caller ?? {}) as Record<string, unknown>,
+    );
+    const id = text(payload.id, 'id');
+    const expires =
+      typeof payload.expiresSeconds === 'number'
+        ? payload.expiresSeconds
+        : undefined;
+    return this.tenant.run(caller.tenantId, () =>
+      this.storage.createDownloadUrl(id, caller, expires),
+    );
+  }
+
   @Post('delete')
   remove(@Body() body: Record<string, unknown>): Promise<StoredFile> {
     this.assertCore();

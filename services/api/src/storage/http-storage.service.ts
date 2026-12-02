@@ -4,6 +4,7 @@ import type { Caller } from '../auth/auth.types';
 import { CoreClientService } from '../core-client/core-client.service';
 import { TenantContextService } from '../tenant/tenant-context.service';
 import type {
+  FileDownloadUrl,
   FileFilters,
   StoredFile,
   UploadFileInput,
@@ -46,6 +47,14 @@ export class HttpStorageService {
     caller: Caller,
   ): Promise<{ file: StoredFile; body: Buffer }> {
     return this.core.fileContent(id, caller);
+  }
+
+  async createDownloadUrl(
+    id: string,
+    caller: Caller,
+    expiresSeconds?: number,
+  ): Promise<FileDownloadUrl> {
+    return this.core.fileDownloadUrl(id, caller, expiresSeconds);
   }
 
   async getProofPhotoForOrder(

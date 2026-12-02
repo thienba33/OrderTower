@@ -65,7 +65,8 @@
 > còn app workspace riêng (Phase 4), BPMN/designer, drive/wiki, vector RAG.
 > Phase 3 đã có My Work + e-Office documents + catalog/quality;
 > Phase 3a đã có audit WORM + tra cứu audit;
-> BPMN/designer, PostgREST, storage signed URL/retention, vector RAG và
+> Phase 3b đã có signed URL + retention cho storage;
+> BPMN/designer, PostgREST, Keycloak service account, vector RAG và
 > Phase 4–7 còn tiếp.
 
 ### Phase 0 — Baseline và phát hành (1–2 ngày)
@@ -270,6 +271,20 @@
   đúng total/items; from sai trả 400.
 - **Còn lại:** BPMN designer, PostgREST, storage signed URL/retention,
   Keycloak service account/token exchange, WORM off-site.
+
+### Phase 3b — Storage signed URL + retention (đã xong)
+
+- `ObjectStorage.presignGet` + `S3_PUBLIC_ENDPOINT`: API ký URL tải ngắn hạn
+  (30–3600s) để trình duyệt tải trực tiếp từ SeaweedFS/S3.
+- `GET /api/files/:id/download-url?expires=...`; OMS gọi qua
+  `CoreClient.fileDownloadUrl` → `/api/files/internal/download-url`.
+- `StorageRetentionScheduler` (chỉ core, tắt khi `FILE_RETENTION_DAYS=0`):
+  quét file cũ, xóa mềm metadata + xóa object, ghi audit
+  `file.retention_deleted`.
+- **Đã xong:** ký URL `F-1013` trả 200, GET object trả `image/png`; retention
+  unit test xóa file cũ/giữ file mới.
+- **Còn lại:** BPMN designer, PostgREST, Keycloak service account/token
+  exchange, WORM off-site.
 
 ### Phase 4 — Tier 2 Workspace (2–3 tuần)
 

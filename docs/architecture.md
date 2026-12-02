@@ -30,7 +30,7 @@ OrderTower hiện có **2 backend deployable + 1 web app chia route group**:
 - Hạ tầng Docker Compose 14 service: PostgreSQL, Keycloak, APISIX, WAF,
   SeaweedFS, ClamAV, OpenBao, core-api, oms-api, db-migrate, web,
   Prometheus, Grafana.
-- 40 migration SQL (001-040); 76 suite / 774 test API; web typecheck/lint/
+- 40 migration SQL (001-040); 76 suite / 776 test API; web typecheck/lint/
   build pass.
 
 Đây là bước tách 3 tầng: **core-api không còn chứa OMS**, UI Tier 2/3 đã
@@ -97,7 +97,7 @@ Browser
 | `workflow` | Registry định nghĩa JSON, instance, task, deployment, SLA; OMS dùng CoreClient |
 | `approvals` | Phê duyệt dùng chung, người xin không tự duyệt; OMS dùng CoreClient |
 | `audit` | Append-only, hash chain SHA-256, WORM trigger, verify + search; ingest nội bộ từ OMS |
-| `storage` | SeaweedFS S3, ClamAV `INSTREAM`, metadata/file; OMS dùng CoreClient |
+| `storage` | SeaweedFS S3, ClamAV `INSTREAM`, metadata/file, signed URL ngắn hạn, retention scheduler; OMS dùng CoreClient |
 | `notifications` | Hộp thư theo vai/user, read/unread; OMS dùng CoreClient |
 | `outbox` | Event ghi cùng transaction, relay retry/dead-letter; OMS audit publisher |
 | `observability` | JSON log, request-id, metrics Prometheus |
@@ -166,6 +166,9 @@ Browser
   context trước khi append `audit_log` với `source_event_id` chống trùng;
   retry/dead-letter.
 - Audit trực tiếp vẫn dùng cho core-api và test (`AUDIT_MODE=direct`).
+- Storage: metadata/hash ở `core.files`; object ở SeaweedFS S3. API ký URL
+  tải ngắn hạn bằng `S3_PUBLIC_ENDPOINT` (30–3600s). Retention chạy ở core
+  theo `FILE_RETENTION_DAYS`/`FILE_RETENTION_INTERVAL_MS`; 0 = tắt.
 
 ## 5. Identity và bảo mật
 
@@ -212,10 +215,10 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 
 ## 8. Kiểm thử và build
 
-- `services/api`: 76 suite / 774 test pass (bao gồm persistence, RLS,
+- `services/api`: 76 suite / 776 test pass (bao gồm persistence, RLS,
   assistant, workflow, archive, telemetry, compensation).
 - `apps/web`: typecheck, lint (1 warning hook deps), build pass.
-- `reuse lint`: 671/671 file compliant.
+- `reuse lint`: 672/672 file compliant.
 - `docker compose config -q`: pass; 14 service (core-api + oms-api +
   db-migrate).
 - `kubectl kustomize infra/gitops/app`: pass.

@@ -159,4 +159,66 @@ describe('StorageService', () => {
     const deleted = await service.delete(file.id, 'đổi ảnh', DISPATCHER);
     expect(deleted.status).toBe('deleted');
   });
+
+  it('ký URL tải ngắn hạn cho file sạch', async () => {
+    const { service } = buildServices();
+    const file = await service.upload(
+      {
+        buffer: IMAGE,
+        originalName: 'anh.jpg',
+        mime: 'image/jpeg',
+        size: IMAGE.length,
+        kind: 'proof_photo',
+        orderId: 'DH-1001',
+      },
+      DISPATCHER,
+    );
+    const signed = await service.createDownloadUrl(file.id, DISPATCHER, 120);
+    expect(signed.url).toContain('memory://bucket/');
+    expect(signed.url).toContain('expires=120');
+    expect(Date.parse(signed.expiresAt)).toBeGreaterThan(Date.now());
+    await expect(
+      service.createDownloadUrl(file.id, DISPATCHER, 5),
+    ).rejects.toThrow(BadRequestException);
+    await service.delete(file.id, 'test', DISPATCHER);
+    await expect(
+      service.createDownloadUrl(file.id, DISPATCHER),
+    ).rejects.toThrow('đã bị xóa');
+  });
+
+  it('retention xóa mềm file cũ và xóa object, giữ file mới', async () => {
+    const { service, store } = buildServices();
+    const oldFile = await service.upload(
+      {
+        buffer: IMAGE,
+        originalName: 'old.jpg',
+        mime: 'image/jpeg',
+        size: IMAGE.length,
+        kind: 'attachment',
+      },
+      DISPATCHER,
+    );
+    oldFile.createdAt = new Date(
+      Date.now() - 10 * 24 * 60 * 60 * 1000,
+    ).toISOString();
+    await store.save(oldFile);
+    const fresh = await service.upload(
+      {
+        buffer: IMAGE,
+        originalName: 'fresh.jpg',
+        mime: 'image/jpeg',
+        size: IMAGE.length,
+        kind: 'attachment',
+      },
+      DISPATCHER,
+    );
+
+    const result = await service.applyRetention(5, 10);
+    expect(result).toEqual({ scanned: 1, deleted: 1, objectsDeleted: 1 });
+    expect((await store.findById(oldFile.id))?.status).toBe('deleted');
+    expect((await store.findById(fresh.id))?.status).toBe('clean');
+    await expect(
+      service.contentForCaller(oldFile.id, DISPATCHER),
+    ).rejects.toThrow();
+  });
 });

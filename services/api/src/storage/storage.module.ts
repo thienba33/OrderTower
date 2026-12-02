@@ -15,6 +15,7 @@ import { HttpStorageService } from './http-storage.service';
 import { OBJECT_STORAGE, InMemoryObjectStorage, S3ObjectStorage } from './object-storage';
 import { StorageController } from './storage.controller';
 import { StorageInternalController } from './storage.internal.controller';
+import { StorageRetentionScheduler } from './storage-retention.scheduler';
 import { StorageService } from './storage.service';
 import { FILE_STORE, PostgresFileStore } from './storage.store';
 import type { FileStore } from './storage.types';
@@ -25,6 +26,7 @@ import type { ObjectStorage } from './storage.types';
   controllers: [StorageController, StorageInternalController],
   providers: [
     ClamAvService,
+    StorageRetentionScheduler,
     {
       provide: FILE_STORE,
       useFactory: (db: DbService) => new PostgresFileStore(db),
@@ -43,6 +45,7 @@ import type { ObjectStorage } from './storage.types';
           process.env.S3_ACCESS_KEY ?? '',
           process.env.S3_SECRET_KEY ?? '',
           process.env.S3_REGION ?? 'us-east-1',
+          process.env.S3_PUBLIC_ENDPOINT,
         );
       },
     },

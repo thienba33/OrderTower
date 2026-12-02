@@ -107,9 +107,9 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 | **Automation nội bộ** | Scheduler 15s/60s/24h: outbox relay có retry/dead-letter, SLA scan tạo notification/escalation, lakehouse archive theo retention; audit outbox publisher 5s; run log + console admin |
 | **Zero-Trust/GitOps** | core-api/oms-api chỉ loopback ở compose; role DB DML-only cho OMS; K8s manifest core-api/oms-api/web + TLS ingress + NetworkPolicy default-deny; ArgoCD Application; cookie `Secure` theo env |
 | **Trợ lý AI** | Agent hội thoại: OpenAPI tool catalog, lịch sử server-side, tìm/chi tiết đơn, đội xe, timeline, shipment, SLA, duyệt, tồn kho, cold data; **draft nhập kho + confirmation gate**; citation, redaction PII, metrics/alert, fallback luật, Qwen 27B |
-| **Lưu trữ file kiểm dịch** | Ảnh bằng chứng giao hàng và chứng từ tải qua API lưu trên SeaweedFS S3, quét ClamAV qua giao thức `INSTREAM` |
+| **Lưu trữ file kiểm dịch** | Ảnh bằng chứng giao hàng và chứng từ tải qua API lưu trên SeaweedFS S3, quét ClamAV qua giao thức `INSTREAM`; signed URL ngắn hạn và retention xóa mềm + xóa object |
 | **Nguồn mở chuẩn PoF** | Giấy phép Apache 2.0, kiểm tra REUSE/SPDX trong CI, đầy đủ `CHANGELOG.md`, `LICENSES.md` và SBOM CycloneDX 1.7 |
-| **Kiểm thử & CI** | 76 suite / 774 test API (gồm persistence, RLS, assistant), typecheck/build/lint web; CI chạy reuse, API, web, docker build và compose |
+| **Kiểm thử & CI** | 76 suite / 776 test API (gồm persistence, RLS, assistant), typecheck/build/lint web; CI chạy reuse, API, web, docker build và compose |
 
 ---
 
@@ -284,7 +284,7 @@ OrderTower/
 | **Database** | PostgreSQL (`pg`) | 16 / `8.23.1` |
 | **Identity / SSO** | Keycloak + `jose` (JWKS) | 26.8.1 / `6.2.17` |
 | **API Gateway** | Apache APISIX (standalone) | 3.19.0-debian |
-| **Object Storage** | SeaweedFS (`weed mini`) + `@aws-sdk/client-s3` | 4.51 / `3.1177.0` |
+| **Object Storage** | SeaweedFS (`weed mini`) + `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner` | 4.51 / `3.1177.0` / `3.1183.0` |
 | **Antivirus Scan** | ClamAV (`INSTREAM` TCP :3310) | `stable` |
 | **Testing** | Jest (`--experimental-vm-modules`) + `pg-mem` | 30.5.2 |
 
