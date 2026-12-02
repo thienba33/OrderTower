@@ -8,6 +8,8 @@ import { AuditService } from './audit.service';
 import type { AuditStore } from './audit.store';
 import type {
   AuditRecord,
+  AuditSearchFilters,
+  AuditSearchResult,
   AuditVerifyResult,
   NewAuditRecord,
 } from './audit.types';
@@ -66,6 +68,15 @@ export class OutboxAuditService extends AuditService {
 
   override async getAll(): Promise<AuditRecord[]> {
     return this.core ? this.core.listAudit() : super.getAll();
+  }
+
+  override async search(
+    filters: AuditSearchFilters,
+  ): Promise<AuditSearchResult> {
+    const normalized = this.normalizeSearchFilters(filters);
+    return this.core
+      ? this.core.searchAudit(normalized)
+      : super.search(normalized);
   }
 
   override async verify(): Promise<AuditVerifyResult> {

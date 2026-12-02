@@ -36,3 +36,23 @@ export interface AuditVerifyResult {
   // Số thứ tự của bản ghi đầu tiên bị hỏng, null khi chuỗi còn nguyên.
   brokenAt: number | null;
 }
+
+// Bộ lọc tìm kiếm audit. q tìm gần đúng trên actor/action/orderId/detail;
+// actor/action/orderId lọc riêng; from/to là ISO timestamp.
+export interface AuditSearchFilters {
+  q?: string;
+  actor?: string;
+  action?: string;
+  orderId?: string;
+  from?: string;
+  to?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export interface AuditSearchResult {
+  items: AuditRecord[];
+  total: number;
+  limit: number;
+  offset: number;
+}

@@ -99,7 +99,7 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 | **Tách Tier 1 / Tier 3** | `core-api` (Tier 1) chỉ nạp CoreModule, không có OMS; `oms-api` (Tier 3) nạp nghiệp vụ; WAF route theo path; Core OpenAPI chỉ có path lõi; schema `core`/`oms` + role DB DML-only cho OMS |
 | **Workflow định nghĩa bằng tệp** | Engine riêng trong `services/api/src/workflow/` đọc `order-flow.v1.json` (9 trạng thái, 10 chuyển trạng thái), tách khỏi code nghiệp vụ; BPMN 2.0 là mục tiêu Phase 3 |
 | **5 rào chắn & 5 điểm duyệt** | Rào chắn backend kiểm tra trùng mã, tồn kho, độ tin cậy địa chỉ, hướng đóng đơn, phê duyệt sửa đơn đã đóng |
-| **Audit log bất biến** | Mọi thao tác quan trọng ghi vào `audit_log` nối chuỗi hash SHA-256 kèm endpoint `/api/audit/verify` kiểm chứng toàn chuỗi |
+| **Audit log bất biến** | Mọi thao tác quan trọng ghi vào `audit_log` nối chuỗi hash SHA-256; trigger DB chặn UPDATE/DELETE/TRUNCATE (WORM); `/api/audit/verify` kiểm chứng chuỗi và `/api/audit/search` tra cứu có phân trang |
 | **Bảo mật đa lớp** | Đăng nhập PKCE S256 qua Keycloak (token trong cookie `httpOnly`), MFA TOTP cho admin/manager, APISIX gateway và kiểm tra vai trò `@Roles` (`RolesGuard`) ở API |
 | **Tenant/RLS** | Claim `tenant_id` (fallback `default`), `tenant_id` trên bảng nghiệp vụ, trigger gán tenant và `FORCE ROW LEVEL SECURITY` trên Postgres runtime; audit giữ chuỗi hash toàn cục |
 | **Observability** | JSON access log kèm `requestId`/`tenantId`, `/api/metrics`, Prometheus + Grafana, backup/restore PostgreSQL và GitOps manifest |
@@ -109,7 +109,7 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 | **Trợ lý AI** | Agent hội thoại: OpenAPI tool catalog, lịch sử server-side, tìm/chi tiết đơn, đội xe, timeline, shipment, SLA, duyệt, tồn kho, cold data; **draft nhập kho + confirmation gate**; citation, redaction PII, metrics/alert, fallback luật, Qwen 27B |
 | **Lưu trữ file kiểm dịch** | Ảnh bằng chứng giao hàng và chứng từ tải qua API lưu trên SeaweedFS S3, quét ClamAV qua giao thức `INSTREAM` |
 | **Nguồn mở chuẩn PoF** | Giấy phép Apache 2.0, kiểm tra REUSE/SPDX trong CI, đầy đủ `CHANGELOG.md`, `LICENSES.md` và SBOM CycloneDX 1.7 |
-| **Kiểm thử & CI** | 76 suite / 771 test API (gồm persistence, RLS, assistant), typecheck/build/lint web; CI chạy reuse, API, web, docker build và compose |
+| **Kiểm thử & CI** | 76 suite / 774 test API (gồm persistence, RLS, assistant), typecheck/build/lint web; CI chạy reuse, API, web, docker build và compose |
 
 ---
 

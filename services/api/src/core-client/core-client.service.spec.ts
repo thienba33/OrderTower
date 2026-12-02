@@ -75,4 +75,39 @@ describe('CoreClientService', () => {
       }),
     ).rejects.toThrow('401');
   });
+
+  it('gửi bộ lọc audit search qua internal endpoint', async () => {
+    const fetchMock = jest.fn(
+      async (_url: string, _init?: RequestInit) => ({
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({ items: [], total: 0, limit: 10, offset: 0 }),
+      }),
+    );
+    global.fetch = fetchMock as unknown as typeof fetch;
+    const client = new CoreClientService();
+    const result = await client.searchAudit({
+      q: 'DH-1031',
+      orderId: 'DH-1031',
+      limit: 10,
+      offset: 0,
+    });
+    expect(result.total).toBe(0);
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://core.test/api/audit/internal/search',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({
+          'x-internal-token': 'secret-token',
+        }),
+      }),
+    );
+    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      q: 'DH-1031',
+      orderId: 'DH-1031',
+      limit: 10,
+    });
+  });
 });

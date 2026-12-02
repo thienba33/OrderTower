@@ -3,6 +3,8 @@ import { Injectable } from '@nestjs/common';
 import type { NewAuditRecord } from '../audit/audit.types';
 import type {
   AuditRecord,
+  AuditSearchFilters,
+  AuditSearchResult,
   AuditVerifyResult,
 } from '../audit/audit.types';
 import type {
@@ -62,6 +64,15 @@ export class CoreClientService {
 
   async listAudit(): Promise<AuditRecord[]> {
     return this.postInternal<AuditRecord[]>('/audit/internal/list', {});
+  }
+
+  async searchAudit(
+    filters: AuditSearchFilters,
+  ): Promise<AuditSearchResult> {
+    return this.postInternal<AuditSearchResult>(
+      '/audit/internal/search',
+      filters,
+    );
   }
 
   async verifyAudit(): Promise<AuditVerifyResult> {

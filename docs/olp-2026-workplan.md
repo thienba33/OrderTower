@@ -64,7 +64,9 @@
 > `ordertower_core`/`ordertower_oms` + migration per schema;
 > còn app workspace riêng (Phase 4), BPMN/designer, drive/wiki, vector RAG.
 > Phase 3 đã có My Work + e-Office documents + catalog/quality;
-> BPMN/designer, drive/wiki, vector RAG và Phase 4–7 còn tiếp.
+> Phase 3a đã có audit WORM + tra cứu audit;
+> BPMN/designer, PostgREST, storage signed URL/retention, vector RAG và
+> Phase 4–7 còn tiếp.
 
 ### Phase 0 — Baseline và phát hành (1–2 ngày)
 
@@ -256,6 +258,18 @@
 - BPMN engine + task/SLA/approval/delegation; designer.
 - Audit/WORM, notification, outbox, search, metrics, OpenBao.
 - **Exit:** 4 dịch vụ lõi demo được; test bảo mật/PII pass.
+
+### Phase 3a — Audit WORM + tra cứu audit (đã xong)
+
+- Migration 040 thêm trigger chặn UPDATE/DELETE/TRUNCATE trên
+  `core.audit_log` (append-only) và index theo thời gian/actor/action/order.
+- `AuditService.search` + `GET /api/audit/search` hỗ trợ q, actor, action,
+  orderId, from/to, limit/offset; OMS gọi qua `CoreClient.searchAudit` →
+  `/api/audit/internal/search`, không đọc bảng core.
+- **Đã xong:** sửa/xóa audit trực tiếp bị DB từ chối; tìm `DH-1031` trả
+  đúng total/items; from sai trả 400.
+- **Còn lại:** BPMN designer, PostgREST, storage signed URL/retention,
+  Keycloak service account/token exchange, WORM off-site.
 
 ### Phase 4 — Tier 2 Workspace (2–3 tuần)
 

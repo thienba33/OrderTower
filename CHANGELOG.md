@@ -63,6 +63,10 @@
   `WorkflowCompensationService` + scheduler 5s retry terminate/revert qua
   restart với backoff, dead-letter sau 5 lần; OrdersService ghi hàng đợi
   trước, fallback gọi trực tiếp nếu enqueue lỗi.
+- Audit WORM + tra cứu: migration 040 chặn UPDATE/DELETE/TRUNCATE trên
+  `core.audit_log`, thêm index thời gian/actor/action/order; `GET
+  /api/audit/search` hỗ trợ q/actor/action/orderId/from/to/limit/offset;
+  OMS gọi qua `CoreClient.searchAudit` → `/api/audit/internal/search`.
 - Tách database vật lý: `ordertower_core` (Tier 1) và `ordertower_oms`
   (Tier 3); baseline schema riêng trong `infra/postgres/init/baseline/`.
   `db-migrate` chạy migration/RLS một lần cho từng DB; core-api/oms-api đặt
@@ -84,12 +88,12 @@
   và audit đổi địa chỉ.
 - `LICENSES.md` bổ sung thành phần hạ tầng/observability còn thiếu;
   `THIRD_PARTY_NOTICES.md` cho license third-party.
-- Bộ test API tăng lên 76 suite / 771 test (thêm PII helper, catalog, audit outbox, notifications/approvals/storage/workflow HTTP, OmsClient, saga-lite, compensation queue).
+- Bộ test API tăng lên 76 suite / 774 test (thêm PII helper, catalog, audit outbox, notifications/approvals/storage/workflow HTTP, OmsClient, saga-lite, compensation queue, audit search).
 
 ### Changed
 
 - README định vị **3 tầng** (Tier 1 core, Tier 2 workspace H-P-D-I, Tier 3
-  OMS), cập nhật 39 migration/771 test/14 service.
+  OMS), cập nhật 40 migration/774 test/14 service.
 - `make down` không còn xóa volume; dùng `make reset` khi muốn seed lại.
 - Prometheus scrape cả `core-api:3001` và `oms-api:3002`; K8s tách target
   `ordertower-core-api`/`ordertower-oms-api`.

@@ -13,6 +13,7 @@ import { TenantContextService } from '../tenant/tenant-context.service';
 import { AuditService } from './audit.service';
 import type {
   AuditRecord,
+  AuditSearchResult,
   AuditVerifyResult,
   NewAuditRecord,
 } from './audit.types';
@@ -95,6 +96,32 @@ export class AuditIngestController {
   list(): Promise<AuditRecord[]> {
     this.assertCore();
     return this.audit.getAll();
+  }
+
+  @Post('internal/search')
+  search(
+    @Body() body: Record<string, unknown>,
+  ): Promise<AuditSearchResult> {
+    this.assertCore();
+    const payload = body ?? {};
+    const text = (field: string): string | undefined =>
+      typeof payload[field] === 'string'
+        ? (payload[field] as string)
+        : undefined;
+    const number = (field: string): number | undefined =>
+      typeof payload[field] === 'number'
+        ? (payload[field] as number)
+        : undefined;
+    return this.audit.search({
+      ...(text('q') !== undefined ? { q: text('q') } : {}),
+      ...(text('actor') !== undefined ? { actor: text('actor') } : {}),
+      ...(text('action') !== undefined ? { action: text('action') } : {}),
+      ...(text('orderId') !== undefined ? { orderId: text('orderId') } : {}),
+      ...(text('from') !== undefined ? { from: text('from') } : {}),
+      ...(text('to') !== undefined ? { to: text('to') } : {}),
+      ...(number('limit') !== undefined ? { limit: number('limit') } : {}),
+      ...(number('offset') !== undefined ? { offset: number('offset') } : {}),
+    });
   }
 
   @Post('internal/verify')

@@ -30,7 +30,7 @@ OrderTower hiện có **2 backend deployable + 1 web app chia route group**:
 - Hạ tầng Docker Compose 14 service: PostgreSQL, Keycloak, APISIX, WAF,
   SeaweedFS, ClamAV, OpenBao, core-api, oms-api, db-migrate, web,
   Prometheus, Grafana.
-- 39 migration SQL (001-039); 76 suite / 771 test API; web typecheck/lint/
+- 40 migration SQL (001-040); 76 suite / 774 test API; web typecheck/lint/
   build pass.
 
 Đây là bước tách 3 tầng: **core-api không còn chứa OMS**, UI Tier 2/3 đã
@@ -96,7 +96,7 @@ Browser
 | `tenant` | Claim `tenant_id`, context request, RLS |
 | `workflow` | Registry định nghĩa JSON, instance, task, deployment, SLA; OMS dùng CoreClient |
 | `approvals` | Phê duyệt dùng chung, người xin không tự duyệt; OMS dùng CoreClient |
-| `audit` | Append-only, hash chain SHA-256, verify; ingest nội bộ từ OMS |
+| `audit` | Append-only, hash chain SHA-256, WORM trigger, verify + search; ingest nội bộ từ OMS |
 | `storage` | SeaweedFS S3, ClamAV `INSTREAM`, metadata/file; OMS dùng CoreClient |
 | `notifications` | Hộp thư theo vai/user, read/unread; OMS dùng CoreClient |
 | `outbox` | Event ghi cùng transaction, relay retry/dead-letter; OMS audit publisher |
@@ -118,7 +118,7 @@ Browser
 ## 4. Dữ liệu và migration
 
 - PostgreSQL 16; migration viết tay trong `services/api/src/db/migrations/`.
-- 39 file: 001 init → 039 workflow_compensations.
+- 40 file: 001 init → 040 audit WORM/search.
 - Các nhóm chính:
   - 001–014: đơn, workflow, audit, shipment, vehicle, driver, event,
     channel, return, customer, assignment, flag, BI, ticket, file.
@@ -134,6 +134,7 @@ Browser
   - 036: `oms.audit_outbox` + publisher OMS đẩy audit qua HTTP sang core.
   - 037–038: `oms.id_counters` và `oms.outbox_events` tách khỏi core.
   - 039: `oms.workflow_compensations` cho hàng đợi bù trừ workflow bền vững.
+  - 040: trigger append-only (WORM) + index tra cứu `core.audit_log`.
 - `schema_migrations` ghi version; không đổi tên migration đã phát hành.
   Volume cũ có thể còn version cũ (`019_lakehouse_archive`,
   `027_order_history_source_ref`); fresh clone nạp baseline 001-039.
@@ -143,7 +144,7 @@ Browser
   lần cho từng DB; API đặt `DB_RUN_MIGRATIONS=false`.
   `DB_MIGRATION_SCOPE=core|oms` lọc migration theo token `_oms_` trong tên;
   baseline nằm trong `infra/postgres/init/baseline/`.
-  Test pg-mem bỏ qua 031–039 vì không hỗ trợ `ALTER TABLE ... SET SCHEMA`,
+  Test pg-mem bỏ qua 031–040 vì không hỗ trợ `ALTER TABLE ... SET SCHEMA`,
   grant và policy nâng cao.
 - Role DB: `ordertower_app` sở hữu schema/migration và bật RLS;
   `ordertower_oms` chỉ có `SELECT/INSERT/UPDATE/DELETE` trên schema `oms`,
@@ -177,7 +178,9 @@ Browser
 - Internal token `INTERNAL_API_TOKEN` cho audit ingest OMS → core; so sánh
   timing-safe, endpoint từ chối OMS và request thiếu/sai token. Production
   nên nâng lên Keycloak service account/mTLS.
-- RLS tenant; audit hash chain; file ClamAV fail-closed.
+- RLS tenant; audit hash chain + trigger append-only (WORM) chặn
+  UPDATE/DELETE/TRUNCATE; tra cứu audit qua `/api/audit/search`; file ClamAV
+  fail-closed.
 - Cookie web: `httpOnly`, `sameSite=lax`, `Secure` theo `COOKIE_SECURE`
   (đã sửa cả middleware refresh).
 - PII: public tracking chỉ trả tỉnh/quận/phường; audit đổi địa chỉ đã mask
@@ -209,10 +212,10 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 
 ## 8. Kiểm thử và build
 
-- `services/api`: 76 suite / 771 test pass (bao gồm persistence, RLS,
+- `services/api`: 76 suite / 774 test pass (bao gồm persistence, RLS,
   assistant, workflow, archive, telemetry, compensation).
 - `apps/web`: typecheck, lint (1 warning hook deps), build pass.
-- `reuse lint`: 670/670 file compliant.
+- `reuse lint`: 671/671 file compliant.
 - `docker compose config -q`: pass; 14 service (core-api + oms-api +
   db-migrate).
 - `kubectl kustomize infra/gitops/app`: pass.
