@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Modal } from "../../components/ui/Modal";
 import { Pagination } from "../../components/ui/Pagination";
 import { Table, type TableColumn } from "../../components/ui/Table";
@@ -444,8 +444,9 @@ export default function CskhPage({
   };
 
   // Lấy cuộc gọi tiếp theo do AI gợi ý cho chính người đang đăng nhập.
-  // Hết đơn ưu tiên thì hiện thông báo hết đơn, không báo lỗi.
-  const fetchNextCall = async () => {
+  // Hết đơn ưu tiên thì hiện thông báo hết đơn, không báo lỗi. Bọc
+  // useCallback để effect tự gán lúc mở màn không chạy lại mỗi lần render.
+  const fetchNextCall = useCallback(async () => {
     setNextCallBusy(true);
     setNextCallDone("");
     try {
@@ -477,7 +478,7 @@ export default function CskhPage({
     } finally {
       setNextCallBusy(false);
     }
-  };
+  }, [router]);
 
   // Phân đơn đang hoạt động theo đơn (telesale): 1 đơn tối đa 1 phân đơn
   // đang hoạt động. Phân đơn đã hoàn thành/hủy thì đơn được chia lại.
@@ -665,6 +666,20 @@ export default function CskhPage({
       setAgentBusy(false);
     }
   };
+
+  // Mở màn khi đã đăng nhập ở 'Sẵn sàng' mà chưa cầm phân đơn nào thì tự
+  // lấy cuộc tiếp theo (tương đương bấm nút lấy tay, server tự gán theo
+  // đúng luật xếp hạng). Chỉ chạy 1 lần lúc mở màn: đổi trạng thái và ghi
+  // kết quả xong đã có đường gọi riêng; lần lấy này trả luôn phân đơn đã
+  // tự gán (nếu có), không tạo trùng.
+  const autoAssignedOnLoad = useRef(false);
+  useEffect(() => {
+    if (autoAssignedOnLoad.current) return;
+    autoAssignedOnLoad.current = true;
+    if (agentStatus === "Sẵn sàng" && myActiveAssignments.length === 0) {
+      void fetchNextCall();
+    }
+  }, [agentStatus, fetchNextCall, myActiveAssignments]);
 
   // Tra cứu thông tin đầy đủ của đơn theo mã, để hiện trong dòng việc
   // và thẻ cuộc gọi tiếp theo.

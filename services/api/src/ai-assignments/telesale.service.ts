@@ -40,6 +40,35 @@ export class TelesaleService {
     private readonly agentStatus?: CskhAgentStatusService | null,
   ) {}
 
+  // Tự động gán cuộc cho nhân viên đang 'Sẵn sàng' mà chưa cầm cuộc nào:
+  // kênh gán thêm, không thay thế nút lấy tay (next). Dùng đúng luật xếp
+  // hạng của next(): đơn Chờ chia + đơn chưa tách địa chỉ đều là ứng viên,
+  // xếp theo hạn giao gần nhất; đơn đã có phân đơn telesale đang hoạt động
+  // thì next() bỏ qua. Trả null (không tạo gì, không báo lỗi) khi không đủ
+  // điều kiện tự gán: sai vai, đang 'Tạm dừng'/'Đang gọi', hoặc đang cầm 1
+  // phân đơn telesale ở 'Đang xử lý'. Nhân viên đang cầm phân đơn 'Chờ xử
+  // lý' thì next() trả luôn phân đơn đó (existing), không tạo mới.
+  async autoAssign(caller: Caller): Promise<TelesaleNextResult | null> {
+    if (!caller.roles.includes(CSKH_ROLE)) {
+      return null;
+    }
+    if (this.agentStatus) {
+      const status = await this.agentStatus.getStatus(caller.username);
+      if (status !== 'Sẵn sàng') {
+        return null;
+      }
+    }
+    const inProgress = await this.assignments.list({
+      kind: 'telesale',
+      assignedTo: caller.username,
+      status: 'Đang xử lý',
+    });
+    if (inProgress.length > 0) {
+      return null;
+    }
+    return this.next(caller);
+  }
+
   async next(caller: Caller): Promise<TelesaleNextResult> {
     if (!caller.roles.includes(CSKH_ROLE)) {
       throw new ConflictException(

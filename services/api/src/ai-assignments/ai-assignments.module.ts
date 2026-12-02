@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { ApprovalsModule } from '../approvals/approval.module';
 import { AssignmentModule } from '../assignments/assignment.module';
 import { AuditModule } from '../audit/audit.module';
@@ -23,7 +23,8 @@ import { WarehouseAssignmentService } from './warehouse.service';
     ApprovalsModule,
     AssignmentModule,
     AuditModule,
-    CskhAgentStatusModule,
+    // forwardRef với CskhAgentStatusModule, xem ghi chú ở module đó.
+    forwardRef(() => CskhAgentStatusModule),
     DbModule,
     OrdersModule,
   ],

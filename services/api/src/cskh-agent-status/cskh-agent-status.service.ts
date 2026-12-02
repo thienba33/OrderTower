@@ -2,10 +2,13 @@
 import {
   BadRequestException,
   ConflictException,
+  forwardRef,
   Inject,
   Injectable,
+  Logger,
   Optional,
 } from '@nestjs/common';
+import { TelesaleService } from '../ai-assignments/telesale.service';
 import { AuditService } from '../audit/audit.service';
 import type { Caller } from '../auth/auth.types';
 import {
@@ -27,14 +30,42 @@ const CSKH_ROLE = 'Nhân viên chăm sóc khách hàng';
 // 'Sẵn sàng' <-> 'Đang gọi' theo vòng đời cuộc gọi, không đụng 'Tạm dừng'.
 @Injectable()
 export class CskhAgentStatusService {
+  private readonly logger = new Logger(CskhAgentStatusService.name);
+
   // Store là tham số tùy chọn, mặc định bộ nhớ: kiểm thử đơn vị không cần
   // truyền gì thêm. Khi chạy trong NestJS, mô-đun tiêm kho Postgres.
+  // TelesaleService cũng tùy chọn, tiêm bằng forwardRef vì TelesaleService
+  // lại cần CskhAgentStatusService để chặn lấy cuộc khi 'Tạm dừng'; vòng
+  // lặp chỉ ở mức tiêm phụ thuộc, giống cặp OrdersService -
+  // AddressProposalService. Không có TelesaleService (kiểm thử đơn vị cũ)
+  // thì đổi trạng thái vẫn chạy, chỉ không tự gán.
   constructor(
     private readonly audit: AuditService,
     @Optional()
     @Inject(CSKH_AGENT_STATUS_STORE)
     private readonly store: CskhAgentStatusStore = new InMemoryCskhAgentStatusStore(),
+    @Optional()
+    @Inject(forwardRef(() => TelesaleService))
+    private readonly telesale?: TelesaleService | null,
   ) {}
+
+  // Tự gán cuộc tiếp theo sau khi nhân viên về 'Sẵn sàng' (đổi trạng thái
+  // tay hoặc ghi xong cuộc gọi). Bước thêm, không thay thế nút lấy tay:
+  // lỗi ở bước này chỉ ghi log, không làm hỏng thao tác chính (đổi trạng
+  // thái / ghi nhật ký đã lưu xong, gọi lại vẫn an toàn vì tự gán là lũy
+  // đẳng: phân đơn Chờ xử lý đã có thì trả luôn, không tạo mới).
+  private async autoAssignIfReady(caller: Caller): Promise<void> {
+    if (!this.telesale) {
+      return;
+    }
+    try {
+      await this.telesale.autoAssign(caller);
+    } catch (error) {
+      this.logger.warn(
+        `Tự gán cuộc gọi cho ${caller.username} lỗi: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
 
   // Trạng thái hiện tại của 1 nhân viên: chưa có dòng thì 'Sẵn sàng'.
   async getStatus(username: string): Promise<CskhAgentStatusValue> {
@@ -83,6 +114,12 @@ export class CskhAgentStatusService {
       to: status,
       detail: `${caller.username} đổi trạng thái nhận cuộc gọi sang "${status}".`,
     });
+    // Về 'Sẵn sàng' mà chưa cầm phân đơn nào thì hệ thống tự gán cuộc chờ
+    // có độ ưu tiên cao nhất; 'Tạm dừng'/'Đang gọi' thì autoAssign tự
+    // chặn, không tạo gì.
+    if (status === 'Sẵn sàng') {
+      await this.autoAssignIfReady(caller);
+    }
     return { ...record };
   }
 
@@ -126,5 +163,9 @@ export class CskhAgentStatusService {
       to: 'Sẵn sàng',
       detail: `${username} gọi xong, sẵn sàng nhận cuộc tiếp theo.`,
     });
+    // Ghi xong vẫn 'Sẵn sàng' thì tự gán cuộc tiếp theo có độ ưu tiên cao
+    // nhất, ở phía server qua trạng thái/phân đơn (client vẫn tự nhảy như
+    // cũ, lần lấy đó trả luôn phân đơn đã tự gán, không tạo trùng).
+    await this.autoAssignIfReady(caller);
   }
 }
