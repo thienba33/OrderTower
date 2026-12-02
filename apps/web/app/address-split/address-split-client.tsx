@@ -19,6 +19,7 @@ import {
 } from "@/data/address-split";
 import type { ApiOrderDetail } from "../orders/[id]/order-detail-types";
 import type { ApiWorkflowTransition } from "../orders/[id]/order-detail-types";
+import { transitionRoles } from "../orders/[id]/order-detail-types";
 import type {
   AddressProposal,
   RowSplit,
@@ -396,24 +397,30 @@ export default function AddressSplitClient({
     roles.includes("Quản trị viên") ||
     roles.includes("Quản lý");
 
-  // Xác nhận địa chỉ ở tab Xác nhận chỉ Điều phối viên làm được (luồng
-  // yêu cầu đúng vai này cho 2 chuyển Mới tạo -> Đã kiểm tra và Đã kiểm
-  // tra -> Chờ kho). Tài khoản khác vai thì mọi checkbox đều khóa, nút
-  // Xác nhận cũng khóa, nên màn hình phải ghi rõ lý do thay vì im lặng.
-  const canConfirm = roles.includes("Điều phối viên");
+  // Xác nhận địa chỉ ở tab Xác nhận: Điều phối viên, Quản trị viên và
+  // Quản lý đều làm được (luồng v3 mở 2 chuyển Mới tạo -> Đã kiểm tra và
+  // Đã kiểm tra -> Chờ kho cho 3 vai này). Chỉ nhân viên CSKH thuần là
+  // không xác nhận được. Tài khoản không đủ vai thì mọi checkbox đều
+  // khóa, nút Xác nhận cũng khóa, nên màn hình phải ghi rõ lý do thay
+  // vì im lặng.
+  const canConfirm =
+    roles.includes("Điều phối viên") ||
+    roles.includes("Quản trị viên") ||
+    roles.includes("Quản lý");
 
   // Bước tiếp theo của 1 đơn theo định nghĩa luồng: chuyển mà vai của
   // người dùng được làm, bỏ qua Hủy. Đơn đã qua bước địa chỉ (Chờ kho
   // trở đi) không có bước tiếp theo ở đây nên không có checkbox. Luồng
-  // yêu cầu vai Điều phối viên cho 2 chuyển Mới tạo -> Đã kiểm tra và
-  // Đã kiểm tra -> Chờ kho, nên Quản trị viên/CSKH không xác nhận được.
+  // yêu cầu 1 trong 3 vai Điều phối viên, Quản trị viên, Quản lý cho 2
+  // chuyển Mới tạo -> Đã kiểm tra và Đã kiểm tra -> Chờ kho, nên nhân
+  // viên CSKH thuần không xác nhận được.
   const forwardTransitionFor = (
     order: ApiOrderDetail,
   ): ApiWorkflowTransition | undefined => {
     const found = transitions.find(
       (transition) =>
         transition.from === order.state &&
-        roles.includes(transition.role) &&
+        transitionRoles(transition).some((role) => roles.includes(role)) &&
         transition.to !== "Hủy",
     );
     if (!found) return undefined;
@@ -450,8 +457,15 @@ export default function AddressSplitClient({
     if (!next) {
       return { kind: "state", text: "Trạng thái này không xác nhận được ở đây." };
     }
-    if (!roles.includes(next.role)) {
-      return { kind: "role", text: `Chỉ vai ${next.role} mới xác nhận được.` };
+    const allowedRoles = transitionRoles(next);
+    if (!allowedRoles.some((role) => roles.includes(role))) {
+      return {
+        kind: "role",
+        text:
+          allowedRoles.length === 1
+            ? `Chỉ vai ${allowedRoles[0]} mới xác nhận được.`
+            : `Chỉ các vai ${allowedRoles.join(", ")} mới xác nhận được.`,
+      };
     }
     if (
       (next.from === "Mới tạo" && next.to === "Đã kiểm tra") ||
@@ -1979,7 +1993,7 @@ export default function AddressSplitClient({
               type="button"
               onClick={confirmSelectedOrders}
               disabled={confirmSelected.size === 0 || confirmBusy}
-              title="Chỉ đơn Mới tạo hoặc Đã kiểm tra, đúng vai trò Điều phối viên."
+              title="Chỉ đơn Mới tạo hoặc Đã kiểm tra, đúng vai Điều phối viên, Quản trị viên hoặc Quản lý."
               className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Xác nhận
@@ -1987,7 +2001,7 @@ export default function AddressSplitClient({
           </div>
           {!canConfirm && (
             <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-              Chỉ Điều phối viên mới xác nhận được đơn. Tài khoản hiện tại:{" "}
+              Chỉ Điều phối viên, Quản trị viên hoặc Quản lý mới xác nhận được đơn. Tài khoản hiện tại:{" "}
               {roles.length > 0 ? roles.join(", ") : "không có vai trò nào"}.
             </p>
           )}

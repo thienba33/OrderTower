@@ -50,8 +50,18 @@ export interface ApiOrderDetail {
 export interface ApiWorkflowTransition {
   from: string;
   to: string;
+  // Vai chính của chuyển (giữ lại để tương thích ngược: mọi chuyển cũ chỉ
+  // có 1 vai, và các chỗ hiển thị vẫn dùng vai này).
   role: string;
+  // Danh sách đầy đủ các vai được làm chuyển này, khi 1 chuyển mở cho
+  // nhiều vai. Vắng thì chỉ vai `role` được làm.
+  roles?: string[];
   guard: string;
+}
+
+// Các vai được làm 1 chuyển: danh sách `roles` khi có, không thì vai đơn.
+export function transitionRoles(transition: ApiWorkflowTransition): string[] {
+  return transition.roles ?? [transition.role];
 }
 
 export interface ApiWorkflowDefinition {
