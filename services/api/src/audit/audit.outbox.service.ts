@@ -2,10 +2,15 @@
 import { Injectable, Optional } from '@nestjs/common';
 import type { Queryable } from '../db/db.types';
 import { DbService } from '../db/db.service';
+import { CoreClientService } from '../core-client/core-client.service';
 import { TenantContextService } from '../tenant/tenant-context.service';
 import { AuditService } from './audit.service';
 import type { AuditStore } from './audit.store';
-import type { AuditRecord, NewAuditRecord } from './audit.types';
+import type {
+  AuditRecord,
+  AuditVerifyResult,
+  NewAuditRecord,
+} from './audit.types';
 
 // AuditService cho OMS: thay vì ghi trực tiếp audit_log (schema core), ghi
 // event vào oms.audit_outbox trong cùng transaction nghiệp vụ. Publisher của
@@ -20,6 +25,7 @@ export class OutboxAuditService extends AuditService {
     store: AuditStore,
     private readonly db: DbService,
     @Optional() private readonly tenant?: TenantContextService,
+    @Optional() private readonly core?: CoreClientService,
   ) {
     super(store);
   }
@@ -56,5 +62,13 @@ export class OutboxAuditService extends AuditService {
       prevHash: '',
       hash: '',
     };
+  }
+
+  override async getAll(): Promise<AuditRecord[]> {
+    return this.core ? this.core.listAudit() : super.getAll();
+  }
+
+  override async verify(): Promise<AuditVerifyResult> {
+    return this.core ? this.core.verifyAudit() : super.verify();
   }
 }

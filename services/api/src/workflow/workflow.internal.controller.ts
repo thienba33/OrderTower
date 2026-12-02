@@ -5,6 +5,7 @@ import {
   ConflictException,
   Controller,
   ForbiddenException,
+  Inject,
   Post,
   UseGuards,
 } from '@nestjs/common';
@@ -20,6 +21,8 @@ import {
   type WorkflowInstance,
   type WorkflowInstanceStatus,
 } from './instance.types';
+import { WORKFLOW_VERSION_STORE } from './version.store';
+import type { WorkflowVersionStore } from './version.store';
 
 function text(value: unknown, field: string): string {
   if (typeof value !== 'string' || value.trim() === '') {
@@ -48,6 +51,8 @@ export class WorkflowInternalController {
   constructor(
     private readonly instances: WorkflowInstanceService,
     private readonly tenant: TenantContextService,
+    @Inject(WORKFLOW_VERSION_STORE)
+    private readonly versions: WorkflowVersionStore,
   ) {}
 
   private assertCore(): void {
@@ -183,5 +188,26 @@ export class WorkflowInternalController {
         text(payload.reason, 'reason'),
       ),
     );
+  }
+
+  @Post('versions/list')
+  async listVersions(): Promise<Record<string, string>> {
+    this.assertCore();
+    const active = await this.versions.listActiveVersions();
+    return Object.fromEntries(active.entries());
+  }
+
+  @Post('versions/set')
+  async setVersion(
+    @Body() body: Record<string, unknown>,
+  ): Promise<{ ok: true }> {
+    this.assertCore();
+    const payload = body ?? {};
+    await this.versions.setActiveVersion(
+      text(payload.definitionId, 'definitionId'),
+      text(payload.version, 'version'),
+      text(payload.updatedBy, 'updatedBy'),
+    );
+    return { ok: true };
   }
 }

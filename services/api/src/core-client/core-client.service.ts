@@ -2,6 +2,10 @@
 import { Injectable } from '@nestjs/common';
 import type { NewAuditRecord } from '../audit/audit.types';
 import type {
+  AuditRecord,
+  AuditVerifyResult,
+} from '../audit/audit.types';
+import type {
   Approval,
   ApprovalStatus,
   RequestApprovalInput,
@@ -54,6 +58,14 @@ export class CoreClientService {
 
   async ingestAudit(input: CoreAuditIngest): Promise<void> {
     await this.postInternal('/audit/ingest', input);
+  }
+
+  async listAudit(): Promise<AuditRecord[]> {
+    return this.postInternal<AuditRecord[]>('/audit/internal/list', {});
+  }
+
+  async verifyAudit(): Promise<AuditVerifyResult> {
+    return this.postInternal<AuditVerifyResult>('/audit/internal/verify', {});
   }
 
   async createNotification(
@@ -330,6 +342,24 @@ export class CoreClientService {
     return this.postInternal<WorkflowInstance>(
       '/workflow/internal/instances/terminate',
       { id, caller, reason },
+    );
+  }
+
+  async listWorkflowVersions(): Promise<Record<string, string>> {
+    return this.postInternal<Record<string, string>>(
+      '/workflow/internal/instances/versions/list',
+      {},
+    );
+  }
+
+  async setWorkflowVersion(
+    definitionId: string,
+    version: string,
+    updatedBy: string,
+  ): Promise<void> {
+    await this.postInternal<{ ok: true }>(
+      '/workflow/internal/instances/versions/set',
+      { definitionId, version, updatedBy },
     );
   }
 

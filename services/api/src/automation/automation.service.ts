@@ -13,6 +13,7 @@ import { BUSINESS_ROLE } from '../auth/permissions';
 import { DbService } from '../db/db.service';
 import { NotificationsService } from '../notifications/notification.service';
 import { OutboxService } from '../outbox/outbox.service';
+import { WorkflowInstanceService } from '../workflow/instance.service';
 import { WorkflowService } from '../workflow/workflow.service';
 import type {
   AutomationJobName,
@@ -142,6 +143,8 @@ export class AutomationService {
     private readonly workflow: WorkflowService,
     @Optional()
     private readonly archive?: ArchiveService,
+    @Optional()
+    private readonly instances?: WorkflowInstanceService,
   ) {}
 
   get enabled(): boolean {
@@ -302,25 +305,68 @@ export class AutomationService {
   }
 
   private async runSlaScan(): Promise<Record<string, unknown>> {
-    const result = await this.db.query(
-      `SELECT wi.id, wi.definition_id, wi.definition_version,
-              wi.business_key, wi.current_state, o.deadline,
-              GREATEST(
-                0,
-                EXTRACT(EPOCH FROM (now() - o.deadline)) / 60
-              )::int AS overdue_minutes
-         FROM workflow_instances wi
-         JOIN orders o ON o.id = wi.business_key
-        WHERE wi.status = 'active'
-          AND o.deadline IS NOT NULL
-          AND o.deadline <= now()
-        ORDER BY o.deadline, wi.id
-        LIMIT ${SLA_SCAN_LIMIT}`,
-    );
+    let rows: Array<Record<string, unknown>>;
+    if (this.instances) {
+      // OMS: workflow instance qua HTTP, order/deadline ở DB OMS.
+      const [instances, deadlines] = await Promise.all([
+        this.instances.list({ status: 'active' }),
+        this.db.query(
+          `SELECT id, deadline FROM orders
+            WHERE deadline IS NOT NULL AND deadline <= now()`,
+        ),
+      ]);
+      const deadlineByOrder = new Map(
+        (deadlines.rows as Array<{ id: string; deadline: unknown }>).map(
+          (row) => [row.id, row.deadline],
+        ),
+      );
+      const nowMs = Date.now();
+      rows = instances
+        .filter((instance) => deadlineByOrder.has(instance.businessKey))
+        .map((instance) => {
+          const deadline = deadlineByOrder.get(instance.businessKey);
+          const deadlineMs =
+            deadline instanceof Date ? deadline.getTime() : Date.parse(String(deadline));
+          return {
+            id: instance.id,
+            definition_id: instance.definitionId,
+            definition_version: instance.definitionVersion,
+            business_key: instance.businessKey,
+            current_state: instance.currentState,
+            deadline,
+            overdue_minutes: Math.max(
+              0,
+              Math.floor((nowMs - deadlineMs) / 60_000),
+            ),
+          };
+        })
+        .sort(
+          (a, b) =>
+            Date.parse(String(a.deadline)) - Date.parse(String(b.deadline)) ||
+            String(a.id).localeCompare(String(b.id)),
+        )
+        .slice(0, SLA_SCAN_LIMIT);
+    } else {
+      const result = await this.db.query(
+        `SELECT wi.id, wi.definition_id, wi.definition_version,
+                wi.business_key, wi.current_state, o.deadline,
+                GREATEST(
+                  0,
+                  EXTRACT(EPOCH FROM (now() - o.deadline)) / 60
+                )::int AS overdue_minutes
+           FROM workflow_instances wi
+           JOIN orders o ON o.id = wi.business_key
+          WHERE wi.status = 'active'
+            AND o.deadline IS NOT NULL
+            AND o.deadline <= now()
+          ORDER BY o.deadline, wi.id
+          LIMIT ${SLA_SCAN_LIMIT}`,
+      );
+      rows = result.rows as Array<Record<string, unknown>>;
+    }
 
     let overdueCreated = 0;
     let escalated = 0;
-    const rows = result.rows as Array<Record<string, unknown>>;
     for (const row of rows) {
       const instanceId = String(row.id);
       const businessKey = String(row.business_key);

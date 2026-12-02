@@ -74,4 +74,28 @@ describe('OutboxAuditService', () => {
     });
     expect(inserts).toHaveLength(1);
   });
+
+  it('getAll/verify đi qua CoreClient khi có core', async () => {
+    const { db } = makeFakeDb();
+    const core = {
+      listAudit: jest.fn(async () => [{ seq: 1 }]),
+      verifyAudit: jest.fn(async () => ({
+        valid: true,
+        checked: 1,
+        brokenAt: null,
+      })),
+    };
+    const service = new OutboxAuditService(
+      store,
+      db,
+      undefined,
+      core as unknown as import('../core-client/core-client.service').CoreClientService,
+    );
+    expect(await service.getAll()).toEqual([{ seq: 1 }]);
+    expect(await service.verify()).toEqual({
+      valid: true,
+      checked: 1,
+      brokenAt: null,
+    });
+  });
 });

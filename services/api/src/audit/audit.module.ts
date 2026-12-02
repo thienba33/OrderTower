@@ -8,6 +8,7 @@ import { OutboxAuditService } from './audit.outbox.service';
 import { AUDIT_STORE, PostgresAuditStore } from './audit.store';
 import type { AuditStore } from './audit.store';
 import { CoreClientModule } from '../core-client/core-client.module';
+import { CoreClientService } from '../core-client/core-client.service';
 import { DbModule } from '../db/db.module';
 import { DbService } from '../db/db.service';
 import { TenantContextService } from '../tenant/tenant-context.service';
@@ -29,11 +30,17 @@ import { TenantModule } from '../tenant/tenant.module';
         store: AuditStore,
         db: DbService,
         tenant: TenantContextService,
+        core: CoreClientService,
       ) =>
         process.env.AUDIT_MODE === 'outbox'
-          ? new OutboxAuditService(store, db, tenant)
+          ? new OutboxAuditService(store, db, tenant, core)
           : new AuditService(store),
-      inject: [AUDIT_STORE, DbService, TenantContextService],
+      inject: [
+        AUDIT_STORE,
+        DbService,
+        TenantContextService,
+        CoreClientService,
+      ],
     },
     AuditOutboxPublisher,
   ],

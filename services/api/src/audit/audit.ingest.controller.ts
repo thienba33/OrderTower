@@ -11,7 +11,11 @@ import { InternalTokenGuard } from '../auth/internal-token.guard';
 import { Public } from '../auth/public.decorator';
 import { TenantContextService } from '../tenant/tenant-context.service';
 import { AuditService } from './audit.service';
-import type { AuditRecord, NewAuditRecord } from './audit.types';
+import type {
+  AuditRecord,
+  AuditVerifyResult,
+  NewAuditRecord,
+} from './audit.types';
 
 function requiredText(
   body: Record<string, unknown>,
@@ -49,13 +53,17 @@ export class AuditIngestController {
     private readonly tenant: TenantContextService,
   ) {}
 
-  @Post('ingest')
-  async ingest(@Body() body: Record<string, unknown>): Promise<AuditRecord> {
+  private assertCore(): void {
     if (process.env.DB_APP_ROLE === 'oms') {
       throw new ForbiddenException(
-        'OMS không nhận audit ingest; endpoint chỉ dành cho core-api.',
+        'OMS không nhận audit internal; endpoint chỉ dành cho core-api.',
       );
     }
+  }
+
+  @Post('ingest')
+  async ingest(@Body() body: Record<string, unknown>): Promise<AuditRecord> {
+    this.assertCore();
     const payload = body ?? {};
     const sourceEventId = Number(payload.sourceEventId);
     if (
@@ -81,5 +89,17 @@ export class AuditIngestController {
     };
     const tenantId = optionalText(payload, 'tenantId');
     return this.tenant.run(tenantId, () => this.audit.append(input));
+  }
+
+  @Post('internal/list')
+  list(): Promise<AuditRecord[]> {
+    this.assertCore();
+    return this.audit.getAll();
+  }
+
+  @Post('internal/verify')
+  verify(): Promise<AuditVerifyResult> {
+    this.assertCore();
+    return this.audit.verify();
   }
 }

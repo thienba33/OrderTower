@@ -57,7 +57,8 @@
 > Phase 2b.7 đã có storage qua CoreClient;
 > Phase 2b.8 đã có workflow instance qua CoreClient, OMS bỏ CoreModule tổng;
 > Phase 2b.9 đã tách id counters/order outbox sang OMS;
-> còn **workflow version store + audit read + chung database + saga**.
+> Phase 2b.10 đã đưa audit read/workflow version/SLA qua CoreClient;
+> còn **core đọc chéo OMS + chung database + saga**.
 > Phase 3 đã có My Work + e-Office documents + catalog/quality;
 > BPMN/designer, drive/wiki, vector RAG và Phase 4–7 còn tiếp.
 
@@ -176,6 +177,19 @@
   `oms.outbox_events`; `core.outbox_events` không có event mới.
 - **Còn lại:** workflow deployment/version store, audit read; saga
   order + workflow; tách database + migration per schema.
+
+### Phase 2b.10 — Audit read + workflow version + SLA qua CoreClient (đã xong)
+
+- Audit read của OMS dùng `/api/audit/internal/{list,verify}`; không đọc
+  trực tiếp `core.audit_log`.
+- Workflow active version dùng `HttpWorkflowVersionStore` +
+  `/api/workflow/internal/instances/versions/*`.
+- Automation SLA scan dùng `WorkflowInstanceService` (HTTP) + orders OMS,
+  không join trực tiếp `core.workflow_instances`.
+- **Đã xong:** OMS không còn đọc/ghi dữ liệu bảng core; OMS audit list qua
+  HTTP trả 1501 bản ghi.
+- **Còn lại:** core vẫn đọc `oms.orders`/`oms.shipments` cho workflow task/
+  storage; tách database + migration per schema; saga order + workflow.
 
 ### Phase 2b — Tách deployable và dữ liệu hoàn toàn
 

@@ -26,7 +26,7 @@ OrderTower hiện có **2 backend deployable + 1 web app chia route group**:
   schema/RLS sẵn sàng (`DB_APP_ROLE=oms`, `DB_RUN_MIGRATIONS=false`).
 - Hạ tầng Docker Compose 13 service: PostgreSQL, Keycloak, APISIX, WAF,
   SeaweedFS, ClamAV, OpenBao, core-api, oms-api, web, Prometheus, Grafana.
-- 38 migration SQL (001-038); 72 suite / 756 test API; web typecheck/lint/
+- 38 migration SQL (001-038); 73 suite / 759 test API; web typecheck/lint/
   build pass.
 
 Đây là bước tách 3 tầng: **core-api không còn chứa OMS**, UI Tier 2/3 đã
@@ -34,9 +34,11 @@ tách route group, dữ liệu đã tách schema (`core`/`oms`, `public` chỉ c
 `schema_migrations`) và OMS dùng role DML-only. Audit của OMS đã đi qua
 outbox + HTTP ingest (`audit.record`); notifications, approvals, storage và
 workflow instance đã đi qua CoreClient HTTP. OMS không còn import
-`CoreModule` tổng; id counters và order outbox đã tách sang `oms`. Giai
-đoạn chuyển tiếp vẫn còn **workflow deployment/version store + audit read
-dùng chung** và chung một PostgreSQL.
+`CoreModule` tổng; id counters và order outbox đã tách sang `oms`; audit
+read và workflow version store cũng đi qua CoreClient. OMS **không còn đọc/
+ghi dữ liệu bảng core**; tuy nhiên core vẫn đọc `oms.orders`/`oms.shipments`
+cho workflow task và storage, nên vẫn chung PostgreSQL và chưa có saga đầy
+đủ.
 
 ## 2. Luồng chạy hiện tại
 
@@ -198,10 +200,10 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 
 ## 8. Kiểm thử và build
 
-- `services/api`: 72 suite / 756 test pass (bao gồm persistence, RLS,
+- `services/api`: 73 suite / 759 test pass (bao gồm persistence, RLS,
   assistant, workflow, archive, telemetry).
 - `apps/web`: typecheck, lint (1 warning hook deps), build pass.
-- `reuse lint`: 652/652 file compliant.
+- `reuse lint`: 654/654 file compliant.
 - `docker compose config -q`: pass; 13 service (core-api + oms-api).
 - `kubectl kustomize infra/gitops/app`: pass.
 - CI: reuse, API typecheck/build/test, web typecheck/lint/build, docker build,
@@ -212,13 +214,13 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 - Core/OMS đã tách deployable, schema (`core`/`oms`) và role DB
   (`ordertower_app` vs `ordertower_oms` DML-only); audit OMS đã qua
   `oms.audit_outbox` + HTTP ingest, notifications/approvals/storage/workflow
-  instance đã qua CoreClient; OMS không còn import `CoreModule` tổng;
-  `id_counters` và order outbox đã tách sang schema `oms`. Nhưng vẫn còn
-  **một số bảng core dùng chung + chung một database**: workflow deployment/
-  version store và audit read. Order + workflow hiện gọi HTTP trong
-  transaction OMS nhưng chưa có saga/outbox đầy đủ, nên lỗi giữa chừng có
-  thể lệch trạng thái. Phase 2b còn lại là tách các bảng này + database riêng
-  + saga.
+  instance, audit read và workflow version store đã qua CoreClient; OMS
+  không còn import `CoreModule` tổng; `id_counters` và order outbox đã tách
+  sang schema `oms`. OMS **không còn đọc/ghi dữ liệu bảng core**; nhưng core
+  vẫn đọc `oms.orders`/`oms.shipments` cho workflow task/storage, nên vẫn
+  chung PostgreSQL. Order + workflow gọi HTTP trong transaction OMS nhưng
+  chưa có saga/outbox đầy đủ, nên lỗi giữa chừng có thể lệch trạng thái.
+  Phase 2b còn lại là tách database + xử lý đọc chéo core→OMS + saga.
 - Workspace H-P-D-I đã tách route group `/workspace/*` trong `apps/web`;
   chưa tách thành `apps/workspace` riêng.
 - Workflow là state machine JSON; chưa BPMN 2.0/designer.

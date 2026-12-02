@@ -13,6 +13,7 @@ import { TenantModule } from '../tenant/tenant.module';
 import { WorkflowDeploymentController } from './deployment.controller';
 import { WorkflowDeploymentService } from './deployment.service';
 import { HttpWorkflowInstanceService } from './http-instance.service';
+import { HttpWorkflowVersionStore } from './http-version.store';
 import { WorkflowInstanceController } from './instance.controller';
 import { WorkflowInstanceService } from './instance.service';
 import {
@@ -74,8 +75,11 @@ import { WorkflowService } from './workflow.service';
     },
     {
       provide: WORKFLOW_VERSION_STORE,
-      useFactory: (db: DbService) => new PostgresWorkflowVersionStore(db),
-      inject: [DbService],
+      useFactory: (db: DbService, core: CoreClientService) =>
+        process.env.WORKFLOW_MODE === 'http'
+          ? new HttpWorkflowVersionStore(core)
+          : new PostgresWorkflowVersionStore(db),
+      inject: [DbService, CoreClientService],
     },
   ],
   exports: [

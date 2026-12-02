@@ -5,11 +5,13 @@ import type { DbService } from '../db/db.service';
 import type { NotificationsService } from '../notifications/notification.service';
 import type { NewNotification } from '../notifications/notification.types';
 import type { OutboxService } from '../outbox/outbox.service';
+import type { WorkflowInstanceService } from '../workflow/instance.service';
 import type { WorkflowService } from '../workflow/workflow.service';
 
 function makeDb(handlers: {
   runs?: Array<Record<string, unknown>>;
   workflowRows?: Array<Record<string, unknown>>;
+  deadlineRows?: Array<Record<string, unknown>>;
 }) {
   return {
     query: jest.fn(async (sql: string, params?: unknown[]) => {
@@ -32,6 +34,9 @@ function makeDb(handlers: {
       }
       if (sql.includes('FROM workflow_instances')) {
         return { rows: handlers.workflowRows ?? [] };
+      }
+      if (sql.includes('FROM orders')) {
+        return { rows: handlers.deadlineRows ?? [] };
       }
       if (sql.includes('COUNT(*)') && sql.includes('automation_runs')) {
         return { rows: [{ count: handlers.runs?.length ?? 0 }] };
@@ -327,5 +332,50 @@ describe('AutomationService', () => {
       status.jobs.find((job) => job.name === 'outbox-relay')?.lastRun?.id,
     ).toBe(1);
     expect(status.enabled).toBe(false);
+  });
+
+  it('sla-scan dùng WorkflowInstanceService HTTP khi có instances', async () => {
+    const deadline = new Date(Date.now() - 90 * 60_000);
+    const db = makeDb({
+      deadlineRows: [{ id: 'DH-9001', deadline }],
+    });
+    const notifications = makeNotifications();
+    const instances = {
+      list: jest.fn(async () => [
+        {
+          id: 'WF-9001',
+          definitionId: 'order-flow',
+          definitionVersion: '2',
+          businessKey: 'DH-9001',
+          currentState: 'Chờ kho',
+          status: 'active',
+        },
+      ]),
+    };
+    const service = new AutomationService(
+      db,
+      { relay: jest.fn() } as unknown as OutboxService,
+      notifications.service,
+      makeWorkflow([
+        {
+          from: 'Chờ kho',
+          to: 'Đang giao',
+          role: 'Nhân viên kho',
+          guard: 'tồn kho đủ',
+        },
+      ]),
+      undefined,
+      instances as unknown as WorkflowInstanceService,
+    );
+
+    const run = await service.run('sla-scan', 'manual');
+
+    expect(instances.list).toHaveBeenCalledWith({ status: 'active' });
+    expect(run.summary).toMatchObject({
+      scanned: 1,
+      overdueNotifications: 1,
+      escalated: 1,
+      notificationsCreated: 2,
+    });
   });
 });
