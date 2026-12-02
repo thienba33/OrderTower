@@ -123,4 +123,42 @@ describe('WorkflowTaskService', () => {
     );
     await expect(tasks.list(DRIVER, {})).resolves.toEqual([]);
   });
+
+  it('v3 mở vai: Quản lý thấy task xác nhận của đơn đã pin v1, CSKH không thấy', async () => {
+    const { workflow, instances, tasks } = build();
+    await instances.start(
+      {
+        definitionId: 'order-flow',
+        businessKey: 'DH-1001',
+        context: { deadline: '2999-01-01T00:00:00.000Z' },
+      },
+      COORDINATOR,
+    );
+    // Instance pin v1; kích hoạt v3 thì Quản lý vẫn thấy task xác nhận.
+    workflow.setActiveVersion('order-flow', '3');
+    const MANAGER: Caller = {
+      userId: 'user-quanly',
+      username: 'quan-ly',
+      roles: ['Quản lý'],
+    };
+    const managerTasks = await tasks.list(
+      MANAGER,
+      {},
+      new Date('2026-11-26T00:00:00.000Z'),
+    );
+    expect(managerTasks).toHaveLength(1);
+    expect(managerTasks[0].availableTransitions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ to: 'Đã kiểm tra' }),
+      ]),
+    );
+    const CSKH: Caller = {
+      userId: 'user-lan',
+      username: 'lan',
+      roles: ['Nhân viên chăm sóc khách hàng'],
+    };
+    expect(
+      await tasks.list(CSKH, {}, new Date('2026-11-26T00:00:00.000Z')),
+    ).toHaveLength(0);
+  });
 });
