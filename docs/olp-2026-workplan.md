@@ -485,9 +485,9 @@
 
 ### Phase 4 — Tier 2 Workspace (đã xong)
 
-- `apps/workspace` Next.js riêng, SSO Keycloak, role menu; compose `:3006`;
-  tái dùng page/component `apps/web` qua `experimental.externalDir` để tránh
-  sao chép, sẽ chuyển sang package chung khi ổn định.
+- `apps/workspace` Next.js riêng (`:3006`, chỉ H-P-D-I) và `apps/oms`
+  (`:3007`, chỉ menu Tier 3); SSO Keycloak, role menu; tái dùng
+  page/component `apps/web` qua `experimental.externalDir`.
 - H: My Work, notification, drive, wiki, calendar.
 - P: approval center, BPMN processes, e-Office documents, form designer,
   Kanban task.

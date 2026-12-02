@@ -2,14 +2,16 @@
 # Runbook demo 15 phút — OLP PMNM 2026
 
 > Kịch bản cho vòng chung kết. Bản này dùng các màn **đã có trong repo**
-> tại nhánh `feat/dx-os-3tier-foundation`; khi Phase 1–4 hoàn thành, thay
-> các mục “Workspace” bằng e-Office/RAG/agent portal tương ứng.
+> tại nhánh `feat/dx-os-3tier-foundation`: workspace Tier 2 (`:3006`),
+> OMS UI Tier 3 (`:3007`) và web all-in-one legacy (`:3000`).
 > Mục tiêu: 15 phút, không lỗi, có phương án dự phòng.
 
 ## 1. Trước khi demo (checklist)
 
-- [ ] Docker Desktop chạy; `docker compose ps` đủ 16 service (openbao-init
-      exited là bình thường).
+- [ ] Docker Desktop chạy; `docker compose ps` đủ 19 service (openbao-init/
+      db-migrate exited là bình thường).
+- [ ] Workspace Tier 2 mở được `:3006/workspace`; OMS UI mở được
+      `:3007/orders`; web legacy `:3000` nếu cần.
 - [ ] `make smoke` pass.
 - [ ] Đã reset dữ liệu seed: `make reset && make up-build` (xóa volume).
 - [ ] Keycloak đã import realm; đăng nhập thử `demo.dispatcher`.

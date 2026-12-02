@@ -77,11 +77,13 @@
       "fullScopeAllowed": true,
       "redirectUris": [
         "http://localhost:3000/auth/callback",
-        "http://localhost:3006/auth/callback"
+        "http://localhost:3006/auth/callback",
+        "http://localhost:3007/auth/callback"
       ],
       "webOrigins": [
         "http://localhost:3000",
-        "http://localhost:3006"
+        "http://localhost:3006",
+        "http://localhost:3007"
       ],
       "defaultClientScopes": [
         "profile",
@@ -115,7 +117,7 @@
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:3000/##http://localhost:3006/"
+        "post.logout.redirect.uris": "http://localhost:3000/##http://localhost:3006/##http://localhost:3007/"
       }
     },
     {

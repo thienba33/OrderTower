@@ -95,7 +95,7 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 
 | Đặc điểm | Mô tả |
 |----------|-------|
-| **Workspace H-P-D-I** | `apps/web` `/workspace` và app riêng `apps/workspace` (`:3006`); H: my-work, notifications, drive, wiki, calendar; P: documents, approvals, BPMN processes; D: analytics, catalog, cold-data, map; I: assistant, search, agents; menu tách khỏi nghiệp vụ OMS |
+| **Workspace H-P-D-I** | `apps/web` `/workspace`, app riêng `apps/workspace` (`:3006`, chỉ Tier 2) và `apps/oms` (`:3007`, chỉ Tier 3); H: my-work, notifications, drive, wiki, calendar; P: documents, approvals, BPMN, forms, Kanban; D: analytics, catalog, cold-data, map; I: assistant, search, agents, OCR; menu tách khỏi nghiệp vụ OMS |
 | **Tách Tier 1 / Tier 3** | `core-api` (Tier 1) chỉ nạp CoreModule, không có OMS; `oms-api` (Tier 3) nạp nghiệp vụ; cùng image chạy `APP_MODE=all\|core\|oms`; `libs/core`/`libs/oms` + `dependency-cruiser` chặn core → OMS; WAF route theo path; Core OpenAPI chỉ có path lõi; schema `core`/`oms` + role DB DML-only cho OMS |
 | **Workflow định nghĩa bằng tệp** | Engine riêng trong `services/api/src/workflow/` đọc `order-flow.v1.json` (9 trạng thái, 10 chuyển trạng thái), tách khỏi code nghiệp vụ; BPMN 2.0 export/import persist, designer view `/workspace/processes`, BPMN runtime `bpmn-engine`, đồng bộ definition/active sang OMS, uỷ quyền task |
 | **PostgREST read-only** | Hai PostgREST `:3004`/`:3005` expose view tổng hợp schema `api`; role `ordertower_read` chỉ SELECT, không PII; APISIX `/api/auto/{core,oms}/*` xác thực JWT và lọc tenant qua `api.set_tenant()` |
@@ -112,7 +112,7 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 | **Lưu trữ file kiểm dịch** | Ảnh bằng chứng giao hàng và chứng từ tải qua API lưu trên SeaweedFS S3, quét ClamAV qua giao thức `INSTREAM`; versioning theo `documentId`, signed URL ngắn hạn và retention xóa mềm + xóa object |
 | **Hợp đồng API** | Snapshot OpenAPI Tier 1/Tier 3 + JSON Schema audit/order/workflow/file trong `packages/contracts`; test so spec với snapshot, cập nhật có kiểm soát |
 | **Nguồn mở chuẩn PoF** | Giấy phép Apache 2.0, kiểm tra REUSE/SPDX trong CI, đầy đủ `CHANGELOG.md`, `LICENSES.md` và SBOM CycloneDX 1.7 |
-| **Kiểm thử & CI** | 91 suite / 822 test API (gồm persistence, RLS, assistant, auth/PII/TLS), typecheck/build/lint web; CI chạy reuse, API, web, docker build và compose |
+| **Kiểm thử & CI** | 91 suite / 822 test API (gồm persistence, RLS, assistant, auth/PII/TLS), typecheck/build/lint web/workspace/oms; CI chạy reuse, API, web, docker build và compose |
 
 ---
 
@@ -277,7 +277,7 @@ OrderTower/
 ├── seeds/                         # Dữ liệu mẫu minh họa cũ (API tự seed từ src/**/data/)
 ├── docs/                          # architecture, ADR, OLP 2026 mapping/workplan, demo runbook
 ├── scripts/                       # generate-sample-data, make-release, smoke-test, backup/restore
-├── compose.yaml                   # Hạ tầng 18 dịch vụ Docker Compose (core-api + oms-api + workspace + db-migrate)
+├── compose.yaml                   # Hạ tầng 19 dịch vụ Docker Compose (core-api + oms-api + workspace + db-migrate)
 ├── Makefile                       # up/up-build/down/reset/build/smoke/lint/release
 ├── CHANGELOG.md                   # Lịch sử phiên bản
 ├── CONTRIBUTING.md                # Hướng dẫn đóng góp và chuẩn PoF
@@ -345,7 +345,7 @@ Mở `.env` và điền các biến bắt buộc trước khi khởi động:
   `db-migrate`. Volume cũ chạy `make db-roles` + `make db-split` sau khi đổi
   mật khẩu.
 
-Khởi động toàn bộ 18 dịch vụ (`postgres`, `keycloak`, `apisix`, `seaweedfs`, `clamav`, `openbao`, `openbao-init`, `mosquitto`, `db-migrate`, `core-api`, `oms-api`, `postgrest-core`, `postgrest-oms`, `waf`, `prometheus`, `grafana`, `web`, `workspace`):
+Khởi động toàn bộ 19 dịch vụ (`postgres`, `keycloak`, `apisix`, `seaweedfs`, `clamav`, `openbao`, `openbao-init`, `mosquitto`, `db-migrate`, `core-api`, `oms-api`, `postgrest-core`, `postgrest-oms`, `waf`, `prometheus`, `grafana`, `web`, `workspace`, `oms-web`):
 
 ```bash
 make up-build
@@ -386,6 +386,7 @@ make tls-reset    # xóa volume Raft/AppRole khi muốn init lại từ đầu
 | **Web điều hành** | http://localhost:3000 | Chuyển hướng đăng nhập Keycloak |
 | **Workspace H-P-D-I** | http://localhost:3000/workspace | Tier 2 trong web; cần đăng nhập |
 | **Workspace độc lập** | http://localhost:3006/workspace | App riêng Tier 2, ẩn OMS; cần đăng nhập |
+| **OMS UI độc lập** | http://localhost:3007/orders | App riêng Tier 3, chỉ menu OMS; cần đăng nhập |
 | **Tra cứu đơn công khai** | http://localhost:3000/tracking | Không cần đăng nhập (ví dụ `DH-1001` / `0901234501`) |
 | **Core API Health (trực tiếp)** | http://localhost:3001/api/health | Tier 1; chỉ loopback để debug |
 | **OMS API Health (trực tiếp)** | http://localhost:3003/api/health | Tier 3; chỉ loopback để debug |
@@ -432,6 +433,7 @@ make lint    # yêu cầu đã cài reuse CLI
 - [docs/olp-2026-mapping.md](docs/olp-2026-mapping.md) — Đối chiếu đề OLP 2026: yêu cầu → bằng chứng → khoảng trống
 - [packages/contracts](packages/contracts/README.md) — Snapshot OpenAPI Tier 1/3 + JSON Schema contract
 - [apps/workspace](apps/workspace/README.md) — App Tier 2 độc lập (H-P-D-I) chạy cổng 3006
+- [apps/oms](apps/oms/README.md) — App Tier 3 OMS UI độc lập chạy cổng 3007
 - [docs/backup-restore.md](docs/backup-restore.md) — Backup, restore drill và manifest Velero/pgBackRest
 - [docs/olp-2026-target-architecture.md](docs/olp-2026-target-architecture.md) — Kiến trúc đích 3 tầng DX-OS Open-Core
 - [docs/olp-2026-workplan.md](docs/olp-2026-workplan.md) — Work package, phase, acceptance criteria

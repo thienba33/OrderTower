@@ -109,6 +109,13 @@ export const NAV_SECTIONS: NavSection[] = [
 
 // Build workspace-only (apps/workspace) ẩn Tier 3 OMS; web đầy đủ giữ nguyên.
 export function visibleNavSections(): NavSection[] {
+  if (process.env.NEXT_PUBLIC_OMS_ONLY === '1') {
+    return NAV_SECTIONS.filter(
+      (section) =>
+        section.label.startsWith('Tier 3') ||
+        section.label.startsWith('Di động'),
+    );
+  }
   if (process.env.NEXT_PUBLIC_WORKSPACE_ONLY === '1') {
     return NAV_SECTIONS.filter((section) => section.label.startsWith('Tier 2'));
   }

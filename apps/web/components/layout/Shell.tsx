@@ -24,7 +24,9 @@ export function Shell({
   // Vai có trợ lý AI cần chừa chỗ cuối trang để nút nổi không che dòng
   // cuối của bảng khi cuộn hết.
   const showAssistant =
-    session != null && canAccessScreen("/workspace/assistant", session.roles);
+    process.env.NEXT_PUBLIC_OMS_ONLY !== "1" &&
+    session != null &&
+    canAccessScreen("/workspace/assistant", session.roles);
 
   useEffect(() => {
     try {
@@ -71,7 +73,9 @@ export function Shell({
           {children}
         </main>
       </div>
-      <AssistantWidget session={session} />
+      {process.env.NEXT_PUBLIC_OMS_ONLY !== "1" ? (
+        <AssistantWidget session={session} />
+      ) : null}
     </div>
   );
 }
