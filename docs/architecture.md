@@ -15,6 +15,9 @@ OrderTower hiện có **2 backend deployable + 1 web app chia route group**:
   outbox, metrics); không nạp OMS.
 - `oms-api` (`services/api/src/main.oms.ts`): Tier 3, nạp `CoreModule` +
   `OmsModule` (orders, inventory, shipments, returns, tickets, ...).
+- `main.ts` chọn `APP_MODE=all|core|oms`; `libs/core`/`libs/oms` là boundary
+  công khai, `dependency-cruiser` chặn core → OMS. `packages/contracts` giữ
+  snapshot OpenAPI Tier 1/3 + JSON Schema audit/order/workflow/file.
 - `apps/web` (Next.js): Tier 2 dưới `/workspace/*`; Tier 3 OMS ở các route
   gốc (`/orders`, `/warehouse`, `/distribution`, ...); tài xế `/driver`.
 - Dữ liệu tách database vật lý: `ordertower_core` (schema `core`) cho Tier 1
@@ -30,7 +33,7 @@ OrderTower hiện có **2 backend deployable + 1 web app chia route group**:
 - Hạ tầng Docker Compose 16 service: PostgreSQL, Keycloak, APISIX, WAF,
   SeaweedFS, ClamAV, OpenBao, core-api, oms-api, db-migrate,
   postgrest-core, postgrest-oms, web, Prometheus, Grafana.
-- 51 migration SQL (001-048); 85 suite / 804 test API; web typecheck/lint/
+- 51 migration SQL (001-048); 87 suite / 810 test API; web typecheck/lint/
   build pass.
 
 Đây là bước tách 3 tầng: **core-api không còn chứa OMS**, UI Tier 2/3 đã
@@ -248,12 +251,14 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 
 ## 8. Kiểm thử và build
 
-- `services/api`: 85 suite / 804 test pass (bao gồm persistence, RLS,
-  assistant, workflow, archive, telemetry, compensation, auth/PII/TLS).
+- `services/api`: 87 suite / 810 test pass (bao gồm persistence, RLS,
+  assistant, workflow, archive, telemetry, compensation, auth/PII/TLS,
+  contract snapshot, APP_MODE).
+- `npm run lint:deps`: 291 module, 0 vi phạm core → OMS.
 - `compose.tls.yaml`: `make tls-smoke` 8/8 pass (APISIX TLS, core/oms mTLS,
   OpenBao TLS + AppRole, từ chối client không cert).
 - `apps/web`: typecheck, lint (1 warning hook deps), build pass.
-- `reuse lint`: 728/728 file compliant.
+- `reuse lint`: 746/746 file compliant.
 - `docker compose config -q`: pass; 16 service (core-api + oms-api +
   db-migrate + postgrest-core/oms).
 - `kubectl kustomize infra/gitops/app`: pass.

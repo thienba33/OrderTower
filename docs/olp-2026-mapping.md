@@ -30,7 +30,7 @@
 | Dữ liệu cấu trúc | Postgres 16, 51 migration, database `ordertower_core`/`ordertower_oms`, schema `core`/`oms`, transaction, RLS, audit hash chain + WORM trigger, search, outbox, PostgREST read-only views + APISIX JWT/tenant | **Đạt** | Temporal, semantic layer |
 | Dữ liệu phi cấu trúc | SeaweedFS S3, ClamAV INSTREAM, metadata/hash, file API, proof photo, versioning, signed URL, retention | **Đạt** | Full-text, e-Office |
 | Workflow | Engine JSON tự viết, 9 trạng thái/10 chuyển, version pinning, task inbox, SLA, approval, deployment, BPMN 2.0 export/import persist, BPMN runtime `bpmn-engine`, đồng bộ OMS, uỷ quyền task | **Đạt phần lớn** | Form designer, tích hợp order-flow sang BPMN |
-| Headless/PaaS | `core-api` không UI, chạy độc lập; OpenAPI core chỉ có path lõi; OMS là deployable riêng; database vật lý tách `ordertower_core`/`ordertower_oms` | **Đạt** | Contract test, SDK, HTTP client/outbox |
+| Headless/PaaS | `core-api` không UI, chạy độc lập; `APP_MODE=all\|core\|oms` cùng image; `libs/core`/`libs/oms` + dependency-cruiser; OpenAPI core chỉ có path lõi; OMS là deployable riêng; database vật lý tách `ordertower_core`/`ordertower_oms` | **Đạt** | SDK, HTTP client/outbox |
 
 **Kết luận:** 4/4 nhóm dịch vụ bắt buộc có chức năng chạy thật. Nếu rubric chỉ
 kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phase 1–2b.
@@ -62,7 +62,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Tiêu chí | Hiện trạng | Trạng thái | Hành động |
 |---|---|---|---|
-| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 728/728 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
+| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 746/746 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
 | Bản sao toàn văn license | `LICENSES/Apache-2.0.txt`; `LICENSES.md` liệt kê thành phần | **Đạt một phần** | Thêm bản toàn văn MIT/ISC/OFL/MPL/GPL/PostgreSQL/AGPL; `THIRD_PARTY_NOTICES.md` |
 | Source management public | GitHub public, issues/PR template | **Đạt** | `main` cũ 123 commit; merge/release |
 | Build from source | Dockerfile API/web, compose, Makefile; local build pass; CI typecheck/build/test + docker build | **Đạt phần lớn** | Cần clean-clone test và release artifact trên `main` |
@@ -79,14 +79,14 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 | Internet demo | Chưa có public URL | **Chưa** (khuyến khích) |
 | Kể chuyện H-P-D-I | Có tính năng nhưng UI chưa nhãn H-P-D-I; `/workspace` mới thêm hub | **Đạt một phần** |
 
-## 8. Bằng chứng kiểm chứng (02/12/2026)
+## 8. Bằng chứng kiểm chứng (03/12/2026)
 
 | Kiểm tra | Kết quả |
 |---|---|
-| `npm test -- --runInBand` (services/api) | 85/85 suite, 804/804 test pass |
+| `npm test -- --runInBand` (services/api) | 87/87 suite, 810/810 test pass |
 | `npm run typecheck` + `build` (API) | Pass |
 | `npm run typecheck` + `lint` + `build` (web) | Pass (1 warning hook deps) |
-| `reuse lint` | 728/728 file compliant |
+| `reuse lint` | 746/746 file compliant |
 | `docker compose config -q` | Pass, 16 service |
 | `kubectl kustomize infra/gitops/app` | Pass |
 | Core API health / OMS API health | 200/200 |
@@ -104,6 +104,8 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 | TLS/mTLS nội bộ | `make tls-smoke` 8/8: APISIX 9443 TLS, core/oms HTTPS bắt buộc client cert, từ chối client không cert, OpenBao TLS + AppRole, API 401 |
 | OpenBao production-like | Raft + TLS + audit file declarative; AppRole `ordertower-api` login OK; KV `secret/ordertower`; API entrypoint đọc secret qua AppRole (không dùng root token) |
 | Bảo mật/PII | Auth guard (public/thiếu token/token sai), internal token timing-safe (503/401/đúng), roles guard, PII address mask, public tracking không street/raw, assistant redaction/guard, tenant RLS, TLS helper |
+| Contract API | `packages/contracts` snapshot OpenAPI core/oms + 4 JSON Schema; `contracts.spec` so khớp, cập nhật bằng `UPDATE_CONTRACTS=1` |
+| Ranh giới module | `libs/core`/`libs/oms` + `dependency-cruiser` rule `core-no-oms`: 291 module, 0 vi phạm; `APP_MODE=core`/`oms` chạy cùng image |
 | Audit search | OMS gọi `/api/audit/search?q=DH-1031` qua `CoreClient.searchAudit` → core internal search; trả total=3, items đúng; `from` sai trả 400 |
 | PostgREST core | `:3004/workflow_summary` trả JSON tổng hợp; `:3004/audit_recent` không có detail/PII; OpenAPI 200 |
 | PostgREST OMS | `:3005/order_summary` và `:3005/inventory_status` trả JSON; role `ordertower_read` chỉ SELECT, POST vào view bị từ chối quyền |
@@ -149,12 +151,12 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 ### P1 — kiến trúc/điểm cao
 
-1. `core-api`/`oms-api` đã tách deployable + schema `core`/`oms`; còn
-   shared kernel in-process → Phase 2b thay bằng HTTP client/outbox + database
-   riêng.
+1. `core-api`/`oms-api` đã tách deployable + schema `core`/`oms`; shared
+   kernel còn in-process nhưng audit/notification/approval/storage/workflow
+   đã có CoreClient/outbox; còn SDK/contract client.
 2. UI `/workspace/*` đã tách route group; e-Office documents đã có; còn tách
    `apps/workspace` thành app riêng + BPMN/form designer + drive/wiki.
-3. BPMN 2.0 + designer; PostgREST; search/vector/OCR.
+3. BPMN 2.0 + designer + runtime, PostgREST đã có; còn search/vector/OCR.
 4. (iii) catalog/quality đã có bản custom; (iv) TLS/mTLS + OpenBao
    production-like đã có profile; còn Velero/DR tự động.
 5. PoF: third-party notices/full texts; SBOM container/platform; release.

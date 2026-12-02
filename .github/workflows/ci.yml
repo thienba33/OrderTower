@@ -34,6 +34,8 @@ jobs:
         run: npm ci
       - name: Typecheck
         run: npm run typecheck
+      - name: Dependency boundaries
+        run: npm run lint:deps
       - name: Build
         run: npm run build
       - name: Test

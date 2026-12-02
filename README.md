@@ -96,7 +96,7 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 | Đặc điểm | Mô tả |
 |----------|-------|
 | **Workspace H-P-D-I** | `/workspace` là điểm vào Tier 2; `/workspace/my-work` (H), `/workspace/documents` (P, e-Office), `/workspace/approvals`, `/workspace/notifications`, `/workspace/analytics`, `/workspace/catalog`, `/workspace/cold-data`, `/workspace/assistant`; menu tách khỏi nghiệp vụ OMS |
-| **Tách Tier 1 / Tier 3** | `core-api` (Tier 1) chỉ nạp CoreModule, không có OMS; `oms-api` (Tier 3) nạp nghiệp vụ; WAF route theo path; Core OpenAPI chỉ có path lõi; schema `core`/`oms` + role DB DML-only cho OMS |
+| **Tách Tier 1 / Tier 3** | `core-api` (Tier 1) chỉ nạp CoreModule, không có OMS; `oms-api` (Tier 3) nạp nghiệp vụ; cùng image chạy `APP_MODE=all\|core\|oms`; `libs/core`/`libs/oms` + `dependency-cruiser` chặn core → OMS; WAF route theo path; Core OpenAPI chỉ có path lõi; schema `core`/`oms` + role DB DML-only cho OMS |
 | **Workflow định nghĩa bằng tệp** | Engine riêng trong `services/api/src/workflow/` đọc `order-flow.v1.json` (9 trạng thái, 10 chuyển trạng thái), tách khỏi code nghiệp vụ; BPMN 2.0 export/import persist, designer view `/workspace/processes`, BPMN runtime `bpmn-engine`, đồng bộ definition/active sang OMS, uỷ quyền task |
 | **PostgREST read-only** | Hai PostgREST `:3004`/`:3005` expose view tổng hợp schema `api`; role `ordertower_read` chỉ SELECT, không PII; APISIX `/api/auto/{core,oms}/*` xác thực JWT và lọc tenant qua `api.set_tenant()` |
 | **5 rào chắn & 5 điểm duyệt** | Rào chắn backend kiểm tra trùng mã, tồn kho, độ tin cậy địa chỉ, hướng đóng đơn, phê duyệt sửa đơn đã đóng |
@@ -109,8 +109,9 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 | **Zero-Trust/GitOps** | core-api/oms-api chỉ loopback ở compose; role DB DML-only cho OMS; K8s manifest core-api/oms-api/web + TLS ingress + NetworkPolicy default-deny; ArgoCD Application; cookie `Secure` theo env |
 | **Trợ lý AI** | Agent hội thoại: OpenAPI tool catalog, lịch sử server-side, tìm/chi tiết đơn, đội xe, timeline, shipment, SLA, duyệt, tồn kho, cold data; **draft nhập kho + confirmation gate**; citation, redaction PII, metrics/alert, fallback luật, Qwen 27B |
 | **Lưu trữ file kiểm dịch** | Ảnh bằng chứng giao hàng và chứng từ tải qua API lưu trên SeaweedFS S3, quét ClamAV qua giao thức `INSTREAM`; versioning theo `documentId`, signed URL ngắn hạn và retention xóa mềm + xóa object |
+| **Hợp đồng API** | Snapshot OpenAPI Tier 1/Tier 3 + JSON Schema audit/order/workflow/file trong `packages/contracts`; test so spec với snapshot, cập nhật có kiểm soát |
 | **Nguồn mở chuẩn PoF** | Giấy phép Apache 2.0, kiểm tra REUSE/SPDX trong CI, đầy đủ `CHANGELOG.md`, `LICENSES.md` và SBOM CycloneDX 1.7 |
-| **Kiểm thử & CI** | 85 suite / 804 test API (gồm persistence, RLS, assistant, auth/PII/TLS), typecheck/build/lint web; CI chạy reuse, API, web, docker build và compose |
+| **Kiểm thử & CI** | 87 suite / 810 test API (gồm persistence, RLS, assistant, auth/PII/TLS), typecheck/build/lint web; CI chạy reuse, API, web, docker build và compose |
 
 ---
 
@@ -390,8 +391,12 @@ make tls-reset    # xóa volume Raft/AppRole khi muốn init lại từ đầu
 cd services/api
 npm install
 npm run typecheck
+npm run lint:deps
 npm run build
 npm test
+# cùng image, chọn tầng bằng APP_MODE
+APP_MODE=core PORT=3001 node dist/main.js
+APP_MODE=oms PORT=3002 node dist/main.js
 ```
 
 **Frontend (`apps/web`):**
@@ -415,6 +420,7 @@ make lint    # yêu cầu đã cài reuse CLI
 ## Tài liệu
 
 - [docs/olp-2026-mapping.md](docs/olp-2026-mapping.md) — Đối chiếu đề OLP 2026: yêu cầu → bằng chứng → khoảng trống
+- [packages/contracts](packages/contracts/README.md) — Snapshot OpenAPI Tier 1/3 + JSON Schema contract
 - [docs/olp-2026-target-architecture.md](docs/olp-2026-target-architecture.md) — Kiến trúc đích 3 tầng DX-OS Open-Core
 - [docs/olp-2026-workplan.md](docs/olp-2026-workplan.md) — Work package, phase, acceptance criteria
 - [docs/demo-final-runbook.md](docs/demo-final-runbook.md) — Kịch bản demo 15 phút + fallback

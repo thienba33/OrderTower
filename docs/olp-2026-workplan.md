@@ -71,6 +71,7 @@
 > Phase 3e đã có PostgREST read-only views;
 > Phase 3f đã có Keycloak service account (client_credentials) + standard token
 > exchange V2; Phase 3g đã có user admin API qua service account;
+> Phase 1 đã xong modular/contracts/APP_MODE; Phase 2a-2b đã xong;
 > Phase 3h đã có PostgREST qua APISIX + tenant RLS;
 > Phase 3i đã có audit checkpoint ra object storage (WORM off-site lite);
 > Phase 3j đã có uỷ quyền task workflow (delegation);
@@ -91,17 +92,22 @@
 - Thêm smoke test, healthcheck, Makefile an toàn.
 - **Exit:** clone `main` thấy bản mới; CI xanh; `make smoke` pass.
 
-### Phase 1 — Modular hóa và contract (3–5 ngày)
+### Phase 1 — Modular hóa và contract (đã xong)
 
-- Tạo `packages/contracts` (OpenAPI/JSON Schema).
-- Tách `libs/core` (auth, tenant, workflow, approvals, audit, storage,
-  notification, outbox, search) và `libs/oms` (orders/inventory/...).
-- `dependency-cruiser` chặn import core → OMS.
-- Tạo `CoreAppModule`/`OmsAppModule`; `APP_MODE=all|core|oms`.
-- Tách schema `core`/`oms` (**đã làm phần lớn**: 031, core ở `core`, OMS ở
-  `public`); role DB riêng đã xong (2b.1); migration per schema còn lại.
-- **Exit:** cùng codebase chạy được `APP_MODE=core` (không OMS) và
-  `APP_MODE=oms`; test cũ pass.
+- `packages/contracts`: snapshot OpenAPI Tier 1/Tier 3 + 4 JSON Schema
+  (audit, order event, workflow transition, file metadata); test so snapshot
+  với spec hiện tại, cập nhật bằng `UPDATE_CONTRACTS=1`.
+- `libs/core` và `libs/oms`: barrel boundary công khai; module giữ nguyên vị
+  trí để tránh refactor lớn.
+- `dependency-cruiser` rule `core-no-oms`: 291 module, 0 vi phạm; CI chạy
+  `npm run lint:deps`.
+- `APP_MODE=all|core|oms` qua `main.ts`/`bootstrap.ts`; `main.core`/`main.oms`
+  vẫn giữ cho compose/K8s; HTTPS/TLS dùng chung.
+- Schema `core`/`oms` đã tách từ Phase 2; role DB riêng đã xong (2b.1).
+- **Đã kiểm:** `APP_MODE=core` và `APP_MODE=oms` health 200 từ cùng image;
+  contract snapshot khớp; `depcruise` 291 module/0 vi phạm; full test
+  87 suite/810 test pass.
+- **Exit:** cùng codebase chạy được core không OMS và OMS; test cũ pass.
 
 ### Phase 2a — Tách schema dữ liệu (đã xong)
 

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Các lệnh vận hành dự án.
-.PHONY: up up-build down reset build logs smoke lint release backup restore db-roles db-split db-migrate keycloak-service-role tls-certs tls-up tls-down tls-reset tls-smoke test-security
+.PHONY: up up-build down reset build logs smoke lint release backup restore db-roles db-split db-migrate keycloak-service-role tls-certs tls-up tls-down tls-reset tls-smoke test-security lint-deps contracts-update
 
 up:
 	docker compose up -d
@@ -77,3 +77,11 @@ tls-smoke:
 # Nhóm test bảo mật/PII (auth, token nội bộ, roles, PII, tracking, RLS, TLS).
 test-security:
 	cd services/api && npm test -- --runInBand src/auth src/common/pii.spec.ts src/common/tls.spec.ts src/public-tracking src/assistant/assistant-redaction.spec.ts src/assistant/assistant-guard.spec.ts src/db/tenancy-rls.spec.ts
+
+# Kiểm tra ranh giới module core → OMS.
+lint-deps:
+	cd services/api && npm run lint:deps
+
+# Cập nhật snapshot contract sau thay đổi API có chủ đích.
+contracts-update:
+	cd services/api && UPDATE_CONTRACTS=1 npm test -- --runInBand src/openapi/contracts.spec.ts

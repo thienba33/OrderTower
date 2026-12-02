@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ordertower.local/contracts/file-metadata.schema.json",
+  "title": "FileMetadata",
+  "description": "Metadata file/chứng từ; nội dung nằm ở object storage, không trả trong contract này.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "documentId",
+    "version",
+    "isCurrent",
+    "originalName",
+    "mime",
+    "size",
+    "sha256",
+    "status"
+  ],
+  "properties": {
+    "id": { "type": "string", "pattern": "^F-[0-9]+$" },
+    "documentId": { "type": "string", "minLength": 1 },
+    "version": { "type": "integer", "minimum": 1 },
+    "isCurrent": { "type": "boolean" },
+    "orderId": { "type": ["string", "null"] },
+    "kind": {
+      "type": "string",
+      "enum": ["proof_photo", "document", "invoice", "attachment"]
+    },
+    "originalName": { "type": "string", "minLength": 1 },
+    "mime": {
+      "type": "string",
+      "enum": ["image/jpeg", "image/png", "image/webp", "application/pdf"]
+    },
+    "size": { "type": "integer", "minimum": 0 },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "status": {
+      "type": "string",
+      "enum": ["pending", "clean", "infected", "deleted"]
+    }
+  }
+}

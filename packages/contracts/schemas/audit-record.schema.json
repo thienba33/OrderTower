@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ordertower.local/contracts/audit-record.schema.json",
+  "title": "AuditRecord",
+  "description": "Bản ghi audit append-only, nối chuỗi bằng prevHash/hash SHA-256.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "seq",
+    "at",
+    "actor",
+    "role",
+    "action",
+    "orderId",
+    "prevHash",
+    "hash"
+  ],
+  "properties": {
+    "seq": { "type": "integer", "minimum": 1 },
+    "at": { "type": "string", "format": "date-time" },
+    "actor": { "type": "string", "minLength": 1 },
+    "role": { "type": "string", "minLength": 1 },
+    "action": { "type": "string", "minLength": 1 },
+    "orderId": { "type": "string", "minLength": 1 },
+    "from": { "type": ["string", "null"] },
+    "to": { "type": ["string", "null"] },
+    "detail": { "type": "string" },
+    "prevHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+  }
+}

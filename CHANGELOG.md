@@ -132,6 +132,10 @@
 - Bộ tài liệu OLP 2026: `docs/olp-2026-target-architecture.md`,
   `docs/olp-2026-workplan.md`, `docs/olp-2026-mapping.md`,
   `docs/demo-final-runbook.md`; viết lại `docs/architecture.md` theo hiện trạng.
+- Phase 1 modular/contract: `packages/contracts` snapshot OpenAPI Tier 1/3 +
+  JSON Schema audit/order/workflow/file; `libs/core`/`libs/oms` boundary;
+  `dependency-cruiser` rule `core-no-oms`; `APP_MODE=all|core|oms` qua
+  `main.ts`/`bootstrap.ts`, dùng chung TLS.
 - `scripts/smoke-test.sh` + `make smoke` kiểm tra health, gateway, OpenAPI,
   public tracking và protected 401.
 - CI jobs: reuse, API typecheck/build/test, web typecheck/lint/build,
@@ -142,12 +146,12 @@
   và audit đổi địa chỉ.
 - `LICENSES.md` bổ sung thành phần hạ tầng/observability còn thiếu;
   `THIRD_PARTY_NOTICES.md` cho license third-party.
-- Bộ test API tăng lên 85 suite / 804 test (thêm PII helper, catalog, audit outbox, notifications/approvals/storage/workflow HTTP, OmsClient, saga-lite, compensation queue, audit search, signed URL/retention, BPMN).
+- Bộ test API tăng lên 87 suite / 810 test (thêm PII helper, catalog, audit outbox, notifications/approvals/storage/workflow HTTP, OmsClient, saga-lite, compensation queue, audit search, signed URL/retention, BPMN, contract snapshot, APP_MODE).
 
 ### Changed
 
 - README định vị **3 tầng** (Tier 1 core, Tier 2 workspace H-P-D-I, Tier 3
-  OMS), cập nhật 51 migration/804 test/16 service.
+  OMS), cập nhật 51 migration/810 test/16 service.
 - `make down` không còn xóa volume; dùng `make reset` khi muốn seed lại.
 - Prometheus scrape cả `core-api:3001` và `oms-api:3002`; K8s tách target
   `ordertower-core-api`/`ordertower-oms-api`.

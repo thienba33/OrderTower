@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ordertower.local/contracts/order-event.schema.json",
+  "title": "OrderEvent",
+  "description": "Sự kiện đơn hàng phát qua outbox/audit; không chứa PII thô ngoài mã đơn.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["eventId", "type", "orderId", "state", "occurredAt"],
+  "properties": {
+    "eventId": { "type": "string", "minLength": 1 },
+    "type": {
+      "type": "string",
+      "enum": ["order.created", "order.updated", "order.transitioned", "order.cancelled"]
+    },
+    "orderId": { "type": "string", "pattern": "^DH-[0-9]+$" },
+    "state": { "type": "string", "minLength": 1 },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "actor": { "type": "string" },
+    "tenantId": { "type": "string" },
+    "payload": { "type": "object", "additionalProperties": true }
+  }
+}

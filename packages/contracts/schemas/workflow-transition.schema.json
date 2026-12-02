@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ordertower.local/contracts/workflow-transition.schema.json",
+  "title": "WorkflowTransition",
+  "description": "Một bước chuyển trạng thái workflow; dùng cho state machine và BPMN runtime.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["instanceId", "to", "by", "role", "at"],
+  "properties": {
+    "instanceId": { "type": "string", "minLength": 1 },
+    "from": { "type": ["string", "null"] },
+    "to": { "type": "string", "minLength": 1 },
+    "by": { "type": "string", "minLength": 1 },
+    "role": { "type": "string", "minLength": 1 },
+    "at": { "type": "string", "format": "date-time" },
+    "reason": { "type": "string" },
+    "handling": { "type": "string" }
+  }
+}
