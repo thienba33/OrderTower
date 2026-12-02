@@ -45,8 +45,10 @@
   core xử lý, OMS không đọc/ghi trực tiếp `core.files`.
 - Workflow instance qua CoreClient: OMS đặt `WORKFLOW_MODE=http`, dùng
   `HttpWorkflowInstanceService` gọi `/api/workflow/internal/instances/*`;
-  OMS bỏ import `CoreModule` tổng, chỉ còn id counters/outbox/version store
-  dùng chung.
+  OMS bỏ import `CoreModule` tổng.
+- ID counters + order outbox của OMS: migration 037 tạo `oms.id_counters`
+  (seed DH/LS/archive), 038 tạo `oms.outbox_events`; OMS không ghi
+  `core.id_counters`/`core.outbox_events` cho nghiệp vụ mới.
 - Catalog/quality API (`/api/catalog/tables`, `/api/catalog/quality`) và
   UI `/workspace/catalog`; 3 test catalog.
 - Bộ tài liệu OLP 2026: `docs/olp-2026-target-architecture.md`,
@@ -67,7 +69,7 @@
 ### Changed
 
 - README định vị **3 tầng** (Tier 1 core, Tier 2 workspace H-P-D-I, Tier 3
-  OMS), cập nhật 36 migration/756 test/13 service.
+  OMS), cập nhật 38 migration/756 test/13 service.
 - `make down` không còn xóa volume; dùng `make reset` khi muốn seed lại.
 - Prometheus scrape cả `core-api:3001` và `oms-api:3002`; K8s tách target
   `ordertower-core-api`/`ordertower-oms-api`.

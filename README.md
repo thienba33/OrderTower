@@ -85,9 +85,9 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 > `public` chỉ còn `schema_migrations`; `DB_SEARCH_PATH` khác nhau cho từng
 > API; OMS dùng role DML-only `ordertower_oms`, chỉ core-api chạy
 > migration/RLS; audit + notifications + approvals + storage + workflow của OMS đi qua CoreClient HTTP.
-> Giai đoạn chuyển tiếp vẫn còn **id counters/outbox/version store dùng
+> Giai đoạn chuyển tiếp vẫn còn **workflow version store + audit read dùng
 > chung** và chung PostgreSQL; saga + database riêng + app workspace riêng
-> thuộc Phase 2b.9 và Phase 4 của workplan.
+> thuộc Phase 2b.10 và Phase 4 của workplan.
 
 ### Điểm nổi bật của giải pháp
 
@@ -147,8 +147,8 @@ Tier 1  DX-OS Open-Core (headless)
 > trước, OMS đọc/ghi `oms` trước. OMS dùng role `ordertower_oms` chỉ DML,
 > không chạy migration/RLS; audit OMS đi qua `oms.audit_outbox` + HTTP ingest,
 > notifications, approvals, storage, workflow instance đi qua CoreClient
-> thay vì đọc/ghi trực tiếp. Giai đoạn chuyển tiếp vẫn còn id counters/outbox/
-> version store dùng chung; Phase 2b.9 sẽ tách database + saga hoàn chỉnh.
+> thay vì đọc/ghi trực tiếp. Giai đoạn chuyển tiếp vẫn còn workflow version
+> store/audit read dùng chung; Phase 2b.10 sẽ tách database + saga hoàn chỉnh.
 
 - **Workflow engine:** Hiện tại dùng mô-đun Workflow trong
   `services/api/src/workflow/`, đọc tệp JSON có phiên bản để kiểm soát
@@ -253,7 +253,7 @@ OrderTower/
 │           ├── assistant/         # Trợ lý AI RAG nhẹ, citation, fallback luật
 │           ├── notifications/     # Hộp thư theo vai + đánh dấu đã đọc
 │           ├── seed/              # Nạp dữ liệu lịch sử 112 đơn
-│           └── db/                # Kết nối Postgres + 36 SQL migrations (001..036)
+│           └── db/                # Kết nối Postgres + 38 SQL migrations (001..038)
 ├── packages/
 │   └── shared/                    # Khung kiểu dùng chung (chưa tách ở bản 0.1.0)
 ├── infra/                         # Keycloak realm, APISIX standalone, Postgres init, GitOps

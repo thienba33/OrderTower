@@ -56,7 +56,8 @@
 > Phase 2b.6 đã có approvals qua CoreClient;
 > Phase 2b.7 đã có storage qua CoreClient;
 > Phase 2b.8 đã có workflow instance qua CoreClient, OMS bỏ CoreModule tổng;
-> còn **id counters/outbox/version store + chung database + saga**.
+> Phase 2b.9 đã tách id counters/order outbox sang OMS;
+> còn **workflow version store + audit read + chung database + saga**.
 > Phase 3 đã có My Work + e-Office documents + catalog/quality;
 > BPMN/designer, drive/wiki, vector RAG và Phase 4–7 còn tiếp.
 
@@ -162,9 +163,19 @@
   Observability + các module nghiệp vụ.
 - **Đã xong:** start/transition/get/find/list qua HTTP; order `DH-1027`
   tạo `WF-1139` ở core, chuyển trạng thái đồng bộ.
-- **Còn lại:** workflow deployment/version store, `id_counters`, order
-  outbox vẫn ở core; saga/outbox cho order + workflow; tách database và
-  migration per schema.
+- **Còn lại:** workflow deployment/version store, audit read; saga/outbox
+  cho order + workflow; tách database và migration per schema.
+
+### Phase 2b.9 — ID counters + order outbox sang OMS (đã xong)
+
+- Migration 037 tạo `oms.id_counters` và seed DH/LS/archive từ dữ liệu hiện
+  có; OMS không ghi `core.id_counters`.
+- Migration 038 tạo `oms.outbox_events` (không RLS cho relay nền); order
+  event của OMS không còn ghi core.
+- **Đã xong:** đơn `DH-1028` dùng counter OMS; order event nằm ở
+  `oms.outbox_events`; `core.outbox_events` không có event mới.
+- **Còn lại:** workflow deployment/version store, audit read; saga
+  order + workflow; tách database + migration per schema.
 
 ### Phase 2b — Tách deployable và dữ liệu hoàn toàn
 
