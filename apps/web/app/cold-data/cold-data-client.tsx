@@ -212,15 +212,13 @@ export default function ColdDataClient({
       }
       const result = data as { archived?: number; run?: ApiArchiveRun | null };
       if (result.archived === 0 || !result.run) {
-        setNotice("Không có đơn mới để archive.");
+        setNotice("Không có đơn mới để lưu trữ.");
       } else {
-        setNotice(
-          `Đã archive ${result.archived} đơn vào ${result.run.objectKey ?? "Parquet"}.`,
-        );
+        setNotice(`Đã lưu trữ ${result.archived} đơn.`);
       }
       router.refresh();
     } catch {
-      setError("Không gọi được API archive.");
+      setError("Không gọi được máy chủ.");
     } finally {
       setLoading(false);
     }
@@ -254,17 +252,17 @@ export default function ColdDataClient({
               className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
-              {loading ? "Đang archive..." : "Chạy archive"}
+              {loading ? "Đang lưu trữ..." : "Chạy lưu trữ"}
             </button>
           </div>
         ) : (
           <button
             type="button"
             disabled
-            title="Chỉ quản lý/quản trị viên được chạy archive."
+            title="Chỉ quản lý/quản trị viên được chạy lưu trữ."
             className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Chạy archive
+            Chạy lưu trữ
           </button>
         )}
       </div>
@@ -282,25 +280,25 @@ export default function ColdDataClient({
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-lg border border-gray-200 bg-white p-4">
-          <p className="text-xs font-medium text-gray-500">Đơn trong OLTP</p>
+          <p className="text-xs font-medium text-gray-500">Đơn chưa lưu trữ</p>
           <p className="mt-1 text-xl font-bold text-slate-900">
             {summary.ordersInOltp}
           </p>
         </div>
         <div className="rounded-lg border border-gray-200 bg-white p-4">
-          <p className="text-xs font-medium text-gray-500">Đơn đã archive</p>
+          <p className="text-xs font-medium text-gray-500">Đơn đã lưu trữ</p>
           <p className="mt-1 text-xl font-bold text-slate-900 tabular-nums">
             {summary.archivedOrders}
           </p>
         </div>
         <div className="rounded-lg border border-gray-200 bg-white p-4">
-          <p className="text-xs font-medium text-gray-500">Số run</p>
+          <p className="text-xs font-medium text-gray-500">Số lần lưu</p>
           <p className="mt-1 text-xl font-bold text-slate-900">
             {summary.runCount}
           </p>
         </div>
         <div className="rounded-lg border border-gray-200 bg-white p-4">
-          <p className="text-xs font-medium text-gray-500">Dung lượng cold</p>
+          <p className="text-xs font-medium text-gray-500">Dung lượng đã lưu</p>
           <p className="mt-1 text-xl font-bold text-slate-900">
             {formatBytes(summary.coldBytes)}
           </p>
@@ -309,19 +307,19 @@ export default function ColdDataClient({
 
       <div className="grid gap-3 md:grid-cols-3">
         <div className="rounded-lg border border-gray-200 bg-white p-4">
-          <p className="text-xs font-medium text-gray-500">Số dòng dữ liệu lạnh</p>
+          <p className="text-xs font-medium text-gray-500">Số dòng đã lưu</p>
           <p className="mt-1 text-xl font-bold text-slate-900 tabular-nums">
             {analytics.rows}
           </p>
         </div>
         <div className="rounded-lg border border-gray-200 bg-white p-4">
-          <p className="text-xs font-medium text-gray-500">Doanh thu dữ liệu lạnh</p>
+          <p className="text-xs font-medium text-gray-500">Doanh thu đã lưu</p>
           <p className="mt-1 text-xl font-bold text-slate-900 tabular-nums">
             {formatVnd(analytics.totalRevenue)}
           </p>
         </div>
         <div className="rounded-lg border border-gray-200 bg-white p-4">
-          <p className="text-xs font-medium text-gray-500">Số tệp Parquet đã đọc</p>
+          <p className="text-xs font-medium text-gray-500">Số lần lưu đã đọc</p>
           <p className="mt-1 text-xl font-bold text-slate-900 tabular-nums">
             {analytics.runs}
           </p>
@@ -345,7 +343,6 @@ export default function ColdDataClient({
                 <th className="px-4 py-2.5 text-right">Dung lượng</th>
                 <th className="px-4 py-2.5">Trạng thái</th>
                 <th className="px-4 py-2.5">Thời điểm</th>
-                <th className="px-4 py-2.5">Khóa lưu trữ</th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -365,6 +362,7 @@ export default function ColdDataClient({
                   </td>
                   <td className="px-4 py-2">
                     <span
+                      title={run.status === "completed" ? "" : (run.error ?? "")}
                       className={
                         run.status === "completed"
                           ? "rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700"
@@ -377,21 +375,16 @@ export default function ColdDataClient({
                   <td className="px-4 py-2 text-gray-700">
                     {formatDateTime(run.startedAt)}
                   </td>
-                  <td className="max-w-[280px] truncate px-4 py-2 text-xs text-gray-500">
-                    <span title={run.objectKey ?? run.error ?? ""}>
-                      {run.objectKey ?? run.error ?? "--"}
-                    </span>
-                  </td>
                 </tr>
               ))}
               {runs.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={7}
+                    colSpan={6}
                     className="px-4 py-8 text-center text-sm text-gray-500"
                   >
-                    Chưa có run archive. Bấm “Chạy archive” để tạo Parquet đầu
-                    tiên.
+                    Chưa có lần lưu trữ nào. Bấm “Chạy lưu trữ” để tạo bản lưu
+                    đầu tiên.
                   </td>
                 </tr>
               ) : null}
