@@ -51,7 +51,7 @@ import {
 import { WorkflowService } from '../workflow/workflow.service';
 import type { OrderShipmentEvidence } from './order-shipment-gate';
 import type { OrderReturnGate } from './order-return-gate';
-import { OrdersService } from './orders.service';
+import { OrdersService, stockEffectForClose } from './orders.service';
 import { InMemoryOrderStore, PostgresOrderStore } from './orders.store';
 import type { Order } from './orders.types';
 import type { GeocodeService } from '../address/geocode.service';
@@ -581,15 +581,21 @@ describe('OrdersService', () => {
   it('đóng gói thành công thì giữ hàng trong kho', async () => {
     const { orders, inventory } = await buildServices();
     const order = await orders.create(createInput('key-1'), COORDINATOR);
+    // Giữ hàng từ lúc tạo: kho chưa trừ, chỉ tăng số đã giữ.
+    expect(await inventory.get('NM-40')).toMatchObject({
+      stock: 452,
+      reserved: 2,
+    });
     await orders.transition(order.id, { to: 'Đã kiểm tra' }, COORDINATOR);
     await orders.transition(order.id, { to: 'Chờ kho' }, COORDINATOR);
     const packed = await orders.transition(order.id, {
       to: 'Đang đóng gói',
     }, WAREHOUSE);
     expect(packed.state).toBe('Đang đóng gói');
+    // Đóng gói chuyển giữ thành xuất kho: kho trừ 2, số giữ về 0.
     expect(await inventory.get('NM-40')).toMatchObject({
       stock: 450,
-      reserved: 2,
+      reserved: 0,
     });
   });
 
@@ -619,36 +625,200 @@ describe('OrdersService', () => {
     expect(await orders.list()).toHaveLength(0);
   });
 
-  it('tồn kho tụt sau lúc tạo thì guard đóng gói vẫn chặn, đơn giữ nguyên trạng thái', async () => {
-    const { orders, audit, inventory } = await buildServices();
-    // Kho NM-40 có 452: 2 đơn cùng tạo lúc kho đủ cho từng đơn, đơn đầu
-    // đóng hàng giữ 400, đơn sau chỉ còn 52 nên guard đóng gói chặn.
+  it('2 đơn cùng tạo lúc kho chỉ đủ cho 1 thì đơn thứ 2 bị chặn ngay lúc tạo', async () => {
+    const { orders, inventory } = await buildServices();
+    // Kho NM-40 có 452: đơn đầu giữ 400 lúc tạo, đơn sau cần 100 nhưng
+    // khả dụng chỉ còn 52 nên bị chặn ngay lúc tạo, không tạo đơn.
     const first = await orders.create({
       ...createInput('key-1'),
       items: [{ sku: 'NM-40', quantity: 400 }],
     }, COORDINATOR);
-    const second = await orders.create({
-      ...createInput('key-2'),
-      items: [{ sku: 'NM-40', quantity: 100 }],
-    }, COORDINATOR);
-    for (const order of [first, second]) {
-      await orders.transition(order.id, { to: 'Đã kiểm tra' }, COORDINATOR);
-      await orders.transition(order.id, { to: 'Chờ kho' }, COORDINATOR);
-    }
+    await expect(
+      orders.create({
+        ...createInput('key-2'),
+        items: [{ sku: 'NM-40', quantity: 100 }],
+      }, COORDINATOR),
+    ).rejects.toThrow('Tồn kho không đủ');
+    expect(await orders.list()).toHaveLength(1);
+    expect(await inventory.get('NM-40')).toMatchObject({
+      stock: 452,
+      reserved: 400,
+    });
+    // Đơn đầu đóng gói bình thường: giữ chuyển thành xuất kho 1 lần.
+    await orders.transition(first.id, { to: 'Đã kiểm tra' }, COORDINATOR);
+    await orders.transition(first.id, { to: 'Chờ kho' }, COORDINATOR);
     const packed = await orders.transition(first.id, { to: 'Đang đóng gói' }, WAREHOUSE);
     expect(packed.state).toBe('Đang đóng gói');
     expect(await inventory.get('NM-40')).toMatchObject({
       stock: 52,
-      reserved: 400,
+      reserved: 0,
+    });
+  });
+
+  it('đơn cũ chưa giữ lúc tạo thì đóng gói vẫn trừ kho như cũ (reserved không đổi)', async () => {
+    const { orders, orderStore, inventory } = await buildServices();
+    const order = await orders.create(createInput('key-1'), COORDINATOR);
+    await orders.transition(order.id, { to: 'Đã kiểm tra' }, COORDINATOR);
+    await orders.transition(order.id, { to: 'Chờ kho' }, COORDINATOR);
+    // Giả lập đơn tạo trước khi có giữ lúc tạo: gỡ cờ giữ và trả phần giữ.
+    await inventory.release(order.items);
+    const current = await orders.findOne(order.id);
+    await orderStore.save({ ...current, stockReserved: false });
+    expect(await inventory.get('NM-40')).toMatchObject({
+      stock: 452,
+      reserved: 0,
+    });
+    // Đóng gói đơn cũ chỉ trừ stock: phần của đơn cũ chưa từng nằm
+    // trong reserved nên tăng reserved ở đây sẽ đếm trùng hàng đã rời
+    // kệ và làm khả dụng tụt oan cho đơn sau.
+    const packed = await orders.transition(order.id, { to: 'Đang đóng gói' }, WAREHOUSE);
+    expect(packed.state).toBe('Đang đóng gói');
+    expect(await inventory.get('NM-40')).toMatchObject({
+      stock: 450,
+      reserved: 0,
+    });
+  });
+
+  it('hủy đơn đã giữ lúc tạo thì trả lại hàng đã giữ', async () => {
+    const { orders, inventory } = await buildServices();
+    const order = await orders.create(createInput('key-1'), COORDINATOR);
+    expect(await inventory.get('NM-40')).toMatchObject({
+      stock: 452,
+      reserved: 2,
+    });
+    const cancelled = await orders.transition(
+      order.id,
+      { to: 'Hủy', reason: 'Khách đổi ý' },
+      COORDINATOR,
+    );
+    expect(cancelled.state).toBe('Hủy');
+    expect(await inventory.get('NM-40')).toMatchObject({
+      stock: 452,
+      reserved: 0,
+    });
+  });
+
+  it('giao xong không trừ trùng hàng đã giữ (đã xuất lúc đóng gói)', async () => {
+    const services = await buildServices();
+    const { orders, inventory } = services;
+    const orderId = await driveToDelivered(services, 'key-1');
+    expect((await orders.findOne(orderId)).state).toBe('Đã giao');
+    expect(await inventory.get('NM-40')).toMatchObject({
+      stock: 450,
+      reserved: 0,
+    });
+  });
+
+  it('hoàn đơn đã giao thì cộng lại stock', async () => {
+    const services = await buildServices();
+    const { orders, inventory } = services;
+    const orderId = await driveToDelivered(services, 'key-1');
+    // Đóng gói đã trừ kho 2, hoàn hàng trả lại đúng 2.
+    expect(await inventory.get('NM-40')).toMatchObject({
+      stock: 450,
+      reserved: 0,
+    });
+    const done = await orders.transition(
+      orderId,
+      { to: 'Hoàn', handling: 'Khách trả vì vỡ 1 chai' },
+      COORDINATOR,
+    );
+    expect(done.state).toBe('Hoàn');
+    expect(await inventory.get('NM-40')).toMatchObject({
+      stock: 452,
+      reserved: 0,
+    });
+  });
+
+  it('hoàn đơn rồi thì chuyển nữa bị chặn, stock không cộng trùng', async () => {
+    const services = await buildServices();
+    const { orders, inventory } = services;
+    const orderId = await driveToDelivered(services, 'key-1');
+    await orders.transition(
+      orderId,
+      { to: 'Hoàn', handling: 'Khách trả vì vỡ 1 chai' },
+      COORDINATOR,
+    );
+    expect(await inventory.get('NM-40')).toMatchObject({
+      stock: 452,
+      reserved: 0,
     });
     await expect(
-      orders.transition(second.id, { to: 'Đang đóng gói' }, WAREHOUSE),
-    ).rejects.toThrow('Tồn kho không đủ');
-    expect((await orders.findOne(second.id)).state).toBe('Chờ kho');
-    const denied = (await audit.getAll()).filter(
-      (record) => record.action === 'order.transition.denied',
+      orders.transition(
+        orderId,
+        { to: 'Hoàn', handling: 'Trả lần nữa' },
+        COORDINATOR,
+      ),
+    ).rejects.toThrow('đã ở trạng thái đóng');
+    expect(await inventory.get('NM-40')).toMatchObject({
+      stock: 452,
+      reserved: 0,
+    });
+  });
+
+  it('stockEffectForClose quyết định đúng tác dụng kho khi đóng đơn', () => {
+    // Hủy trước đóng gói mà đơn có cờ giữ: chỉ trả phần giữ.
+    expect(stockEffectForClose('Mới tạo', 'Hủy', true)).toEqual({
+      release: true,
+      restock: false,
+    });
+    expect(stockEffectForClose('Chờ kho', 'Hủy', true)).toEqual({
+      release: true,
+      restock: false,
+    });
+    // Hủy sau đóng gói: hàng đã trừ khỏi kệ nên cộng lại stock.
+    for (const from of ['Đang đóng gói', 'Chờ điều xe', 'Đang giao']) {
+      expect(stockEffectForClose(from, 'Hủy', false)).toEqual({
+        release: false,
+        restock: true,
+      });
+    }
+    // Hoàn hàng: chỉ từ Đã giao mới cộng lại stock.
+    expect(stockEffectForClose('Đã giao', 'Hoàn', false)).toEqual({
+      release: false,
+      restock: true,
+    });
+    // Hủy đơn đã giao không cộng lại (hàng đang ở tay khách, trả hàng
+    // về kho là việc của Hoàn); hủy đơn chưa giữ chưa đóng gói thì
+    // không động kho.
+    expect(stockEffectForClose('Đã giao', 'Hủy', false)).toEqual({
+      release: false,
+      restock: false,
+    });
+    expect(stockEffectForClose('Mới tạo', 'Hủy', false)).toEqual({
+      release: false,
+      restock: false,
+    });
+    expect(stockEffectForClose('Chờ kho', 'Hủy', false)).toEqual({
+      release: false,
+      restock: false,
+    });
+  });
+
+  it('đổi mặt hàng thì trả phần giữ cũ, đóng gói giữ lại theo mặt hàng mới', async () => {
+    const { orders, inventory } = await buildServices();
+    const order = await orders.create(createInput('key-1'), COORDINATOR);
+    const updated = await orders.update(
+      order.id,
+      { items: [{ sku: 'NM-40', quantity: 5 }] },
+      COORDINATOR,
     );
-    expect(denied).toHaveLength(1);
+    expect(updated.items).toEqual([{ sku: 'NM-40', quantity: 5 }]);
+    expect(updated.stockReserved).toBe(false);
+    expect(await inventory.get('NM-40')).toMatchObject({
+      stock: 452,
+      reserved: 0,
+    });
+    await orders.transition(order.id, { to: 'Đã kiểm tra' }, COORDINATOR);
+    await orders.transition(order.id, { to: 'Chờ kho' }, COORDINATOR);
+    // Đóng gói lại: giữ theo mặt hàng mới — đơn không còn cờ giữ lúc
+    // tạo nên đóng gói như đơn cũ, chỉ trừ stock, reserved không đổi.
+    const packed = await orders.transition(order.id, { to: 'Đang đóng gói' }, WAREHOUSE);
+    expect(packed.state).toBe('Đang đóng gói');
+    expect(await inventory.get('NM-40')).toMatchObject({
+      stock: 447,
+      reserved: 0,
+    });
   });
 
   it('tạo đơn lưu mức tin cậy địa chỉ tính từ địa chỉ', async () => {
@@ -2628,13 +2798,16 @@ describe('OrdersService seed mẫu', () => {
     ).items;
     const initialStock = (sku: string): number =>
       seedStock.find((item) => item.sku === sku)?.stock ?? 0;
+    // Đơn demo là dữ liệu cũ (seed bỏ qua giữ lúc tạo) nên sau seed
+    // reserved về 0: đơn Đang đóng gói đã trừ kho lúc đóng gói mà
+    // không tăng reserved, đơn chưa đóng gói chưa từng giữ.
     expect(await inventory.get('NM-25')).toMatchObject({
       stock: initialStock('NM-25') - 2,
-      reserved: 2,
+      reserved: 0,
     });
     expect(await inventory.get('HS-KHO')).toMatchObject({
       stock: initialStock('HS-KHO') - 2,
-      reserved: 2,
+      reserved: 0,
     });
     // Audit ghi đúng người thực hiện là hệ thống seed, 8 lần tạo đơn.
     const created = (await audit.getAll()).filter(
