@@ -28,6 +28,12 @@ import {
 } from './version.store';
 import { WorkflowTaskController } from './task.controller';
 import { WorkflowTaskService } from './task.service';
+import { WorkflowDelegationService } from './task-delegation.service';
+import {
+  PostgresWorkflowDelegationStore,
+  WORKFLOW_DELEGATION_STORE,
+} from './task-delegation.store';
+import { KeycloakAdminService } from '../admin-users/keycloak-admin.service';
 import { WorkflowController } from './workflow.controller';
 import { WorkflowCompensationScheduler } from './workflow-compensation.scheduler';
 import { WorkflowCompensationService } from './workflow-compensation.service';
@@ -67,6 +73,14 @@ import {
     BpmnService,
     WorkflowDefinitionService,
     WorkflowTaskService,
+    WorkflowDelegationService,
+    KeycloakAdminService,
+    {
+      provide: WORKFLOW_DELEGATION_STORE,
+      useFactory: (db: DbService) =>
+        new PostgresWorkflowDelegationStore(db),
+      inject: [DbService],
+    },
     WorkflowDeploymentService,
     WorkflowCompensationService,
     WorkflowCompensationScheduler,
@@ -126,6 +140,7 @@ import {
     WorkflowDefinitionService,
     WorkflowInstanceService,
     WorkflowTaskService,
+    WorkflowDelegationService,
     WorkflowCompensationService,
     WORKFLOW_VERSION_STORE,
   ],

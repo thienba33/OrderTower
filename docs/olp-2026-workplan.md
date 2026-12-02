@@ -73,7 +73,9 @@
 > exchange V2; Phase 3g đã có user admin API qua service account;
 > Phase 3h đã có PostgREST qua APISIX + tenant RLS;
 > Phase 3i đã có audit checkpoint ra object storage (WORM off-site lite);
-> BPMN runtime thật, sink WORM thật, vector RAG và Phase 4-7 còn tiếp.
+> Phase 3j đã có uỷ quyền task workflow (delegation);
+> BPMN runtime thật, storage versioning, WORM thật, TLS/mTLS,
+> test bảo mật/PII và Phase 4-7 còn tiếp.
 
 ### Phase 0 — Baseline và phát hành (1–2 ngày)
 
@@ -388,6 +390,21 @@
   `valid=true`, object khớp và chain hợp lệ.
 - **Còn lại:** BPMN runtime thật, sink WORM thật (object lock/ImmuDB),
   PostgREST write API.
+
+### Phase 3j — Uỷ quyền task workflow (đã xong)
+
+- Migration 045 tạo `core.workflow_task_delegations` (lịch sử, revoke mềm).
+- API: `GET /api/workflow/tasks/delegations`,
+  `POST /api/workflow/tasks/:instanceId/delegate`,
+  `DELETE /api/workflow/tasks/delegations/:id`.
+- Chỉ người có vai xử lý trạng thái hiện tại mới được uỷ quyền; target
+  được kiểm tra có vai tương ứng qua Keycloak Admin API.
+- Task inbox trả `delegatedFrom` cho người nhận uỷ quyền; audit
+  `workflow.task.delegated` / `workflow.task.delegation.revoked`.
+- **Đã xong:** unit test uỷ quyền cùng vai, task inbox, thu hồi + audit;
+  migration 045 đã áp dụng.
+- **Còn lại:** BPMN runtime thật (thay state machine JSON), storage
+  versioning, WORM thật, TLS/mTLS, test bảo mật/PII.
 
 ### Phase 4 — Tier 2 Workspace (2–3 tuần)
 

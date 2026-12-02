@@ -27,9 +27,9 @@
 |---|---|---|---|
 | Identity/SSO | Keycloak 26.8.1, PKCE S256, JWT JWKS, RBAC 7 vai, MFA TOTP admin/manager, tenant claim, service account client_credentials, standard token exchange V2, user admin API | **Đạt** | User self-service admin UI (tùy chọn) |
 | API Gateway | APISIX 3.19 standalone, OIDC, rate limit, security headers; WAF Coraza/CRS | **Đạt** | TLS/mTLS nội bộ, route theo tầng, public OpenAPI |
-| Dữ liệu cấu trúc | Postgres 16, 47 migration, database `ordertower_core`/`ordertower_oms`, schema `core`/`oms`, transaction, RLS, audit hash chain + WORM trigger, search, outbox, PostgREST read-only views + APISIX JWT/tenant | **Đạt** | Temporal, semantic layer |
+| Dữ liệu cấu trúc | Postgres 16, 48 migration, database `ordertower_core`/`ordertower_oms`, schema `core`/`oms`, transaction, RLS, audit hash chain + WORM trigger, search, outbox, PostgREST read-only views + APISIX JWT/tenant | **Đạt** | Temporal, semantic layer |
 | Dữ liệu phi cấu trúc | SeaweedFS S3, ClamAV INSTREAM, metadata/hash, file API, proof photo, signed URL, retention | **Đạt** | Versioning, full-text, e-Office |
-| Workflow | Engine JSON tự viết, 9 trạng thái/10 chuyển, version pinning, task inbox, SLA, approval, deployment, BPMN 2.0 export/import persist, đồng bộ OMS | **Đạt phần lớn** | BPMN runtime thật, delegation, form designer |
+| Workflow | Engine JSON tự viết, 9 trạng thái/10 chuyển, version pinning, task inbox, SLA, approval, deployment, BPMN 2.0 export/import persist, đồng bộ OMS, uỷ quyền task | **Đạt phần lớn** | BPMN runtime thật, form designer |
 | Headless/PaaS | `core-api` không UI, chạy độc lập; OpenAPI core chỉ có path lõi; OMS là deployable riêng; database vật lý tách `ordertower_core`/`ordertower_oms` | **Đạt** | Contract test, SDK, HTTP client/outbox |
 
 **Kết luận:** 4/4 nhóm dịch vụ bắt buộc có chức năng chạy thật. Nếu rubric chỉ
@@ -62,7 +62,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Tiêu chí | Hiện trạng | Trạng thái | Hành động |
 |---|---|---|---|
-| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 700/700 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
+| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 705/705 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
 | Bản sao toàn văn license | `LICENSES/Apache-2.0.txt`; `LICENSES.md` liệt kê thành phần | **Đạt một phần** | Thêm bản toàn văn MIT/ISC/OFL/MPL/GPL/PostgreSQL/AGPL; `THIRD_PARTY_NOTICES.md` |
 | Source management public | GitHub public, issues/PR template | **Đạt** | `main` cũ 123 commit; merge/release |
 | Build from source | Dockerfile API/web, compose, Makefile; local build pass; CI typecheck/build/test + docker build | **Đạt phần lớn** | Cần clean-clone test và release artifact trên `main` |
@@ -83,10 +83,10 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Kiểm tra | Kết quả |
 |---|---|
-| `npm test -- --runInBand` (services/api) | 80/80 suite, 789/789 test pass |
+| `npm test -- --runInBand` (services/api) | 81/81 suite, 792/792 test pass |
 | `npm run typecheck` + `build` (API) | Pass |
 | `npm run typecheck` + `lint` + `build` (web) | Pass (1 warning hook deps) |
-| `reuse lint` | 700/700 file compliant |
+| `reuse lint` | 705/705 file compliant |
 | `docker compose config -q` | Pass, 16 service |
 | `kubectl kustomize infra/gitops/app` | Pass |
 | Core API health / OMS API health | 200/200 |
@@ -119,6 +119,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 | Workflow HTTP | Order `DH-1027` tạo `WF-1139` ở core qua CoreClient; transition `Đã kiểm tra` đồng bộ OMS/core; history=2 |
 | BPMN 2.0 | Export `order-flow` v1 trả XML 4.076 ký tự có startEvent/sequenceFlow; preview parse lại đúng states/transitions/guards/approvals; web `/workspace/processes` 200 |
 | BPMN import persist | OMS import `order-flow` v3 qua internal token → `oms.workflow_definitions`; active v3 trả definition v3; export BPMN v3 200; đã dọn dữ liệu test |
+| Task delegation | Unit test uỷ quyền cùng vai, task inbox có `delegatedFrom`, thu hồi + audit; migration 045 đã áp dụng |
 | ID counters/outbox OMS | `DH-1028` dùng `oms.id_counters`; event `order.created` nằm `oms.outbox_events`; `core.outbox_events` không có event mới |
 | Audit read/version/SLA | OMS audit list 1501 bản ghi qua core HTTP; workflow version qua HTTP; SLA scan dùng instances HTTP thay vì join core |
 | OmsClient ngược | Upload `F-1013` qua core vẫn kiểm tra order OMS; workflow tasks trả 200; không query chéo schema |
@@ -126,7 +127,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 | Compensation bền vững | `DH-1031` tạo `WF-1143`; probe `WF-999998` vào `oms.workflow_compensations` được scheduler xử lý status `processed`, attempts=1 |
 | Luồng thật sau tách DB | `DH-1031` tạo/transition qua `ordertower_oms` + `ordertower_core`; state và workflow instance đồng bộ |
 | `origin/main` vs `origin/dev` | `0a636ef` (26/11) vs `450d9ec` (01/12), main lệch 123 commit |
-| Migration | 47 file SQL (001-044) |
+| Migration | 48 file SQL (001-045) |
 
 ## 9. Tóm tắt khoảng trống ưu tiên
 

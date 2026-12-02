@@ -6,6 +6,7 @@ import { DbService } from '../db/db.service';
 import { OmsClientService } from '../oms-client/oms-client.service';
 import type { WorkflowInstance } from './instance.types';
 import { WorkflowInstanceService } from './instance.service';
+import { WorkflowDelegationService } from './task-delegation.service';
 import type {
   WorkflowTask,
   WorkflowTaskFilters,
@@ -61,6 +62,8 @@ export class WorkflowTaskService {
     private readonly db?: DbService,
     @Optional()
     private readonly oms?: OmsClientService,
+    @Optional()
+    private readonly delegations?: WorkflowDelegationService,
   ) {}
 
   async list(
@@ -89,6 +92,15 @@ export class WorkflowTaskService {
     }
 
     const deadlines = await this.orderDeadlines();
+    const delegated = this.delegations
+      ? await this.delegations.listMine(caller)
+      : [];
+    const delegationByTask = new Map(
+      delegated.map((item) => [
+        `${item.instanceId}@${item.state}`,
+        item.delegatedBy,
+      ]),
+    );
     const nowMs = at.getTime();
     const tasks: WorkflowTask[] = [];
 
@@ -128,6 +140,10 @@ export class WorkflowTaskService {
           ? Math.max(0, Math.floor((nowMs - updatedMs) / 60000))
           : 0,
         updatedAt: instance.updatedAt,
+        delegatedFrom:
+          delegationByTask.get(
+            `${instance.id}@${instance.currentState}`,
+          ) ?? null,
       });
     }
 
