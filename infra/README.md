@@ -126,8 +126,9 @@ qua `/api/notifications/internal/*`; approvals dùng `APPROVALS_MODE=http` và
 `/api/workflow/internal/instances/*`; OMS không đọc/ghi trực tiếp các bảng
 core tương ứng. `oms.id_counters` và `oms.outbox_events` đã tách khỏi core;
 audit read/workflow version cũng qua HTTP. OMS không còn đọc/ghi dữ liệu
-bảng core; core vẫn đọc OMS cho workflow task/storage. Lộ trình tách database
-hoàn toàn nằm trong `docs/olp-2026-workplan.md` (Phase 2b).
+bảng core; core đọc OMS qua `OmsClient` HTTP cho workflow task/storage.
+Lộ trình tách database hoàn toàn nằm trong `docs/olp-2026-workplan.md`
+(Phase 2b).
 
 Volume mới tự chạy `01-keycloak.sh` rồi `02-ordertower.sh`. Với volume đã
 có dữ liệu, điền mật khẩu mới và cập nhật `DATABASE_URL` trong `.env`, sau

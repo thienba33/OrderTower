@@ -8,6 +8,7 @@ import { CoreClientService } from '../core-client/core-client.service';
 import { DbModule } from '../db/db.module';
 import { DbService } from '../db/db.service';
 import { IdSequenceService } from '../db/id-sequence';
+import { OmsClientModule } from '../oms-client/oms-client.module';
 import { TenantContextService } from '../tenant/tenant-context.service';
 import { TenantModule } from '../tenant/tenant.module';
 import { WorkflowDeploymentController } from './deployment.controller';
@@ -32,7 +33,14 @@ import { WorkflowInternalController } from './workflow.internal.controller';
 import { WorkflowService } from './workflow.service';
 
 @Module({
-  imports: [ApprovalsModule, AuditModule, CoreClientModule, DbModule, TenantModule],
+  imports: [
+    ApprovalsModule,
+    AuditModule,
+    CoreClientModule,
+    DbModule,
+    OmsClientModule,
+    TenantModule,
+  ],
   controllers: [
     WorkflowController,
     WorkflowInstanceController,

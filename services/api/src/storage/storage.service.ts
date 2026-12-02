@@ -20,6 +20,7 @@ import {
 } from '../auth/permissions';
 import { computeNextNumber } from '../db/id-counter';
 import { DbService } from '../db/db.service';
+import { OmsClientService } from '../oms-client/oms-client.service';
 import { ClamAvService } from './clamav.service';
 import { FILE_STORE, InMemoryFileStore } from './storage.store';
 import type { FileStore } from './storage.types';
@@ -76,6 +77,8 @@ export class StorageService implements OnModuleInit {
     private readonly clamav?: ClamAvService,
     @Optional()
     private readonly audit?: AuditService,
+    @Optional()
+    private readonly oms?: OmsClientService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -319,6 +322,12 @@ export class StorageService implements OnModuleInit {
   }
 
   private async assertOrderExists(orderId: string): Promise<void> {
+    if (this.oms && process.env.DB_APP_ROLE !== 'oms') {
+      if (!(await this.oms.orderExists(orderId))) {
+        throw new BadRequestException(`Không tìm thấy đơn ${orderId}.`);
+      }
+      return;
+    }
     if (!this.db) {
       return;
     }
@@ -335,6 +344,14 @@ export class StorageService implements OnModuleInit {
     orderId: string,
     username: string,
   ): Promise<void> {
+    if (this.oms && process.env.DB_APP_ROLE !== 'oms') {
+      if (!(await this.oms.driverOwnsOrder(orderId, username))) {
+        throw new ForbiddenException(
+          `Tài xế ${username} không được upload file cho đơn ${orderId}.`,
+        );
+      }
+      return;
+    }
     if (!this.db) {
       throw new ConflictException(
         'Chưa nối cơ sở dữ liệu nên không kiểm tra được quyền tài xế.',
@@ -356,6 +373,13 @@ export class StorageService implements OnModuleInit {
   }
 
   private async allowedOrderIds(username: string): Promise<Set<string>> {
+    if (this.oms && process.env.DB_APP_ROLE !== 'oms') {
+      try {
+        return new Set(await this.oms.driverOrderIds(username));
+      } catch {
+        return new Set();
+      }
+    }
     if (!this.db) {
       return new Set();
     }

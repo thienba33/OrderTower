@@ -3,6 +3,7 @@ import { BadRequestException, Injectable, Logger, Optional } from '@nestjs/commo
 import { isDriverOnly } from '../auth/permissions';
 import type { Caller } from '../auth/auth.types';
 import { DbService } from '../db/db.service';
+import { OmsClientService } from '../oms-client/oms-client.service';
 import type { WorkflowInstance } from './instance.types';
 import { WorkflowInstanceService } from './instance.service';
 import type {
@@ -58,6 +59,8 @@ export class WorkflowTaskService {
     private readonly instances: WorkflowInstanceService,
     @Optional()
     private readonly db?: DbService,
+    @Optional()
+    private readonly oms?: OmsClientService,
   ) {}
 
   async list(
@@ -149,6 +152,14 @@ export class WorkflowTaskService {
   }
 
   private async orderDeadlines(): Promise<Map<string, string>> {
+    if (this.oms && process.env.DB_APP_ROLE !== 'oms') {
+      try {
+        const items = await this.oms.orderDeadlines();
+        return new Map(items.map((row) => [row.id, row.deadline]));
+      } catch {
+        return new Map();
+      }
+    }
     if (!this.db) {
       return new Map();
     }
@@ -175,6 +186,13 @@ export class WorkflowTaskService {
   }
 
   private async driverOrderIds(username: string): Promise<Set<string>> {
+    if (this.oms && process.env.DB_APP_ROLE !== 'oms') {
+      try {
+        return new Set(await this.oms.driverOrderIds(username));
+      } catch {
+        return new Set();
+      }
+    }
     if (!this.db) {
       return new Set();
     }

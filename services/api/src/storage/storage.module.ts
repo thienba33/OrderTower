@@ -6,6 +6,8 @@ import { CoreClientModule } from '../core-client/core-client.module';
 import { CoreClientService } from '../core-client/core-client.service';
 import { DbModule } from '../db/db.module';
 import { DbService } from '../db/db.service';
+import { OmsClientModule } from '../oms-client/oms-client.module';
+import { OmsClientService } from '../oms-client/oms-client.service';
 import { TenantContextService } from '../tenant/tenant-context.service';
 import { TenantModule } from '../tenant/tenant.module';
 import { ClamAvService } from './clamav.service';
@@ -19,7 +21,7 @@ import type { FileStore } from './storage.types';
 import type { ObjectStorage } from './storage.types';
 
 @Module({
-  imports: [AuditModule, CoreClientModule, DbModule, TenantModule],
+  imports: [AuditModule, CoreClientModule, DbModule, OmsClientModule, TenantModule],
   controllers: [StorageController, StorageInternalController],
   providers: [
     ClamAvService,
@@ -55,10 +57,11 @@ import type { ObjectStorage } from './storage.types';
         audit: AuditService,
         core: CoreClientService,
         tenant: TenantContextService,
+        oms: OmsClientService,
       ) =>
         process.env.STORAGE_MODE === 'http'
           ? new HttpStorageService(core, tenant)
-          : new StorageService(store, objects, db, clamav, audit),
+          : new StorageService(store, objects, db, clamav, audit, oms),
       inject: [
         FILE_STORE,
         OBJECT_STORAGE,
@@ -67,6 +70,7 @@ import type { ObjectStorage } from './storage.types';
         AuditService,
         CoreClientService,
         TenantContextService,
+        OmsClientService,
       ],
     },
   ],

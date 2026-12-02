@@ -14,6 +14,7 @@ import { ReturnsModule } from '../returns/return.module';
 import { ShipmentsModule } from '../shipments/shipment.module';
 import { WorkflowModule } from '../workflow/workflow.module';
 import { OrdersController } from './orders.controller';
+import { InternalOrdersController } from './internal-orders.controller';
 import { OrdersService } from './orders.service';
 import { ORDER_STORE, PostgresOrderStore } from './orders.store';
 
@@ -44,7 +45,7 @@ import { ORDER_STORE, PostgresOrderStore } from './orders.store';
     // mức service không lặp vì cổng đọc qua kho, không qua ReturnsService.
     forwardRef(() => ReturnsModule),
   ],
-  controllers: [OrdersController],
+  controllers: [OrdersController, InternalOrdersController],
   providers: [
     OrdersService,
     {

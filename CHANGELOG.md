@@ -53,6 +53,9 @@
   `/api/audit/internal/{list,verify}`, `HttpWorkflowVersionStore` và
   `WorkflowInstanceService` HTTP; không đọc trực tiếp `core.audit_log`,
   `core.workflow_active_versions`, `core.workflow_instances` nữa.
+- OmsClient ngược: core dùng `OmsClientService` gọi
+  `/api/internal/orders/*` cho workflow task/storage; core không query chéo
+  schema `oms`, OMS không query chéo schema `core`.
 - Catalog/quality API (`/api/catalog/tables`, `/api/catalog/quality`) và
   UI `/workspace/catalog`; 3 test catalog.
 - Bộ tài liệu OLP 2026: `docs/olp-2026-target-architecture.md`,
@@ -68,12 +71,12 @@
   và audit đổi địa chỉ.
 - `LICENSES.md` bổ sung thành phần hạ tầng/observability còn thiếu;
   `THIRD_PARTY_NOTICES.md` cho license third-party.
-- Bộ test API tăng lên 73 suite / 759 test (thêm PII helper, catalog, audit outbox, notifications/approvals/storage/workflow HTTP).
+- Bộ test API tăng lên 74 suite / 761 test (thêm PII helper, catalog, audit outbox, notifications/approvals/storage/workflow HTTP, OmsClient).
 
 ### Changed
 
 - README định vị **3 tầng** (Tier 1 core, Tier 2 workspace H-P-D-I, Tier 3
-  OMS), cập nhật 38 migration/759 test/13 service.
+  OMS), cập nhật 38 migration/761 test/13 service.
 - `make down` không còn xóa volume; dùng `make reset` khi muốn seed lại.
 - Prometheus scrape cả `core-api:3001` và `oms-api:3002`; K8s tách target
   `ordertower-core-api`/`ordertower-oms-api`.

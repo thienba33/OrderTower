@@ -87,7 +87,8 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 > migration/RLS; audit + notifications + approvals + storage + workflow của OMS đi qua CoreClient HTTP.
 > Giai đoạn chuyển tiếp: OMS không còn đọc/ghi dữ liệu bảng core, nhưng core
 > vẫn đọc `oms.orders`/`oms.shipments` cho workflow task/storage; vẫn chung
-> PostgreSQL. Saga + database riêng + app workspace riêng thuộc Phase 2b.11
+> PostgreSQL. Core đọc OMS qua `OmsClient` HTTP, OMS đọc core qua
+> CoreClient. Saga + database riêng + app workspace riêng thuộc Phase 2b.12
 > và Phase 4 của workplan.
 
 ### Điểm nổi bật của giải pháp
@@ -108,7 +109,7 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 | **Trợ lý AI** | Agent hội thoại: OpenAPI tool catalog, lịch sử server-side, tìm/chi tiết đơn, đội xe, timeline, shipment, SLA, duyệt, tồn kho, cold data; **draft nhập kho + confirmation gate**; citation, redaction PII, metrics/alert, fallback luật, Qwen 27B |
 | **Lưu trữ file kiểm dịch** | Ảnh bằng chứng giao hàng và chứng từ tải qua API lưu trên SeaweedFS S3, quét ClamAV qua giao thức `INSTREAM` |
 | **Nguồn mở chuẩn PoF** | Giấy phép Apache 2.0, kiểm tra REUSE/SPDX trong CI, đầy đủ `CHANGELOG.md`, `LICENSES.md` và SBOM CycloneDX 1.7 |
-| **Kiểm thử & CI** | 73 suite / 759 test API (gồm persistence, RLS, assistant), typecheck/build/lint web; CI chạy reuse, API, web, docker build và compose |
+| **Kiểm thử & CI** | 74 suite / 761 test API (gồm persistence, RLS, assistant), typecheck/build/lint web; CI chạy reuse, API, web, docker build và compose |
 
 ---
 
@@ -149,7 +150,7 @@ Tier 1  DX-OS Open-Core (headless)
 > không chạy migration/RLS; audit OMS đi qua `oms.audit_outbox` + HTTP ingest,
 > notifications, approvals, storage, workflow instance đi qua CoreClient
 > thay vì đọc/ghi trực tiếp. OMS không còn đọc/ghi dữ liệu bảng core; core
-> vẫn đọc OMS cho workflow task/storage; Phase 2b.11 sẽ tách database + saga.
+> vẫn đọc OMS qua OmsClient cho workflow task/storage; Phase 2b.12 sẽ tách database + saga.
 
 - **Workflow engine:** Hiện tại dùng mô-đun Workflow trong
   `services/api/src/workflow/`, đọc tệp JSON có phiên bản để kiểm soát

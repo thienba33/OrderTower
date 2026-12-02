@@ -16,10 +16,10 @@
 
 | Yêu cầu | Hiện trạng | Trạng thái | Hành động |
 |---|---|---|---|
-| Tier 1 headless, không UI | `core-api` (`main.core.ts`) chỉ nạp CoreModule; không có OMS, không UI; OpenAPI core riêng; schema lõi `core` | **Đạt phần lớn** | Còn core đọc chéo OMS + chung database + saga; Phase 2b.11 |
+| Tier 1 headless, không UI | `core-api` (`main.core.ts`) chỉ nạp CoreModule; không có OMS, không UI; OpenAPI core riêng; schema lõi `core` | **Đạt phần lớn** | Còn tách database vật lý + migration per schema + saga; Phase 2b.12 |
 | Tier 2 ứng dụng H-P-D-I | `apps/web/app/workspace/*` có H (my-work, notification), P (e-Office documents, approval), D (BI/cold/catalog + quality), I (assistant); tách route group khỏi OMS | **Đạt phần lớn** | Tách `apps/workspace` thành app riêng; thêm drive/wiki/BPMN designer/vector RAG |
 | Tier 3 ứng dụng nghiệp vụ | `oms-api` (`main.oms.ts`) + `apps/web` route gốc có orders, inventory, shipments, returns, tickets | **Đạt** | Dần dùng core API qua HTTP/outbox; schema `oms` |
-| Phân tách 3 tầng rạch ròi | 2 backend deployable + UI route group; core-api không có OMS; schema dữ liệu tách `core`/`oms` (031-032) | **Đạt phần lớn** | Audit + notifications + approvals + storage + workflow instance đã qua CoreClient; OMS bỏ CoreModule tổng; audit read/workflow version/SLA đã qua CoreClient; OMS không đọc/ghi bảng core; còn DB chung/saga; Phase 2b.11 |
+| Phân tách 3 tầng rạch ròi | 2 backend deployable + UI route group; core-api không có OMS; schema dữ liệu tách `core`/`oms` (031-032) | **Đạt phần lớn** | Audit + notifications + approvals + storage + workflow instance đã qua CoreClient; OMS bỏ CoreModule tổng; audit read/workflow version/SLA đã qua CoreClient; core đọc OMS qua OmsClient HTTP; OMS không đọc/ghi bảng core; còn DB chung/saga; Phase 2b.12 |
 
 ## 3. Bốn dịch vụ lõi bắt buộc
 
@@ -62,7 +62,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Tiêu chí | Hiện trạng | Trạng thái | Hành động |
 |---|---|---|---|
-| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 654/654 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
+| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 658/658 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
 | Bản sao toàn văn license | `LICENSES/Apache-2.0.txt`; `LICENSES.md` liệt kê thành phần | **Đạt một phần** | Thêm bản toàn văn MIT/ISC/OFL/MPL/GPL/PostgreSQL/AGPL; `THIRD_PARTY_NOTICES.md` |
 | Source management public | GitHub public, issues/PR template | **Đạt** | `main` cũ 123 commit; merge/release |
 | Build from source | Dockerfile API/web, compose, Makefile; local build pass; CI typecheck/build/test + docker build | **Đạt phần lớn** | Cần clean-clone test và release artifact trên `main` |
@@ -83,10 +83,10 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Kiểm tra | Kết quả |
 |---|---|
-| `npm test -- --runInBand` (services/api) | 73/73 suite, 759/759 test pass, 121,2s |
+| `npm test -- --runInBand` (services/api) | 74/74 suite, 761/761 test pass, 201,5s |
 | `npm run typecheck` + `build` (API) | Pass |
 | `npm run typecheck` + `lint` + `build` (web) | Pass (1 warning hook deps) |
-| `reuse lint` | 654/654 file compliant |
+| `reuse lint` | 658/658 file compliant |
 | `docker compose config -q` | Pass, 13 service |
 | `kubectl kustomize infra/gitops/app` | Pass |
 | Core API health / OMS API health | 200/200 |
@@ -108,6 +108,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 | Workflow HTTP | Order `DH-1027` tạo `WF-1139` ở core qua CoreClient; transition `Đã kiểm tra` đồng bộ OMS/core; history=2 |
 | ID counters/outbox OMS | `DH-1028` dùng `oms.id_counters`; event `order.created` nằm `oms.outbox_events`; `core.outbox_events` không có event mới |
 | Audit read/version/SLA | OMS audit list 1501 bản ghi qua core HTTP; workflow version qua HTTP; SLA scan dùng instances HTTP thay vì join core |
+| OmsClient ngược | Upload `F-1013` qua core vẫn kiểm tra order OMS; workflow tasks trả 200; không query chéo schema |
 | Luồng thật sau tách schema | Tạo đơn `DH-1023` → `oms.orders` + `core.audit_log` + `core.workflow_instances` trong cùng transaction |
 | `origin/main` vs `origin/dev` | `0a636ef` (26/11) vs `450d9ec` (01/12), main lệch 123 commit |
 | Migration | 38 file SQL |

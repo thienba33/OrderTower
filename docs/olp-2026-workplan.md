@@ -58,7 +58,8 @@
 > Phase 2b.8 đã có workflow instance qua CoreClient, OMS bỏ CoreModule tổng;
 > Phase 2b.9 đã tách id counters/order outbox sang OMS;
 > Phase 2b.10 đã đưa audit read/workflow version/SLA qua CoreClient;
-> còn **core đọc chéo OMS + chung database + saga**.
+> Phase 2b.11 đã có OmsClient ngược, core không query chéo OMS;
+> còn **tách database vật lý + migration per schema + saga**.
 > Phase 3 đã có My Work + e-Office documents + catalog/quality;
 > BPMN/designer, drive/wiki, vector RAG và Phase 4–7 còn tiếp.
 
@@ -190,6 +191,17 @@
   HTTP trả 1501 bản ghi.
 - **Còn lại:** core vẫn đọc `oms.orders`/`oms.shipments` cho workflow task/
   storage; tách database + migration per schema; saga order + workflow.
+
+### Phase 2b.11 — OmsClient ngược cho core → OMS (đã xong)
+
+- OMS mở `/api/internal/orders/{exists,deadlines,driver-ids,driver-owns}`
+  bằng internal token.
+- Core dùng `OmsClientService` cho workflow task và storage; không query
+  chéo schema `oms` nữa.
+- **Đã xong:** upload `F-1013` qua core vẫn kiểm tra order OMS; workflow
+  tasks trả 200; OMS không đọc core, core không query OMS.
+- **Còn lại:** tách database vật lý + migration per schema; saga order +
+  workflow.
 
 ### Phase 2b — Tách deployable và dữ liệu hoàn toàn
 
