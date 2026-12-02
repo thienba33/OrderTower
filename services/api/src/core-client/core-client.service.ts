@@ -324,6 +324,18 @@ export class CoreClientService {
     );
   }
 
+  async revertWorkflowTransition(
+    id: string,
+    expectedTo: string,
+    caller: Caller,
+    reason?: string,
+  ): Promise<WorkflowInstance> {
+    return this.postInternal<WorkflowInstance>(
+      '/workflow/internal/instances/revert',
+      { id, expectedTo, caller, reason },
+    );
+  }
+
   async resumeWorkflowInstance(
     id: string,
     caller: Caller,

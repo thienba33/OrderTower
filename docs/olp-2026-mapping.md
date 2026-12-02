@@ -16,10 +16,10 @@
 
 | Yêu cầu | Hiện trạng | Trạng thái | Hành động |
 |---|---|---|---|
-| Tier 1 headless, không UI | `core-api` (`main.core.ts`) chỉ nạp CoreModule; không có OMS, không UI; OpenAPI core riêng; schema lõi `core` | **Đạt phần lớn** | Còn tách database vật lý + migration per schema + saga; Phase 2b.12 |
+| Tier 1 headless, không UI | `core-api` (`main.core.ts`) chỉ nạp CoreModule; không có OMS, không UI; OpenAPI core riêng; schema lõi `core` | **Đạt phần lớn** | Còn outbox/saga bền vững + tách database vật lý + migration per schema; Phase 2b.13 |
 | Tier 2 ứng dụng H-P-D-I | `apps/web/app/workspace/*` có H (my-work, notification), P (e-Office documents, approval), D (BI/cold/catalog + quality), I (assistant); tách route group khỏi OMS | **Đạt phần lớn** | Tách `apps/workspace` thành app riêng; thêm drive/wiki/BPMN designer/vector RAG |
 | Tier 3 ứng dụng nghiệp vụ | `oms-api` (`main.oms.ts`) + `apps/web` route gốc có orders, inventory, shipments, returns, tickets | **Đạt** | Dần dùng core API qua HTTP/outbox; schema `oms` |
-| Phân tách 3 tầng rạch ròi | 2 backend deployable + UI route group; core-api không có OMS; schema dữ liệu tách `core`/`oms` (031-032) | **Đạt phần lớn** | Audit + notifications + approvals + storage + workflow instance đã qua CoreClient; OMS bỏ CoreModule tổng; audit read/workflow version/SLA đã qua CoreClient; core đọc OMS qua OmsClient HTTP; OMS không đọc/ghi bảng core; còn DB chung/saga; Phase 2b.12 |
+| Phân tách 3 tầng rạch ròi | 2 backend deployable + UI route group; core-api không có OMS; schema dữ liệu tách `core`/`oms` (031-032) | **Đạt phần lớn** | Audit + notifications + approvals + storage + workflow instance đã qua CoreClient; OMS bỏ CoreModule tổng; audit read/workflow version/SLA đã qua CoreClient; core đọc OMS qua OmsClient HTTP; OMS không đọc/ghi bảng core; có saga-lite bù trừ order/workflow; còn DB chung/saga bền vững; Phase 2b.13 |
 
 ## 3. Bốn dịch vụ lõi bắt buộc
 
@@ -83,7 +83,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Kiểm tra | Kết quả |
 |---|---|
-| `npm test -- --runInBand` (services/api) | 74/74 suite, 761/761 test pass, 201,5s |
+| `npm test -- --runInBand` (services/api) | 74/74 suite, 762/762 test pass, 305,1s |
 | `npm run typecheck` + `build` (API) | Pass |
 | `npm run typecheck` + `lint` + `build` (web) | Pass (1 warning hook deps) |
 | `reuse lint` | 658/658 file compliant |
@@ -109,6 +109,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 | ID counters/outbox OMS | `DH-1028` dùng `oms.id_counters`; event `order.created` nằm `oms.outbox_events`; `core.outbox_events` không có event mới |
 | Audit read/version/SLA | OMS audit list 1501 bản ghi qua core HTTP; workflow version qua HTTP; SLA scan dùng instances HTTP thay vì join core |
 | OmsClient ngược | Upload `F-1013` qua core vẫn kiểm tra order OMS; workflow tasks trả 200; không query chéo schema |
+| Saga-lite | `DH-1030` tạo/transition bình thường; `revertTransition` nội bộ sẵn sàng; lỗi create/transition được terminate/revert |
 | Luồng thật sau tách schema | Tạo đơn `DH-1023` → `oms.orders` + `core.audit_log` + `core.workflow_instances` trong cùng transaction |
 | `origin/main` vs `origin/dev` | `0a636ef` (26/11) vs `450d9ec` (01/12), main lệch 123 commit |
 | Migration | 38 file SQL |

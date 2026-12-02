@@ -133,6 +133,31 @@ describe('WorkflowInstanceService', () => {
     });
   });
 
+  it('revertTransition lùi đúng một bước, kể cả từ trạng thái cuối', async () => {
+    const { instances, audit } = buildServices();
+    const id = await startOrderFlow(instances, 'DH-1099');
+    await instances.transition(id, { to: 'Đã kiểm tra' }, COORDINATOR);
+    await instances.transition(
+      id,
+      { to: 'Hủy', reason: 'test' },
+      COORDINATOR,
+    );
+    const reverted = await instances.revertTransition(
+      id,
+      'Hủy',
+      COORDINATOR,
+      'OMS save failed',
+    );
+    expect(reverted.currentState).toBe('Đã kiểm tra');
+    expect(reverted.status).toBe('active');
+    expect(reverted.history).toHaveLength(2);
+    expect(
+      (await audit.getAll()).filter(
+        (r) => r.action === 'workflow.instance.transition.reverted',
+      ),
+    ).toHaveLength(1);
+  });
+
   it('chuyển trái phép hoặc sai vai thì từ chối kèm audit', async () => {
     const { instances, audit } = buildServices();
     const id = await startOrderFlow(instances, 'DH-1001');

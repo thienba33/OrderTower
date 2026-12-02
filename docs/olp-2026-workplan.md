@@ -59,7 +59,8 @@
 > Phase 2b.9 đã tách id counters/order outbox sang OMS;
 > Phase 2b.10 đã đưa audit read/workflow version/SLA qua CoreClient;
 > Phase 2b.11 đã có OmsClient ngược, core không query chéo OMS;
-> còn **tách database vật lý + migration per schema + saga**.
+> Phase 2b.12 đã có saga-lite bù trừ order + workflow;
+> còn **outbox/saga bền vững + tách database vật lý + migration per schema**.
 > Phase 3 đã có My Work + e-Office documents + catalog/quality;
 > BPMN/designer, drive/wiki, vector RAG và Phase 4–7 còn tiếp.
 
@@ -202,6 +203,20 @@
   tasks trả 200; OMS không đọc core, core không query OMS.
 - **Còn lại:** tách database vật lý + migration per schema; saga order +
   workflow.
+
+### Phase 2b.12 — Saga-lite bù trừ order + workflow (đã xong một phần)
+
+- `WorkflowInstanceService.revertTransition` + endpoint `/revert` để lùi
+  đúng một bước khi OMS không lưu được order.
+- OrdersService bù trừ:
+  - transaction tạo order lỗi sau khi core đã tạo instance → terminate
+    instance;
+  - transaction transition lỗi sau khi core đã chuyển → revert transition.
+- Chỉ bật khi `WORKFLOW_MODE=http`; lỗi bù trừ được log, không che lỗi gốc.
+- **Đã xong:** đơn `DH-1030` tạo/transition bình thường; revert endpoint
+  sẵn sàng.
+- **Còn lại:** outbox/saga bền vững (retry qua restart), tách database vật
+  lý + migration per schema.
 
 ### Phase 2b — Tách deployable và dữ liệu hoàn toàn
 

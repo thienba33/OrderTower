@@ -56,6 +56,9 @@
 - OmsClient ngược: core dùng `OmsClientService` gọi
   `/api/internal/orders/*` cho workflow task/storage; core không query chéo
   schema `oms`, OMS không query chéo schema `core`.
+- Saga-lite order + workflow: thêm `revertTransition` nội bộ; OrdersService
+  terminate instance nếu tạo order rollback và revert transition nếu lưu
+  order lỗi (chỉ khi `WORKFLOW_MODE=http`). Outbox/saga bền vững còn lại.
 - Catalog/quality API (`/api/catalog/tables`, `/api/catalog/quality`) và
   UI `/workspace/catalog`; 3 test catalog.
 - Bộ tài liệu OLP 2026: `docs/olp-2026-target-architecture.md`,
@@ -71,12 +74,12 @@
   và audit đổi địa chỉ.
 - `LICENSES.md` bổ sung thành phần hạ tầng/observability còn thiếu;
   `THIRD_PARTY_NOTICES.md` cho license third-party.
-- Bộ test API tăng lên 74 suite / 761 test (thêm PII helper, catalog, audit outbox, notifications/approvals/storage/workflow HTTP, OmsClient).
+- Bộ test API tăng lên 74 suite / 762 test (thêm PII helper, catalog, audit outbox, notifications/approvals/storage/workflow HTTP, OmsClient, saga-lite).
 
 ### Changed
 
 - README định vị **3 tầng** (Tier 1 core, Tier 2 workspace H-P-D-I, Tier 3
-  OMS), cập nhật 38 migration/761 test/13 service.
+  OMS), cập nhật 38 migration/762 test/13 service.
 - `make down` không còn xóa volume; dùng `make reset` khi muốn seed lại.
 - Prometheus scrape cả `core-api:3001` và `oms-api:3002`; K8s tách target
   `ordertower-core-api`/`ordertower-oms-api`.

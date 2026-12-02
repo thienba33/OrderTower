@@ -287,6 +287,50 @@ export class WorkflowInstanceService implements OnModuleInit {
     return copyInstance(instance);
   }
 
+  // Bù trừ khi OMS không lưu được order sau khi transition đã commit ở core.
+  // Chỉ lùi đúng 1 bước và chỉ khi trạng thái hiện tại khớp expectedTo.
+  async revertTransition(
+    id: string,
+    expectedTo: string,
+    caller: Caller,
+    reason?: string,
+  ): Promise<WorkflowInstance> {
+    const instance = await this.get(id);
+    if (instance.status !== 'active' && instance.status !== 'completed') {
+      throw new ConflictException(
+        `Instance ${id} đang ở trạng thái "${instance.status}", không bù trừ được.`,
+      );
+    }
+    if (instance.currentState !== expectedTo) {
+      throw new ConflictException(
+        `Instance ${id} đang ở "${instance.currentState}", không phải "${expectedTo}".`,
+      );
+    }
+    const last = instance.history[instance.history.length - 1];
+    if (!last || last.to !== expectedTo || last.from === null) {
+      throw new ConflictException(
+        `Không tìm thấy bước chuyển "${expectedTo}" để bù trừ.`,
+      );
+    }
+    const now = new Date().toISOString();
+    instance.currentState = last.from;
+    instance.status = 'active';
+    instance.updatedAt = now;
+    instance.history.pop();
+    await this.store.save(instance);
+    await this.audit.append({
+      actor: caller.username,
+      role: caller.roles[0] ?? '',
+      action: 'workflow.instance.transition.reverted',
+      at: now,
+      orderId: instance.businessKey,
+      from: expectedTo,
+      to: last.from,
+      detail: reason ?? '',
+    });
+    return copyInstance(instance);
+  }
+
   async suspend(
     id: string,
     caller: Caller,

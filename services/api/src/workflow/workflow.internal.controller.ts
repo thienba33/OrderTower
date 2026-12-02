@@ -162,6 +162,23 @@ export class WorkflowInternalController {
     );
   }
 
+  @Post('revert')
+  revert(@Body() body: Record<string, unknown>): Promise<WorkflowInstance> {
+    this.assertCore();
+    const payload = body ?? {};
+    const caller = callerFrom(
+      (payload.caller ?? {}) as Record<string, unknown>,
+    );
+    return this.tenant.run(caller.tenantId, () =>
+      this.instances.revertTransition(
+        text(payload.id, 'id'),
+        text(payload.expectedTo, 'expectedTo'),
+        caller,
+        typeof payload.reason === 'string' ? payload.reason : undefined,
+      ),
+    );
+  }
+
   @Post('resume')
   resume(@Body() body: Record<string, unknown>): Promise<WorkflowInstance> {
     this.assertCore();

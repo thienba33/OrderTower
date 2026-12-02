@@ -115,6 +115,15 @@ export class HttpWorkflowInstanceService {
     return this.core.suspendWorkflowInstance(id, caller, reason);
   }
 
+  async revertTransition(
+    id: string,
+    expectedTo: string,
+    caller: Caller,
+    reason?: string,
+  ): Promise<WorkflowInstance> {
+    return this.core.revertWorkflowTransition(id, expectedTo, caller, reason);
+  }
+
   async resume(id: string, caller: Caller): Promise<WorkflowInstance> {
     return this.core.resumeWorkflowInstance(id, caller);
   }

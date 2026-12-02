@@ -563,26 +563,32 @@ export class OrdersService implements OnModuleInit {
     // Tổng tiền do server tính từ giá từng SKU trong kho, client không gửi.
     const total = await this.computeTotal(input.items);
     // Order, instance, audit và outbox nằm trong 1 transaction: lỗi ở bất kỳ
-    // bước nào cũng không để lại đơn/instance/audit dở dang.
-    const created = await this.withTransaction(async (client) => {
-      const id = await this.nextOrderId(
-        opts?.idPrefix === 'LS' ? 'LS' : 'DH',
-        client,
-      );
-      // Mỗi đơn mở 1 workflow instance, trạng thái luồng sống ở instance,
-      // đơn chỉ giữ mã instance và đồng bộ trạng thái sau mỗi lần chuyển.
-      const instance = await this.instances.start(
-        {
-          definitionId: 'order-flow',
-          businessKey: id,
-          context: {
-            orderId: id,
-            ...(deadline !== null ? { deadline } : {}),
+    // bước nào cũng không để lại đơn/instance/audit dở dang. Với workflow
+    // HTTP, nếu transaction OMS rollback sau khi core đã tạo instance thì
+    // terminate instance để bù trừ (saga-lite).
+    let startedInstanceId: string | undefined;
+    let created: Order;
+    try {
+      created = await this.withTransaction(async (client) => {
+        const id = await this.nextOrderId(
+          opts?.idPrefix === 'LS' ? 'LS' : 'DH',
+          client,
+        );
+        // Mỗi đơn mở 1 workflow instance, trạng thái luồng sống ở instance,
+        // đơn chỉ giữ mã instance và đồng bộ trạng thái sau mỗi lần chuyển.
+        const instance = await this.instances.start(
+          {
+            definitionId: 'order-flow',
+            businessKey: id,
+            context: {
+              orderId: id,
+              ...(deadline !== null ? { deadline } : {}),
+            },
           },
-        },
-        caller,
-        { at: opts?.at, client },
-      );
+          caller,
+          { at: opts?.at, client },
+        );
+        startedInstanceId = instance.id;
       const now = opts?.at ?? new Date().toISOString();
       const order: Order = {
         id,
@@ -647,8 +653,28 @@ export class OrdersService implements OnModuleInit {
         },
         client,
       );
-      return order;
-    });
+        return order;
+      });
+    } catch (error) {
+      if (startedInstanceId && process.env.WORKFLOW_MODE === 'http') {
+        await this.instances
+          .terminate(
+            startedInstanceId,
+            caller,
+            'OMS order transaction failed; compensate workflow start',
+          )
+          .catch((compensationError: unknown) => {
+            this.logger.error(
+              `Không bù trừ được workflow ${startedInstanceId}: ${
+                compensationError instanceof Error
+                  ? compensationError.message
+                  : String(compensationError)
+              }`,
+            );
+          });
+      }
+      throw error;
+    }
     return copyOrder(created);
   }
 
@@ -757,6 +783,9 @@ export class OrdersService implements OnModuleInit {
       );
     }
     const now = opts?.at ?? new Date().toISOString();
+    let transitioned:
+      | { instanceId: string; from: string; to: string }
+      | undefined;
     try {
       return await this.withTransaction((client) =>
         this.applyTransitionInTransaction(
@@ -766,9 +795,30 @@ export class OrdersService implements OnModuleInit {
           checkRole,
           now,
           client,
+          (info) => {
+            transitioned = info;
+          },
         ),
       );
     } catch (error) {
+      if (transitioned && process.env.WORKFLOW_MODE === 'http') {
+        await this.instances
+          .revertTransition(
+            transitioned.instanceId,
+            transitioned.to,
+            caller,
+            'OMS order transaction failed; compensate workflow transition',
+          )
+          .catch((compensationError: unknown) => {
+            this.logger.error(
+              `Không bù trừ được workflow ${transitioned?.instanceId}: ${
+                compensationError instanceof Error
+                  ? compensationError.message
+                  : String(compensationError)
+              }`,
+            );
+          });
+      }
       if (error instanceof OrderTransitionDeniedError) {
         // Transaction đã rollback; ghi audit denial ở giao dịch riêng để
         // bằng chứng không bị mất và không giữ khóa hàng.
@@ -795,6 +845,11 @@ export class OrdersService implements OnModuleInit {
     checkRole: boolean,
     now: string,
     client?: Queryable,
+    onTransitioned?: (info: {
+      instanceId: string;
+      from: string;
+      to: string;
+    }) => void,
   ): Promise<Order> {
     const order = await this.store.findById(id, client, true);
     if (!order) {
@@ -960,6 +1015,11 @@ export class OrdersService implements OnModuleInit {
       throw error;
     }
     const from = order.state;
+    onTransitioned?.({
+      instanceId: instance.id,
+      from,
+      to: input.to,
+    });
     order.state = updated.currentState;
     order.updatedAt = updated.updatedAt;
     // Khi chuyển theo sự kiện shipment (skipRoleCheck), role ghi lịch sử phải

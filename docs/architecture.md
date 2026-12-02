@@ -26,7 +26,7 @@ OrderTower hiện có **2 backend deployable + 1 web app chia route group**:
   schema/RLS sẵn sàng (`DB_APP_ROLE=oms`, `DB_RUN_MIGRATIONS=false`).
 - Hạ tầng Docker Compose 13 service: PostgreSQL, Keycloak, APISIX, WAF,
   SeaweedFS, ClamAV, OpenBao, core-api, oms-api, web, Prometheus, Grafana.
-- 38 migration SQL (001-038); 74 suite / 761 test API; web typecheck/lint/
+- 38 migration SQL (001-038); 74 suite / 762 test API; web typecheck/lint/
   build pass.
 
 Đây là bước tách 3 tầng: **core-api không còn chứa OMS**, UI Tier 2/3 đã
@@ -200,7 +200,7 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 
 ## 8. Kiểm thử và build
 
-- `services/api`: 74 suite / 761 test pass (bao gồm persistence, RLS,
+- `services/api`: 74 suite / 762 test pass (bao gồm persistence, RLS,
   assistant, workflow, archive, telemetry).
 - `apps/web`: typecheck, lint (1 warning hook deps), build pass.
 - `reuse lint`: 658/658 file compliant.
@@ -219,9 +219,10 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
   sang schema `oms`. OMS **không còn đọc/ghi dữ liệu bảng core**; core đọc
   dữ liệu OMS (workflow task/storage) qua `OmsClient` HTTP, không query chéo
   schema. Tuy vậy vẫn chung PostgreSQL, migration do core chạy. Order +
-  workflow gọi HTTP trong transaction OMS nhưng chưa có saga/outbox đầy đủ,
-  nên lỗi giữa chừng có thể lệch trạng thái. Phase 2b còn lại là tách
-  database + migration per schema + saga.
+  workflow có saga-lite bù trừ (terminate/revert khi transaction OMS lỗi)
+  nhưng chưa có outbox/saga bền vững qua restart, nên lỗi hiếm vẫn có thể
+  lệch trạng thái. Phase 2b còn lại là tách database + migration per schema
+  + saga bền vững.
 - Workspace H-P-D-I đã tách route group `/workspace/*` trong `apps/web`;
   chưa tách thành `apps/workspace` riêng.
 - Workflow là state machine JSON; chưa BPMN 2.0/designer.
