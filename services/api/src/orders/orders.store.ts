@@ -70,6 +70,9 @@ function mapOrderRow(
     routedToCskhAt: row.routed_to_cskh_at
       ? toIso(row.routed_to_cskh_at)
       : null,
+    // Đơn cũ ghi trước migration 035 không có cột này thì về false:
+    // đơn cũ chưa giữ hàng lúc tạo nên đóng gói chỉ trừ stock.
+    stockReserved: row.stock_reserved === true,
     // Mọi lần tạo đơn đều gán workflowInstanceId, nên cột này thực tế
     // không bao giờ null dù migration để nullable.
     workflowInstanceId: row.workflow_instance_id as string,
@@ -84,7 +87,8 @@ const ORDER_COLUMNS = `id, idempotency_key, customer, phone, items, total,
   deadline, state, address, address_trust, address_level,
   address_latitude, address_longitude,
   routed_to_cskh_at,
-  workflow_instance_id, channel_id, customer_id, created_at, updated_at`;
+  workflow_instance_id, channel_id, customer_id, created_at, updated_at,
+  stock_reserved`;
 
 const ORDER_HISTORY_COLUMNS = `from_state, to_state, actor, role, reason,
   source_ref, handling, created_at`;
@@ -135,8 +139,8 @@ export class PostgresOrderStore implements OrderStore {
             state, address, address_trust, address_level,
             address_latitude, address_longitude, routed_to_cskh_at,
             workflow_instance_id, channel_id, customer_id, created_at,
-            updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+            updated_at, stock_reserved)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
          ON CONFLICT (id) DO UPDATE SET
            idempotency_key = EXCLUDED.idempotency_key,
            customer = EXCLUDED.customer,
@@ -155,7 +159,8 @@ export class PostgresOrderStore implements OrderStore {
            channel_id = EXCLUDED.channel_id,
            customer_id = EXCLUDED.customer_id,
            created_at = EXCLUDED.created_at,
-           updated_at = EXCLUDED.updated_at`,
+           updated_at = EXCLUDED.updated_at,
+           stock_reserved = EXCLUDED.stock_reserved`,
         [
           order.id,
           order.idempotencyKey,
@@ -178,6 +183,7 @@ export class PostgresOrderStore implements OrderStore {
           order.customerId,
           order.createdAt,
           order.updatedAt,
+          order.stockReserved === true,
         ],
       );
       await runner.query('DELETE FROM order_history WHERE order_id = $1', [

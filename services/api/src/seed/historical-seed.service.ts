@@ -560,19 +560,24 @@ export class HistoricalSeedService implements OnApplicationBootstrap {
         ...(item.deadline !== undefined ? { deadline: item.deadline } : {}),
       },
       SEED_CALLER,
-      { at: item.createdAt, idPrefix: 'LS' },
+      { at: item.createdAt, idPrefix: 'LS', skipReserve: true },
     );
     const orderId = created.id;
     const move = async (
       to: string,
       hours: number,
       extra?: { reason?: string; handling?: string; returnId?: string },
+      // Chỉ đường seed hoàn hàng dùng: seed là dữ liệu cũ, số tồn cuối
+      // đóng băng (NM-25 486, NM-40 452) tính theo luật cũ không cộng
+      // trả; cộng trả cho 13 đơn hoàn seed sẽ làm lệch số đóng băng.
+      // Đơn thật hoàn hàng vẫn cộng trả stock như thường.
+      opts?: { skipRestock?: boolean },
     ): Promise<void> => {
       await this.orders.transition(
         orderId,
         { to, ...extra },
         SEED_CALLER,
-        { at: at(item.createdAt, hours) },
+        { at: at(item.createdAt, hours), ...(opts ?? {}) },
       );
     };
     switch (item.targetState) {
@@ -656,20 +661,32 @@ export class HistoricalSeedService implements OnApplicationBootstrap {
         await move('Chờ điều xe', HOURS.dispatchReady);
         const dispatched = await this.dispatchOrder(orderId, item.createdAt);
         await this.deliverOrder(orderId, dispatched, item.createdAt);
+        // Đơn seed hoàn hàng KHÔNG cộng trả stock (skipRestock, xem
+        // chú thích ở move()): số tồn cuối đóng băng tính theo luật cũ.
         if (item.return !== undefined) {
           const close = await this.handleReturn(orderId, item);
-          await move('Hoàn', close.hours, {
-            ...(close.returnId !== undefined
-              ? { returnId: close.returnId }
-              : {}),
-            ...(close.handling !== undefined
-              ? { handling: close.handling }
-              : {}),
-          });
+          await move(
+            'Hoàn',
+            close.hours,
+            {
+              ...(close.returnId !== undefined
+                ? { returnId: close.returnId }
+                : {}),
+              ...(close.handling !== undefined
+                ? { handling: close.handling }
+                : {}),
+            },
+            { skipRestock: true },
+          );
         } else {
-          await move('Hoàn', HOURS.closed, {
-            handling: item.closeHandling,
-          });
+          await move(
+            'Hoàn',
+            HOURS.closed,
+            {
+              handling: item.closeHandling,
+            },
+            { skipRestock: true },
+          );
         }
         break;
       }

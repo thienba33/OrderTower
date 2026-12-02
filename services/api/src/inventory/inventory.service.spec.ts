@@ -83,13 +83,56 @@ describe('InventoryService', () => {
     expect(unknown.lacking[0].available).toBeNull();
   });
 
-  it('giữ hàng trừ kho và tăng số đã giữ, giá còn nguyên', async () => {
+  it('giữ hàng chỉ tăng số đã giữ, kho chưa trừ, giá còn nguyên', async () => {
     const service = await loadService();
     await service.reserve([{ sku: 'NM-40', quantity: 2 }]);
-    expect(await service.get('NM-40')).toMatchObject({ stock: 450, reserved: 2, unitPrice: 142000 });
+    expect(await service.get('NM-40')).toMatchObject({ stock: 452, reserved: 2, unitPrice: 142000 });
     await expect(
       service.reserve([{ sku: 'NM-40', quantity: 9999 }]),
     ).rejects.toThrow('chỉ còn 450');
+  });
+
+  it('kiểm tra đủ hàng tính theo khả dụng (stock - reserved)', async () => {
+    const service = await loadService();
+    await service.reserve([{ sku: 'NM-40', quantity: 400 }]);
+    const over = await service.checkSufficient([{ sku: 'NM-40', quantity: 100 }]);
+    expect(over.sufficient).toBe(false);
+    expect(over.lacking[0].available).toBe(52);
+    expect(
+      await service.checkSufficient([{ sku: 'NM-40', quantity: 52 }]),
+    ).toEqual({ sufficient: true, lacking: [] });
+  });
+
+  it('chuyển giữ thành xuất kho: trừ cả stock và reserved', async () => {
+    const service = await loadService();
+    await service.reserve([{ sku: 'NM-40', quantity: 2 }]);
+    expect(await service.get('NM-40')).toMatchObject({ stock: 452, reserved: 2 });
+    await service.consumeReserved([{ sku: 'NM-40', quantity: 2 }]);
+    expect(await service.get('NM-40')).toMatchObject({ stock: 450, reserved: 0 });
+  });
+
+  it('trả hàng đã giữ: chỉ trừ reserved, kho không đổi', async () => {
+    const service = await loadService();
+    await service.reserve([{ sku: 'NM-40', quantity: 2 }]);
+    await service.release([{ sku: 'NM-40', quantity: 2 }]);
+    expect(await service.get('NM-40')).toMatchObject({ stock: 452, reserved: 0 });
+  });
+
+  it('trả hàng về kho: chỉ cộng stock, số đã giữ không đổi', async () => {
+    const service = await loadService();
+    // Mô phỏng đơn đã đóng gói: giữ rồi xuất kho (stock 450, giữ 0).
+    await service.reserve([{ sku: 'NM-40', quantity: 2 }]);
+    await service.consumeReserved([{ sku: 'NM-40', quantity: 2 }]);
+    expect(await service.get('NM-40')).toMatchObject({ stock: 450, reserved: 0 });
+    // Hoàn hàng / hủy sau đóng gói: hàng vật lý trả về kho.
+    await service.restockReturned([{ sku: 'NM-40', quantity: 2 }]);
+    expect(await service.get('NM-40')).toMatchObject({ stock: 452, reserved: 0 });
+  });
+
+  it('trả hàng về kho cho SKU không có trong kho thì bỏ qua, không chặn', async () => {
+    const service = await loadService();
+    await service.restockReturned([{ sku: 'XX-00', quantity: 1 }]);
+    expect(await service.get('NM-40')).toMatchObject({ stock: 452, reserved: 0 });
   });
 
   it('bản sao trả ra không làm đổi tồn kho trong service', async () => {
@@ -362,7 +405,7 @@ describe('PostgresInventoryStore', () => {
     await service.onModuleInit();
     expect((await service.list())).toHaveLength(40);
     expect(await service.get('NM-40')).toMatchObject({
-      stock: 450,
+      stock: 452,
       reserved: 2,
       unitPrice: 142000,
     });
@@ -377,7 +420,7 @@ describe('PostgresInventoryStore', () => {
     const second = new InventoryService(store);
     await second.onModuleInit();
     expect(await second.get('NM-40')).toMatchObject({
-      stock: 450,
+      stock: 452,
       reserved: 2,
       unitPrice: 142000,
     });

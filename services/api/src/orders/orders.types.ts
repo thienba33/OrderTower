@@ -59,6 +59,12 @@ export interface Order {
   // Thời điểm đơn lỗi tách được chuyển sang hàng chờ CSKH (ISO), null khi
   // chưa chuyển. Chỉ là cờ ghi nhận, không đổi trạng thái/tin cậy/lỗi.
   routedToCskhAt: string | null;
+  // Đơn đã giữ hàng từ lúc tạo hay chưa. true = hàng của đơn đang nằm
+  // trong reserved của kho (từ lúc tạo), lúc đóng gói chỉ chuyển giữ
+  // thành xuất kho chứ không giữ trùng; false/vắng = đơn cũ tạo trước
+  // khi có giữ lúc tạo, lúc đóng gói chỉ trừ stock. Hủy đơn chỉ trả
+  // hàng khi cờ này true.
+  stockReserved?: boolean;
   // Id của workflow instance quản lý trạng thái của đơn.
   workflowInstanceId: string;
   state: string;

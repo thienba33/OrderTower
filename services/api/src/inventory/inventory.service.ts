@@ -89,7 +89,17 @@ export class InventoryService implements OnModuleInit {
     return this.store.get(sku);
   }
 
-  // Kiểm tra đủ hàng cho các mặt hàng của 1 đơn, chưa trừ kho.
+  // Mô hình giữ hàng (từ lúc tạo đơn):
+  // - stock: hàng còn trong kho chưa đóng gói (chưa xuất khỏi kệ). Chỉ
+  //   giảm lúc đóng gói, tăng lúc nhập hàng hoặc trả hàng về kho.
+  // - reserved: hàng đã giữ chỗ cho đơn từ lúc tạo nhưng chưa đóng gói.
+  //   Tăng lúc tạo đơn, giảm lúc đóng gói (chuyển thành xuất kho) hoặc
+  //   lúc hủy đơn (trả lại). Hàng đã đóng gói không còn nằm trong
+  //   reserved nữa nên sau đóng gói reserved chỉ còn phần giữ của đơn
+  //   chưa đóng gói.
+  // - Khả dụng cho đơn mới = stock - reserved. Số tồn cuối sau seed và
+  //   các số đóng băng không đổi vì stock vẫn chỉ trừ lúc đóng gói như
+  //   trước, chỉ thời điểm tính giữ dời sớm lên lúc tạo đơn.
   async checkSufficient(
     items: OrderItem[],
     client?: Queryable,
@@ -104,33 +114,135 @@ export class InventoryService implements OnModuleInit {
           available: null,
           reason: `SKU ${item.sku} không có trong kho.`,
         });
-      } else if (item.quantity > held.stock) {
+      } else if (item.quantity > held.stock - held.reserved) {
         lacking.push({
           sku: item.sku,
           needed: item.quantity,
-          available: held.stock,
-          reason: `SKU ${item.sku} cần ${item.quantity} ${held.unit}, kho chỉ còn ${held.stock} ${held.unit}.`,
+          available: held.stock - held.reserved,
+          reason: `SKU ${item.sku} cần ${item.quantity} ${held.unit}, kho chỉ còn ${held.stock - held.reserved} ${held.unit}.`,
         });
       }
     }
     return { sufficient: lacking.length === 0, lacking };
   }
 
-  // Giữ hàng cho 1 đơn. Chỉ gọi sau khi checkSufficient đã đạt.
-  // client dùng để khóa hàng tồn kho và ghi cùng transaction với đơn.
+  // Giữ hàng cho 1 đơn lúc tạo đơn: chỉ tăng reserved, KHÔNG trừ stock
+  // (stock chỉ trừ lúc đóng gói, để số tồn cuối sau seed và các số đóng
+  // băng không đổi). Kiểm tra khả dụng dưới khóa hàng (get với forUpdate)
+  // nên 2 lần tạo song song cho cùng số hàng cuối không thể cùng qua:
+  // lần sau thấy reserved đã tăng thì lỗi. Chỉ gọi trong transaction tạo
+  // đơn (client) để tạo đơn lỗi thì không để lại hàng đã giữ.
   async reserve(items: OrderItem[], client?: Queryable): Promise<void> {
     for (const item of items) {
       const held = await this.store.get(item.sku, client, true);
       if (!held) {
         throw new Error(`Không giữ được hàng: SKU ${item.sku} không có trong kho.`);
       }
+      const available = held.stock - held.reserved;
+      if (item.quantity > available) {
+        throw new Error(
+          `Không giữ được hàng: SKU ${item.sku} cần ${item.quantity} ${held.unit}, kho chỉ còn ${available} ${held.unit}.`,
+        );
+      }
+      held.reserved += item.quantity;
+      await this.store.save(held, client);
+    }
+  }
+
+  // Chuyển hàng đã giữ thành hàng đã xuất khỏi kệ lúc đóng gói (chỉ đơn
+  // đã giữ lúc tạo mới gọi): stock -= số lượng, reserved -= số lượng.
+  // Hàng giữ chuyển thành xuất kho đúng 1 lần ở đây nên không giữ trùng;
+  // đơn cũ (tạo trước khi có giữ lúc tạo) đóng gói chỉ trừ stock
+  // (deductForPacking), không qua đây. 2 kiểm tra dưới không nên xảy ra
+  // với dữ liệu đúng (hàng đã giữ thì kho phải đủ và reserved phải chứa
+  // phần giữ của đơn này), giữ lại để dữ liệu lệch không âm thầm làm sai kho.
+  async consumeReserved(
+    items: OrderItem[],
+    client?: Queryable,
+  ): Promise<void> {
+    for (const item of items) {
+      const held = await this.store.get(item.sku, client, true);
+      if (!held) {
+        throw new Error(
+          `Không xuất được hàng đã giữ: SKU ${item.sku} không có trong kho.`,
+        );
+      }
       if (item.quantity > held.stock) {
         throw new Error(
-          `Không giữ được hàng: SKU ${item.sku} cần ${item.quantity}, kho chỉ còn ${held.stock}.`,
+          `Không xuất được hàng đã giữ: SKU ${item.sku} cần ${item.quantity} ${held.unit}, kho chỉ còn ${held.stock} ${held.unit}.`,
+        );
+      }
+      if (item.quantity > held.reserved) {
+        throw new Error(
+          `Không xuất được hàng đã giữ: SKU ${item.sku} cần ${item.quantity} ${held.unit} nhưng chỉ còn giữ ${held.reserved} ${held.unit}.`,
         );
       }
       held.stock -= item.quantity;
-      held.reserved += item.quantity;
+      held.reserved -= item.quantity;
+      await this.store.save(held, client);
+    }
+  }
+
+  // Xuất kho lúc đóng gói cho đơn cũ (tạo trước khi có giữ lúc tạo):
+  // chỉ trừ stock, KHÔNG tăng reserved. reserved chỉ đếm phần giữ của
+  // đơn chưa đóng gói (hàng còn trên kệ); đơn cũ chưa từng giữ nên
+  // reserved không chứa phần của đơn này — tăng reserved ở đây sẽ đếm
+  // trùng hàng đã rời kệ (vừa trừ stock vừa cộng reserved) và làm khả
+  // dụng stock - reserved tụt oan cho đơn sau.
+  async deductForPacking(
+    items: OrderItem[],
+    client?: Queryable,
+  ): Promise<void> {
+    for (const item of items) {
+      const held = await this.store.get(item.sku, client, true);
+      if (!held) {
+        throw new Error(`Không giữ được hàng: SKU ${item.sku} không có trong kho.`);
+      }
+      const available = held.stock - held.reserved;
+      if (item.quantity > available) {
+        throw new Error(
+          `Không giữ được hàng: SKU ${item.sku} cần ${item.quantity} ${held.unit}, kho chỉ còn ${available} ${held.unit}.`,
+        );
+      }
+      held.stock -= item.quantity;
+      await this.store.save(held, client);
+    }
+  }
+
+  // Trả lại hàng đã giữ khi hủy đơn chưa đóng gói: hàng giữ vẫn nằm
+  // trong reserved, kho chưa trừ nên chỉ trừ reserved, không động stock.
+  // Hủy sau đóng gói không qua đây (hàng đã trừ khỏi kệ, xem
+  // restockReturned).
+  // SKU không còn trong kho thì bỏ qua để không chặn hủy đơn vì dữ liệu
+  // kho lệch; reserved kẹp tối thiểu 0.
+  async release(items: OrderItem[], client?: Queryable): Promise<void> {
+    for (const item of items) {
+      const held = await this.store.get(item.sku, client, true);
+      if (!held) {
+        continue;
+      }
+      if (held.reserved < item.quantity) {
+        this.logger.warn(
+          `Trả hàng giữ cho SKU ${item.sku}: reserved ${held.reserved} nhỏ hơn ${item.quantity}, kẹp về 0.`,
+        );
+      }
+      held.reserved = Math.max(0, held.reserved - item.quantity);
+      await this.store.save(held, client);
+    }
+  }
+
+  // Cộng lại stock khi hàng vật lý trả về kho: hoàn hàng (Đã giao ->
+  // Hoàn) và hủy đơn sau khi đã đóng gói (hàng đã trừ khỏi kệ lúc đóng
+  // gói). Chỉ cộng stock, không động reserved (phần giữ của đơn đã về 0
+  // lúc đóng gói). SKU không còn trong kho thì bỏ qua để không chặn đóng
+  // đơn vì dữ liệu kho lệch, giống release().
+  async restockReturned(items: OrderItem[], client?: Queryable): Promise<void> {
+    for (const item of items) {
+      const held = await this.store.get(item.sku, client, true);
+      if (!held) {
+        continue;
+      }
+      held.stock += item.quantity;
       await this.store.save(held, client);
     }
   }
