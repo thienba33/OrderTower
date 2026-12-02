@@ -436,6 +436,7 @@ make lint    # yêu cầu đã cài reuse CLI
 - [apps/workspace](apps/workspace/README.md) — App Tier 2 độc lập (H-P-D-I) chạy cổng 3006
 - [apps/oms](apps/oms/README.md) — App Tier 3 OMS UI độc lập chạy cổng 3007
 - [docs/backup-restore.md](docs/backup-restore.md) — Backup, restore drill và manifest Velero/pgBackRest
+- [docs/olp-2026-principles.md](docs/olp-2026-principles.md) — Bằng chứng 4 nguyên lý DX-OS
 - [docs/olp-2026-target-architecture.md](docs/olp-2026-target-architecture.md) — Kiến trúc đích 3 tầng DX-OS Open-Core
 - [docs/olp-2026-workplan.md](docs/olp-2026-workplan.md) — Work package, phase, acceptance criteria
 - [docs/demo-final-runbook.md](docs/demo-final-runbook.md) — Kịch bản demo 15 phút + fallback

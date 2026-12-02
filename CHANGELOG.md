@@ -146,6 +146,8 @@
 - Tách backend D/I: `InsightModule` + `insight-api` (3008) cho BI/catalog/
   archive/assistant/telemetry; `oms-api` chỉ còn nghiệp vụ OMS; WAF route
   D/I sang insight; compose 20 service.
+- Bốn nguyên lý: `scripts/principle-check.sh` + `docs/olp-2026-principles.md`
+  kiểm tra archive/DuckDB, MQTT/PostGIS, lineage/audit, service zero-trust.
 - Phase 5a: Mosquitto MQTT + subscriber telemetry; Postgres PostGIS
   (`geom Point(4326)`, GIST) + GeoJSON `/api/telemetry/map`; DuckDB CLI +
   `/api/archive/orders/duckdb`; PKI 2 tầng, manifest Velero/pgBackRest/

@@ -62,7 +62,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Tiêu chí | Hiện trạng | Trạng thái | Hành động |
 |---|---|---|---|
-| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 865/865 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
+| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 867/867 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
 | Bản sao toàn văn license | `LICENSES/Apache-2.0.txt`; `LICENSES.md` liệt kê thành phần | **Đạt một phần** | Thêm bản toàn văn MIT/ISC/OFL/MPL/GPL/PostgreSQL/AGPL; `THIRD_PARTY_NOTICES.md` |
 | Source management public | GitHub public, issues/PR template | **Đạt** | `main` cũ 123 commit; merge/release |
 | Build from source | Dockerfile API/web, compose, Makefile; local build pass; CI typecheck/build/test + docker build | **Đạt phần lớn** | Cần clean-clone test và release artifact trên `main` |
@@ -86,7 +86,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 | `npm test -- --runInBand` (services/api) | 91/91 suite, 822/822 test pass |
 | `npm run typecheck` + `build` (API) | Pass |
 | `npm run typecheck` + `lint` + `build` (web) | Pass (1 warning hook deps) |
-| `reuse lint` | 865/865 file compliant |
+| `reuse lint` | 867/867 file compliant |
 | `docker compose config -q` | Pass, 20 service |
 | `kubectl kustomize infra/gitops/app` | Pass |
 | Core API health / OMS API health | 200/200 |
@@ -112,6 +112,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 | Backup/DR | Manifest Velero Schedule + pgBackRest CronJob; `docs/backup-restore.md` checklist; script backup/restore compose có SHA-256 |
 | DuckDB cold query | `/api/archive/orders/duckdb` trả `source=duckdb`, run `AR-1005`, group theo state |
 | Restore drill | `scripts/restore-drill.sh` pass: core `audit_log` 1515 dòng, OMS `orders` 144 dòng, DB tạm đã xóa |
+| Bốn nguyên lý | `principle-check` pass: archive 4 run/79 manifest, DuckDB CLI, MQTT→geom 133, snapshot 118/audit 1515, APISIX/WAF/ClamAV/OpenBao/Mosquitto/insight chạy |
 | Audit search | OMS gọi `/api/audit/search?q=DH-1031` qua `CoreClient.searchAudit` → core internal search; trả total=3, items đúng; `from` sai trả 400 |
 | PostgREST core | `:3004/workflow_summary` trả JSON tổng hợp; `:3004/audit_recent` không có detail/PII; OpenAPI 200 |
 | PostgREST OMS | `:3005/order_summary` và `:3005/inventory_status` trả JSON; role `ordertower_read` chỉ SELECT, POST vào view bị từ chối quyền |

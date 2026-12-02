@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Các lệnh vận hành dự án.
-.PHONY: up up-build down reset build logs smoke lint release backup restore restore-drill db-roles db-split db-migrate keycloak-service-role tls-certs tls-pki tls-up tls-down tls-reset tls-smoke test-security lint-deps contracts-update
+.PHONY: up up-build down reset build logs smoke lint release backup restore restore-drill principle-check db-roles db-split db-migrate keycloak-service-role tls-certs tls-pki tls-up tls-down tls-reset tls-smoke test-security lint-deps contracts-update
 
 up:
 	docker compose up -d
@@ -92,3 +92,7 @@ contracts-update:
 # Restore drill không downtime: dump -> DB tạm -> so số dòng -> xóa.
 restore-drill:
 	bash ./scripts/restore-drill.sh
+
+# Kiểm tra 4 nguyên lý trên stack đang chạy.
+principle-check:
+	bash ./scripts/principle-check.sh

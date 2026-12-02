@@ -274,7 +274,7 @@ Menu sidebar tách `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; layout
 - `apps/workspace`: typecheck, lint, build pass; 6 trang H/P/D/I mới render 200
   với token; smoke workspace 307.
 - `apps/oms`: typecheck, lint, build pass; chỉ menu Tier 3, 307 khi chưa login.
-- `reuse lint`: 865/865 file compliant.
+- `reuse lint`: 867/867 file compliant.
 - `docker compose config -q`: pass; 20 service (core-api + oms-api +
   insight-api + workspace + db-migrate + postgrest-core/oms).
 - `kubectl kustomize infra/gitops/app`: pass.
