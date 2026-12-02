@@ -108,7 +108,6 @@ const EVALUATION_COLUMNS: TableColumn<ApiForecastEvaluationRow>[] = [
 
 const DX_HISTORY_COLUMNS: TableColumn<ApiDxScoreSnapshot>[] = [
   { key: "id", header: "Mã", render: (row) => row.id, cellClassName: "w-[90px] text-xs font-medium text-gray-900" },
-  { key: "reference", header: "Ngày dữ liệu", render: (row) => formatDate(row.referenceDate), cellClassName: "w-[130px]" },
   { key: "total", header: "Tổng", render: (row) => `${row.total}/100`, cellClassName: "w-[90px] tabular-nums font-semibold" },
   { key: "p", header: "P", render: (row) => String(row.p.score), cellClassName: "w-[60px] tabular-nums" },
   { key: "d", header: "D", render: (row) => String(row.d.score), cellClassName: "w-[60px] tabular-nums" },
@@ -169,7 +168,6 @@ type DxPeriodRow = {
   i: number;
   total: number;
   h: number;
-  source: string;
 };
 
 type DxLogRow = {
@@ -177,7 +175,6 @@ type DxLogRow = {
   metric: string;
   value: string;
   source: string;
-  time: string;
 };
 
 export default function BiDxScorePage({
@@ -235,8 +232,6 @@ export default function BiDxScorePage({
   const pendingRecommendations = recommendations.filter(
     (rec) => rec.status === "Chờ duyệt",
   ).length;
-  const referenceDate =
-    dxScore?.referenceDate ?? anomalies[0]?.referenceDate ?? null;
 
   const miniRows = useMemo(() => {
     const channelRows = forecastRows.filter((row) => row.channelId !== null);
@@ -614,18 +609,16 @@ export default function BiDxScorePage({
       i: dxScore.i.score,
       total: dxScore.total,
       h: dxScore.h.score,
-      source: `Ngày tham chiếu ${formatDate(dxScore.referenceDate)}, tính lúc ${formatDateTime(dxScore.computedAt)}, công thức v1`,
     });
   }
   if (latestSnapshot) {
     dxPeriodRows.push({
-      label: "Snapshot gần nhất đã lưu",
+      label: "Lần tính gần nhất đã lưu",
       p: latestSnapshot.p.score,
       d: latestSnapshot.d.score,
       i: latestSnapshot.i.score,
       total: latestSnapshot.total,
       h: latestSnapshot.h.score,
-      source: `Snapshot ${latestSnapshot.id}, ngày tham chiếu ${formatDate(latestSnapshot.referenceDate)}, tính lúc ${formatDateTime(latestSnapshot.computedAt)}`,
     });
   }
 
@@ -636,20 +629,18 @@ export default function BiDxScorePage({
     { key: "i", header: "I / 30", render: (row) => String(row.i), align: "right", cellClassName: "w-[139px] tabular-nums" },
     { key: "total", header: "Tổng / 100", render: (row) => String(row.total), align: "right", cellClassName: "w-[139px] tabular-nums" },
     { key: "h", header: "H / 100", render: (row) => String(row.h), align: "right", cellClassName: "w-[139px] tabular-nums" },
-    { key: "source", header: "Nguồn và thời điểm đóng băng", render: (row) => row.source, cellClassName: "w-[258px] !whitespace-normal" },
   ];
 
   const dxLogRows: DxLogRow[] = [];
   if (dxScore) {
-    const time = formatDateTime(dxScore.computedAt);
     dxLogRows.push(
-      { id: "P1", metric: "P - Đơn đi tròn luồng", value: ratioValue(dxScore.p.closedWithoutDetour), source: dxScore.p.closedWithoutDetour.note, time },
-      { id: "P2", metric: "P - Chặn chuyển trái phép", value: ratioValue(dxScore.p.illegalBlocked), source: dxScore.p.illegalBlocked.note, time },
-      { id: "D1", metric: "D - Chỉ số ghi nguồn", value: ratioValue(dxScore.d.attributedIndicators), source: dxScore.d.attributedIndicators.note, time },
-      { id: "D2", metric: "D - Phả hệ đầy đủ", value: ratioValue(dxScore.d.fullLineage), source: dxScore.d.fullLineage.note, time },
-      { id: "I", metric: "I - Đề xuất đúng", value: ratioValue(dxScore.i.correctApproved), source: dxScore.i.correctApproved.note, time },
-      { id: "H-tay", metric: "H - Bước làm tay", value: ratioValue(dxScore.h.manualStepRatio), source: dxScore.h.manualStepRatio.note, time },
-      { id: "H-ngoai-le", metric: "H - Tỷ lệ ngoại lệ", value: ratioValue(dxScore.h.exceptionRatio), source: dxScore.h.exceptionRatio.note, time },
+      { id: "P1", metric: "P - Đơn đi tròn luồng", value: ratioValue(dxScore.p.closedWithoutDetour), source: dxScore.p.closedWithoutDetour.note },
+      { id: "P2", metric: "P - Chặn chuyển trái phép", value: ratioValue(dxScore.p.illegalBlocked), source: dxScore.p.illegalBlocked.note },
+      { id: "D1", metric: "D - Chỉ số ghi nguồn", value: ratioValue(dxScore.d.attributedIndicators), source: dxScore.d.attributedIndicators.note },
+      { id: "D2", metric: "D - Phả hệ đầy đủ", value: ratioValue(dxScore.d.fullLineage), source: dxScore.d.fullLineage.note },
+      { id: "I", metric: "I - Đề xuất đúng", value: ratioValue(dxScore.i.correctApproved), source: dxScore.i.correctApproved.note },
+      { id: "H-tay", metric: "H - Bước làm tay", value: ratioValue(dxScore.h.manualStepRatio), source: dxScore.h.manualStepRatio.note },
+      { id: "H-ngoai-le", metric: "H - Tỷ lệ ngoại lệ", value: ratioValue(dxScore.h.exceptionRatio), source: dxScore.h.exceptionRatio.note },
     );
     for (const wait of dxScore.h.avgApprovalWaitMsByType) {
       dxLogRows.push({
@@ -657,7 +648,6 @@ export default function BiDxScorePage({
         metric: `H - Chờ duyệt (${wait.type})`,
         value: formatDuration(wait.avgMs),
         source: `${wait.n} quyết định`,
-        time,
       });
     }
     for (const entry of dxScore.h.decisionsPerPersonPerDayByRole) {
@@ -666,7 +656,6 @@ export default function BiDxScorePage({
         metric: `H - Quyết định (${entry.role})`,
         value: `${entry.count} quyết định`,
         source: `Ngày ${formatDate(entry.date)}`,
-        time,
       });
     }
   }
@@ -689,8 +678,6 @@ export default function BiDxScorePage({
     { key: "metric", header: "Chỉ số", render: (row) => row.metric, cellClassName: "w-[199px]" },
     { key: "value", header: "Giá trị", render: (row) => row.value, cellClassName: "w-[139px]" },
     { key: "source", header: "Nguồn log", render: (row) => row.source, cellClassName: "w-[278px] !whitespace-normal" },
-    { key: "time", header: "Thời gian", render: (row) => row.time, cellClassName: "w-[159px]" },
-    { key: "check", header: "Kiểm tra", render: () => "Xem log gốc", cellClassName: "w-[239px]" },
   ];
 
   // Tiêu đề, cột và dòng trống của bảng ở 4 tab dùng bảng dự báo.
@@ -713,11 +700,6 @@ export default function BiDxScorePage({
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-xl font-bold text-slate-900">BI và DX-Score</h1>
-      {referenceDate !== null && (
-        <p className="-mt-2 text-sm text-gray-500">
-          Ngày tham chiếu: {formatDate(referenceDate)}
-        </p>
-      )}
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Nhóm BI">
         {BI_TABS.map((tab) => (
@@ -856,7 +838,7 @@ export default function BiDxScorePage({
       {activeTab === "Đánh giá" && (
         <section className="flex flex-col gap-3 rounded-lg border bg-white p-4">
           <h2 className="text-sm font-semibold text-gray-900">
-            Backtest dự báo naive 7 ngày
+            Đánh giá dự báo 7 ngày
           </h2>
           {evaluationError !== null ? (
             <SectionError error={evaluationError} />
@@ -870,8 +852,7 @@ export default function BiDxScorePage({
                 Dự báo từ {formatDate(evaluation.window.predictedFrom)} đến{" "}
                 {formatDate(evaluation.window.predictedTo)}, so với thực tế{" "}
                 {formatDate(evaluation.window.actualFrom)} đến{" "}
-                {formatDate(evaluation.window.actualTo)}. Đây là backtest
-                rule-based (dự báo = số bán 7 ngày trước), không phải ML.
+                {formatDate(evaluation.window.actualTo)}.
               </p>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <div className="rounded-lg border bg-slate-50 p-3">
@@ -946,7 +927,7 @@ export default function BiDxScorePage({
         <>
           <section className="rounded-lg border bg-white p-4">
             <div className="flex items-center gap-2">
-              <h2 className="flex-1 text-sm font-semibold text-gray-900">DX-Score radar HPDI - đo từ log vận hành thật</h2>
+              <h2 className="flex-1 text-sm font-semibold text-gray-900">DX-Score theo trục</h2>
               {dxScore !== null && (
                 <p className="shrink-0 text-sm font-semibold text-slate-900 tabular-nums">
                   {dxScore.total} / 100 - H {dxScore.h.score}/100
@@ -1017,7 +998,7 @@ export default function BiDxScorePage({
 
           <section className="overflow-x-auto rounded-lg border bg-white">
             <div className="flex h-11 items-center px-4">
-              <h2 className="text-sm font-semibold text-gray-900">Log gốc bấm xuống được (mỗi điểm số đều có log)</h2>
+              <h2 className="text-sm font-semibold text-gray-900">Log gốc các chỉ số</h2>
             </div>
             {dxError !== null ? (
               <SectionError error={dxError} />

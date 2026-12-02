@@ -40,16 +40,30 @@ const INPUT_LABEL: Record<string, string> = {
   stock: "Tồn kho",
   daysLeft: "Còn (ngày)",
   avgDailySales: "Bán/ngày",
+  forecast7d: "Dự báo 7 ngày",
+  velocityPerDay: "Bán/ngày",
+  leadTimeDays: "Thời gian nhập hàng (ngày)",
+  channelReturnRate: "Tỷ lệ hoàn kênh",
+  overallReturnRate: "Tỷ lệ hoàn chung",
+  gapPercentagePoints: "Chênh lệch (điểm %)",
+  channelReturns: "Đơn hoàn kênh",
+  channelDelivered: "Đơn đã giao kênh",
+  overallReturns: "Tổng đơn hoàn",
+  overallDelivered: "Tổng đơn đã giao",
 };
 
 function formatInputs(
   inputs: Record<string, number | string | null>,
 ): string {
-  const entries = Object.entries(inputs).slice(0, 4);
+  // Chỉ hiện đầu vào có nhãn tiếng Việt; khóa nào chưa có nhãn thì bỏ
+  // qua thay vì in tên khóa thô ra màn hình.
+  const entries = Object.entries(inputs)
+    .filter(([key]) => Object.prototype.hasOwnProperty.call(INPUT_LABEL, key))
+    .slice(0, 4);
   if (entries.length === 0) return "--";
   return entries
-    .map(([key, value]) => `${INPUT_LABEL[key] ?? key}: ${value ?? "--"}`)
-    .join(" · ");
+    .map(([key, value]) => `${INPUT_LABEL[key]}: ${value ?? "--"}`)
+    .join(", ");
 }
 
 function formatAnomalyKey(key: string): string {
@@ -140,13 +154,7 @@ export default function LineageSection({
           <h2 className="text-sm font-semibold text-gray-900">
             Phả hệ dữ liệu
           </h2>
-          <p className="text-xs text-gray-500">
-            Snapshot → P/D/I/H → recommendation/input → order/audit → archive
-          </p>
         </div>
-        <span className="rounded bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-800">
-          Lineage
-        </span>
         <Link
           href="/cold-data"
           className="rounded-md px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-primary"
@@ -161,27 +169,16 @@ export default function LineageSection({
         </p>
       ) : lineage === null ? (
         <p className="px-4 py-4 text-sm text-gray-700">
-          Chưa có snapshot DX-Score để dựng phả hệ. Mở tab Hoạt động để tính
+          Chưa có lần tính DX-Score để dựng phả hệ. Mở tab Hoạt động để tính
           DX-Score trước.
         </p>
       ) : (
         <div className="flex flex-col gap-4 p-4">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <div className="rounded-md border border-gray-200 p-3">
-              <p className="text-xs font-medium text-gray-500">Snapshot</p>
+              <p className="text-xs font-medium text-gray-500">Mã lần tính</p>
               <p className="mt-1 text-lg font-semibold text-gray-900">
                 {lineage.snapshot.id}
-              </p>
-              <p className="text-xs text-gray-500">
-                Công thức {lineage.snapshot.formulaVersion}
-              </p>
-            </div>
-            <div className="rounded-md border border-gray-200 p-3">
-              <p className="text-xs font-medium text-gray-500">
-                Ngày tham chiếu
-              </p>
-              <p className="mt-1 text-lg font-semibold text-gray-900">
-                {lineage.snapshot.referenceDate || "--"}
               </p>
             </div>
             <div className="rounded-md border border-gray-200 p-3">
@@ -343,7 +340,7 @@ export default function LineageSection({
                 <thead className="border-b bg-gray-50 text-gray-500">
                   <tr>
                     <th className="px-3 py-2">ID</th>
-                    <th className="px-3 py-2">Recommendation</th>
+                    <th className="px-3 py-2">Mã đề xuất</th>
                     <th className="px-3 py-2">Đúng</th>
                     <th className="px-3 py-2">Thời điểm</th>
                   </tr>
@@ -369,11 +366,6 @@ export default function LineageSection({
               </table>
             </SourceTable>
           </div>
-
-          <p className="text-xs text-gray-500">
-            Phả hệ chỉ trả ID/trạng thái/counts. Không có phone, địa chỉ hay tên
-            khách hàng; audit detail cũng không được trả ra.
-          </p>
         </div>
       )}
     </section>

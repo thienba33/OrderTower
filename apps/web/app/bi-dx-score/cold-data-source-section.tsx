@@ -116,13 +116,7 @@ export default function ColdDataSourceSection({
           <h2 className="text-sm font-semibold text-gray-900">
             Nguồn dữ liệu lịch sử
           </h2>
-          <p className="text-xs text-gray-500">
-            Đọc từ Parquet trên SeaweedFS; không truy vấn OLTP.
-          </p>
         </div>
-        <span className="rounded bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-800">
-          Cold Parquet
-        </span>
         <Link
           href="/cold-data"
           className="rounded-md px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-primary"
@@ -140,18 +134,18 @@ export default function ColdDataSourceSection({
         </p>
       ) : summary === null || analytics === null || summary.runCount === 0 ? (
         <p className="px-4 py-4 text-sm text-gray-700">
-          Chưa có cold data.{" "}
+          Chưa có dữ liệu lịch sử.{" "}
           <Link href="/cold-data" className="font-medium text-primary hover:underline">
-            Chạy archive
+            Chạy lưu trữ
           </Link>{" "}
-          để tạo Parquet đầu tiên.
+          để tạo bản lưu đầu tiên.
         </p>
       ) : (
         <div className="flex flex-col gap-4 p-4">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
             <div className="rounded-md border border-gray-200 p-3">
               <p className="text-xs font-medium text-gray-500">
-                Đơn trong OLTP
+                Đơn chưa lưu trữ
               </p>
               <p className="mt-1 text-xl font-semibold text-slate-900 tabular-nums">
                 {summary.ordersInOltp}
@@ -159,21 +153,21 @@ export default function ColdDataSourceSection({
             </div>
             <div className="rounded-md border border-gray-200 p-3">
               <p className="text-xs font-medium text-gray-500">
-                Đơn đã archive
+                Đơn đã lưu trữ
               </p>
               <p className="mt-1 text-xl font-semibold text-slate-900 tabular-nums">
                 {summary.archivedOrders}
               </p>
             </div>
             <div className="rounded-md border border-gray-200 p-3">
-              <p className="text-xs font-medium text-gray-500">Số dòng dữ liệu lạnh</p>
+              <p className="text-xs font-medium text-gray-500">Số dòng đã lưu</p>
               <p className="mt-1 text-xl font-semibold text-gray-900 tabular-nums">
                 {analytics.rows}
               </p>
             </div>
             <div className="rounded-md border border-gray-200 p-3">
               <p className="text-xs font-medium text-gray-500">
-                Doanh thu cold
+                Doanh thu đã lưu
               </p>
               <p className="mt-1 text-xl font-semibold text-gray-900">
                 {formatVnd(analytics.totalRevenue)}
@@ -181,7 +175,7 @@ export default function ColdDataSourceSection({
             </div>
             <div className="rounded-md border border-gray-200 p-3">
               <p className="text-xs font-medium text-gray-500">
-                Run gần nhất
+                Lần lưu gần nhất
               </p>
               <p className="mt-1 text-xl font-semibold text-gray-900">
                 {summary.lastRun?.id ?? "--"}
@@ -196,24 +190,17 @@ export default function ColdDataSourceSection({
 
           <div className="grid gap-4 xl:grid-cols-2">
             <GroupTable
-              title="Cold data theo ngày"
+              title="Dữ liệu lịch sử theo ngày"
               rows={analytics.byDay.slice(-7)}
               keyLabel="Ngày"
               formatKey={formatDay}
             />
             <GroupTable
-              title="Cold data theo kênh"
+              title="Dữ liệu lịch sử theo kênh"
               rows={analytics.byChannel}
               keyLabel="Kênh"
             />
           </div>
-
-          <p className="text-xs text-gray-500">
-            Cold data là bản sao Parquet; đơn gốc vẫn trong OLTP để giữ
-            workflow/audit. Các chỉ số dự báo/bất thường phía trên vẫn đọc
-            OLTP; khối này chỉ bổ sung nguồn lịch sử để đối chiếu doanh thu và
-            độ phủ dữ liệu.
-          </p>
         </div>
       )}
     </section>
