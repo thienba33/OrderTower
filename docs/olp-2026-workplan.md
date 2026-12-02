@@ -78,7 +78,8 @@
 > Phase 3l đã có storage versioning (documentId + version + current);
 > Phase 3m đã có checkpoint replica + SHA-256 + object lock tùy chọn;
 > Phase 3n đã có profile TLS/mTLS + OpenBao production-like;
-> Phase 3o đã có bộ test bảo mật/PII; Phase 4-7 còn tiếp.
+> Phase 3o đã có bộ test bảo mật/PII; Phase 3 đạt exit criteria.
+> Phase 4-7 còn tiếp.
 
 ### Phase 0 — Baseline và phát hành (1–2 ngày)
 

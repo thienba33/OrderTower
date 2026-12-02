@@ -155,8 +155,8 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 2. UI `/workspace/*` đã tách route group; e-Office documents đã có; còn tách
    `apps/workspace` thành app riêng + BPMN/form designer + drive/wiki.
 3. BPMN 2.0 + designer; PostgREST; search/vector/OCR.
-4. (iii) catalog/quality đã có bản custom; (iv) TLS/mTLS/OpenBao
-   production/Velero.
+4. (iii) catalog/quality đã có bản custom; (iv) TLS/mTLS + OpenBao
+   production-like đã có profile; còn Velero/DR tự động.
 5. PoF: third-party notices/full texts; SBOM container/platform; release.
 
 ### P2 — mở rộng
@@ -169,4 +169,5 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 OrderTower **đạt yêu cầu kỹ thuật tối thiểu** (4/4 dịch vụ lõi, có ứng dụng
 H-P-D-I, 4 nguyên lý có bằng chứng lite), nhưng **chưa đạt trạng thái nộp bài
 an toàn** vì `main`/release/docs/CI/runbook còn cũ. Cần hoàn thành Phase 0
-trước, sau đó Phase 1–7 để đạt kiến trúc 3 tầng đầy đủ và điểm cao.
+trước; Phase 1–3 đã xong trong nhánh `feat/dx-os-3tier-foundation`, sau đó
+Phase 4–7 để đạt kiến trúc 3 tầng đầy đủ và điểm cao.
