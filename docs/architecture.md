@@ -252,9 +252,9 @@ Browser
 | Quản trị | `/admin` (audit, workflow), `/admin/automation` |
 
 Sidebar của web app `:3000` có folder `Tier 2 — Không gian số H-P-D-I` bọc
-4 nhóm H/P/D/I; mỗi folder mở độc lập, không đóng folder khác. Tier 3 là
-nhóm menu riêng bên dưới. Trang `/workspace` là hub H-P-D-I; không cần cổng
-UI thứ hai cho demo.
+4 nhóm H/P/D/I; mỗi folder mở độc lập, không đóng folder khác. Tier 3 bọc
+nghiệp vụ OMS, `Hệ thống` và `Di động và mô phỏng`. Trang `/workspace` là
+hub H-P-D-I; không cần cổng UI thứ hai cho demo.
 
 ## 7. Bốn nguyên lý — trạng thái hiện tại
 

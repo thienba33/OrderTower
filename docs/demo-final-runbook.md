@@ -49,8 +49,8 @@ Mật khẩu: `ORDERTOWER_DEMO_PASSWORD` trong `.env`.
 
 **Mở:** `http://localhost:3000/workspace` — sidebar có folder
 `Tier 2 — Không gian số H-P-D-I` bọc H/P/D/I; mở folder này không đóng folder
-khác; bên trong mỗi nhóm là các tab con. Giải thích đây là Tier 2; Tier 3 OMS
-là nhóm menu riêng bên dưới, cùng một web app `:3000`.
+khác; bên trong mỗi nhóm là các tab con. Giải thích đây là Tier 2; Tier 3 bọc
+nghiệp vụ OMS + Hệ thống + Di động, cùng một web app `:3000`.
 
 ### 2:00–5:00 — Tier 1: SSO, gateway, audit, storage
 

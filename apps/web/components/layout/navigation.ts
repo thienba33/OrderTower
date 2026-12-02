@@ -4,6 +4,7 @@ import {
   Activity,
   Archive,
   Ban,
+  Briefcase,
   ClipboardList,
   Headset,
   Layers,
@@ -12,6 +13,7 @@ import {
   MapPin,
   Package,
   Settings,
+  Smartphone,
   User,
   Zap,
 } from "lucide-react";
@@ -25,12 +27,12 @@ export type NavLeaf = {
 };
 
 export type NavSection = {
-  /** Chấm màu nhận diện không gian H-P-D-I (tùy chọn). */
-  accentClass?: string;
-  /** Nhóm con (dùng cho folder Tier 2 bọc H/P/D/I). */
+  /** Nhóm con (dùng cho folder Tier 2/Tier 3). */
   children?: NavSection[];
   /** Icon nhóm (tùy chọn). */
   icon?: LucideIcon;
+  /** Màu icon nhóm; giữ chuỗi tĩnh để Tailwind quét được. */
+  iconClass?: string;
   items: NavLeaf[];
   label: string;
 };
@@ -45,7 +47,8 @@ export const NAV_TOP: NavLeaf = {
 // Tầng 2 chia theo đúng 4 không gian H-P-D-I để sidebar không còn một
 // danh sách 19 mục dài.
 const WORKSPACE_SECTIONS: NavSection[] = WORKSPACE_SPACES.map((space) => ({
-  accentClass: space.dotClass,
+  icon: space.icon,
+  iconClass: space.iconClass,
   label: `${space.code} — ${space.title.replace(/ số$/, '')}`,
   items: space.items.map((item) => ({
     href: item.href,
@@ -65,45 +68,48 @@ const TIER2_GROUP: NavSection = {
   children: WORKSPACE_SECTIONS,
 };
 
+// Tier 3 bọc nghiệp vụ OMS + hai nhóm phụ Hệ thống và Di động.
+const TIER3_GROUP: NavSection = {
+  icon: Briefcase,
+  label: "Tier 3 — Nghiệp vụ OMS",
+  items: [
+    { href: "/orders", icon: ClipboardList, label: "Đơn hàng" },
+    { href: "/restricted-list", icon: Ban, label: "Danh sách hạn chế" },
+    { href: "/address-split", icon: MapPin, label: "Phân tích địa chỉ" },
+    { href: "/distribution", icon: Package, label: "Phân phối đơn" },
+    { href: "/warehouse", icon: Archive, label: "Kho và tồn kho" },
+    { href: "/fleet-twin", icon: Activity, label: "Giám sát đội xe" },
+    { href: "/customer-care", icon: Headset, label: "Chăm sóc khách hàng" },
+  ],
+  children: [
+    {
+      icon: Settings,
+      label: "Hệ thống",
+      items: [
+        { href: "/admin", icon: Settings, label: "Quản trị hệ thống" },
+        { href: "/admin/automation", icon: Zap, label: "Tự động hóa" },
+      ],
+    },
+    {
+      icon: Smartphone,
+      label: "Di động và mô phỏng",
+      items: [
+        { href: "/driver", icon: User, label: "Tài xế" },
+        { href: "/tracking", icon: LocateFixed, label: "Theo dõi đơn hàng" },
+      ],
+    },
+  ],
+};
+
 // Nhóm theo dòng không gian năng lực H-P-D-I của đề OLP 2026, tách khỏi
 // nghiệp vụ OMS (Tier 3) để người xem thấy rõ ranh giới 3 tầng.
-export const NAV_SECTIONS: NavSection[] = [
-  TIER2_GROUP,
-  {
-    items: [
-      { href: "/orders", icon: ClipboardList, label: "Đơn hàng" },
-      { href: "/restricted-list", icon: Ban, label: "Danh sách hạn chế" },
-      { href: "/address-split", icon: MapPin, label: "Phân tích địa chỉ" },
-      { href: "/distribution", icon: Package, label: "Phân phối đơn" },
-      { href: "/warehouse", icon: Archive, label: "Kho và tồn kho" },
-      { href: "/fleet-twin", icon: Activity, label: "Giám sát đội xe" },
-      { href: "/customer-care", icon: Headset, label: "Chăm sóc khách hàng" },
-    ],
-    label: "Tier 3 — Nghiệp vụ OMS",
-  },
-  {
-    items: [
-      { href: "/admin", icon: Settings, label: "Quản trị hệ thống" },
-      { href: "/admin/automation", icon: Zap, label: "Tự động hóa" },
-    ],
-    label: "Hệ thống",
-  },
-  {
-    items: [
-      { href: "/driver", icon: User, label: "Tài xế" },
-      { href: "/tracking", icon: LocateFixed, label: "Theo dõi đơn hàng" },
-    ],
-    label: "Di động và mô phỏng",
-  },
-];
+export const NAV_SECTIONS: NavSection[] = [TIER2_GROUP, TIER3_GROUP];
 
 // Build workspace-only (apps/workspace): ẩn Tier 3 OMS; web đầy đủ giữ nguyên.
 export function visibleNavSections(): NavSection[] {
   if (process.env.NEXT_PUBLIC_OMS_ONLY === '1') {
-    return NAV_SECTIONS.filter(
-      (section) =>
-        section.label.startsWith('Tier 3') ||
-        section.label.startsWith('Di động'),
+    return NAV_SECTIONS.filter((section) =>
+      section.label.startsWith('Tier 3'),
     );
   }
   if (process.env.NEXT_PUBLIC_WORKSPACE_ONLY === '1') {

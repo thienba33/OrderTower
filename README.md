@@ -97,7 +97,7 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 
 | Đặc điểm | Mô tả |
 |----------|-------|
-| **Workspace H-P-D-I** | Một web app `:3000`: sidebar có folder `Tier 2 — Không gian số H-P-D-I` bọc H/P/D/I; mỗi folder mở độc lập, không đóng folder khác; H: my-work, notifications, drive, wiki, calendar; P: documents, approvals, BPMN, forms, Kanban; D: analytics, catalog, cold-data, map; I: assistant, search, agents, OCR; Tier 3 OMS là nhóm menu riêng bên dưới |
+| **Workspace H-P-D-I** | Một web app `:3000`: sidebar có folder `Tier 2 — Không gian số H-P-D-I` bọc H/P/D/I; mỗi folder mở độc lập, không đóng folder khác; H: my-work, notifications, drive, wiki, calendar; P: documents, approvals, BPMN, forms, Kanban; D: analytics, catalog, cold-data, map; I: assistant, search, agents, OCR; Tier 3 bọc nghiệp vụ OMS + Hệ thống + Di động |
 | **Tách Tier 1 / Tier 3** | `core-api` (Tier 1) chỉ nạp CoreModule; `oms-api` (Tier 3) chỉ nghiệp vụ; `insight-api` (Tier 2) cho BI/catalog/archive/assistant/telemetry; cùng image chạy `APP_MODE=all\|core\|oms\|insight`; `libs/core`/`libs/oms`/`libs/insight` + `dependency-cruiser`; WAF route theo path; schema `core`/`oms` + role DB DML-only cho OMS |
 | **Workflow định nghĩa bằng tệp** | Engine riêng trong `services/api/src/workflow/` đọc `order-flow.v1.json` (9 trạng thái, 10 chuyển trạng thái), tách khỏi code nghiệp vụ; BPMN 2.0 export/import persist, designer view `/workspace/processes`, BPMN runtime `bpmn-engine`, đồng bộ definition/active sang OMS, uỷ quyền task |
 | **PostgREST read-only** | Hai PostgREST `:3004`/`:3005` expose view tổng hợp schema `api`; role `ordertower_read` chỉ SELECT, không PII; APISIX `/api/auto/{core,oms}/*` xác thực JWT và lọc tenant qua `api.set_tenant()` |

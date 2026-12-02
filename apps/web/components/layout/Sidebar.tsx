@@ -108,9 +108,10 @@ function defaultOpenState(
   const state: Record<string, boolean> = {};
   for (const section of sections) {
     const isActive = activePath.includes(section.label);
-    // Folder Tier 2 mở sẵn để thấy H/P/D/I; các nhóm khác đóng sẵn.
-    state[section.label] =
-      (depth === 0 && (section.children?.length ?? 0) > 0) || isActive;
+    // Folder Tier 2 mở sẵn để thấy H/P/D/I; Tier 3 và các nhóm khác đóng sẵn.
+    const openByDefault =
+      depth === 0 && section.label.startsWith("Tier 2");
+    state[section.label] = openByDefault || isActive;
     if (section.children) {
       Object.assign(
         state,
@@ -250,12 +251,9 @@ function SidebarBody({
           >
             <span className="flex min-w-0 items-center gap-2">
               {Icon ? (
-                <Icon size={15} className="shrink-0 text-slate-500" />
-              ) : null}
-              {section.accentClass ? (
-                <span
-                  aria-hidden="true"
-                  className={`h-1.5 w-1.5 shrink-0 rounded-full ${section.accentClass}`}
+                <Icon
+                  size={15}
+                  className={`shrink-0 ${section.iconClass ?? "text-slate-500"}`}
                 />
               ) : null}
               <span className="truncate">{section.label}</span>

@@ -9,6 +9,8 @@
   `Tier 2 — Không gian số H-P-D-I` bọc H/P/D/I; mỗi folder mở độc lập,
   không đóng folder khác; bỏ thanh 19 tab dàn ngang.
   `apps/workspace`/`apps/oms` là app tách rời tùy chọn, không chạy mặc định.
+- Sidebar dùng icon cho Tier 2/Tier 3 và từng nhóm H/P/D/I; chuyển
+  `Hệ thống` và `Di động và mô phỏng` vào trong folder Tier 3.
 - Compose còn 18 service (bỏ `workspace`/`oms-web` khỏi stack mặc định);
   Tier 2 và Tier 3 cùng chạy trong `web` `:3000`.
 - Workspace Tier 2 `/workspace` gom 4 không gian H-P-D-I, menu sidebar tách

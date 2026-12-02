@@ -18,6 +18,7 @@ import {
   Search,
   Sparkles,
   Table2,
+  Users,
   Workflow,
 } from "lucide-react";
 
@@ -34,8 +35,10 @@ export type WorkspaceSpace = {
   code: WorkspaceSpaceCode;
   /** Tên đầy đủ dùng trong sidebar. */
   title: string;
-  /** Màu chấm nhận diện nhóm; giữ chuỗi tĩnh để Tailwind quét được. */
-  dotClass: string;
+  /** Icon nhận diện nhóm. */
+  icon: LucideIcon;
+  /** Màu icon; giữ chuỗi tĩnh để Tailwind quét được. */
+  iconClass: string;
   items: readonly WorkspaceSpaceItem[];
 };
 
@@ -45,7 +48,8 @@ export const WORKSPACE_SPACES: readonly WorkspaceSpace[] = [
   {
     code: "H",
     title: "Con người số",
-    dotClass: "bg-sky-500",
+    icon: Users,
+    iconClass: "text-sky-600",
     items: [
       { href: "/workspace/my-work", icon: ListChecks, label: "Việc của tôi" },
       { href: "/workspace/notifications", icon: Bell, label: "Thông báo" },
@@ -57,7 +61,8 @@ export const WORKSPACE_SPACES: readonly WorkspaceSpace[] = [
   {
     code: "P",
     title: "Quy trình số",
-    dotClass: "bg-violet-500",
+    icon: Workflow,
+    iconClass: "text-violet-600",
     items: [
       { href: "/workspace/documents", icon: FileText, label: "Tài liệu" },
       { href: "/workspace/approvals", icon: Clock, label: "Phê duyệt" },
@@ -69,7 +74,8 @@ export const WORKSPACE_SPACES: readonly WorkspaceSpace[] = [
   {
     code: "D",
     title: "Dữ liệu số",
-    dotClass: "bg-emerald-500",
+    icon: Database,
+    iconClass: "text-emerald-600",
     items: [
       { href: "/workspace/analytics", icon: BarChart3, label: "Phân tích" },
       { href: "/workspace/catalog", icon: Table2, label: "Catalog" },
@@ -80,7 +86,8 @@ export const WORKSPACE_SPACES: readonly WorkspaceSpace[] = [
   {
     code: "I",
     title: "Trí tuệ số",
-    dotClass: "bg-amber-500",
+    icon: Sparkles,
+    iconClass: "text-amber-600",
     items: [
       { href: "/workspace/assistant", icon: Sparkles, label: "Trợ lý AI" },
       { href: "/workspace/search", icon: Search, label: "Tìm kiếm" },
