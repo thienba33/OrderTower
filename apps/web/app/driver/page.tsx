@@ -178,14 +178,22 @@ export default async function DriverPage() {
       ? (waveRaw as ApiDispatchWaveDetail)
       : null;
   const waveRequestsRaw = await fetchJson("/dispatch-waves/requests");
-  const waveRequestPending =
-    Array.isArray(waveRequestsRaw) &&
-    waveRequestsRaw.some(
-      (request) =>
-        typeof request === "object" &&
-        request !== null &&
-        (request as { status?: unknown }).status === "Chờ xử lý",
-    );
+  // Mã yêu cầu đợt mới đang chờ (để hiện "Đã gửi yêu cầu DQ-..."): lấy
+  // từ danh sách đã fetch sẵn, không gọi thêm endpoint nào.
+  const pendingRequest = Array.isArray(waveRequestsRaw)
+    ? waveRequestsRaw.find(
+        (request) =>
+          typeof request === "object" &&
+          request !== null &&
+          (request as { status?: unknown }).status === "Chờ xử lý",
+      )
+    : undefined;
+  const waveRequestPending = pendingRequest !== undefined;
+  const waveRequestPendingId =
+    pendingRequest !== undefined &&
+    typeof (pendingRequest as { id?: unknown }).id === "string"
+      ? (pendingRequest as { id: string }).id
+      : null;
 
   const view: DriverListView = {
     kind: "ok",
@@ -198,6 +206,7 @@ export default async function DriverPage() {
       : null,
     wave,
     waveRequestPending,
+    waveRequestPendingId,
   };
   return <DriverClient view={view} />;
 }

@@ -97,6 +97,8 @@ export type DriverListView =
       loadNote: string | null;
       wave: ApiDispatchWaveDetail | null;
       waveRequestPending: boolean;
+      // Mã yêu cầu đợt mới đang chờ (DQ-...), null khi không có.
+      waveRequestPendingId: string | null;
     };
 
 export type DriverDetailView =

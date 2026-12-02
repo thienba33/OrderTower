@@ -50,10 +50,14 @@ export function WaveMap({
   points,
   selectedOrderId,
   onSelect,
+  heightClass = "h-72",
 }: {
   points: WaveMapPoint[];
   selectedOrderId: string | null;
   onSelect: (orderId: string) => void;
+  // Chiều cao dải bản đồ: màn tài xế dùng dải 132px thu gọn được, mặc
+  // định giữ h-72 như trước.
+  heightClass?: string;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<import("leaflet").Map | null>(null);
@@ -64,6 +68,8 @@ export function WaveMap({
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
   const [tileFailed, setTileFailed] = useState(false);
+  const [noticeDismissed, setNoticeDismissed] = useState(false);
+  const [noticeExpanded, setNoticeExpanded] = useState(false);
   const fittedRef = useRef<string>("");
 
   useEffect(() => {
@@ -111,6 +117,12 @@ export function WaveMap({
       leafletRef.current = null;
     };
   }, []);
+
+  // Đổi chiều cao dải bản đồ (thu gọn/mở rộng) thì Leaflet phải tính lại
+  // kích thước, không thì tile lệch.
+  useEffect(() => {
+    mapRef.current?.invalidateSize();
+  }, [heightClass]);
 
   // Vẽ lại điểm khi danh sách điểm hoặc đơn đang chọn đổi. Chỉ căn khung
   // khi tập điểm đổi (không căn lại mỗi lần bấm chọn, để bản đồ không
@@ -170,15 +182,32 @@ export function WaveMap({
       <style>{`.wave-map-container .leaflet-pane,.wave-map-container .leaflet-top,.wave-map-container .leaflet-bottom{z-index:10;}`}</style>
       <div
         ref={containerRef}
-        className="wave-map-container h-72 w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-100"
+        className={`wave-map-container ${heightClass} w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-100`}
         role="application"
         aria-label="Bản đồ đợt giao"
       />
-      {tileFailed && (
-        <p className="text-xs leading-relaxed text-amber-700">
-          Không tải được nền bản đồ (mất mạng hoặc OpenStreetMap không trả tile). Các điểm
-          đơn vẫn hiện trên bản đồ, danh sách đơn bên dưới vẫn dùng được bình thường.
-        </p>
+      {tileFailed && !noticeDismissed && (
+        <div className="flex items-start gap-2">
+          <p className="min-w-0 flex-1 text-xs leading-relaxed text-amber-700">
+            {noticeExpanded
+              ? "Không tải được nền bản đồ (mất mạng hoặc OpenStreetMap không trả tile). Các điểm đơn vẫn hiện trên bản đồ, danh sách đơn bên dưới vẫn dùng được bình thường."
+              : "Không tải được nền bản đồ."}
+          </p>
+          <button
+            type="button"
+            onClick={() => setNoticeExpanded((prev) => !prev)}
+            className="shrink-0 rounded-md border border-amber-200 bg-white px-2 py-0.5 text-xs font-medium text-amber-800 hover:bg-amber-50"
+          >
+            {noticeExpanded ? "Thu gọn" : "Chi tiết"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setNoticeDismissed(true)}
+            className="shrink-0 rounded-md border border-amber-200 bg-white px-2 py-0.5 text-xs font-medium text-amber-800 hover:bg-amber-50"
+          >
+            Ẩn
+          </button>
+        </div>
       )}
       <p className="text-[11px] leading-relaxed text-slate-500">
         Bản đồ: &copy;{" "}
