@@ -233,7 +233,8 @@
         ]
       },
       "requiredActions": [
-        "CONFIGURE_TOTP"
+        "CONFIGURE_TOTP",
+        "CONFIGURE_RECOVERY_AUTHN_CODES"
       ]
     },
     {
@@ -652,7 +653,8 @@
         ]
       },
       "requiredActions": [
-        "CONFIGURE_TOTP"
+        "CONFIGURE_TOTP",
+        "CONFIGURE_RECOVERY_AUTHN_CODES"
       ]
     },
     {

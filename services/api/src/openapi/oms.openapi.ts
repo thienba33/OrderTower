@@ -14,6 +14,14 @@ export function buildOmsOpenApi(): Record<string, unknown> {
     },
     paths: {
       ...(spec.paths as Record<string, unknown>),
+      '/my-work': {
+        get: {
+          tags: ['Workspace'],
+          operationId: 'getMyWork',
+          summary: 'Inbox hợp nhất theo vai',
+          responses: { '200': { description: 'OK' } },
+        },
+      },
       '/catalog/tables': {
         get: {
           tags: ['Catalog'],
@@ -31,6 +39,10 @@ export function buildOmsOpenApi(): Record<string, unknown> {
         },
       },
     },
-    tags: [...(spec.tags as unknown[]), { name: 'Catalog' }],
+    tags: [
+      ...(spec.tags as unknown[]),
+      { name: 'Catalog' },
+      { name: 'Workspace' },
+    ],
   };
 }

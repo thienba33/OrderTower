@@ -114,7 +114,7 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 | **Lưu trữ file kiểm dịch** | Ảnh bằng chứng giao hàng và chứng từ tải qua API lưu trên SeaweedFS S3, quét ClamAV qua giao thức `INSTREAM`; versioning theo `documentId`, signed URL ngắn hạn và retention xóa mềm + xóa object |
 | **Hợp đồng API** | Snapshot OpenAPI Tier 1/Tier 3 + JSON Schema audit/order/workflow/file trong `packages/contracts`; test so spec với snapshot, cập nhật có kiểm soát |
 | **Nguồn mở chuẩn PoF** | Giấy phép Apache 2.0, kiểm tra REUSE/SPDX trong CI, đầy đủ `CHANGELOG.md`, `LICENSES.md` và SBOM CycloneDX 1.7 |
-| **Kiểm thử & CI** | 100 suite / 1095 test API (gồm persistence, RLS, assistant, auth/PII/TLS, ticket queue, dispatch waves, call stats), typecheck/build/lint web/workspace/oms; CI chạy reuse, API, web, docker build và compose |
+| **Kiểm thử & CI** | 101 suite / 1097 test API (gồm persistence, RLS, assistant, auth/PII/TLS, ticket queue, dispatch waves, call stats), typecheck/build/lint web/workspace/oms; CI chạy reuse, API, web, docker build và compose |
 
 ---
 
@@ -236,7 +236,7 @@ API tự động kiểm tra và nạp dữ liệu mẫu khi bảng còn trống 
 ### Hồ sơ PoF (Point of Failure)
 
 - **Giấy phép:** Apache License 2.0 toàn văn tại [LICENSE](LICENSE), bản quyền tại [NOTICE](NOTICE), khai báo SPDX trong tệp mã và kiểm tra bằng `reuse lint` trong CI. Đề gọi **PoF = Point of Failure** (50 điểm), không phải “Proof of Freedom”.
-- **SBOM & Phụ thuộc:** Bảng kê khai giấy phép tại [LICENSES.md](LICENSES.md) cùng 2 tệp SBOM CycloneDX 1.7 sinh từ lockfile bằng `@cyclonedx/cyclonedx-npm`: [sbom/api.cyclonedx.json](sbom/api.cyclonedx.json) (493 thành phần) và [sbom/web.cyclonedx.json](sbom/web.cyclonedx.json) (361 thành phần).
+- **SBOM & Phụ thuộc:** Bảng kê khai giấy phép tại [LICENSES.md](LICENSES.md) cùng 2 tệp SBOM CycloneDX 1.7 sinh từ lockfile bằng `@cyclonedx/cyclonedx-npm`: [sbom/api.cyclonedx.json](sbom/api.cyclonedx.json) (572 thành phần) và [sbom/web.cyclonedx.json](sbom/web.cyclonedx.json) (363 thành phần).
 - **Phát hành mở:** Theo SemVer, định dạng `.tar.gz` kèm checksum `SHA256SUMS` qua [scripts/make-release.sh](scripts/make-release.sh).
 - **Third-party:** Notice giấy phép tại [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md); GPL/AGPL/MPL chạy service/tool riêng, không link vào mã Apache-2.0.
 - **Đối chiếu đề:** [docs/olp-2026-mapping.md](docs/olp-2026-mapping.md) · [docs/olp-2026-workplan.md](docs/olp-2026-workplan.md) · [docs/demo-final-runbook.md](docs/demo-final-runbook.md).

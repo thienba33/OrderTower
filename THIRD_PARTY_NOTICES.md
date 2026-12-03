@@ -38,6 +38,8 @@ thành phần giữ giấy phép gốc của nó.
 | pg 8.23.1 | MIT | https://github.com/brianc/node-postgres |
 | @aws-sdk/client-s3 3.1177.0 | Apache-2.0 | https://github.com/aws/aws-sdk-js-v3 |
 | parquetjs-lite 0.8.7 | MIT | https://github.com/LibertyDSNP/parquetjs |
+| Leaflet 1.9.4 | BSD-2-Clause | https://github.com/Leaflet/Leaflet |
+| @types/leaflet 1.9.12 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped |
 | @fontsource/be-vietnam-pro 5.3.0 | OFL-1.1 | https://github.com/google/fonts/tree/main/ofl/bevietnampro |
 | server-only 0.0.1 | MIT | https://github.com/vercel/server-only |
 

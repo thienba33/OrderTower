@@ -19,6 +19,10 @@
 - [ ] AI provider hoạt động **hoặc** đã thử fallback luật.
 - [ ] MFA: `demo.admin`/`demo.manager` yêu cầu TOTP; dùng tài khoản không
       MFA cho luồng chính, hoặc đã cấu hình TOTP trước.
+- [ ] Nếu admin/manager đã có OTP credential cũ (không hiện QR), chạy
+      `bash scripts/keycloak-mfa-qr-reset.sh` để reset về cấu hình QR.
+      Lần đầu: password → QR → OTP → recovery codes; mã dự phòng dùng ở
+      “Try another way”.
 - [ ] Trình duyệt 1440px, tắt extension chặn; tab dự phòng.
 - [ ] Slide + video dự phòng + public URL (nếu có).
 

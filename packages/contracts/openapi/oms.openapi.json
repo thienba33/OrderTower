@@ -67,6 +67,9 @@
     },
     {
       "name": "Catalog"
+    },
+    {
+      "name": "Workspace"
     }
   ],
   "paths": {
@@ -3387,6 +3390,20 @@
             }
           }
         ]
+      }
+    },
+    "/my-work": {
+      "get": {
+        "tags": [
+          "Workspace"
+        ],
+        "operationId": "getMyWork",
+        "summary": "Inbox hợp nhất theo vai",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
       }
     },
     "/catalog/tables": {

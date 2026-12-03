@@ -21,6 +21,8 @@
 | reflect-metadata | 0.2.2 | Apache-2.0 | Decorator NestJS (API) |
 | rxjs | 7.8.2 | Apache-2.0 | Luồng bất đồng bộ NestJS (API) |
 | parquetjs-lite | 0.8.7 | MIT | Ghi/đọc Parquet cho lakehouse-lite (API) |
+| Leaflet | 1.9.4 | BSD-2-Clause | Bản đồ đội xe (web) |
+| @types/leaflet | 1.9.12 | MIT | Type definitions cho Leaflet |
 | server-only | 0.0.1 | MIT | Đánh dấu module chỉ chạy server (web) |
 
 ### Hạ tầng, bảo mật và observability
@@ -51,8 +53,8 @@
 | REUSE | 6.3.0 | GPL-3.0-or-later | Kiểm tra license header (dev tool) |
 
 SBOM (CycloneDX 1.7) sinh từ lockfile bằng @cyclonedx/cyclonedx-npm:
-`sbom/api.cyclonedx.json` (services/api, 493 thành phần) và
-`sbom/web.cyclonedx.json` (apps/web, 361 thành phần). Mỗi tệp gồm cả
+`sbom/api.cyclonedx.json` (services/api, 572 thành phần) và
+`sbom/web.cyclonedx.json` (apps/web, 363 thành phần). Mỗi tệp gồm cả
 dependencies dùng khi chạy và dependencies chỉ dùng khi phát triển.
 
 > Các thành phần GPL/AGPL/MPL ở trên chạy như service/tool riêng, không

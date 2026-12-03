@@ -5,6 +5,14 @@
 
 ### Added
 
+- Tier 2 H: `GET /api/my-work` gom workflow task/approval/ticket/assignment/
+  BI/shipment theo vai; UI `/workspace/my-work` dùng endpoint mới, có counts
+  và filter theo loại.
+- MFA: script `scripts/keycloak-mfa-qr-reset.sh` reset OTP credential cũ về
+  `CONFIGURE_TOTP`; realm JSON gán thêm `CONFIGURE_RECOVERY_AUTHN_CODES` để
+  cấu hình recovery codes sau OTP.
+- SBOM CycloneDX 1.7 regenerate (API 572, web 363 thành phần); bổ sung
+  Leaflet (BSD-2-Clause) vào third-party notices/licenses.
 - Hợp nhất các cải tiến từ `dev`: ticket approval queue, dispatch waves,
   call stats/CSKH agent status, giữ tồn kho khi tạo đơn và toạ độ giao hàng;
   migration OMS 051-056; sidebar Tier 3 thêm Hàng chờ duyệt ticket, Điều xe

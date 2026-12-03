@@ -11,6 +11,7 @@ import { DeliveryEventsModule } from '../delivery-events/delivery-event.module';
 import { DispatchWavesModule } from '../dispatch-waves/dispatch-wave.module';
 import { DriversModule } from '../drivers/driver.module';
 import { InventoryModule } from '../inventory/inventory.module';
+import { MyWorkModule } from '../my-work/my-work.module';
 import { OrdersModule } from '../orders/orders.module';
 import { PublicTrackingModule } from '../public-tracking/public-tracking.module';
 import { RestrictedFlagModule } from '../restricted-flags/restricted-flag.module';
@@ -35,6 +36,7 @@ import { VehiclesModule } from '../vehicles/vehicle.module';
     DispatchWavesModule,
     DriversModule,
     InventoryModule,
+    MyWorkModule,
     OrdersModule,
     PublicTrackingModule,
     RestrictedFlagModule,

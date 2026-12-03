@@ -2,70 +2,82 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
+  AlertTriangle,
   ArrowRight,
-  Bell,
-  ClipboardCheck,
-  FileText,
+  BarChart3,
+  CheckSquare,
+  Clock,
   Headset,
+  ListChecks,
   PackageCheck,
+  Truck,
+  type LucideIcon,
 } from "lucide-react";
 import { AccessDenied } from "@/components/layout/AccessDenied";
 import { apiFetch } from "@/lib/api";
 import { getSession } from "@/lib/auth";
 import { canAccessScreen } from "@/lib/roles";
 
-interface NotificationItem {
-  id: number;
+type MyWorkItemType =
+  | "workflow-task"
+  | "approval"
+  | "ticket"
+  | "assignment"
+  | "bi-recommendation"
+  | "shipment";
+
+type MyWorkPriority = "overdue" | "due-soon" | "normal";
+
+interface ApiMyWorkItem {
+  type: MyWorkItemType;
   title: string;
-  createdAt: string;
-  readAt: string | null;
-  actionHref: string | null;
-}
-
-interface ApprovalItem {
-  id: string;
-  type: string;
-  subjectId: string;
-  reason: string;
+  entityId: string;
   status: string;
-  requestedBy: string;
-  requestedAt: string;
+  priority: MyWorkPriority;
+  dueAt: string | null;
+  actionLabel: string;
+  actionHref: string;
 }
 
-interface AssignmentItem {
-  id: string;
-  orderId: string;
-  kind: "telesale" | "warehouse";
-  status: string;
+interface ApiMyWorkResponse {
+  items: ApiMyWorkItem[];
+  counts: {
+    total: number;
+    overdue: number;
+    dueSoon: number;
+    byType: Record<MyWorkItemType, number>;
+  };
 }
 
-interface TicketItem {
-  id: string;
-  orderId: string | null;
-  customer: string;
-  type: string;
-  status: string;
-}
+const TYPE_LABELS: Record<MyWorkItemType, string> = {
+  "workflow-task": "Quy trình",
+  approval: "Phê duyệt",
+  ticket: "Ticket",
+  assignment: "Phân công",
+  "bi-recommendation": "BI",
+  shipment: "Chuyến giao",
+};
 
-interface FileItem {
-  id: string;
-  originalName: string;
-  title: string | null;
-  status: string;
-  createdAt: string;
-}
+const TYPE_ICONS: Record<MyWorkItemType, LucideIcon> = {
+  "workflow-task": ListChecks,
+  approval: CheckSquare,
+  ticket: Headset,
+  assignment: PackageCheck,
+  "bi-recommendation": BarChart3,
+  shipment: Truck,
+};
 
-async function fetchJson<T>(path: string): Promise<T | null> {
-  try {
-    const response = await apiFetch(path);
-    if (!response.ok) {
-      return null;
-    }
-    return (await response.json()) as T;
-  } catch {
-    return null;
-  }
-}
+const PRIORITY_LABELS: Record<MyWorkPriority, string> = {
+  overdue: "Quá hạn",
+  "due-soon": "Sắp hạn",
+  normal: "Bình thường",
+};
+
+const PRIORITY_CLASSES: Record<MyWorkPriority, string> = {
+  overdue: "bg-red-50 text-red-700 ring-red-200",
+  "due-soon": "bg-amber-50 text-amber-700 ring-amber-200",
+  normal: "bg-slate-50 text-slate-600 ring-slate-200",
+};
 
 function shortDate(value: string): string {
   const date = new Date(value);
@@ -82,7 +94,27 @@ function shortDate(value: string): string {
   }).format(date);
 }
 
-export default async function MyWorkPage() {
+function isType(value: string | undefined): value is MyWorkItemType {
+  return value !== undefined && value in TYPE_LABELS;
+}
+
+async function fetchMyWork(): Promise<ApiMyWorkResponse | null> {
+  try {
+    const response = await apiFetch("/my-work");
+    if (!response.ok) {
+      return null;
+    }
+    return (await response.json()) as ApiMyWorkResponse;
+  } catch {
+    return null;
+  }
+}
+
+export default async function MyWorkPage({
+  searchParams,
+}: {
+  searchParams?: { type?: string | string[] };
+}) {
   const session = await getSession();
   if (!session) {
     redirect("/api/auth/login");
@@ -91,167 +123,167 @@ export default async function MyWorkPage() {
     return <AccessDenied roles={session.roles} screenLabel="Việc của tôi" />;
   }
 
-  const canApprove = canAccessScreen("/workspace/approvals", session.roles);
-  const canCare = canAccessScreen("/customer-care", session.roles);
+  const data = await fetchMyWork();
+  if (data === null) {
+    return (
+      <section className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        Không tải được danh sách việc. Thử tải lại trang.
+      </section>
+    );
+  }
 
-  const [notificationData, approvals, assignments, tickets, files] =
-    await Promise.all([
-      fetchJson<{ items: NotificationItem[]; unreadCount: number }>(
-        "/notifications?unreadOnly=true&limit=5",
-      ),
-      canApprove
-        ? fetchJson<ApprovalItem[]>("/approvals?status=pending")
-        : Promise.resolve(null),
-      fetchJson<AssignmentItem[]>(
-        `/assignments?assignedTo=${encodeURIComponent(session.username)}`,
-      ),
-      canCare ? fetchJson<TicketItem[]>("/tickets") : Promise.resolve(null),
-      fetchJson<FileItem[]>("/files?kind=document"),
-    ]);
+  const requestedType =
+    typeof searchParams?.type === "string" ? searchParams.type : undefined;
+  const selectedType = isType(requestedType) ? requestedType : null;
+  const items = selectedType
+    ? data.items.filter((item) => item.type === selectedType)
+    : data.items;
 
-  const openAssignments = (assignments ?? []).filter(
-    (item) => item.status === "Chờ xử lý" || item.status === "Đang xử lý",
-  );
-  const openTickets = (tickets ?? []).filter(
-    (ticket) => ticket.status !== "Đã đóng",
-  );
-  const pendingApprovals = approvals ?? [];
-  const documents = files ?? [];
-  const unread = notificationData?.unreadCount ?? 0;
-
-  const cards = [
-    {
-      key: "approvals",
-      title: "Chờ tôi duyệt",
-      value: pendingApprovals.length,
-      href: "/workspace/approvals",
-      icon: ClipboardCheck,
-      description: "Yêu cầu phê duyệt đang chờ quyết định.",
-      rows: pendingApprovals.slice(0, 5).map((item) => ({
-        id: item.id,
-        label: `${item.type} · ${item.subjectId}`,
-        meta: shortDate(item.requestedAt),
-      })),
-    },
-    {
-      key: "assignments",
-      title: "Việc được giao",
-      value: openAssignments.length,
-      href: "/orders",
-      icon: PackageCheck,
-      description: "Đơn đang chờ bạn gọi hoặc đóng gói.",
-      rows: openAssignments.slice(0, 5).map((item) => ({
-        id: item.id,
-        label: `${item.orderId} · ${item.kind === "warehouse" ? "Kho" : "Telesale"}`,
-        meta: item.status,
-      })),
-    },
-    {
-      key: "tickets",
-      title: "Ticket đang mở",
-      value: openTickets.length,
-      href: "/customer-care",
-      icon: Headset,
-      description: "Ticket CSKH chưa đóng trong nhóm.",
-      rows: openTickets.slice(0, 5).map((item) => ({
-        id: item.id,
-        label: `${item.id} · ${item.customer}`,
-        meta: item.status,
-      })),
-    },
-    {
-      key: "notifications",
-      title: "Thông báo chưa đọc",
-      value: unread,
-      href: "/workspace/notifications",
-      icon: Bell,
-      description: "Cảnh báo SLA và việc cần xử lý.",
-      rows: (notificationData?.items ?? []).slice(0, 5).map((item) => ({
-        id: String(item.id),
-        label: item.title,
-        meta: shortDate(item.createdAt),
-      })),
-    },
-    {
-      key: "documents",
-      title: "Tài liệu e-Office",
-      value: documents.length,
-      href: "/workspace/documents",
-      icon: FileText,
-      description: "Tài liệu đã tải lên và trạng thái duyệt.",
-      rows: documents.slice(0, 5).map((item) => ({
-        id: item.id,
-        label: item.title ?? item.originalName,
-        meta: item.status,
-      })),
-    },
-  ].filter((card) => card.key !== "tickets" || canCare);
+  const filterTypes: Array<{ type: MyWorkItemType | null; label: string; count: number }> = [
+    { type: null, label: "Tất cả", count: data.counts.total },
+    ...(Object.keys(TYPE_LABELS) as MyWorkItemType[]).map((type) => ({
+      type,
+      label: TYPE_LABELS[type],
+      count: data.counts.byType[type],
+    })),
+  ];
 
   return (
-    <div className="flex flex-col gap-6">
-      <header>
-        <h1 className="text-2xl font-semibold text-gray-900">Việc của tôi</h1>
-        <p className="mt-1 text-sm text-gray-600">
-          Hợp nhất việc được giao, phê duyệt, thông báo, ticket và tài liệu
-          trong một màn hình. Dữ liệu lấy từ API thật của Tier 1/OMS.
+    <div className="flex flex-col gap-5">
+      <div>
+        <h1 className="flex items-center gap-2 text-xl font-semibold text-gray-900">
+          <ListChecks size={22} className="text-primary" />
+          Việc của tôi
+        </h1>
+        <p className="mt-1 text-sm text-slate-600">
+          Inbox hợp nhất theo vai: quy trình, phê duyệt, ticket, phân công, BI và
+          chuyến giao.
         </p>
-      </header>
+      </div>
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {cards.map((card) => {
-          const Icon = card.icon;
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <p className="text-xs font-medium text-slate-500">Tổng việc</p>
+          <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">
+            {data.counts.total}
+          </p>
+        </div>
+        <div className="rounded-xl border border-red-200 bg-red-50 p-4">
+          <p className="text-xs font-medium text-red-700">Quá hạn</p>
+          <p className="mt-1 text-2xl font-semibold tabular-nums text-red-700">
+            {data.counts.overdue}
+          </p>
+        </div>
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+          <p className="text-xs font-medium text-amber-700">Sắp hạn</p>
+          <p className="mt-1 text-2xl font-semibold tabular-nums text-amber-700">
+            {data.counts.dueSoon}
+          </p>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <p className="text-xs font-medium text-slate-500">Nguồn việc</p>
+          <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">
+            {
+              (Object.keys(TYPE_LABELS) as MyWorkItemType[]).filter(
+                (type) => data.counts.byType[type] > 0,
+              ).length
+            }
+          </p>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {filterTypes.map((filter) => {
+          const active = selectedType === filter.type;
+          const href =
+            filter.type === null
+              ? "/workspace/my-work"
+              : `/workspace/my-work?type=${filter.type}`;
           return (
-            <section
-              key={card.key}
-              className="flex flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+            <Link
+              key={filter.label}
+              href={href}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                active
+                  ? "border-primary bg-primary text-white"
+                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              }`}
             >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2 text-sm font-medium text-gray-900">
-                    <Icon size={16} className="text-red-700" aria-hidden="true" />
-                    {card.title}
-                  </div>
-                  <p className="mt-1 text-xs leading-5 text-gray-500">
-                    {card.description}
-                  </p>
-                </div>
-                <span className="text-2xl font-semibold tabular-nums text-gray-900">
-                  {card.value}
-                </span>
-              </div>
-
-              <ul className="mt-4 flex-1 divide-y divide-slate-100">
-                {card.rows.length === 0 ? (
-                  <li className="py-2 text-xs text-gray-500">
-                    Không có việc đang mở.
-                  </li>
-                ) : (
-                  card.rows.map((row) => (
-                    <li
-                      key={row.id}
-                      className="flex items-center justify-between gap-3 py-2"
-                    >
-                      <span className="min-w-0 truncate text-xs text-gray-700">
-                        {row.label}
-                      </span>
-                      <span className="shrink-0 text-[11px] text-gray-500">
-                        {row.meta}
-                      </span>
-                    </li>
-                  ))
-                )}
-              </ul>
-
-              <Link
-                href={card.href}
-                className="mt-3 flex items-center gap-1 text-xs font-medium text-red-700 hover:underline"
+              {filter.label}
+              <span
+                className={`rounded-full px-1.5 text-[10px] ${
+                  active ? "bg-white/15" : "bg-slate-100 text-slate-500"
+                }`}
               >
-                Mở <ArrowRight size={13} aria-hidden="true" />
-              </Link>
-            </section>
+                {filter.count}
+              </span>
+            </Link>
           );
         })}
       </div>
+
+      {items.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-10 text-center text-sm text-slate-500">
+          Không có việc nào
+          {selectedType ? ` thuộc nhóm ${TYPE_LABELS[selectedType]}` : ""}.
+        </div>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {items.map((item) => {
+            const Icon = TYPE_ICONS[item.type];
+            return (
+              <li key={`${item.type}:${item.entityId}`}>
+                <Link
+                  href={item.actionHref}
+                  className="group flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 transition-colors hover:border-slate-300 hover:bg-slate-50"
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+                    <Icon size={18} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                        {TYPE_LABELS[item.type]}
+                      </span>
+                      <span
+                        className={`rounded px-1.5 py-0.5 text-[10px] font-medium ring-1 ring-inset ${PRIORITY_CLASSES[item.priority]}`}
+                      >
+                        {PRIORITY_LABELS[item.priority]}
+                      </span>
+                    </span>
+                    <span className="mt-1 block truncate text-sm font-medium text-slate-900">
+                      {item.title}
+                    </span>
+                    <span className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                      <span>{item.status}</span>
+                      {item.dueAt ? (
+                        <span className="inline-flex items-center gap-1">
+                          <Clock size={12} />
+                          Hạn {shortDate(item.dueAt)}
+                        </span>
+                      ) : null}
+                    </span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-primary">
+                    {item.actionLabel}
+                    <ArrowRight
+                      size={14}
+                      className="transition-transform group-hover:translate-x-0.5"
+                    />
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {data.counts.overdue > 0 ? (
+        <p className="flex items-center gap-1.5 text-xs text-red-600">
+          <AlertTriangle size={14} />
+          Có {data.counts.overdue} việc quá hạn cần xử lý trước.
+        </p>
+      ) : null}
     </div>
   );
 }

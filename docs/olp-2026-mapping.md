@@ -62,9 +62,9 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Tiêu chí | Hiện trạng | Trạng thái | Hành động |
 |---|---|---|---|
-| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 932/932 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
+| License OSI-approved | Apache-2.0, LICENSE/NOTICE, `reuse lint` 938/938 file | **Đạt phần lớn** | 45 file dựa vào `REUSE.toml` aggregate; bổ sung header file mã nguồn |
 | Bản sao toàn văn license | `LICENSES/Apache-2.0.txt`; `LICENSES.md` liệt kê thành phần | **Đạt một phần** | Thêm bản toàn văn MIT/ISC/OFL/MPL/GPL/PostgreSQL/AGPL; `THIRD_PARTY_NOTICES.md` |
-| Source management public | GitHub public, issues/PR template | **Đạt** | `main` cũ 123 commit; merge/release |
+| Source management public | GitHub public, issues/PR template | **Đạt** | `main` cũ 282 commit; merge/release |
 | Build from source | Dockerfile API/web, compose, Makefile; local build pass; CI typecheck/build/test + docker build | **Đạt phần lớn** | Cần clean-clone test và release artifact trên `main` |
 | README/CHANGELOG/bug tracker | README 3 tầng, CHANGELOG có Unreleased, GitHub Issues | **Đạt phần lớn** | Còn release/tag mới và rà số liệu sau full test |
 | Không dùng công cụ đóng | Stack chủ yếu Apache/MIT/MPL | **Đạt** | Kiểm tra image mới; tránh BSL/SSPL/RSAL |
@@ -77,16 +77,16 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 | Demo 15 phút | Chưa có runbook final; runbook M2 19/11 lỗi thời | **Chưa** |
 | Slide/sơ đồ | Chưa có trong repo | **Chưa** |
 | Internet demo | Chưa có public URL | **Chưa** (khuyến khích) |
-| Kể chuyện H-P-D-I | Có tính năng nhưng UI chưa nhãn H-P-D-I; `/workspace` mới thêm hub | **Đạt một phần** |
+| Kể chuyện H-P-D-I | UI đã có folder `Tier 2 — Không gian số H-P-D-I` bọc H/P/D/I; `/workspace` là hub | **Đạt** | Còn polish các màn MVP |
 
 ## 8. Bằng chứng kiểm chứng (03/12/2026)
 
 | Kiểm tra | Kết quả |
 |---|---|
-| `npm test -- --runInBand` (services/api) | 100/100 suite, 1095/1095 test pass |
+| `npm test -- --runInBand` (services/api) | 101/101 suite, 1097/1097 test pass |
 | `npm run typecheck` + `build` (API) | Pass |
 | `npm run typecheck` + `lint` + `build` (web) | Pass (1 warning hook deps) |
-| `reuse lint` | 932/932 file compliant |
+| `reuse lint` | 938/938 file compliant |
 | `docker compose config -q` | Pass, 18 service |
 | `kubectl kustomize infra/gitops/app` | Pass |
 | Core API health / OMS API health | 200/200 |
@@ -140,7 +140,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 | Saga-lite | `DH-1030` tạo/transition bình thường; `revertTransition` nội bộ sẵn sàng; lỗi create/transition được terminate/revert |
 | Compensation bền vững | `DH-1031` tạo `WF-1143`; probe `WF-999998` vào `oms.workflow_compensations` được scheduler xử lý status `processed`, attempts=1 |
 | Luồng thật sau tách DB | `DH-1031` tạo/transition qua `ordertower_oms` + `ordertower_core`; state và workflow instance đồng bộ |
-| `origin/main` vs `origin/dev` | `0a636ef` (26/11) vs `450d9ec` (01/12), main lệch 123 commit |
+| `origin/main` vs `origin/dev` | `0a636ef` (26/11) vs `ab8207e` (03/12), main lệch 282 commit |
 | Migration | 53 file SQL (001-050) |
 
 ## 9. Tóm tắt khoảng trống ưu tiên
@@ -149,7 +149,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 1. Merge `dev` → `main`; tag/release mới; rà lại README/architecture sau
    khi merge.
-2. CI typecheck/build/test + clean clone build (CI đã thêm; cần chạy trên PR).
+2. CI typecheck/build/test + clean clone build (CI đã xanh trên `dev`; cần clean-clone build và release artifact).
 3. Runbook demo 15 phút (đã có); slide/video/public URL còn thiếu.
 4. `/workspace/*` H-P-D-I trong web `:3000` + sidebar accordion (đã mở rộng
    drive/wiki/calendar/search/map/agents/forms/kanban/OCR; còn PostGIS).
