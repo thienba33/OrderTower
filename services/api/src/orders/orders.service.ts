@@ -961,13 +961,9 @@ export class OrdersService implements OnModuleInit {
   // và instance workflow đều cập nhật trong cùng 1 transaction qua
   // WorkflowInstanceService.applyExternalDecision, kèm audit đầy đủ
   // (ticket nào, ai áp, lý do) và event order.transitioned như chuyển
-  // thường. Không đổi tồn kho: hoàn hàng theo ticket cũng không nhập
-  // lại kho, giống chuyển "Hoàn" thường.
-  // TODO(giữ hàng): đơn đang đóng gói trở đi đã giữ tồn kho từ lúc vào
-  // "Đang đóng gói"; hủy theo ticket chưa trả hàng đã giữ vì
-  // InventoryService chưa có hàm release (nhánh giữ hàng lúc tạo đơn
-  // đang bổ sung vòng đời giữ/trả/xuất). Khi có hàm release thì gọi
-  // release ở đây trước khi lưu đơn, trong cùng transaction.
+  // thường. Trả kho giống chuyển thường theo stockEffectForClose:
+  // hủy trước đóng gói chỉ trả phần giữ, hủy sau đóng gói và hoàn
+  // hàng thì cộng lại stock, hủy đơn đã giao không cộng lại.
   async applyTicketDecision(
     id: string,
     to: 'Hủy' | 'Hoàn',
@@ -1027,6 +1023,14 @@ export class OrdersService implements OnModuleInit {
       );
     }
     const from = order.state;
+    // Trả kho như đường chuyển thường: cờ giữ còn thì hủy chỉ trả phần
+    // giữ, đơn đã đóng gói thì hủy/hoàn cộng lại stock.
+    const alreadyReserved = order.stockReserved === true;
+    const { release: releaseReserved, restock: restockStock } =
+      stockEffectForClose(from, to, alreadyReserved);
+    if (releaseReserved) {
+      order.stockReserved = false;
+    }
     const updated = await this.instances.applyExternalDecision(
       order.workflowInstanceId,
       to,
@@ -1068,6 +1072,12 @@ export class OrdersService implements OnModuleInit {
       },
       client,
     );
+    if (releaseReserved) {
+      await this.inventory.release(order.items, client);
+    }
+    if (restockStock) {
+      await this.inventory.restockReturned(order.items, client);
+    }
     return copyOrder(order);
   }
 
