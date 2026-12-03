@@ -3,6 +3,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-03
+
 ### Added
 
 - Tier 2 H: `GET /api/my-work` gom workflow task/approval/ticket/assignment/

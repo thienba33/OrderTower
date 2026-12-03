@@ -16,7 +16,7 @@
     <img src="https://img.shields.io/badge/GitHub-OrderTower-black.svg" alt="GitHub">
   </a>
   <a href="CHANGELOG.md">
-    <img src="https://img.shields.io/badge/Version-0.1.0-green.svg" alt="Version 0.1.0">
+    <img src="https://img.shields.io/badge/Version-0.2.0-green.svg" alt="Version 0.2.0">
   </a>
   <a href="REUSE.toml">
     <img src="https://img.shields.io/badge/REUSE-compliant-brightgreen.svg" alt="REUSE Compliant">
