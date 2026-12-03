@@ -6,7 +6,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { DriverPhone, type DriverTab } from "@/components/driver/DriverPhone";
-import { WaveMap, type WaveMapPoint } from "@/components/driver/WaveMap";
 import { Pagination } from "@/components/ui/Pagination";
 import { formatMoney } from "@/data/orders";
 import {
@@ -301,16 +300,15 @@ function DriverListOk({ view }: { view: Extract<DriverListView, { kind: "ok" }> 
     [queueItems],
   );
 
-  // Đơn đang chọn (bấm dòng trong hàng đợi hoặc điểm trên bản đồ). Điểm
-  // giao tiếp theo là đơn đang chọn nếu còn giao, không thì đơn còn lại
-  // đầu tiên; giao/thất bại xong thì tự nhảy sang điểm tiếp theo.
+  // Đơn đang chọn (bấm dòng trong hàng đợi). Điểm giao tiếp theo là đơn
+  // đang chọn nếu còn giao, không thì đơn còn lại đầu tiên; giao/thất
+  // bại xong thì tự nhảy sang điểm tiếp theo.
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const current =
     remaining.find((item) => item.orderId === selectedOrderId) ??
     remaining[0] ??
     null;
 
-  const [mapExpanded, setMapExpanded] = useState(false);
   const [queueTab, setQueueTab] = useState<"remaining" | "done">("remaining");
   const [failOpen, setFailOpen] = useState(false);
   const [failChoice, setFailChoice] = useState<string | null>(null);
@@ -335,39 +333,6 @@ function DriverListOk({ view }: { view: Extract<DriverListView, { kind: "ok" }> 
     setSelectedOrderId(orderId);
     itemRefs.current[orderId]?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
-
-  // Điểm bản đồ: chỉ đơn có tọa độ đã lưu mới lên bản đồ; đơn chưa có
-  // tọa độ thì không chấm bừa, liệt kê riêng bên dưới kèm link mở
-  // OpenStreetMap ngoài.
-  const { mapPoints, unlocatedItems } = useMemo(() => {
-    if (wave === null) {
-      return { mapPoints: [] as WaveMapPoint[], unlocatedItems: [] as ApiDispatchWaveItemDetail[] };
-    }
-    const points: WaveMapPoint[] = [];
-    const unlocated: ApiDispatchWaveItemDetail[] = [];
-    for (const item of wave.items) {
-      const latitude = item.order.addressLatitude;
-      const longitude = item.order.addressLongitude;
-      if (
-        typeof latitude === "number" &&
-        typeof longitude === "number" &&
-        Number.isFinite(latitude) &&
-        Number.isFinite(longitude)
-      ) {
-        points.push({
-          orderId: item.orderId,
-          position: item.position,
-          latitude,
-          longitude,
-          active: current?.orderId === item.orderId,
-          delivered: item.shipment.status === "Đã giao",
-        });
-      } else {
-        unlocated.push(item);
-      }
-    }
-    return { mapPoints: points, unlocatedItems: unlocated };
-  }, [wave, current?.orderId]);
 
   const waveDelivered =
     wave?.items.filter((item) => item.shipment.status === "Đã giao").length ?? 0;
@@ -551,62 +516,6 @@ function DriverListOk({ view }: { view: Extract<DriverListView, { kind: "ok" }> 
               </div>
             )}
           </div>
-
-          {/* Bản đồ đợt giao: dải 132px, mở rộng được khi cần. */}
-          {wave !== null && (
-            <div className="shrink-0 px-4 pt-3">
-              <div className="mb-1.5 flex items-center gap-2">
-                <p className="min-w-0 flex-1 text-xs font-semibold text-slate-700">
-                  Bản đồ đợt giao
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setMapExpanded((prev) => !prev)}
-                  className="shrink-0 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  {mapExpanded ? "Thu gọn" : "Mở rộng"}
-                </button>
-              </div>
-              {mapPoints.length > 0 ? (
-                <WaveMap
-                  points={mapPoints}
-                  selectedOrderId={selectedOrderId}
-                  onSelect={selectOrder}
-                  heightClass={mapExpanded ? "h-72" : "h-[132px]"}
-                />
-              ) : (
-                <p className="text-xs leading-relaxed text-slate-600">
-                  Chưa có đơn nào trong đợt có tọa độ để hiện trên bản đồ. Tọa độ
-                  được lấy lúc tách/xác nhận địa chỉ; đơn chưa có tọa độ xem ở danh
-                  sách bên dưới.
-                </p>
-              )}
-              {unlocatedItems.length > 0 && (
-                <div className="mt-1.5 flex flex-col gap-1 rounded-lg border border-amber-200 bg-amber-50 p-2.5">
-                  <p className="text-xs font-semibold text-amber-800">
-                    {unlocatedItems.length} đơn chưa có tọa độ (không hiện trên bản đồ):
-                  </p>
-                  {unlocatedItems.map((item) => {
-                    const address = addressOfOrder(item.order);
-                    return (
-                      <p key={item.shipmentId} className="text-xs leading-relaxed text-amber-800">
-                        <span className="font-medium tabular-nums">{item.orderId}</span>
-                        {address !== "-" ? ` - ${address}` : ""}{" "}
-                        <a
-                          href={`https://www.openstreetmap.org/search?query=${encodeURIComponent(address === "-" ? item.orderId : address)}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="font-medium underline"
-                        >
-                          Xem trên OpenStreetMap
-                        </a>
-                      </p>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
 
           {loadNote !== null && (
             <p className="shrink-0 px-4 pt-2 text-xs text-gray-500">{loadNote}</p>
