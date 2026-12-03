@@ -1,7 +1,10 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Đối chiếu đề OLP PMNM 2026 — OrderTower
 
-> Cập nhật: 01/12/2026. Đối chiếu theo đề `de-thi-phan-mem-nguon-mo-olp-2026.txt`.
+> Cập nhật: 03/12/2026. Đối chiếu theo đề `de-thi-phan-mem-nguon-mo-olp-2026.txt`.
+> Cập nhật 03/12: sửa số path OMS OpenAPI (66), nguyên lý (i)/(ii) đã có
+> DuckDB/MQTT/PostGIS, và ghi rõ Tier 2 chưa độc lập với OMS theo báo cáo
+> chấm giám khảo ngày 03/12/2026.
 > Đây là đánh giá kỹ thuật nội bộ, không phải điểm chính thức của BTC.
 > Kiến trúc đích: `docs/olp-2026-target-architecture.md`.
 > Kế hoạch: `docs/olp-2026-workplan.md`.
@@ -19,7 +22,8 @@
 | Tier 1 headless, không UI | `core-api` (`main.core.ts`) chỉ nạp CoreModule; không có OMS, không UI; OpenAPI core riêng; database `ordertower_core`, schema lõi `core` | **Đạt** | UI Tier 2 nằm trong `/workspace/*` của web `:3000` |
 | Tier 2 ứng dụng H-P-D-I | `apps/web/app/workspace/*` có H (my-work, notification), P (e-Office documents, approval, BPMN processes), D (BI/cold/catalog + quality), I (assistant); sidebar accordion `Tier 2 · H/P/D/I` | **Đạt phần lớn** | Thêm drive/wiki/form designer/vector RAG |
 | Tier 3 ứng dụng nghiệp vụ | `oms-api` (`main.oms.ts`) + `apps/web` route gốc có orders, inventory, shipments, returns, tickets; database `ordertower_oms` | **Đạt** | Dần dùng core API qua HTTP/outbox; schema `oms` |
-| Phân tách 3 tầng rạch ròi | 2 backend deployable + UI route group; core-api không có OMS; database vật lý `ordertower_core`/`ordertower_oms` (migration 031-039) | **Đạt** | Audit + notifications + approvals + storage + workflow instance đã qua CoreClient; OMS bỏ CoreModule tổng; audit read/workflow version/SLA đã qua CoreClient; core đọc OMS qua OmsClient HTTP; OMS không đọc/ghi bảng core; compensation bền vững trong `oms.workflow_compensations`; role OMS không CONNECT DB core |
+| Phân tách 3 tầng rạch ròi | 2 backend deployable + UI route group; core-api không có OMS; database vật lý `ordertower_core`/`ordertower_oms` (migration 031-039). **Ngoại lệ: Tier 2 chưa độc lập** — `insight-api` vẫn import module OMS in-process (xem hàng dưới) | **Đạt một phần** | Audit + notifications + approvals + storage + workflow instance đã qua CoreClient; OMS bỏ CoreModule tổng; audit read/workflow version/SLA đã qua CoreClient; core đọc OMS qua OmsClient HTTP; OMS không đọc/ghi bảng core; compensation bền vững trong `oms.workflow_compensations`; role OMS không CONNECT DB core |
+| Tier 2 độc lập với OMS | **Chưa**: `insight-api` (`main.insight.ts`, :3008) nạp `bi`/`assistant`/`archive`/`telemetry`, các module này import trực tiếp module OMS in-process: `bi.module.ts:7-9` (Inventory/Orders/Returns), `assistant.module.ts:8-14` (Drivers/Inventory/Orders/Shipments/Vehicles), `archive.module.ts:6` (Orders), `telemetry.module.ts:6-8` (Drivers/Shipments/Vehicles). `insight.module.ts:3-7` tự ghi "vẫn dùng chung provider OMS trong giai đoạn chuyển tiếp". `compose.yaml:429-458` cho `insight-api` `DB_SEARCH_PATH: "oms,public"`, `OMS_DATABASE_URL`, `depends_on: oms-api healthy`: tắt OMS thì insight-api không chạy được | **Chưa** | Tách insight-api gọi OMS qua HTTP thay vì import in-process; việc nhiều ngày, làm sau nộp |
 
 ## 3. Bốn dịch vụ lõi bắt buộc
 
@@ -39,8 +43,8 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 | Nguyên lý | Bằng chứng hiện có | Trạng thái | Khoảng trống |
 |---|---|---|---|
-| (i) Hot/cold + lakehouse | Archive đơn đóng → Parquet/S3, manifest, cold analytics, scheduler 24h, `ARCHIVE_RETENTION_DAYS` | **Đạt lite** | Chưa purge OLTP; chưa DuckDB/Trino; retention chưa là vòng đời đầy đủ |
-| (ii) IT/OT + twin | Telemetry HTTP, device key, twin online/stale/offline, NGSI-LD tối giản, UI `/fleet-twin` | **Đạt lite** | Chưa MQTT/Orion/PostGIS/thiết bị thật; mô phỏng |
+| (i) Hot/cold + lakehouse | Archive đơn đóng → Parquet/S3, manifest, cold analytics, scheduler 24h, `ARCHIVE_RETENTION_DAYS`; truy vấn lạnh bằng DuckDB thật: `GET /api/archive/orders/duckdb` (`archive.controller.ts:62`, `archive.service.ts:361-401`, trả `source=duckdb`) | **Đạt lite** | Chưa purge OLTP; chưa Trino/Iceberg; retention chưa là vòng đời đầy đủ |
+| (ii) IT/OT + twin | Telemetry HTTP, device key, twin online/stale/offline, NGSI-LD tối giản, UI `/fleet-twin`; MQTT thật qua Mosquitto (`compose.yaml:198-199`, `telemetry-mqtt.service.ts:52-54`, publish tạo reading `source=device`); PostGIS thật: `geom geometry(Point, 4326)` + GIST (`050_oms_postgis.sql:6,12-13`), `/telemetry/map` trả GeoJSON | **Đạt lite** | Chưa Orion/thiết bị thật; mô phỏng; chưa mắt xích "vượt ngưỡng → mở phiếu workflow" (`ingest()` chỉ lưu reading, không kiểm tra ngưỡng) |
 | (iii) Governance + lineage | Lineage snapshot → P/D/I/H → recommendation → order/audit/archive; DX-Score; catalog bảng + quality checks (`/workspace/catalog`); feedback | **Đạt lite** | Chưa OpenMetadata/DataHub; quality mới 8 check |
 | (iv) Zero-Trust + GitOps + recovery | WAF, ClamAV, OpenBao TLS/AppRole, RLS, SSO, rate limit, NetworkPolicy, ArgoCD core/oms/web, TLS ingress, profile TLS/mTLS compose, backup/restore | **Đạt phần lớn** | HSM/CA thật, telemetry key tĩnh, chưa Velero/DR tự động |
 
@@ -52,10 +56,10 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 |---|---|---|---|
 | L1 Giao diện | Next.js, Tailwind, web theo vai | WebSocket, mobile native | Một phần |
 | L2 Biên mạng | APISIX, Keycloak, OpenBao TLS/AppRole, ClamAV, Coraza, profile TLS/mTLS | MFA toàn bộ, PKI/HSM thật, mTLS toàn bộ service | Mạnh một phần |
-| L3 Tác nghiệp | Postgres, workflow, lakehouse-lite, lineage | PostGIS, Orion/NGSI-LD đầy đủ, auto API | Một phần |
+| L3 Tác nghiệp | Postgres, workflow, lakehouse-lite, lineage, PostGIS (`050_oms_postgis.sql`) | Orion/NGSI-LD đầy đủ, auto API | Một phần |
 | L4 Tự động hóa | GitHub Actions, ArgoCD app/observability | Flowable/n8n/Kestra, Velero, GitOps full | Yếu |
 | L5 Dữ liệu lớn | SeaweedFS, Parquet cold, audit hash chain + WORM trigger, checkpoint S3 primary + replica + SHA-256, Object Lock tùy chọn | Kafka/NATS, Iceberg, ImmuDB, replication vùng độc lập | Một phần |
-| L6 Phân tích/AI | BI rule-based, DX-Score, assistant tool-calling | Trino/DuckDB, GIS, vector RAG, OCR | Một phần |
+| L6 Phân tích/AI | BI rule-based, DX-Score, assistant tool-calling, DuckDB cold query, OCR Tesseract (`POST /api/ocr`, route web `/api/ocr`) | Trino, vector RAG, GIS đầy đủ | Một phần |
 | L7 Quản trị/tìm kiếm | Prometheus/Grafana, lineage custom | OpenMetadata, Meilisearch/Qdrant, log tập trung | Một phần |
 
 ## 6. PoF — 50 điểm
@@ -92,7 +96,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 | Core API health / OMS API health | 200/200 |
 | Core API `/api/orders` | 404 (core không nạp OMS) |
 | Core OpenAPI | Chỉ 19 path lõi (audit/approval/workflow/files/notifications/health) |
-| OMS OpenAPI | 65 path nghiệp vụ |
+| OMS OpenAPI | 66 path nghiệp vụ (`packages/contracts/openapi/oms.openapi.json`) |
 | `/workspace/*` | Có route; `/notifications`, `/approval-queue` cũ trả 404 |
 | Public tracking | 200, không lộ SĐT/tên khách; địa chỉ đã mask |
 | API bảo vệ thiếu token | 401 |
@@ -106,6 +110,7 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 | Bảo mật/PII | Auth guard (public/thiếu token/token sai), internal token timing-safe (503/401/đúng), roles guard, PII address mask, public tracking không street/raw, assistant redaction/guard, tenant RLS, TLS helper |
 | Contract API | `packages/contracts` snapshot OpenAPI core/oms + 4 JSON Schema; `contracts.spec` so khớp, cập nhật bằng `UPDATE_CONTRACTS=1` |
 | Ranh giới module | `libs/core`/`libs/oms` + `dependency-cruiser` rule `core-no-oms`: 302 module, 0 vi phạm; `APP_MODE=core`/`oms` chạy cùng image |
+| Tier 2 chưa độc lập với OMS | `insight-api` import module OMS in-process: `bi.module.ts:7-9`, `assistant.module.ts:8-14`, `archive.module.ts:6`, `telemetry.module.ts:6-8`; `insight.module.ts:3-7` tự ghi giai đoạn chuyển tiếp; `compose.yaml:429-458` cho `insight-api` `DB_SEARCH_PATH: "oms,public"` + `OMS_DATABASE_URL`, phụ thuộc `oms-api healthy`. Xóa OMS khỏi repo thì insight-api không build/chạy được |
 | UI một cổng | Web `:3000` chứa cả Tier 2 H-P-D-I và Tier 3 OMS; sidebar accordion `Tier 2 · H/P/D/I`, mỗi nhóm mở ra tab con; Tier 3 là nhóm menu riêng; `apps/workspace`/`apps/oms` là app tách rời tùy chọn |
 | Tách backend D/I | `insight-api` (3008) cho BI/catalog/archive/assistant/telemetry; OMS direct `/api/bi/forecast` 404, insight 401, gateway với manager 200 |
 | PostGIS/MQTT | PostGIS extension + `geom Point(4326)`/GIST; 131 reading có geom; publish MQTT tạo reading `source=device`; `/telemetry/map` trả 5 feature GeoJSON |
@@ -152,7 +157,8 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 2. CI typecheck/build/test + clean clone build (CI đã xanh trên `dev`; cần clean-clone build và release artifact).
 3. Runbook demo 15 phút (đã có); slide/video/public URL còn thiếu.
 4. `/workspace/*` H-P-D-I trong web `:3000` + sidebar accordion (đã mở rộng
-   drive/wiki/calendar/search/map/agents/forms/kanban/OCR; còn PostGIS).
+   drive/wiki/calendar/search/map/agents/forms/kanban/OCR; PostGIS đã có ở
+   telemetry, còn WebGIS đầy đủ).
 5. Cookie Secure, public OpenAPI, PII public tracking/audit (đã sửa trong
    nhánh này).
 
@@ -162,8 +168,8 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
    kernel còn in-process nhưng audit/notification/approval/storage/workflow
    đã có CoreClient/outbox; còn SDK/contract client.
 2. UI `/workspace/*` đã có; sidebar accordion H/P/D/I đã gọn trong một cổng `:3000`
-   drive/wiki/calendar/search/map/agents/forms/kanban/OCR; còn WebGIS/PostGIS
-   backend thật.
+   drive/wiki/calendar/search/map/agents/forms/kanban/OCR; còn WebGIS đầy đủ
+   (PostGIS backend đã có ở telemetry).
 3. BPMN 2.0 + designer + runtime, PostgREST đã có; còn search/vector/OCR.
 4. (iii) catalog/quality đã có; (iv) TLS/mTLS + OpenBao production-like,
    PKI 2 tầng, cert-manager/Velero/pgBackRest manifest + restore drill local;
@@ -173,13 +179,16 @@ kiểm 4 nhóm thì đạt; nếu kiểm “PaaS tách biệt” thì cần Phas
 
 ### P2 — mở rộng
 
-- NATS/WebSocket, PostGIS/WebGIS, NGSI-LD/Orion, WORM/ImmuDB,
+- NATS/WebSocket, WebGIS đầy đủ, NGSI-LD/Orion đầy đủ, WORM/ImmuDB,
   OpenMetadata, Superset, PWA tài xế.
 
 ## 10. Kết luận
 
 OrderTower **đạt yêu cầu kỹ thuật tối thiểu** (4/4 dịch vụ lõi, có ứng dụng
 H-P-D-I, 4 nguyên lý có bằng chứng lite), nhưng **chưa đạt trạng thái nộp bài
-an toàn** vì `main`/release/docs/CI/runbook còn cũ. Cần hoàn thành Phase 0
-trước; Phase 1–3 đã xong trong nhánh `feat/dx-os-3tier-foundation`, sau đó
-Phase 4–7 để đạt kiến trúc 3 tầng đầy đủ và điểm cao.
+an toàn** vì `main`/release/docs/CI/runbook còn cũ. Khoảng trống kiến trúc
+lớn nhất là Tier 2 chưa độc lập với OMS (insight-api import module OMS
+in-process, đang trong giai đoạn chuyển tiếp): không tuyên bố "cắm-rút"
+trong thuyết trình. Cần hoàn thành Phase 0 trước; Phase 1–3 đã xong trong
+nhánh `feat/dx-os-3tier-foundation`, sau đó Phase 4–7 để đạt kiến trúc
+3 tầng đầy đủ và điểm cao.
