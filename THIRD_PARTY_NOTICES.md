@@ -7,8 +7,9 @@ thành phần giữ giấy phép gốc của nó.
 
 > Đây là bảng notice. Bản toàn văn của từng giấy phép được đối chiếu từ
 > nguồn upstream tương ứng; `LICENSES/Apache-2.0.txt` là bản toàn văn của
-> giấy phép dự án. Khi phát hành chính thức, bổ sung bản toàn văn vào
-> `LICENSES/` hoặc `THIRD_PARTY_LICENSES/` theo Phase 6 của workplan.
+> giấy phép dự án. Bản toàn văn của từng giấy phép có trong thư mục
+> `THIRD_PARTY_LICENSES/` (MIT, BSD-2-Clause, BSD-3-Clause, ISC, OFL-1.1,
+> MPL-2.0, GPL-2.0, AGPL-3.0, PostgreSQL License, EPL-2.0).
 
 ## Runtime services
 
@@ -20,6 +21,8 @@ thành phần giữ giấy phép gốc của nó.
 | SeaweedFS 4.51 | Apache-2.0 | https://github.com/seaweedfs/seaweedfs |
 | ClamAV stable | GPL-2.0 | https://github.com/Cisco-Talos/clamav |
 | OpenBao 2.7.3 | MPL-2.0 | https://github.com/openbao/openbao |
+| Mosquitto 2.0.20 | EPL-2.0 | https://github.com/eclipse-mosquitto/mosquitto |
+| PostgREST v12.2.12 | MIT | https://github.com/PostgREST/postgrest |
 | Caddy 2.11.4 | Apache-2.0 | https://github.com/caddyserver/caddy |
 | Coraza / OWASP CRS | Apache-2.0 | https://github.com/corazawaf/coraza · https://github.com/coreruleset/coreruleset |
 | Prometheus v3.1.0 | Apache-2.0 | https://github.com/prometheus/prometheus |
@@ -38,8 +41,6 @@ thành phần giữ giấy phép gốc của nó.
 | pg 8.23.1 | MIT | https://github.com/brianc/node-postgres |
 | @aws-sdk/client-s3 3.1177.0 | Apache-2.0 | https://github.com/aws/aws-sdk-js-v3 |
 | parquetjs-lite 0.8.7 | MIT | https://github.com/LibertyDSNP/parquetjs |
-| Leaflet 1.9.4 | BSD-2-Clause | https://github.com/Leaflet/Leaflet |
-| @types/leaflet 1.9.12 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped |
 | @fontsource/be-vietnam-pro 5.3.0 | OFL-1.1 | https://github.com/google/fonts/tree/main/ofl/bevietnampro |
 | server-only 0.0.1 | MIT | https://github.com/vercel/server-only |
 

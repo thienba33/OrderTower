@@ -3,15 +3,15 @@
   "bomFormat": "CycloneDX",
   "specVersion": "1.7",
   "version": 1,
-  "serialNumber": "urn:uuid:e7a4fc22-52e8-4f22-ba19-583bb4fccc27",
+  "serialNumber": "urn:uuid:31b73f7c-2cf0-44de-9a1e-c765117998c1",
   "metadata": {
-    "timestamp": "2026-12-03T04:18:01.940Z",
+    "timestamp": "2026-12-03T06:58:18.300Z",
     "tools": {
       "components": [
         {
           "type": "application",
           "name": "npm",
-          "version": "11.17.0"
+          "version": "10.9.4"
         },
         {
           "type": "application",
@@ -175,61 +175,6 @@
         {
           "name": "cdx:npm:package:path",
           "value": "node_modules/@fontsource/be-vietnam-pro"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "leaflet",
-      "group": "@types",
-      "version": "1.9.12",
-      "bom-ref": "ordertower-web@0.1.0|@types/leaflet@1.9.12",
-      "description": "TypeScript definitions for leaflet",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT",
-            "acknowledgement": "declared"
-          }
-        }
-      ],
-      "purl": "pkg:npm/%40types/leaflet@1.9.12",
-      "externalReferences": [
-        {
-          "url": "git+https://github.com/DefinitelyTyped/DefinitelyTyped.git#types/leaflet",
-          "type": "vcs",
-          "comment": "as detected from PackageJson property \"repository.url\" and \"repository.directory\""
-        },
-        {
-          "url": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/leaflet",
-          "type": "website",
-          "comment": "as detected from PackageJson property \"homepage\""
-        },
-        {
-          "url": "https://github.com/DefinitelyTyped/DefinitelyTyped/issues",
-          "type": "issue-tracker",
-          "comment": "as detected from PackageJson property \"bugs.url\""
-        },
-        {
-          "url": "https://registry.npmjs.org/@types/leaflet/-/leaflet-1.9.12.tgz",
-          "type": "distribution",
-          "hashes": [
-            {
-              "alg": "SHA-512",
-              "content": "04aed74be372448dbdd47228d0709f135f0ba7ca00df41f58298b5b5fd261774e08821336a74233aa359e31d76e925f3ce2da83526616796b1269d64d2233a8e"
-            }
-          ],
-          "comment": "as detected from npm-ls property \"resolved\" and property \"integrity\""
-        }
-      ],
-      "properties": [
-        {
-          "name": "cdx:npm:package:development",
-          "value": "true"
-        },
-        {
-          "name": "cdx:npm:package:path",
-          "value": "node_modules/@types/leaflet"
         }
       ]
     },
@@ -567,56 +512,6 @@
         {
           "name": "cdx:npm:package:path",
           "value": "node_modules/eslint"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "leaflet",
-      "version": "1.9.4",
-      "bom-ref": "ordertower-web@0.1.0|leaflet@1.9.4",
-      "description": "JavaScript library for mobile-friendly interactive maps",
-      "licenses": [
-        {
-          "license": {
-            "id": "BSD-2-Clause",
-            "acknowledgement": "declared"
-          }
-        }
-      ],
-      "purl": "pkg:npm/leaflet@1.9.4",
-      "externalReferences": [
-        {
-          "url": "git://github.com/Leaflet/Leaflet.git",
-          "type": "vcs",
-          "comment": "as detected from PackageJson property \"repository.url\""
-        },
-        {
-          "url": "https://leafletjs.com/",
-          "type": "website",
-          "comment": "as detected from PackageJson property \"homepage\""
-        },
-        {
-          "url": "https://github.com/Leaflet/Leaflet/issues",
-          "type": "issue-tracker",
-          "comment": "as detected from PackageJson property \"bugs.url\""
-        },
-        {
-          "url": "https://registry.npmjs.org/leaflet/-/leaflet-1.9.4.tgz",
-          "type": "distribution",
-          "hashes": [
-            {
-              "alg": "SHA-512",
-              "content": "9f14b5ca7cc93a63a51e9fa22f71725aa2bcf46b4d2fc53caef94c3ac41d4d3b2cc59c025e1f0dd8d07718340e2fe611dd79d6c99031c108b15116fe140ef83c"
-            }
-          ],
-          "comment": "as detected from npm-ls property \"resolved\" and property \"integrity\""
-        }
-      ],
-      "properties": [
-        {
-          "name": "cdx:npm:package:path",
-          "value": "node_modules/leaflet"
         }
       ]
     },
@@ -1224,61 +1119,6 @@
         {
           "name": "cdx:npm:package:path",
           "value": "node_modules/typescript"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "geojson",
-      "group": "@types",
-      "version": "7946.0.16",
-      "bom-ref": "ordertower-web@0.1.0|@types/geojson@7946.0.16",
-      "description": "TypeScript definitions for geojson",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT",
-            "acknowledgement": "declared"
-          }
-        }
-      ],
-      "purl": "pkg:npm/%40types/geojson@7946.0.16",
-      "externalReferences": [
-        {
-          "url": "git+https://github.com/DefinitelyTyped/DefinitelyTyped.git#types/geojson",
-          "type": "vcs",
-          "comment": "as detected from PackageJson property \"repository.url\" and \"repository.directory\""
-        },
-        {
-          "url": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/geojson",
-          "type": "website",
-          "comment": "as detected from PackageJson property \"homepage\""
-        },
-        {
-          "url": "https://github.com/DefinitelyTyped/DefinitelyTyped/issues",
-          "type": "issue-tracker",
-          "comment": "as detected from PackageJson property \"bugs.url\""
-        },
-        {
-          "url": "https://registry.npmjs.org/@types/geojson/-/geojson-7946.0.16.tgz",
-          "type": "distribution",
-          "hashes": [
-            {
-              "alg": "SHA-512",
-              "content": "e82f27a96babde3f7c53afa55c37d351621f82f654f84ba6be91ca7188ee8ca1fbc286322e3dac5267dfd2d461aea33b068854c3b3f3dd90758e3da05bd16f9a"
-            }
-          ],
-          "comment": "as detected from npm-ls property \"resolved\" and property \"integrity\""
-        }
-      ],
-      "properties": [
-        {
-          "name": "cdx:npm:package:development",
-          "value": "true"
-        },
-        {
-          "name": "cdx:npm:package:path",
-          "value": "node_modules/@types/geojson"
         }
       ]
     },
@@ -5022,10 +4862,10 @@
     },
     {
       "type": "library",
-      "name": "swc-win32-x64-msvc",
+      "name": "swc-linux-x64-gnu",
       "group": "@next",
       "version": "14.2.33",
-      "bom-ref": "ordertower-web@0.1.0|@next/swc-win32-x64-msvc@14.2.33",
+      "bom-ref": "ordertower-web@0.1.0|@next/swc-linux-x64-gnu@14.2.33",
       "scope": "optional",
       "licenses": [
         {
@@ -5035,10 +4875,10 @@
           }
         }
       ],
-      "purl": "pkg:npm/%40next/swc-win32-x64-msvc@14.2.33",
+      "purl": "pkg:npm/%40next/swc-linux-x64-gnu@14.2.33",
       "externalReferences": [
         {
-          "url": "git+https://github.com/vercel/next.js.git#packages/next-swc/crates/napi/npm/win32-x64-msvc",
+          "url": "git+https://github.com/vercel/next.js.git#packages/next-swc/crates/napi/npm/linux-x64-gnu",
           "type": "vcs",
           "comment": "as detected from PackageJson property \"repository.url\" and \"repository.directory\""
         },
@@ -5053,12 +4893,12 @@
           "comment": "as detected from PackageJson property \"bugs.url\""
         },
         {
-          "url": "https://registry.npmjs.org/@next/swc-win32-x64-msvc/-/swc-win32-x64-msvc-14.2.33.tgz",
+          "url": "https://registry.npmjs.org/@next/swc-linux-x64-gnu/-/swc-linux-x64-gnu-14.2.33.tgz",
           "type": "distribution",
           "hashes": [
             {
               "alg": "SHA-512",
-              "content": "9ce8df64ccbc07de0c762b2ecd9a3dff9ef1b8554b1c96838f97bfc6b76e269f42576fc7adfc53447d9f6f22def8af504f8d5604b51de225d7dd1ee3069d0452"
+              "content": "167167f99060b1531b183b13aa8f33b27473c9dbec195f2f7e25b0528d4b0fc15398f4dd57ea2d19258a7382c979cd2849ec459c26153b8857f0ff2a40a69296"
             }
           ],
           "comment": "as detected from npm-ls property \"resolved\" and property \"integrity\""
@@ -5071,7 +4911,62 @@
         },
         {
           "name": "cdx:npm:package:path",
-          "value": "node_modules/@next/swc-win32-x64-msvc"
+          "value": "node_modules/@next/swc-linux-x64-gnu"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "swc-linux-x64-musl",
+      "group": "@next",
+      "version": "14.2.33",
+      "bom-ref": "ordertower-web@0.1.0|@next/swc-linux-x64-musl@14.2.33",
+      "scope": "optional",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT",
+            "acknowledgement": "declared"
+          }
+        }
+      ],
+      "purl": "pkg:npm/%40next/swc-linux-x64-musl@14.2.33",
+      "externalReferences": [
+        {
+          "url": "git+https://github.com/vercel/next.js.git#packages/next-swc/crates/napi/npm/linux-x64-musl",
+          "type": "vcs",
+          "comment": "as detected from PackageJson property \"repository.url\" and \"repository.directory\""
+        },
+        {
+          "url": "https://github.com/vercel/next.js#readme",
+          "type": "website",
+          "comment": "as detected from PackageJson property \"homepage\""
+        },
+        {
+          "url": "https://github.com/vercel/next.js/issues",
+          "type": "issue-tracker",
+          "comment": "as detected from PackageJson property \"bugs.url\""
+        },
+        {
+          "url": "https://registry.npmjs.org/@next/swc-linux-x64-musl/-/swc-linux-x64-musl-14.2.33.tgz",
+          "type": "distribution",
+          "hashes": [
+            {
+              "alg": "SHA-512",
+              "content": "df8e6db0858cce85da4277544c3bf5ab2a4346279b171198c7da58921c18e2105168e2edf1419f8962abf454921ecdb974521ff19a8815a3ddcb93258dda1ac0"
+            }
+          ],
+          "comment": "as detected from npm-ls property \"resolved\" and property \"integrity\""
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:constraint:engine:node",
+          "value": ">= 10"
+        },
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/@next/swc-linux-x64-musl"
         }
       ]
     },
@@ -13920,10 +13815,10 @@
     },
     {
       "type": "library",
-      "name": "resolver-binding-win32-x64-msvc",
+      "name": "resolver-binding-linux-x64-gnu",
       "group": "@unrs",
       "version": "1.13.0",
-      "bom-ref": "ordertower-web@0.1.0|@unrs/resolver-binding-win32-x64-msvc@1.13.0",
+      "bom-ref": "ordertower-web@0.1.0|@unrs/resolver-binding-linux-x64-gnu@1.13.0",
       "description": "UnRS Resolver Node API",
       "scope": "optional",
       "licenses": [
@@ -13934,7 +13829,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/%40unrs/resolver-binding-win32-x64-msvc@1.13.0",
+      "purl": "pkg:npm/%40unrs/resolver-binding-linux-x64-gnu@1.13.0",
       "externalReferences": [
         {
           "url": "git+https://github.com/unrs/unrs-resolver.git",
@@ -13952,12 +13847,12 @@
           "comment": "as detected from PackageJson property \"bugs.url\""
         },
         {
-          "url": "https://registry.npmjs.org/@unrs/resolver-binding-win32-x64-msvc/-/resolver-binding-win32-x64-msvc-1.13.0.tgz",
+          "url": "https://registry.npmjs.org/@unrs/resolver-binding-linux-x64-gnu/-/resolver-binding-linux-x64-gnu-1.13.0.tgz",
           "type": "distribution",
           "hashes": [
             {
               "alg": "SHA-512",
-              "content": "0e92cc940aa5ae4e330552b70e20e3c0a0f4a2aee964dcbef01888051b81caa6fa766e63b1da0b321222ca1ff147bf967a3696ff5522f9781b80c35ae3ecd626"
+              "content": "8b08cb795759a3ff2fe4e280791202fb8550574e39b7510f66be41fc054b814434e0876d36d856ce0ea7a2dd9c3636601f6807a527f87ce5cc98df3768b3b514"
             }
           ],
           "comment": "as detected from npm-ls property \"resolved\" and property \"integrity\""
@@ -13970,7 +13865,63 @@
         },
         {
           "name": "cdx:npm:package:path",
-          "value": "node_modules/@unrs/resolver-binding-win32-x64-msvc"
+          "value": "node_modules/@unrs/resolver-binding-linux-x64-gnu"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "resolver-binding-linux-x64-musl",
+      "group": "@unrs",
+      "version": "1.13.0",
+      "bom-ref": "ordertower-web@0.1.0|@unrs/resolver-binding-linux-x64-musl@1.13.0",
+      "description": "UnRS Resolver Node API",
+      "scope": "optional",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT",
+            "acknowledgement": "declared"
+          }
+        }
+      ],
+      "purl": "pkg:npm/%40unrs/resolver-binding-linux-x64-musl@1.13.0",
+      "externalReferences": [
+        {
+          "url": "git+https://github.com/unrs/unrs-resolver.git",
+          "type": "vcs",
+          "comment": "as detected from PackageJson property \"repository.url\""
+        },
+        {
+          "url": "https://github.com/unrs/unrs-resolver",
+          "type": "website",
+          "comment": "as detected from PackageJson property \"homepage\""
+        },
+        {
+          "url": "https://github.com/unrs/unrs-resolver/issues",
+          "type": "issue-tracker",
+          "comment": "as detected from PackageJson property \"bugs.url\""
+        },
+        {
+          "url": "https://registry.npmjs.org/@unrs/resolver-binding-linux-x64-musl/-/resolver-binding-linux-x64-musl-1.13.0.tgz",
+          "type": "distribution",
+          "hashes": [
+            {
+              "alg": "SHA-512",
+              "content": "4ce8757ea3a3caad4e3e886ddc10cb77b63e1de30947077983654d98241c9649c46e3a78a72e46151993e0bfeb3b26c5e407fcab42d3f731ecd961a4c25aadaf"
+            }
+          ],
+          "comment": "as detected from npm-ls property \"resolved\" and property \"integrity\""
+        }
+      ],
+      "properties": [
+        {
+          "name": "cdx:npm:package:development",
+          "value": "true"
+        },
+        {
+          "name": "cdx:npm:package:path",
+          "value": "node_modules/@unrs/resolver-binding-linux-x64-musl"
         }
       ]
     },
@@ -23016,14 +22967,12 @@
       "ref": "ordertower-web@0.1.0",
       "dependsOn": [
         "ordertower-web@0.1.0|@fontsource/be-vietnam-pro@5.3.0",
-        "ordertower-web@0.1.0|@types/leaflet@1.9.12",
         "ordertower-web@0.1.0|@types/node@20.17.6",
         "ordertower-web@0.1.0|@types/react-dom@18.3.1",
         "ordertower-web@0.1.0|@types/react@18.3.12",
         "ordertower-web@0.1.0|autoprefixer@10.4.20",
         "ordertower-web@0.1.0|eslint-config-next@14.2.35",
         "ordertower-web@0.1.0|eslint@8.57.1",
-        "ordertower-web@0.1.0|leaflet@1.9.4",
         "ordertower-web@0.1.0|lucide-react@0.454.0",
         "ordertower-web@0.1.0|next@14.2.35",
         "ordertower-web@0.1.0|postcss@8.4.47",
@@ -23036,12 +22985,6 @@
     },
     {
       "ref": "ordertower-web@0.1.0|@fontsource/be-vietnam-pro@5.3.0"
-    },
-    {
-      "ref": "ordertower-web@0.1.0|@types/leaflet@1.9.12",
-      "dependsOn": [
-        "ordertower-web@0.1.0|@types/geojson@7946.0.16"
-      ]
     },
     {
       "ref": "ordertower-web@0.1.0|@types/node@20.17.6",
@@ -23135,9 +23078,6 @@
       ]
     },
     {
-      "ref": "ordertower-web@0.1.0|leaflet@1.9.4"
-    },
-    {
       "ref": "ordertower-web@0.1.0|lucide-react@0.454.0",
       "dependsOn": [
         "ordertower-web@0.1.0|react@18.3.1"
@@ -23147,7 +23087,8 @@
       "ref": "ordertower-web@0.1.0|next@14.2.35",
       "dependsOn": [
         "ordertower-web@0.1.0|@next/env@14.2.35",
-        "ordertower-web@0.1.0|@next/swc-win32-x64-msvc@14.2.33",
+        "ordertower-web@0.1.0|@next/swc-linux-x64-gnu@14.2.33",
+        "ordertower-web@0.1.0|@next/swc-linux-x64-musl@14.2.33",
         "ordertower-web@0.1.0|@swc/helpers@0.5.5",
         "ordertower-web@0.1.0|busboy@1.6.0",
         "ordertower-web@0.1.0|caniuse-lite@1.0.30001820",
@@ -23237,9 +23178,6 @@
     },
     {
       "ref": "ordertower-web@0.1.0|typescript@5.6.3"
-    },
-    {
-      "ref": "ordertower-web@0.1.0|@types/geojson@7946.0.16"
     },
     {
       "ref": "ordertower-web@0.1.0|undici-types@6.19.8"
@@ -23655,7 +23593,10 @@
       "ref": "ordertower-web@0.1.0|@next/env@14.2.35"
     },
     {
-      "ref": "ordertower-web@0.1.0|@next/swc-win32-x64-msvc@14.2.33"
+      "ref": "ordertower-web@0.1.0|@next/swc-linux-x64-gnu@14.2.33"
+    },
+    {
+      "ref": "ordertower-web@0.1.0|@next/swc-linux-x64-musl@14.2.33"
     },
     {
       "ref": "ordertower-web@0.1.0|@swc/helpers@0.5.5",
@@ -23986,7 +23927,8 @@
     {
       "ref": "ordertower-web@0.1.0|unrs-resolver@1.13.0",
       "dependsOn": [
-        "ordertower-web@0.1.0|@unrs/resolver-binding-win32-x64-msvc@1.13.0",
+        "ordertower-web@0.1.0|@unrs/resolver-binding-linux-x64-gnu@1.13.0",
+        "ordertower-web@0.1.0|@unrs/resolver-binding-linux-x64-musl@1.13.0",
         "ordertower-web@0.1.0|napi-postinstall@0.3.8"
       ]
     },
@@ -24535,7 +24477,10 @@
       "ref": "ordertower-web@0.1.0|resolve-pkg-maps@1.0.0"
     },
     {
-      "ref": "ordertower-web@0.1.0|@unrs/resolver-binding-win32-x64-msvc@1.13.0"
+      "ref": "ordertower-web@0.1.0|@unrs/resolver-binding-linux-x64-gnu@1.13.0"
+    },
+    {
+      "ref": "ordertower-web@0.1.0|@unrs/resolver-binding-linux-x64-musl@1.13.0"
     },
     {
       "ref": "ordertower-web@0.1.0|napi-postinstall@0.3.8"

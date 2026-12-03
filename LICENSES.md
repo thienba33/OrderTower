@@ -9,6 +9,8 @@
 | SeaweedFS | 4.51 | Apache 2.0 | Kho đối tượng, chế độ mini |
 | ClamAV | stable | GPL-2.0 | Kiểm dịch file upload, chạy container độc lập qua giao thức TCP INSTREAM |
 | OpenBao | 2.7.3 | MPL-2.0 | Quản lý secret dev (KV v2), thay Vault BUSL |
+| Mosquitto | 2.0.20 | EPL-2.0 | MQTT broker, cảm biến và vị trí xe |
+| PostgREST | v12.2.12 | MIT | API tự sinh từ PostgreSQL (core và OMS) |
 | Next.js | 14.2.35 | MIT | Web điều hành |
 | React | 18.3.1 | MIT | Giao diện web |
 | lucide-react | 0.454.0 | ISC | Icon giao diện |
@@ -21,8 +23,6 @@
 | reflect-metadata | 0.2.2 | Apache-2.0 | Decorator NestJS (API) |
 | rxjs | 7.8.2 | Apache-2.0 | Luồng bất đồng bộ NestJS (API) |
 | parquetjs-lite | 0.8.7 | MIT | Ghi/đọc Parquet cho lakehouse-lite (API) |
-| Leaflet | 1.9.4 | BSD-2-Clause | Bản đồ đội xe (web) |
-| @types/leaflet | 1.9.12 | MIT | Type definitions cho Leaflet |
 | server-only | 0.0.1 | MIT | Đánh dấu module chỉ chạy server (web) |
 
 ### Hạ tầng, bảo mật và observability
@@ -40,6 +40,8 @@
 | SeaweedFS | 4.51 | Apache-2.0 | Object storage |
 | ClamAV | stable | GPL-2.0 | Antivirus, chạy service riêng |
 | OpenBao | 2.7.3 | MPL-2.0 | Secret management |
+| Mosquitto | 2.0.20 | EPL-2.0 | MQTT broker |
+| PostgREST | v12.2.12 | MIT | API tự sinh từ PostgreSQL |
 
 ### Công cụ phát triển / SBOM
 
@@ -54,10 +56,12 @@
 
 SBOM (CycloneDX 1.7) sinh từ lockfile bằng @cyclonedx/cyclonedx-npm:
 `sbom/api.cyclonedx.json` (services/api, 572 thành phần) và
-`sbom/web.cyclonedx.json` (apps/web, 363 thành phần). Mỗi tệp gồm cả
+`sbom/web.cyclonedx.json` (apps/web, 362 thành phần). Mỗi tệp gồm cả
 dependencies dùng khi chạy và dependencies chỉ dùng khi phát triển.
 
 > Các thành phần GPL/AGPL/MPL ở trên chạy như service/tool riêng, không
 > được link tĩnh vào mã Apache-2.0 của OrderTower. Bản toàn văn giấy phép
-> third-party được bổ sung trong hồ sơ PoF (`THIRD_PARTY_NOTICES.md`) khi
-> phát hành; `LICENSES/Apache-2.0.txt` là bản toàn văn của giấy phép dự án.
+> third-party có trong thư mục `THIRD_PARTY_LICENSES/` (MIT,
+> BSD-2-Clause, BSD-3-Clause, ISC, OFL-1.1, MPL-2.0, GPL-2.0, AGPL-3.0,
+> PostgreSQL License, EPL-2.0); `LICENSES/Apache-2.0.txt` là bản toàn văn
+> của giấy phép dự án.
