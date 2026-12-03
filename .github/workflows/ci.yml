@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           cache-dependency-path: services/api/package-lock.json
       - name: Cài dependency
@@ -51,7 +51,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
       - name: Cài dependency
@@ -76,11 +76,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           cache-dependency-path: apps/workspace/package-lock.json
       - name: Cài dependency
         run: npm ci
+      - name: Liên kết dependency cho apps/web
+        run: ln -s ../workspace/node_modules ../web/node_modules
       - name: Typecheck
         run: npm run typecheck
       - name: Lint
@@ -101,11 +103,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           cache-dependency-path: apps/oms/package-lock.json
       - name: Cài dependency
         run: npm ci
+      - name: Liên kết dependency cho apps/web
+        run: ln -s ../oms/node_modules ../web/node_modules
       - name: Typecheck
         run: npm run typecheck
       - name: Lint
