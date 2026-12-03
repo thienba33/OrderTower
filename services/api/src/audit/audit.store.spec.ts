@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { PostgresAuditStore, mapAuditRow } from './audit.store';
 import type { Queryable, Transactional } from '../db/db.types';
+import { createTestDbService } from '../db/test-helpers';
 
 function recordInput() {
   return {
@@ -128,5 +129,25 @@ describe('PostgresAuditStore', () => {
     });
     expect(record.seq).toBe(12);
     expect(typeof record.seq).toBe('number');
+  });
+});
+
+// Hồi quy bug seed chết vì duplicate key audit_log_pkey (seq=60): hai lần
+// ghi đồng thời (chuyển workflow và relay audit outbox) cùng tính MAX+1.
+// Chạy trên pg-mem: khóa advisory bị bỏ qua khi NODE_ENV=test nên test này
+// luyện đúng đường retry khi gặp 23505.
+describe('PostgresAuditStore (pg-mem)', () => {
+  it('hai lần ghi đồng thời đều thành công với seq khác nhau', async () => {
+    const db = await createTestDbService();
+    const store = new PostgresAuditStore(db);
+    const [first, second] = await Promise.all([
+      store.append(recordInput()),
+      store.append({ ...recordInput(), action: 'order.checked' }),
+    ]);
+    expect([first.seq, second.seq].sort()).toEqual([1, 2]);
+    const rows = await store.getAll();
+    expect(rows).toHaveLength(2);
+    // Chuỗi hash không rẽ nhánh: bản ghi sau nối đúng bản ghi trước.
+    expect(rows[1].prevHash).toBe(rows[0].hash);
   });
 });
