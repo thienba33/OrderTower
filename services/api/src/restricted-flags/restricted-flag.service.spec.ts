@@ -26,9 +26,13 @@ import { WorkflowInstanceService } from '../workflow/instance.service';
 import { InMemoryWorkflowInstanceStore } from '../workflow/instance.store';
 import { WorkflowService } from '../workflow/workflow.service';
 import { RestrictedFlagsService } from './restricted-flag.service';
+import { computeStats } from './restricted-flag.stats';
+import { RestrictedGuardAdapter } from './restricted-guard.adapter';
 import { InMemoryRestrictedFlagStore } from './restricted-flag.store';
 
-async function buildServices(): Promise<{
+async function buildServices(options: {
+  withRestrictedGuard?: boolean;
+} = {}): Promise<{
   orders: OrdersService;
   audit: AuditService;
   shipments: ShipmentsService;
@@ -61,6 +65,14 @@ async function buildServices(): Promise<{
   const shipmentStore = new InMemoryShipmentStore();
   const gate = new ShipmentGateAdapter(shipmentStore);
   const orderStore = new InMemoryOrderStore();
+  const returnStore = new InMemoryReturnStore();
+  const flagStore = new InMemoryRestrictedFlagStore();
+  // Cổng chặn khách hạn chế chỉ nối khi test yêu cầu, để các test khác
+  // không chịu thêm rào chắn.
+  const restrictedGuard =
+    options.withRestrictedGuard === true
+      ? new RestrictedGuardAdapter(flagStore, orderStore, returnStore)
+      : undefined;
   const orders = new OrdersService(
     workflow,
     audit,
@@ -71,6 +83,13 @@ async function buildServices(): Promise<{
     orderStore,
     gate,
     channels,
+    undefined, // customers: tạo đơn trong test cờ không dùng customerId
+    undefined, // returnGate: test cờ không đóng đơn bằng returnId
+    undefined, // drivers: test cờ không đọc đơn theo tài xế
+    undefined, // db: kiểm thử dùng kho bộ nhớ
+    undefined, // outbox: kiểm thử dùng kho bộ nhớ
+    undefined, // idSequence: kiểm thử dùng dãy DH- trong bộ nhớ
+    restrictedGuard,
   );
   const vehicles = new VehiclesService(audit, new InMemoryVehicleStore());
   await vehicles.onModuleInit();
@@ -89,14 +108,13 @@ async function buildServices(): Promise<{
     drivers,
     undefined,
   );
-  const returnStore = new InMemoryReturnStore();
   const returns = new ReturnsService(orders, audit, returnStore);
   await returns.onModuleInit();
   const flags = new RestrictedFlagsService(
     orders,
     returns,
     audit,
-    new InMemoryRestrictedFlagStore(),
+    flagStore,
   );
   await flags.onModuleInit();
   // 1 xe và 1 tài xế dùng chung cho mọi đơn đã giao trong 1 test: biển số
@@ -503,6 +521,75 @@ describe('RestrictedFlagsService', () => {
     expect(await deniedCount(services.audit)).toBe(1);
   });
 
+  it('approve-restrict: duyệt xong thì đơn vào hàng chờ CSKH (Chờ chia)', async () => {
+    const services = await buildServices();
+    const order = await createDeliveredOrder(services, 'key-1', PHONE_A);
+    const flag = await services.flags.create({ orderId: order.id }, CSKH);
+    await services.flags.proposeRestrict(
+      flag.id,
+      { reason: 'Hoàn quá nhiều' },
+      CSKH,
+    );
+    await services.flags.approveRestrict(flag.id, MANAGER);
+    const routed = await services.orders.findOne(order.id);
+    expect(routed.routedToCskhAt).not.toBeNull();
+    expect(
+      await actionCount(services.audit, 'order.routed-to-cskh'),
+    ).toBe(1);
+  });
+
+  it('approve-restrict: đơn đã kết thúc thì duyệt vẫn được nhưng không đưa đơn vào hàng chờ CSKH', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(
+      {
+        idempotencyKey: 'key-terminal',
+        customer: 'Hộ nước mắm A',
+        phone: PHONE_A,
+        channelId: 'K-1001',
+        items: [{ sku: 'NM-40', quantity: 1 }],
+        address: ORDER_ADDRESS,
+      },
+      COORDINATOR,
+    );
+    await services.orders.transition(
+      order.id,
+      { to: 'Hủy', reason: 'Khách hủy' },
+      COORDINATOR,
+    );
+    const flag = await services.flags.create({ orderId: order.id }, CSKH);
+    await services.flags.proposeRestrict(
+      flag.id,
+      { reason: 'Hoàn quá nhiều' },
+      CSKH,
+    );
+    const approved = await services.flags.approveRestrict(flag.id, MANAGER);
+    expect(approved.status).toBe('Hạn chế');
+    const routed = await services.orders.findOne(order.id);
+    expect(routed.routedToCskhAt).toBeNull();
+    expect(
+      await actionCount(services.audit, 'order.routed-to-cskh'),
+    ).toBe(0);
+  });
+
+  it('approve-restrict: đơn đã chuyển rồi thì duyệt vẫn được, không chuyển lại', async () => {
+    const services = await buildServices();
+    const order = await createDeliveredOrder(services, 'key-1', PHONE_A);
+    await services.orders.routeToCskh(order.id, MANAGER, {
+      reason: 'khách vào danh sách hạn chế (cờ HG-1001), cần telesale liên hệ giải quyết',
+    });
+    const flag = await services.flags.create({ orderId: order.id }, CSKH);
+    await services.flags.proposeRestrict(
+      flag.id,
+      { reason: 'Hoàn quá nhiều' },
+      CSKH,
+    );
+    const approved = await services.flags.approveRestrict(flag.id, MANAGER);
+    expect(approved.status).toBe('Hạn chế');
+    expect(
+      await actionCount(services.audit, 'order.routed-to-cskh'),
+    ).toBe(1);
+  });
+
   it('reject-restrict: Quản trị viên từ chối từ Chờ duyệt thêm sang Đã kiểm tra', async () => {
     const services = await buildServices();
     const order = await createDeliveredOrder(services, 'key-1', PHONE_A);
@@ -538,6 +625,127 @@ describe('RestrictedFlagsService', () => {
       services.flags.rejectRestrict(flag.id, { reason: '' }, MANAGER),
     ).rejects.toThrow('Từ chối hạn chế cần có lý do');
     expect((await services.flags.get(flag.id)).status).toBe('Chờ duyệt thêm');
+  });
+
+  it('lift-restriction: Quản lý gỡ từ Hạn chế sang Đã kiểm tra, ghi audit', async () => {
+    const services = await buildServices();
+    const order = await createDeliveredOrder(services, 'key-1', PHONE_A);
+    const flag = await services.flags.create({ orderId: order.id }, CSKH);
+    await services.flags.proposeRestrict(
+      flag.id,
+      { reason: 'Hoàn quá nhiều' },
+      CSKH,
+    );
+    await services.flags.approveRestrict(flag.id, MANAGER);
+    const lifted = await services.flags.liftRestriction(
+      flag.id,
+      { reason: 'Khách đã cam kết nhận hàng, đã gọi xác nhận' },
+      MANAGER,
+    );
+    expect(lifted.status).toBe('Đã kiểm tra');
+    expect(lifted.reason).toBe('Khách đã cam kết nhận hàng, đã gọi xác nhận');
+    expect(lifted.decidedBy).toBe('quan-ly');
+    expect(
+      await actionCount(services.audit, 'restricted-flag.restriction-lifted'),
+    ).toBe(1);
+  });
+
+  it('lift-restriction: CSKH thì báo 409 và ghi audit từ chối', async () => {
+    const services = await buildServices();
+    const order = await createDeliveredOrder(services, 'key-1', PHONE_A);
+    const flag = await services.flags.create({ orderId: order.id }, CSKH);
+    await services.flags.proposeRestrict(
+      flag.id,
+      { reason: 'Hoàn quá nhiều' },
+      CSKH,
+    );
+    await services.flags.approveRestrict(flag.id, MANAGER);
+    await expect(
+      services.flags.liftRestriction(flag.id, { reason: 'Đã giải quyết' }, CSKH),
+    ).rejects.toThrow('Gỡ hạn chế cần vai Quản lý hoặc Quản trị viên');
+    expect(await deniedCount(services.audit)).toBe(1);
+    expect((await services.flags.get(flag.id)).status).toBe('Hạn chế');
+  });
+
+  it('lift-restriction: thiếu lý do thì báo 400', async () => {
+    const services = await buildServices();
+    const order = await createDeliveredOrder(services, 'key-1', PHONE_A);
+    const flag = await services.flags.create({ orderId: order.id }, CSKH);
+    await services.flags.proposeRestrict(
+      flag.id,
+      { reason: 'Hoàn quá nhiều' },
+      CSKH,
+    );
+    await services.flags.approveRestrict(flag.id, MANAGER);
+    await expect(
+      services.flags.liftRestriction(flag.id, { reason: '  ' }, ADMIN),
+    ).rejects.toThrow('Gỡ hạn chế cần có lý do');
+    expect((await services.flags.get(flag.id)).status).toBe('Hạn chế');
+  });
+
+  it('lift-restriction: cờ chưa vào Hạn chế (đang Hoàn nhiều lần) thì báo 409', async () => {
+    const services = await buildServices();
+    const order = await createDeliveredOrder(services, 'key-1', PHONE_A);
+    const flag = await services.flags.create({ orderId: order.id }, CSKH);
+    await expect(
+      services.flags.liftRestriction(flag.id, { reason: 'Đã giải quyết' }, ADMIN),
+    ).rejects.toThrow('đang ở trạng thái "Hoàn nhiều lần"');
+    expect(await deniedCount(services.audit)).toBe(1);
+  });
+
+  it('tạo đơn lại được sau khi gỡ hạn chế', async () => {
+    const services = await buildServices({ withRestrictedGuard: true });
+    const orders = [];
+    for (let i = 1; i <= 7; i += 1) {
+      orders.push(
+        await createDeliveredOrder(services, `key-${i}`, PHONE_A),
+      );
+    }
+    for (const order of orders) {
+      await createReturn(services, order.id);
+    }
+    const flag = await services.flags.create(
+      { orderId: orders[0].id },
+      CSKH,
+    );
+    await services.flags.proposeRestrict(
+      flag.id,
+      { reason: 'Hoàn quá nhiều' },
+      CSKH,
+    );
+    await services.flags.approveRestrict(flag.id, MANAGER);
+    // Đang bị chặn: tạo đơn mới cho cùng SĐT thì 409.
+    await expect(
+      services.orders.create(
+        {
+          idempotencyKey: 'key-blocked',
+          customer: 'Hộ nước mắm A',
+          phone: PHONE_A,
+          channelId: 'K-1001',
+          items: [{ sku: 'NM-40', quantity: 1 }],
+          address: ORDER_ADDRESS,
+        },
+        COORDINATOR,
+      ),
+    ).rejects.toThrow('không tạo được đơn mới');
+    // Gỡ hạn chế rồi thì tạo đơn được.
+    await services.flags.liftRestriction(
+      flag.id,
+      { reason: 'Khách đã cam kết nhận hàng' },
+      MANAGER,
+    );
+    const created = await services.orders.create(
+      {
+        idempotencyKey: 'key-after-lift',
+        customer: 'Hộ nước mắm A',
+        phone: PHONE_A,
+        channelId: 'K-1001',
+        items: [{ sku: 'NM-40', quantity: 1 }],
+        address: ORDER_ADDRESS,
+      },
+      COORDINATOR,
+    );
+    expect(created.phone).toBe(PHONE_A);
   });
 
   it('cancel: CSKH hủy cờ từ Hoàn nhiều lần sang Đã hủy, đơn giữ nguyên trạng thái', async () => {
@@ -675,7 +883,20 @@ describe('RestrictedFlagsService', () => {
     expect(detail.order.id).toBe(orderA.id);
     expect(detail.order.phone).toBe(PHONE_A);
     // 30 ngày: 2 đơn, 1 trả -> 50%. 90 ngày: 3 đơn, 2 trả -> 67%.
-    expect(detail.stats).toEqual({ return1m: 50, return3m: 67, orders3m: 3 });
+    // Toàn thời gian: 4 đơn, 3 trả -> 75% nhưng chưa đủ 5 đơn nên chưa
+    // đạt ngưỡng hạn chế.
+    expect(detail.stats).toEqual({
+      return1m: 50,
+      return3m: 67,
+      orders3m: 3,
+      ordersTotal: 4,
+      returnCount: 3,
+      returnTotal: 75,
+      notReceivedCount: 0,
+      notReceivedTotal: 0,
+      meetsThreshold: false,
+      thresholdMet: [],
+    });
   });
 
   it('stats bằng 0 khi khách chưa trả đơn nào', async () => {
@@ -683,7 +904,18 @@ describe('RestrictedFlagsService', () => {
     const order = await createDeliveredOrder(services, 'key-1', PHONE_B);
     const flag = await services.flags.create({ orderId: order.id }, CSKH);
     const detail = await services.flags.get(flag.id);
-    expect(detail.stats).toEqual({ return1m: 0, return3m: 0, orders3m: 1 });
+    expect(detail.stats).toEqual({
+      return1m: 0,
+      return3m: 0,
+      orders3m: 1,
+      ordersTotal: 1,
+      returnCount: 0,
+      returnTotal: 0,
+      notReceivedCount: 0,
+      notReceivedTotal: 0,
+      meetsThreshold: false,
+      thresholdMet: [],
+    });
   });
 
   it('stats toàn 0 khi đơn không có SĐT', async () => {
@@ -693,6 +925,206 @@ describe('RestrictedFlagsService', () => {
     const flag = await services.flags.create({ orderId: order.id }, CSKH);
     expect(flag.customerPhone).toBeNull();
     const detail = await services.flags.get(flag.id);
-    expect(detail.stats).toEqual({ return1m: 0, return3m: 0, orders3m: 0 });
+    expect(detail.stats).toEqual({
+      return1m: 0,
+      return3m: 0,
+      orders3m: 0,
+      ordersTotal: 0,
+      returnCount: 0,
+      returnTotal: 0,
+      notReceivedCount: 0,
+      notReceivedTotal: 0,
+      meetsThreshold: false,
+      thresholdMet: [],
+    });
+  });
+
+  it('ngưỡng hạn chế: 5 đơn hoàn 4 lần thì đạt (80% > 70%)', async () => {
+    const services = await buildServices();
+    const orders = [];
+    for (let i = 1; i <= 5; i += 1) {
+      orders.push(
+        await createDeliveredOrder(services, `key-${i}`, PHONE_A),
+      );
+    }
+    for (let i = 0; i < 4; i += 1) {
+      await createReturn(services, orders[i].id);
+    }
+    const flag = await services.flags.create(
+      { orderId: orders[0].id },
+      CSKH,
+    );
+    const detail = await services.flags.get(flag.id);
+    expect(detail.stats.ordersTotal).toBe(5);
+    expect(detail.stats.returnTotal).toBe(80);
+    expect(detail.stats.meetsThreshold).toBe(true);
+    expect(detail.stats.thresholdMet).toEqual(['return']);
+    // 5 đơn thì chưa tới 7 đơn của ngưỡng chặn nên ưu tiên Thấp.
+    expect(detail.priority).toBe('Thấp');
+  });
+
+  it('ưu tiên Cao: 7 đơn hoàn 7 lần thì đạt ngưỡng chặn (100% >= 90%)', async () => {
+    const services = await buildServices();
+    const orders = [];
+    for (let i = 1; i <= 7; i += 1) {
+      orders.push(
+        await createDeliveredOrder(services, `key-${i}`, PHONE_A),
+      );
+    }
+    for (const order of orders) {
+      await createReturn(services, order.id);
+    }
+    const flag = await services.flags.create(
+      { orderId: orders[0].id },
+      CSKH,
+    );
+    const detail = await services.flags.get(flag.id);
+    expect(detail.stats.ordersTotal).toBe(7);
+    expect(detail.stats.returnTotal).toBe(100);
+    expect(detail.priority).toBe('Cao');
+  });
+
+  it('list xếp ưu tiên Cao lên trước dù tạo sau', async () => {
+    const services = await buildServices();
+    const lowOrder = await createDeliveredOrder(services, 'key-low', PHONE_B);
+    const lowFlag = await services.flags.create(
+      { orderId: lowOrder.id },
+      CSKH,
+    );
+    const highOrders = [];
+    for (let i = 1; i <= 7; i += 1) {
+      highOrders.push(
+        await createDeliveredOrder(services, `key-high-${i}`, PHONE_A),
+      );
+    }
+    for (const order of highOrders) {
+      await createReturn(services, order.id);
+    }
+    const highFlag = await services.flags.create(
+      { orderId: highOrders[0].id },
+      CSKH,
+    );
+    const all = await services.flags.list();
+    expect(all.map((flag) => flag.id)).toEqual([
+      highFlag.id,
+      lowFlag.id,
+    ]);
+    expect(all[0]?.priority).toBe('Cao');
+    expect(all[1]?.priority).toBe('Thấp');
+  });
+});
+
+describe('computeStats (hàm thuần, kiểm tra ngưỡng và cửa sổ)', () => {
+  const PHONE = '0903333333';
+  // Mốc neo cuối ngày 11/12/2026, giống ngày tham chiếu đóng băng của BI.
+  const NOW = Date.parse('2026-12-12T00:00:00.000Z');
+
+  function fakeOrder(
+    id: string,
+    createdAt: string,
+    failedDeliveries = 0,
+  ): Order {
+    const history = [];
+    for (let i = 0; i < failedDeliveries; i += 1) {
+      history.push({
+        from: 'Đang giao',
+        to: 'Chờ điều xe',
+        by: 'nam',
+        role: 'Tài xế',
+        at: createdAt,
+        reason: 'Khách không nghe máy, hẹn giao lại.',
+      });
+    }
+    return {
+      id,
+      phone: PHONE,
+      createdAt,
+      history,
+    } as unknown as Order;
+  }
+
+  function fakeReturn(id: string, orderId: string, createdAt: string): Return {
+    return { id, orderId, createdAt } as unknown as Return;
+  }
+
+  it('1 đơn hoàn 1 lần = 100% nhưng chưa đủ 5 đơn nên không đạt ngưỡng', () => {
+    const orders = [fakeOrder('DH-1', '2026-12-09T10:00:00.000Z')];
+    const returns = [
+      fakeReturn('TH-1', 'DH-1', '2026-12-09T12:00:00.000Z'),
+    ];
+    const stats = computeStats(PHONE, orders, returns, NOW);
+    expect(stats.ordersTotal).toBe(1);
+    expect(stats.returnTotal).toBe(100);
+    expect(stats.meetsThreshold).toBe(false);
+    expect(stats.thresholdMet).toEqual([]);
+  });
+
+  it('5 đơn hoàn 4 lần = 80% thì đạt ngưỡng qua hoàn', () => {
+    const orders = [1, 2, 3, 4, 5].map((i) =>
+      fakeOrder(`DH-${i}`, '2026-12-09T10:00:00.000Z'),
+    );
+    const returns = [1, 2, 3, 4].map((i) =>
+      fakeReturn(`TH-${i}`, `DH-${i}`, '2026-12-09T12:00:00.000Z'),
+    );
+    const stats = computeStats(PHONE, orders, returns, NOW);
+    expect(stats.ordersTotal).toBe(5);
+    expect(stats.returnCount).toBe(4);
+    expect(stats.returnTotal).toBe(80);
+    expect(stats.meetsThreshold).toBe(true);
+    expect(stats.thresholdMet).toEqual(['return']);
+  });
+
+  it('5 đơn không nhận 3 lần = 60% thì đạt ngưỡng qua bôm hàng', () => {
+    const orders = [1, 2, 3, 4, 5].map((i) =>
+      fakeOrder(`DH-${i}`, '2026-12-09T10:00:00.000Z', i <= 3 ? 1 : 0),
+    );
+    const stats = computeStats(PHONE, orders, [], NOW);
+    expect(stats.ordersTotal).toBe(5);
+    expect(stats.notReceivedCount).toBe(3);
+    expect(stats.notReceivedTotal).toBe(60);
+    expect(stats.meetsThreshold).toBe(true);
+    expect(stats.thresholdMet).toEqual(['notReceived']);
+  });
+
+  it('1 đơn giao thất bại 2 lần thì đếm 2 lần không nhận', () => {
+    const orders = [fakeOrder('DH-1', '2026-12-09T10:00:00.000Z', 2)];
+    const stats = computeStats(PHONE, orders, [], NOW);
+    expect(stats.notReceivedCount).toBe(2);
+    // 1 đơn thì tỷ lệ 200% nhưng chưa đủ 5 đơn nên không đạt ngưỡng.
+    expect(stats.notReceivedTotal).toBe(200);
+    expect(stats.meetsThreshold).toBe(false);
+  });
+
+  it('cửa sổ neo mốc 11/12: đơn 27 ngày trước trong cửa sổ 30 ngày, đơn 33 ngày trước thì ngoài', () => {
+    const orders = [
+      fakeOrder('DH-1', '2026-11-14T10:00:00.000Z'),
+      fakeOrder('DH-2', '2026-11-08T10:00:00.000Z'),
+    ];
+    const returns = [
+      fakeReturn('TH-1', 'DH-1', '2026-11-14T12:00:00.000Z'),
+      fakeReturn('TH-2', 'DH-2', '2026-11-08T12:00:00.000Z'),
+    ];
+    const stats = computeStats(PHONE, orders, returns, NOW);
+    // 30 ngày: 1 đơn, 1 trả -> 100%. 90 ngày: 2 đơn, 2 trả -> 100%.
+    expect(stats.return1m).toBe(100);
+    expect(stats.return3m).toBe(100);
+    expect(stats.orders3m).toBe(2);
+    expect(stats.ordersTotal).toBe(2);
+  });
+
+  it('SĐT null thì toàn 0', () => {
+    const stats = computeStats(null, [], [], NOW);
+    expect(stats).toEqual({
+      return1m: 0,
+      return3m: 0,
+      orders3m: 0,
+      ordersTotal: 0,
+      returnCount: 0,
+      returnTotal: 0,
+      notReceivedCount: 0,
+      notReceivedTotal: 0,
+      meetsThreshold: false,
+      thresholdMet: [],
+    });
   });
 });

@@ -7,6 +7,7 @@ import { OrdersModule } from '../orders/orders.module';
 import { AddressController } from './address.controller';
 import { AddressLlmService } from './address-llm.service';
 import { AddressProposalService } from './address-proposal.service';
+import { GeocodeService } from './geocode.service';
 import {
   ADDRESS_PROPOSAL_STORE,
   PostgresAddressProposalStore,
@@ -27,12 +28,13 @@ import { AddressService } from './address.service';
     AddressService,
     AddressLlmService,
     AddressProposalService,
+    GeocodeService,
     {
       provide: ADDRESS_PROPOSAL_STORE,
       useFactory: (db: DbService) => new PostgresAddressProposalStore(db),
       inject: [DbService],
     },
   ],
-  exports: [AddressService, AddressProposalService],
+  exports: [AddressService, AddressProposalService, GeocodeService],
 })
 export class AddressModule {}

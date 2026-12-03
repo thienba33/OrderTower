@@ -45,7 +45,7 @@ tách rời tùy chọn, không chạy mặc định:
 - Hạ tầng Docker Compose 18 service: PostgreSQL + PostGIS, Keycloak, APISIX,
   WAF, SeaweedFS, ClamAV, OpenBao, Mosquitto, core-api, oms-api, insight-api,
   db-migrate, postgrest-core, postgrest-oms, web, Prometheus, Grafana.
-- 53 migration SQL (001-050); 91 suite / 822 test API; web typecheck/lint/
+- 59 migration SQL (001-056); 100 suite / 1095 test API; web typecheck/lint/
   build pass.
 
 Đây là bước tách 3 tầng: **core-api không còn chứa OMS**, UI Tier 2/3 đã
@@ -248,13 +248,31 @@ Browser
 | P | `/workspace/documents` (e-Office), `/workspace/approvals`, `/workspace/processes` (BPMN), `/workspace/kanban`, `/workspace/forms` |
 | D | `/workspace/analytics`, `/workspace/catalog`, `/workspace/cold-data`, `/workspace/map` |
 | I | `/workspace/assistant`, `/workspace/search`, `/workspace/agents`, `/workspace/ocr` |
-| Tier 3 OMS | `/orders`, `/orders/[id]`, `/warehouse`, `/distribution`, `/customer-care`, `/restricted-list`, `/address-split`, `/fleet-twin` |
+| Tier 3 OMS | `/orders`, `/orders/[id]`, `/ticket-queue`, `/warehouse`, `/warehouse/my-work`, `/distribution`, `/dispatch-waves`, `/customer-care`, `/restricted-list`, `/address-split`, `/fleet-twin` |
 | Quản trị | `/admin` (audit, workflow), `/admin/automation` |
 
 Sidebar của web app `:3000` có folder `Tier 2 — Không gian số H-P-D-I` bọc
 4 nhóm H/P/D/I; mỗi folder mở độc lập, không đóng folder khác. Tier 3 bọc
 nghiệp vụ OMS, `Hệ thống` và `Di động và mô phỏng`. Trang `/workspace` là
 hub H-P-D-I; không cần cổng UI thứ hai cho demo.
+
+- Web dùng luồng Authorization Code + PKCE S256 với Keycloak. Người
+  dùng bấm nút đăng nhập, Keycloak xác thực, web đổi code lấy token ở
+  phía server. Token chỉ nằm trong cookie httpOnly, không có form
+  tên đăng nhập và mật khẩu nào trong web.
+- API xác thực JWT bằng `jose` qua JWKS nội bộ
+  (`KEYCLOAK_INTERNAL_URL`, mặc định `http://keycloak:8080`). Vai trò
+  Keycloak ánh xạ sang tên nghiệp vụ: admin -> Quản trị viên,
+  dispatcher -> Điều phối viên, warehouse-staff -> Nhân viên kho,
+  customer-service -> Nhân viên chăm sóc khách hàng, driver -> Tài xế,
+  manager -> Quản lý, customer -> Khách hàng mô phỏng. Vai trò không
+  có trong bảng ánh xạ bị bỏ. Người thực hiện và vai trò không bao giờ
+  lấy từ body request.
+- Tài khoản demo trong realm `ordertower`: `demo.admin`,
+  `demo.dispatcher`, `demo.warehouse-staff` (+`-2`..`-5`),
+  `demo.customer-service` (+`demo.cskh-2`..`demo.cskh-4`),
+  `demo.driver` (+`driver.hoa/phuc/dung/thanh`), `demo.manager`, `demo.customer`; mật khẩu demo đặt
+  qua biến môi trường, không ghi trong repo.
 
 ## 7. Bốn nguyên lý — trạng thái hiện tại
 
@@ -267,15 +285,15 @@ hub H-P-D-I; không cần cổng UI thứ hai cho demo.
 
 ## 8. Kiểm thử và build
 
-- `services/api`: 91 suite / 822 test pass (bao gồm persistence, RLS,
+- `services/api`: 100 suite / 1095 test pass (bao gồm persistence, RLS,
   assistant, workflow, archive, telemetry, compensation, auth/PII/TLS,
-  contract snapshot, APP_MODE, forms/OCR).
+  contract snapshot, APP_MODE, forms/OCR, ticket queue, dispatch waves).
 - `npm run lint:deps`: 302 module, 0 vi phạm core → OMS.
 - `compose.tls.yaml`: `make tls-smoke` 8/8 pass (APISIX TLS, core/oms mTLS,
   OpenBao TLS + AppRole, từ chối client không cert).
 - `apps/web`: typecheck, lint (1 warning hook deps), build pass.
 - `apps/workspace`/`apps/oms` (tùy chọn): typecheck, lint, build pass.
-- `reuse lint`: 870/870 file compliant.
+- `reuse lint`: 932/932 file compliant.
 - `docker compose config -q`: pass; 18 service (core-api + oms-api +
   insight-api + web + db-migrate + postgrest-core/oms).
 - `kubectl kustomize infra/gitops/app`: pass.

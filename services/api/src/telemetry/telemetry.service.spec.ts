@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import {
   BadRequestException,
+  ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
@@ -112,6 +113,10 @@ describe('TelemetryService', () => {
     } as unknown as ShipmentsService;
     driversService = {
       list: jest.fn(async () => drivers),
+      findByUsername: jest.fn(async (username: string) => {
+        const found = drivers.find((item) => item.username === username);
+        return found ?? null;
+      }),
     } as unknown as DriversService;
     store = new InMemoryTelemetryStore();
     audit = new AuditService();
@@ -234,6 +239,63 @@ describe('TelemetryService', () => {
     expect(map.features).toHaveLength(1);
     expect(map.features[0].geometry.coordinates).toEqual([105.9, 21.1]);
     expect(map.features[0].properties.vehicleId).toBe('XE-1001');
+  });
+
+  it('tài xế thuần listTwins chỉ thấy xe của mình (xe thường lái + xe trong chuyến đang giao)', async () => {
+    vehicles.push(vehicle('XE-1002', '29H-22222'));
+    vehicles.push(vehicle('XE-1003', '29H-33333'));
+    drivers.push(driver('TX-1001', 'Nguyễn Văn An', 'XE-1002'));
+    drivers.push(driver('TX-1002', 'Trần Thị Hoa', null));
+    shipments.push(
+      shipment('GH-1001', 'DH-1001', 'Đang giao', 'TX-1001', 'XE-1001'),
+    );
+    const twins = await service.listTwins({
+      userId: 'u-tx-1001',
+      username: 'tx-1001',
+      roles: ['Tài xế'],
+    });
+    expect(twins.map((twin) => twin.vehicle.id).sort()).toEqual([
+      'XE-1001',
+      'XE-1002',
+    ]);
+  });
+
+  it('tài xế không có hồ sơ tài xế thì listTwins rỗng', async () => {
+    vehicles.push(vehicle('XE-1002', '29H-22222'));
+    drivers.push(driver('TX-1001', 'Nguyễn Văn An', 'XE-1002'));
+    const twins = await service.listTwins({
+      userId: 'u-tx-9999',
+      username: 'tx-9999',
+      roles: ['Tài xế'],
+    });
+    expect(twins).toHaveLength(0);
+  });
+
+  it('tài xế getTwin xe người khác thì 403, xe của mình thì được', async () => {
+    vehicles.push(vehicle('XE-1002', '29H-22222'));
+    drivers.push(driver('TX-1001', 'Nguyễn Văn An', 'XE-1002'));
+    const driverCaller = {
+      userId: 'u-tx-1001',
+      username: 'tx-1001',
+      roles: ['Tài xế'],
+    };
+    await expect(
+      service.getTwin('XE-1001', driverCaller),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    const own = await service.getTwin('XE-1002', driverCaller);
+    expect(own.vehicle.id).toBe('XE-1002');
+  });
+
+  it('vai điều hành listTwins thấy đủ mọi xe', async () => {
+    vehicles.push(vehicle('XE-1002', '29H-22222'));
+    vehicles.push(vehicle('XE-1003', '29H-33333'));
+    drivers.push(driver('TX-1001', 'Nguyễn Văn An', 'XE-1002'));
+    const twins = await service.listTwins({
+      userId: 'u-admin',
+      username: 'admin',
+      roles: ['Quản trị viên'],
+    });
+    expect(twins).toHaveLength(3);
   });
 
   it('trả NGSI-LD Vehicle với toạ độ [lng, lat] và tài xế', async () => {

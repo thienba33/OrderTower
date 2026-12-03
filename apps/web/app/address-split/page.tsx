@@ -24,15 +24,18 @@ async function fetchOrders(): Promise<ApiOrderDetail[]> {
 }
 
 // Lấy định nghĩa luồng để biết bước tiếp theo của mỗi đơn (xác nhận hàng
-// loạt ở tab Xác nhận). Lỗi thì trả [] để trang vẫn hiện, chỉ ẩn chức
-// năng xác nhận hàng loạt.
-async function fetchTransitions(): Promise<ApiWorkflowTransition[]> {
+// loạt ở tab Xác nhận). Lỗi thì trả cờ lỗi riêng để trang báo rõ, thay vì
+// trả [] im lặng rồi ẩn chức năng xác nhận hàng loạt.
+async function fetchTransitions(): Promise<{
+  transitions: ApiWorkflowTransition[];
+  failed: boolean;
+}> {
   try {
     const response = await apiFetch(
       "/workflow/definition?definitionId=order-flow",
     );
     if (!response.ok) {
-      return [];
+      return { transitions: [], failed: true };
     }
     const data: unknown = await response.json();
     if (
@@ -40,11 +43,14 @@ async function fetchTransitions(): Promise<ApiWorkflowTransition[]> {
       typeof data !== "object" ||
       !Array.isArray((data as { transitions?: unknown }).transitions)
     ) {
-      return [];
+      return { transitions: [], failed: true };
     }
-    return (data as { transitions: ApiWorkflowTransition[] }).transitions;
+    return {
+      transitions: (data as { transitions: ApiWorkflowTransition[] }).transitions,
+      failed: false,
+    };
   } catch {
-    return [];
+    return { transitions: [], failed: true };
   }
 }
 
@@ -87,8 +93,13 @@ export default async function AddressSplitPage() {
     );
   }
 
-  const transitions = await fetchTransitions();
+  const { transitions, failed: transitionsFailed } = await fetchTransitions();
   return (
-    <AddressSplitClient orders={orders} transitions={transitions} roles={session.roles} />
+    <AddressSplitClient
+      orders={orders}
+      transitions={transitions}
+      transitionsFailed={transitionsFailed}
+      roles={session.roles}
+    />
   );
 }

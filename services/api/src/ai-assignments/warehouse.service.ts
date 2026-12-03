@@ -10,24 +10,27 @@ import {
 } from '@nestjs/common';
 import { ApprovalService } from '../approvals/approval.service';
 import { AssignmentsService } from '../assignments/assignment.service';
-import type { Assignment } from '../assignments/assignment.types';
 import { AuditService } from '../audit/audit.service';
-import type { AuditRecord } from '../audit/audit.types';
 import type { Caller } from '../auth/auth.types';
 import { OrdersService } from '../orders/orders.service';
 import type { Order } from '../orders/orders.types';
 import {
   InMemoryProposalStore,
+  InMemoryWaveRequestStore,
   PROPOSAL_STORE,
+  WAVE_REQUEST_STORE,
 } from './assignment.store';
 import type {
   AiAssignmentProposal,
   ProposalItem,
   ProposalSkipped,
   ProposalStore,
+  WaveRequest,
+  WaveRequestStore,
 } from './assignment.types';
 
 const DISPATCHER_ROLE = 'Điều phối viên';
+const WAREHOUSE_ROLE = 'Nhân viên kho';
 
 // Tài khoản nhân viên kho demo để xét chia, cùng danh sách với web
 // (distribution-types.ts). Tài khoản khác từng nhận phân đơn kho cũng
@@ -78,82 +81,53 @@ export interface DecideProposalResult {
   approvalId: string | null;
 }
 
-// Điểm hiệu suất nhân viên kho, tính từ dữ liệu thật (bản dự thảo AI chia
-// đơn, mục 5.1): điểm tải x 2 + điểm kinh nghiệm tối đa 20 + điểm tốc độ
-// tối đa 10. Tỉ lệ lỗi không tính ở v1 vì chưa có dữ liệu đo được.
-interface StaffStats {
-  active: number;
-  completed: number;
-  avgMinutes: number | null;
-  score: number;
+// Lý do đề xuất dạng đợt mới: không còn điểm tải/kinh nghiệm/tốc độ,
+// chỉ ghi người nhận đã xong đợt trước và nhận đợt mới theo vòng tròn.
+function waveReason(reassign: boolean): string {
+  return reassign
+    ? 'Đã xong đợt trước, nhận đơn chia lại theo vòng tròn'
+    : 'Đã xong đợt trước, nhận đợt mới theo vòng tròn';
 }
 
-function scoreStaff(stats: {
-  active: number;
-  completed: number;
-  avgMinutes: number | null;
-}): number {
-  const loadScore = Math.max(0, OVERLOAD_STANDARD - stats.active);
-  const expScore = Math.min(stats.completed, 20);
-  const speedScore =
-    stats.avgMinutes === null
-      ? 0
-      : stats.avgMinutes <= 30
-        ? 10
-        : stats.avgMinutes <= 60
-          ? 5
-          : 0;
-  return loadScore * 2 + expScore + speedScore;
-}
-
-// Thời gian trung bình từ assignment.started đến assignment.completed của
-// cùng 1 đơn do cùng 1 người thực hiện, tính từ audit log. Ghép theo
-// orderId (audit không lưu mã phân đơn). Chưa có cặp nào thì null, tính 0
-// điểm tốc độ, không ước lượng.
-function avgMinutesFromAudit(
-  records: AuditRecord[],
-  username: string,
-): number | null {
-  const started = new Map<string, number>();
-  const durations: number[] = [];
-  for (const record of records) {
-    if (record.actor !== username) continue;
-    if (record.action === 'assignment.started') {
-      const at = Date.parse(record.at);
-      if (!Number.isNaN(at)) {
-        started.set(record.orderId, at);
+// Chia đều vòng tròn: đơn xếp theo mốc giao sớm trước, chia lần lượt từng
+// đơn cho từng người đủ điều kiện theo vòng tròn để ai cũng nhận số đơn
+// ngang nhau; ai chạm 30 đơn đang hoạt động thì bỏ qua ở các vòng sau;
+// đơn vượt quá sức nhận thì không có trong kết quả, để lại đợt sau.
+function assignRoundRobin(
+  orderIds: string[],
+  eligible: string[],
+  liveActive: Map<string, number>,
+): { orderId: string; assignedTo: string }[] {
+  const assigned: { orderId: string; assignedTo: string }[] = [];
+  if (eligible.length === 0) return assigned;
+  let cursor = 0;
+  for (const orderId of orderIds) {
+    let picked: string | null = null;
+    for (let step = 0; step < eligible.length; step++) {
+      const name = eligible[(cursor + step) % eligible.length];
+      if ((liveActive.get(name) ?? 0) < OVERLOAD_STANDARD) {
+        picked = name;
+        cursor = (cursor + step + 1) % eligible.length;
+        break;
       }
-    } else if (record.action === 'assignment.completed') {
-      const startAt = started.get(record.orderId);
-      if (startAt === undefined) continue;
-      const endAt = Date.parse(record.at);
-      if (Number.isNaN(endAt) || endAt < startAt) continue;
-      durations.push((endAt - startAt) / 60000);
-      started.delete(record.orderId);
     }
+    if (picked === null) break;
+    assigned.push({ orderId, assignedTo: picked });
+    liveActive.set(picked, (liveActive.get(picked) ?? 0) + 1);
   }
-  if (durations.length === 0) return null;
-  const total = durations.reduce((sum, value) => sum + value, 0);
-  return Math.round(total / durations.length);
-}
-
-function reasonFor(stats: StaffStats, username: string): string {
-  const speed =
-    stats.avgMinutes === null
-      ? 'chưa đo tốc độ'
-      : `trung bình ${stats.avgMinutes} phút/đơn`;
-  return `${username} đang làm ${stats.active} đơn, đã hoàn thành ${stats.completed} đơn, ${speed}`;
+  return assigned;
 }
 
 // AI chia đơn kho theo đợt (wave): 1 lần bấm nút = 1 đợt, gồm toàn bộ đơn
 // ở Chờ kho hoặc Đang đóng gói mà chưa có phân đơn kho đang hoạt động tại
-// thời điểm đó. Đơn xếp theo mốc giao hẹn sớm trước, đơn không có mốc giao
-// xếp sau cùng; giao lần lượt từng đơn cho người có điểm cao nhất lúc đó,
-// rồi tính lại điểm trước khi giao đơn tiếp theo để đợt chia tự cân bằng
-// dần.
+// thời điểm đó. Chỉ nhân viên đã xong đợt trước (không còn phân đơn kho
+// đang hoạt động) mới được xét chia; đơn xếp theo mốc giao hẹn sớm trước,
+// đơn không có mốc giao xếp sau cùng; chia lần lượt từng đơn cho từng
+// người đủ điều kiện theo vòng tròn để ai cũng nhận số đơn ngang nhau.
 @Injectable()
 export class WarehouseAssignmentService implements OnModuleInit {
   private nextNumber = 1001;
+  private nextWaveRequestNumber = 1001;
 
   constructor(
     private readonly orders: OrdersService,
@@ -163,6 +137,10 @@ export class WarehouseAssignmentService implements OnModuleInit {
     @Optional()
     @Inject(PROPOSAL_STORE)
     private readonly store: ProposalStore = new InMemoryProposalStore(),
+    @Optional()
+    @Inject(WAVE_REQUEST_STORE)
+    private readonly waveRequests: WaveRequestStore =
+      new InMemoryWaveRequestStore(),
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -173,10 +151,21 @@ export class WarehouseAssignmentService implements OnModuleInit {
     if (numbers.length > 0) {
       this.nextNumber = Math.max(...numbers) + 1;
     }
+    const waveRequests = await this.waveRequests.list();
+    const waveNumbers = waveRequests
+      .map((item) => Number(item.id.replace(/^WR-/, '')))
+      .filter((n) => Number.isFinite(n));
+    if (waveNumbers.length > 0) {
+      this.nextWaveRequestNumber = Math.max(...waveNumbers) + 1;
+    }
   }
 
   private nextId(): string {
     return `AD-${String(this.nextNumber++).padStart(4, '0')}`;
+  }
+
+  private nextWaveRequestId(): string {
+    return `WR-${String(this.nextWaveRequestNumber++).padStart(4, '0')}`;
   }
 
   private requireDispatcher(caller: Caller): void {
@@ -203,31 +192,32 @@ export class WarehouseAssignmentService implements OnModuleInit {
     );
   }
 
-  // Thống kê hiệu suất cho từng nhân viên: số đang làm, số đã hoàn thành,
-  // tốc độ trung bình từ audit, điểm tổng.
-  private async staffStats(
+  // Số phân đơn kho đang hoạt động theo từng nhân viên: để xét đủ điều
+  // kiện đợt mới (chỉ người có 0 phân đơn đang hoạt động) và kiểm tra
+  // vượt tải.
+  private async activeCounts(
     staff: string[],
-  ): Promise<Map<string, StaffStats>> {
+  ): Promise<Map<string, number>> {
     const all = await this.assignments.list({ kind: 'warehouse' });
-    const records = await this.audit.getAll();
-    const stats = new Map<string, StaffStats>();
+    const counts = new Map<string, number>();
     for (const name of staff) {
-      const mine = all.filter((item) => item.assignedTo === name);
-      const active = mine.filter((item) =>
-        ACTIVE_ASSIGNMENT_STATUSES.includes(item.status),
-      ).length;
-      const completed = mine.filter(
-        (item) => item.status === 'Hoàn thành',
-      ).length;
-      const avgMinutes = avgMinutesFromAudit(records, name);
-      stats.set(name, {
-        active,
-        completed,
-        avgMinutes,
-        score: scoreStaff({ active, completed, avgMinutes }),
-      });
+      counts.set(name, 0);
     }
-    return stats;
+    for (const item of all) {
+      if (!counts.has(item.assignedTo)) continue;
+      if (!ACTIVE_ASSIGNMENT_STATUSES.includes(item.status)) continue;
+      counts.set(item.assignedTo, (counts.get(item.assignedTo) ?? 0) + 1);
+    }
+    return counts;
+  }
+
+  // Người đủ điều kiện đợt này: không còn phân đơn kho đang hoạt động (đã
+  // xong đợt trước). Người đang đóng dở đợt trước thì đợt này không nhận
+  // thêm đơn nào, kể cả khi chưa tới ngưỡng vượt tải.
+  private async eligibleStaff(exclude: string[]): Promise<string[]> {
+    const staff = await this.staffList(exclude);
+    const counts = await this.activeCounts(staff);
+    return staff.filter((name) => (counts.get(name) ?? 0) === 0);
   }
 
   // Đơn chờ chia: ở Chờ kho hoặc Đang đóng gói và chưa có phân đơn kho
@@ -286,15 +276,11 @@ export class WarehouseAssignmentService implements OnModuleInit {
   // động trở lên thì vượt tải.
   private wouldOverload(
     items: { orderId: string; assignedTo: string }[],
-    stats: Map<string, StaffStats>,
+    active: Map<string, number>,
   ): boolean {
-    const after = new Map<string, number>();
-    for (const [name, stat] of stats) {
-      after.set(name, stat.active);
-    }
+    const after = new Map<string, number>(active);
     for (const item of items) {
-      const current = after.get(item.assignedTo) ?? 0;
-      after.set(item.assignedTo, current + 1);
+      after.set(item.assignedTo, (after.get(item.assignedTo) ?? 0) + 1);
     }
     for (const count of after.values()) {
       if (count >= OVERLOAD_STANDARD) return true;
@@ -308,53 +294,24 @@ export class WarehouseAssignmentService implements OnModuleInit {
   ): Promise<AiAssignmentProposal> {
     this.requireDispatcher(caller);
     const exclude = input.exclude ?? [];
-    const staff = await this.staffList(exclude);
+    const eligible = await this.eligibleStaff(exclude);
     const { orders, skipped } = await this.waitingOrders(input.orderIds);
-    const stats = await this.staffStats(staff);
-    // Tính lại điểm sau mỗi lần giao để đợt chia tự cân bằng dần.
-    const liveActive = new Map<string, number>();
-    for (const [name, stat] of stats) {
-      liveActive.set(name, stat.active);
-    }
-    const items: ProposalItem[] = [];
-    for (const order of orders) {
-      if (staff.length === 0) break;
-      let best: string | null = null;
-      let bestScore = -1;
-      for (const name of staff) {
-        const stat = stats.get(name);
-        if (!stat) continue;
-        const active = liveActive.get(name) ?? 0;
-        if (active >= OVERLOAD_STANDARD) continue;
-        const score = scoreStaff({
-          active,
-          completed: stat.completed,
-          avgMinutes: stat.avgMinutes,
-        });
-        if (score > bestScore) {
-          best = name;
-          bestScore = score;
-        }
-      }
-      if (best === null) break;
-      const stat = stats.get(best) as StaffStats;
-      items.push({
-        orderId: order.id,
-        assignedTo: best,
-        reason: reasonFor(
-          { ...stat, active: liveActive.get(best) ?? 0 },
-          best,
-        ),
-        inputs: {
-          active: liveActive.get(best) ?? 0,
-          completed: stat.completed,
-          avgMinutes: stat.avgMinutes,
-          score: bestScore,
-        },
-        originalAssignmentId: null,
-      });
-      liveActive.set(best, (liveActive.get(best) ?? 0) + 1);
-    }
+    const counts = await this.activeCounts(eligible);
+    // Chia đều vòng tròn cho người đã xong đợt trước; người đủ điều kiện
+    // bắt đầu từ 0 đơn đang làm nên số đang làm lúc chia bằng số đơn vừa
+    // nhận trong đợt.
+    const liveActive = new Map(eligible.map((name) => [name, 0]));
+    const assigned = assignRoundRobin(
+      orders.map((order) => order.id),
+      eligible,
+      liveActive,
+    );
+    const items: ProposalItem[] = assigned.map((item) => ({
+      orderId: item.orderId,
+      assignedTo: item.assignedTo,
+      reason: waveReason(false),
+      originalAssignmentId: null,
+    }));
     const now = new Date().toISOString();
     const proposal: AiAssignmentProposal = {
       id: this.nextId(),
@@ -362,7 +319,7 @@ export class WarehouseAssignmentService implements OnModuleInit {
       status: 'Chờ duyệt',
       items,
       skipped,
-      overloaded: this.wouldOverload(items, stats),
+      overloaded: this.wouldOverload(items, counts),
       approvalId: null,
       requestedBy: caller.username,
       requestedAt: now,
@@ -401,6 +358,66 @@ export class WarehouseAssignmentService implements OnModuleInit {
     return proposals
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .map((proposal) => JSON.parse(JSON.stringify(proposal)));
+  }
+
+  // Nhân viên kho đóng xong đợt thì gửi yêu cầu nhận đợt mới để Điều phối
+  // viên biết mà chia đợt tiếp. Chỉ gửi được khi không còn phân đơn kho
+  // đang hoạt động; mỗi người tối đa 1 yêu cầu đang chờ.
+  async requestWave(caller: Caller): Promise<WaveRequest> {
+    if (!caller.roles.includes(WAREHOUSE_ROLE)) {
+      throw new ConflictException(
+        `Yêu cầu nhận đợt mới chỉ dành cho vai ${WAREHOUSE_ROLE}.`,
+      );
+    }
+    const mine = await this.assignments.list({
+      kind: 'warehouse',
+      assignedTo: caller.username,
+    });
+    const hasActive = mine.some((item) =>
+      ACTIVE_ASSIGNMENT_STATUSES.includes(item.status),
+    );
+    if (hasActive) {
+      throw new ConflictException(
+        'Bạn còn phân đơn đang hoạt động, đóng xong đợt mới yêu cầu nhận đợt mới được.',
+      );
+    }
+    const existing =
+      await this.waveRequests.findPendingByUsername(caller.username);
+    if (existing !== null) {
+      throw new ConflictException(
+        'Bạn đã gửi yêu cầu nhận đợt mới, đang chờ Điều phối viên chia đợt.',
+      );
+    }
+    const now = new Date().toISOString();
+    const request: WaveRequest = {
+      id: this.nextWaveRequestId(),
+      username: caller.username,
+      status: 'Chờ chia',
+      requestedAt: now,
+      resolvedAt: null,
+      resolvedProposalId: null,
+    };
+    await this.waveRequests.save(request);
+    await this.audit.append({
+      actor: caller.username,
+      role: caller.roles[0] ?? '',
+      action: 'wave-request.created',
+      orderId: '',
+      from: null,
+      to: 'Chờ chia',
+      detail: `${caller.username} yêu cầu nhận đợt mới (${request.id}).`,
+    });
+    return JSON.parse(JSON.stringify(request));
+  }
+
+  // Yêu cầu nhận đợt mới đang chờ, mới nhất trước. Điều phối viên thấy
+  // tất cả; nhân viên kho chỉ thấy yêu cầu của mình.
+  async listWaveRequests(caller: Caller): Promise<WaveRequest[]> {
+    const pending = await this.waveRequests.listPending();
+    if (caller.roles.includes(DISPATCHER_ROLE)) {
+      return pending;
+    }
+    return pending.filter((item) => item.username === caller.username);
   }
 
   async decide(
@@ -499,13 +516,10 @@ export class WarehouseAssignmentService implements OnModuleInit {
     // Đề xuất bình thường: áp dụng đúng như danh sách sẽ đẩy ai lên từ 30
     // thì không áp dụng trực tiếp mà chuyển sang phê duyệt vượt tải.
     const staff = await this.staffList([]);
-    const stats = await this.staffStats(staff);
-    if (this.wouldOverload(toApply, stats)) {
+    const active = await this.activeCounts(staff);
+    if (this.wouldOverload(toApply, active)) {
       const overloadedNames = new Set<string>();
-      const after = new Map<string, number>();
-      for (const [name, stat] of stats) {
-        after.set(name, stat.active);
-      }
+      const after = new Map<string, number>(active);
       for (const item of toApply) {
         after.set(item.assignedTo, (after.get(item.assignedTo) ?? 0) + 1);
       }
@@ -614,6 +628,30 @@ export class WarehouseAssignmentService implements OnModuleInit {
         to: 'Đã áp dụng',
         detail: `Áp dụng đề xuất ${proposal.id}: ${applied.length} phân đơn tạo thành công${failed.length > 0 ? `, ${failed.length} mục lỗi` : ''}.`,
       });
+      // Đợt chia áp dụng xong thì yêu cầu nhận đợt mới của những người
+      // được gồm trong đợt tự chuyển thành đã xử lý.
+      const appliedOrderIds = new Set(
+        applied.map((item) => item.orderId),
+      );
+      const resolvedStaff = [
+        ...new Set(
+          toApply
+            .filter((item) => appliedOrderIds.has(item.orderId))
+            .map((item) => item.assignedTo),
+        ),
+      ];
+      for (const username of resolvedStaff) {
+        const pending =
+          await this.waveRequests.findPendingByUsername(username);
+        if (pending !== null) {
+          await this.waveRequests.save({
+            ...pending,
+            status: 'Đã xử lý',
+            resolvedAt: now,
+            resolvedProposalId: proposal.id,
+          });
+        }
+      }
     }
     return {
       proposal: JSON.parse(JSON.stringify(proposal)),
@@ -624,11 +662,11 @@ export class WarehouseAssignmentService implements OnModuleInit {
   }
 
   // Chia lại khi nhân viên nghỉ đột xuất: lấy toàn bộ phân đơn kho đang
-  // hoạt động của người nghỉ, tính lại người nhận tốt nhất cho từng đơn
-  // bằng cùng công thức (loại người nghỉ), trả về đề xuất để duyệt trong
-  // cùng modal rồi mới áp dụng. Đơn đang làm dở (Đang đóng gói, phân đơn
-  // Đang xử lý) thì trạng thái đơn không lùi: phân đơn mới bắt đầu ở Chờ
-  // xử lý, người mới bấm "Bắt đầu xử lý" như bình thường.
+  // hoạt động của người nghỉ, chia đều vòng tròn cho nhân viên đã xong đợt
+  // trước (loại người nghỉ), trả về đề xuất để duyệt trong cùng modal rồi
+  // mới áp dụng. Đơn đang làm dở (Đang đóng gói, phân đơn Đang xử lý) thì
+  // trạng thái đơn không lùi: phân đơn mới bắt đầu ở Chờ xử lý, người mới
+  // bấm "Bắt đầu xử lý" như bình thường.
   async reassign(
     input: ReassignWarehouseInput,
     caller: Caller,
@@ -642,12 +680,8 @@ export class WarehouseAssignmentService implements OnModuleInit {
     const toReassign = active.filter((item) =>
       ACTIVE_ASSIGNMENT_STATUSES.includes(item.status),
     );
-    const staff = await this.staffList(exclude);
-    const stats = await this.staffStats(staff);
-    const liveActive = new Map<string, number>();
-    for (const [name, stat] of stats) {
-      liveActive.set(name, stat.active);
-    }
+    const eligible = await this.eligibleStaff(exclude);
+    const counts = await this.activeCounts(eligible);
     // Đơn đang làm dở chia lại trước (mốc giao sớm trước như đợt thường).
     const ordersById = new Map<string, Order>();
     for (const item of toReassign) {
@@ -666,45 +700,21 @@ export class WarehouseAssignmentService implements OnModuleInit {
       if (deadlineB === null) return -1;
       return deadlineA.localeCompare(deadlineB);
     });
-    const items: ProposalItem[] = [];
-    for (const assignment of sorted) {
-      if (staff.length === 0) break;
-      let best: string | null = null;
-      let bestScore = -1;
-      for (const name of staff) {
-        const stat = stats.get(name);
-        if (!stat) continue;
-        const active = liveActive.get(name) ?? 0;
-        if (active >= OVERLOAD_STANDARD) continue;
-        const score = scoreStaff({
-          active,
-          completed: stat.completed,
-          avgMinutes: stat.avgMinutes,
-        });
-        if (score > bestScore) {
-          best = name;
-          bestScore = score;
-        }
-      }
-      if (best === null) break;
-      const stat = stats.get(best) as StaffStats;
-      items.push({
-        orderId: assignment.orderId,
-        assignedTo: best,
-        reason: reasonFor(
-          { ...stat, active: liveActive.get(best) ?? 0 },
-          best,
-        ),
-        inputs: {
-          active: liveActive.get(best) ?? 0,
-          completed: stat.completed,
-          avgMinutes: stat.avgMinutes,
-          score: bestScore,
-        },
-        originalAssignmentId: assignment.id,
-      });
-      liveActive.set(best, (liveActive.get(best) ?? 0) + 1);
-    }
+    const liveActive = new Map(eligible.map((name) => [name, 0]));
+    const assigned = assignRoundRobin(
+      sorted.map((item) => item.orderId),
+      eligible,
+      liveActive,
+    );
+    const originalByOrder = new Map(
+      sorted.map((item) => [item.orderId, item.id]),
+    );
+    const items: ProposalItem[] = assigned.map((item) => ({
+      orderId: item.orderId,
+      assignedTo: item.assignedTo,
+      reason: waveReason(true),
+      originalAssignmentId: originalByOrder.get(item.orderId) ?? null,
+    }));
     const now = new Date().toISOString();
     const proposal: AiAssignmentProposal = {
       id: this.nextId(),
@@ -712,7 +722,7 @@ export class WarehouseAssignmentService implements OnModuleInit {
       status: 'Chờ duyệt',
       items,
       skipped: [],
-      overloaded: this.wouldOverload(items, stats),
+      overloaded: this.wouldOverload(items, counts),
       approvalId: null,
       requestedBy: caller.username,
       requestedAt: now,

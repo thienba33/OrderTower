@@ -11,7 +11,6 @@ import {
   Clock,
   Play,
   RefreshCw,
-  ServerCog,
   XCircle,
 } from "lucide-react";
 import { Pagination } from "@/components/ui/Pagination";
@@ -441,10 +440,6 @@ export default function AutomationClient({
           <h1 className="text-xl font-bold text-slate-900">
             Tự động hóa hệ thống
           </h1>
-          <p className="mt-1 text-sm text-gray-600">
-            Bộ lập lịch nội bộ chạy chuyển tiếp sự kiện (outbox), quét hạn giao và lưu trữ dữ liệu lạnh. Tác vụ chỉ tạo thông
-            báo/nhật ký, không tự đổi trạng thái đơn hay phê duyệt.
-          </p>
         </div>
         <div className="flex items-center justify-end gap-2">
           <Link
@@ -581,10 +576,6 @@ export default function AutomationClient({
         ) : null}
       </section>
 
-      <p className="flex items-start gap-2 text-xs text-gray-500">
-        <ServerCog size={14} className="mt-0.5 shrink-0" />
-        Chuyển tiếp sự kiện thử lại tối đa 5 lần (30/60/90/120/150 giây) trước khi đưa vào hàng lỗi. Quét hạn giao chống trùng lặp theo đơn/trạng thái/vai trò và nhắc vượt cấp sau 60 phút.
-      </p>
     </div>
   );
 }

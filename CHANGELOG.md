@@ -5,6 +5,10 @@
 
 ### Added
 
+- Hợp nhất các cải tiến từ `dev`: ticket approval queue, dispatch waves,
+  call stats/CSKH agent status, giữ tồn kho khi tạo đơn và toạ độ giao hàng;
+  migration OMS 051-056; sidebar Tier 3 thêm Hàng chờ duyệt ticket, Điều xe
+  theo đợt và Việc của tôi (kho).
 - UI Tier 2 dùng một web app `:3000`: sidebar có folder
   `Tier 2 — Không gian số H-P-D-I` bọc H/P/D/I; mỗi folder mở độc lập,
   không đóng folder khác; bỏ thanh 19 tab dàn ngang.

@@ -2,6 +2,7 @@
 
 // SPDX-License-Identifier: Apache-2.0
 import { useEffect, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { Sidebar } from "./Sidebar";
 import { Header } from "./Header";
 import { AssistantWidget } from "@/components/assistant/AssistantWidget";
@@ -47,6 +48,14 @@ export function Shell({
       return next;
     });
   };
+
+  // Màn Tài xế là app mobile toàn màn hình: không sidebar, không header,
+  // không khung web (quyết 02/12/2026). Các màn khác giữ nguyên.
+  const pathname = usePathname() ?? "";
+  const isDriverApp = pathname === "/driver" || pathname.startsWith("/driver/");
+  if (isDriverApp) {
+    return <>{children}</>;
+  }
 
   return (
     <div className="flex min-h-screen">

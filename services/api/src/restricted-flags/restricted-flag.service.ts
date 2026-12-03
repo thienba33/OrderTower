@@ -20,13 +20,17 @@ import {
   InMemoryRestrictedFlagStore,
   RESTRICTED_FLAG_STORE,
 } from './restricted-flag.store';
+import {
+  computeStats,
+  meetsBlockThreshold,
+  statsReferenceNowMs,
+} from './restricted-flag.stats';
 import type {
   CreateRestrictedFlagInput,
   ReasonInput,
   RestrictedFlag,
   RestrictedFlagDetail,
   RestrictedFlagSource,
-  RestrictedFlagStats,
   RestrictedFlagStatus,
   RestrictedFlagStore,
 } from './restricted-flag.types';
@@ -42,8 +46,6 @@ const ACTIVE_STATUSES: RestrictedFlagStatus[] = [
   'Chờ duyệt thêm',
   'Hạn chế',
 ];
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 function copyFlag(flag: RestrictedFlag): RestrictedFlag {
   return JSON.parse(JSON.stringify(flag)) as RestrictedFlag;
@@ -67,53 +69,6 @@ function optionalText(value: unknown, message: string): string | null {
   }
   const trimmed = value.trim();
   return trimmed === '' ? null : trimmed;
-}
-
-// Tỷ lệ hoàn của khách gắn với cờ, tính trực tiếp lúc đọc từ đơn và trả
-// hàng, không lưu bền. Khóa nối là SĐT (đơn mẫu không mang customerId, xem
-// README). Tử số đếm trả hàng tạo trong cửa sổ của khách (trả hàng gắn với
-// khách qua đơn của khách, kể cả đơn tạo trước cửa sổ); mẫu số đếm đơn tạo
-// trong cửa sổ của khách. 0 khi khách không có đơn nào trong cửa sổ.
-function computeStats(
-  phone: string | null,
-  allOrders: Order[],
-  allReturns: Return[],
-  now: number = Date.now(),
-): RestrictedFlagStats {
-  if (phone === null) {
-    return { return1m: 0, return3m: 0, orders3m: 0 };
-  }
-  const customerOrders = allOrders.filter(
-    (order) => order.phone === phone,
-  );
-  const orderIds = new Set(customerOrders.map((order) => order.id));
-  const orders30 = customerOrders.filter(
-    (order) => now - Date.parse(order.createdAt) <= 30 * DAY_MS,
-  );
-  const orders90 = customerOrders.filter(
-    (order) => now - Date.parse(order.createdAt) <= 90 * DAY_MS,
-  );
-  const returns30 = allReturns.filter(
-    (ret) =>
-      orderIds.has(ret.orderId) &&
-      now - Date.parse(ret.createdAt) <= 30 * DAY_MS,
-  );
-  const returns90 = allReturns.filter(
-    (ret) =>
-      orderIds.has(ret.orderId) &&
-      now - Date.parse(ret.createdAt) <= 90 * DAY_MS,
-  );
-  return {
-    return1m:
-      orders30.length === 0
-        ? 0
-        : Math.round((returns30.length / orders30.length) * 100),
-    return3m:
-      orders90.length === 0
-        ? 0
-        : Math.round((returns90.length / orders90.length) * 100),
-    orders3m: orders90.length,
-  };
 }
 
 // Quản lý cờ hạn chế: CSKH báo đơn hoàn nhiều lần để rà soát, CSKH rà
@@ -232,8 +187,12 @@ export class RestrictedFlagsService implements OnModuleInit {
     );
     const allOrders = await this.orders.list();
     const allReturns = await this.returns.list();
-    return filtered.map((flag) =>
+    const details = filtered.map((flag) =>
       this.toDetailFromLists(flag, allOrders, allReturns),
+    );
+    // Ưu tiên Cao lên trước, trong cùng mức giữ nguyên thứ tự của kho.
+    return details.sort((a, b) =>
+      a.priority === b.priority ? 0 : a.priority === 'Cao' ? -1 : 1,
     );
   }
 
@@ -280,9 +239,12 @@ export class RestrictedFlagsService implements OnModuleInit {
   }
 
   // Duyệt đề xuất hạn chế: khách vào danh sách hạn chế. Chỉ Quản lý hoặc
-  // Quản trị viên, chỉ từ "Chờ duyệt thêm".
+  // Quản trị viên, chỉ từ "Chờ duyệt thêm". Duyệt xong thì đơn gắn cờ
+  // được đưa vào hàng chờ CSKH ở màn Chăm sóc khách hàng (mục Chờ chia)
+  // để Điều phối viên chia tay cho CSKH gọi giải quyết; đơn đã chuyển
+  // rồi thì không chuyển lại.
   async approveRestrict(id: string, caller: Caller): Promise<RestrictedFlag> {
-    return this.changeStatus(
+    const approved = await this.changeStatus(
       id,
       ['Chờ duyệt thêm'],
       'Hạn chế',
@@ -293,6 +255,20 @@ export class RestrictedFlagsService implements OnModuleInit {
       true,
       `Cờ ${id} đã duyệt, khách vào danh sách hạn chế.`,
     );
+    const order = await this.orders.findOne(approved.orderId);
+    // Đơn đã kết thúc thì bỏ qua việc route một cách êm: cờ vẫn duyệt
+    // (khách vào danh sách hạn chế), chỉ không đưa đơn đã đóng vào hàng
+    // chờ CSKH; routeToCskh cũng chặn đơn đã kết thúc nên không gọi nó.
+    if (
+      order.routedToCskhAt === null &&
+      order.state !== 'Hoàn' &&
+      order.state !== 'Hủy'
+    ) {
+      await this.orders.routeToCskh(approved.orderId, caller, {
+        reason: `khách vào danh sách hạn chế (cờ ${id}), cần telesale liên hệ giải quyết`,
+      });
+    }
+    return approved;
   }
 
   // Từ chối đề xuất hạn chế: cờ thành "Đã kiểm tra", khách không vào danh
@@ -317,6 +293,33 @@ export class RestrictedFlagsService implements OnModuleInit {
       APPROVER_ROLES,
       true,
       `Lý do từ chối: ${reason}.`,
+      reason,
+    );
+  }
+
+  // Gỡ hạn chế: khách ra khỏi danh sách hạn chế. Chỉ Quản lý hoặc Quản
+  // trị viên (cùng vai duyệt vào), chỉ từ "Hạn chế" sang "Đã kiểm tra",
+  // bắt buộc có lý do. Trước đây cờ ở "Hạn chế" không có đường chuyển nào
+  // ra nên khách vào rồi thì ở đó vĩnh viễn.
+  async liftRestriction(
+    id: string,
+    input: ReasonInput,
+    caller: Caller,
+  ): Promise<RestrictedFlag> {
+    const reason = requireNonEmpty(
+      input.reason,
+      'Gỡ hạn chế cần có lý do.',
+    ).trim();
+    return this.changeStatus(
+      id,
+      ['Hạn chế'],
+      'Đã kiểm tra',
+      caller,
+      'Gỡ hạn chế',
+      'restricted-flag.restriction-lifted',
+      APPROVER_ROLES,
+      true,
+      `Lý do gỡ hạn chế: ${reason}.`,
       reason,
     );
   }
@@ -374,10 +377,20 @@ export class RestrictedFlagsService implements OnModuleInit {
       // giữ lỗi rõ ràng thay vì trả cờ thiếu đơn.
       throw new NotFoundException(`Không tìm thấy đơn ${flag.orderId}.`);
     }
+    const stats = computeStats(
+      flag.customerPhone,
+      allOrders,
+      allReturns,
+      statsReferenceNowMs(allOrders),
+    );
     return {
       ...copyFlag(flag),
       order,
-      stats: computeStats(flag.customerPhone, allOrders, allReturns),
+      // Cửa sổ neo theo ngày tham chiếu đóng băng của bộ dữ liệu (xem
+      // restricted-flag.stats.ts), không dùng ngày thật, để số demo
+      // không trôi theo thời gian.
+      stats,
+      priority: meetsBlockThreshold(stats) ? 'Cao' : 'Thấp',
     };
   }
 

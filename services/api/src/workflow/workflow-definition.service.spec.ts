@@ -46,10 +46,10 @@ describe('WorkflowDefinitionService', () => {
         '<ordertower:version>draft</ordertower:version>',
       );
     const imported = await definitions.importBpmn(xml, 'test', CALLER);
-    expect(imported.version).toBe('3');
+    expect(imported.version).toBe('4');
     expect(imported.states).toEqual(orderFlow().states);
-    expect(await store.find('order-flow', '3')).not.toBeNull();
-    expect(workflow.listVersions('order-flow')).toContain('3');
+    expect(await store.find('order-flow', '4')).not.toBeNull();
+    expect(workflow.listVersions('order-flow')).toContain('4');
     expect(
       (await audit.getAll()).some(
         (record) => record.action === 'workflow.definition.imported',

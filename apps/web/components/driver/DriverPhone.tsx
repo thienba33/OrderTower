@@ -10,8 +10,9 @@ const TABS: { key: DriverTab; label: string }[] = [
   { key: "profile", label: "Tôi" },
 ];
 
-// Khung giao diện di động cho các màn Tài xế: đầy khung trên mobile và
-// căn giữa dạng thẻ 400px trên desktop, thanh điều hướng dưới cao 48px+.
+// Khung giao diện di động cho các màn Tài xế: toàn màn hình, đầy chiều
+// cao viewport, không còn khung web (sidebar/header đã bỏ ở Shell);
+// trên desktop thu về cột 400px ở giữa để giả lập đúng 1 app mobile.
 export function DriverPhone({
   activeTab,
   onTab,
@@ -22,7 +23,7 @@ export function DriverPhone({
   children: ReactNode;
 }) {
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-5.5rem)] w-full flex-col overflow-hidden rounded-lg border border-slate-200 bg-white md:min-h-[640px] md:max-w-[400px]">
+    <div className="relative mx-auto flex h-dvh w-full flex-col overflow-hidden bg-white md:max-w-[400px] md:border-x md:border-slate-200">
       {children}
       <div className="mt-auto h-px shrink-0 bg-slate-200" />
       <nav

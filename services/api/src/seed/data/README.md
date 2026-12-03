@@ -34,7 +34,7 @@ rồi chuyển trạng thái hợp lệ theo bảng lệch giờ sau thời đi�
 Đã kiểm tra +1 giờ, Chờ kho +3 giờ, Đang đóng gói +5 giờ, Chờ điều xe
 +7 giờ, tạo shipment +7,5 giờ, điều xe +26 giờ, giao hàng +31 giờ,
 đóng đơn +33 giờ. Đơn giao thất bại 1 lần: báo thất bại +30 giờ rồi
-quay lại Chờ điều xe (2 đơn). Đơn hoàn: tạo trả hàng +49 giờ, quyết
+quay lại Chờ điều xe (3 đơn). Đơn hoàn: tạo trả hàng +49 giờ, quyết
 định +52 giờ, hoàn tiền +56 giờ (nếu có), đóng đơn +54 giờ (đã duyệt
 hoặc đã từ chối) hoặc +58 giờ (đã hoàn tiền). Đơn hủy: hủy từ Mới tạo
 +2 giờ (1 đơn) hoặc từ Đã kiểm tra +4 giờ (2 đơn). Đơn đích là Đang
@@ -78,9 +78,17 @@ NM-NEM 42000, HS-TOM 245000, HS-MUC-500 320000, HS-CA-1KG 210000,
 HS-CA-THU 185000, HS-BACH 275000, HS-SO 165000, HS-HAU 195000,
 HS-RONG 85000, MT-1K 120000, CK-12 95000, DT-OP 89000, DT-CL 59000,
 DT-SAC 189000, DT-CAP 79000, DT-TAI 149000, DT-PIN 349000, DT-LOA
-259000, DT-GAY 129000, DT-CHU 199000. 7 SKU gốc chưa có giá (MT-08,
-CK-03, NM-30, NM-45, MT-12, HS-MUC, CK-07) vẫn giữ giá null, không tự
-đặt giá cho chúng.
+259000, DT-GAY 129000, DT-CHU 199000. 7 SKU gốc nay đã có giá (điền
+01/12/2026, đồng, nội suy theo thang giá các món cùng loại): MT-08
+55000, CK-03 65000, NM-30 105000, NM-45 155000, MT-12 95000, HS-MUC
+150000, CK-07 105000; cả 40 SKU đều có giá nên doanh thu BI tính đủ
+cho đơn đã giao (trước đây 7 món này tính 0 đồng).
+
+Tệp seed chỉ là dữ liệu ban đầu: sản phẩm mới tạo được lúc chạy qua
+POST /inventory hoặc nút "Thêm sản phẩm" trên màn Kho (vai Quản trị
+viên, Quản lý, Nhân viên kho), tồn đầu kỳ là số nguyên không âm, sản
+phẩm mới chưa giữ hàng cho đơn nào. SKU tạo tay chỉ nằm trong cơ sở dữ
+liệu, reset toàn bộ DB sẽ mất; muốn giữ lâu dài thì thêm vào tệp seed.
 
 ## Tiền điều kiện cho lớp BI (mục 3 bản dự thảo)
 
@@ -102,12 +110,16 @@ CK-03, NM-30, NM-45, MT-12, HS-MUC, CK-07) vẫn giữ giá null, không tự
 `restricted-flags.seed.json` nạp 4 cờ hạn chế sau khi nạp xong 112 đơn
 lịch sử, qua đúng luồng thật của mô-đun restricted-flags (CSKH tạo cờ
 rồi đề xuất/duyệt/cho đi đơn theo trạng thái đích): HG-1001 "Hạn chế"
-(Siêu thị Minh, SĐT 0901234511, hoàn 2 lần), HG-1002 "Chờ duyệt thêm"
-(Nhà hàng Tuấn), HG-1003 "Hoàn nhiều lần" (Cửa hàng tạp hóa Hà),
-HG-1004 "Đã kiểm tra" (Siêu thị mini Thảo). Mỗi cờ tham chiếu đơn bằng
-idempotencyKey trong tệp đơn lịch sử, không ghi mã LS trực tiếp vì mã LS
-theo thứ tự nạp. Cờ chỉ nạp khi kho chưa có cờ nào; DB cũ đã có đơn LS-
-nhưng chưa có cờ thì cờ không xuất hiện cho tới khi reset DB.
+(Cửa hàng tạp hóa Lâm, 5 đơn, hoàn 4 lần, 80%), HG-1002 "Chờ duyệt
+thêm" (Quán ăn Hùng, 5 đơn, không nhận 3 lần, 60%), HG-1003 "Hoàn
+nhiều lần" (Cửa hàng tạp hóa Vân, 5 đơn, hoàn 2 lần, 40%), HG-1004
+"Đã kiểm tra" (Siêu thị mini Thảo, 5 đơn, hoàn 1 lần, 20%). Duyệt
+HG-1001 còn đưa đơn gắn cờ vào hàng chờ CSKH ở màn Chăm sóc khách
+hàng (mục Chờ chia) để Điều phối viên chia tay cho CSKH gọi giải
+quyết. Mỗi cờ tham chiếu đơn bằng idempotencyKey trong tệp đơn lịch
+sử, không ghi mã LS trực tiếp vì mã LS theo thứ tự nạp. Cờ chỉ nạp khi
+kho chưa có cờ nào; DB cũ đã có đơn LS- nhưng chưa có cờ thì cờ không
+xuất hiện cho tới khi reset DB.
 
 ## Nâng cấp DB cũ và chạy lại
 

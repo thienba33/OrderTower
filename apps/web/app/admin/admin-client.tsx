@@ -6,6 +6,7 @@ import { Pagination } from "@/components/ui/Pagination";
 import { ShortHash } from "@/components/ui/ShortHash";
 import { Table, type TableColumn } from "@/components/ui/Table";
 import { WORKFLOW_STATUS_PILL, type AuditResult } from "@/data/admin";
+import { isSystemActor } from "@/lib/display-actor";
 import type { AdminView } from "./admin-types";
 import type { ApiAuditRecord, ApiWorkflowDefinition } from "../orders/[id]/order-detail-types";
 
@@ -95,7 +96,7 @@ const workflowColumns: TableColumn<ApiWorkflowDefinition>[] = [
 
 const auditColumns: TableColumn<ApiAuditRecord>[] = [
   { key: "time", header: "Thời gian", render: (row) => formatShortDateTime(row.at), cellClassName: "w-[139px] tabular-nums" },
-  { key: "user", header: "Người dùng", render: (row) => `${row.actor} (${row.role})`, cellClassName: "w-[199px]" },
+  { key: "user", header: "Người dùng", render: (row) => (isSystemActor(row.actor) ? "Hệ thống" : `${row.actor} (${row.role})`), cellClassName: "w-[199px]" },
   { key: "action", header: "Hành động", render: (row) => <span title={row.action}>{actionLabel(row.action)}</span>, cellClassName: "w-[239px]" },
   { key: "target", header: "Đối tượng", render: (row) => row.orderId, cellClassName: "w-[199px] tabular-nums" },
   { key: "result", header: "Kết quả", render: (row) => auditResult(row.action), cellClassName: "w-[129px]" },
@@ -136,9 +137,6 @@ export default function AdminClient({ view }: { view: AdminView }) {
 
       <section className="rounded-lg border bg-white p-4">
         <h2 className="text-sm font-semibold text-gray-900">Người dùng và phân quyền</h2>
-        <p className="mt-2 text-[13px] text-gray-700">
-          Tài khoản và vai trò người dùng được quản lý tập trung trong Keycloak Admin Console.
-        </p>
       </section>
 
       <section className="overflow-x-auto rounded-lg border bg-white">

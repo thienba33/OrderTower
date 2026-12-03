@@ -10,14 +10,29 @@
 // trang 1; "Đã đóng hôm nay 8" là số đóng trong ngày, không phải số dòng
 // "Đã đóng" trong bảng 14 bản ghi.
 
-export type TicketStatus = "Mới" | "Đang xử lý" | "Chờ khách" | "Đã đóng";
+export type TicketStatus =
+  | "Mới"
+  | "Đang xử lý"
+  | "Chờ khách"
+  | "Đã đóng"
+  | "Chờ duyệt"
+  | "Đã duyệt"
+  | "Từ chối";
 
+// 5 loại đầu là loại của dữ liệu mẫu đóng băng; "Hủy đơn" thêm cho hàng
+// chờ duyệt ticket (chỉ hủy và hoàn mới vào hàng chờ duyệt).
 export type TicketType =
   | "Giao trễ"
   | "Hoàn hàng"
   | "Đổi địa chỉ"
   | "Xác nhận COD"
-  | "Hỏi sản phẩm";
+  | "Hỏi sản phẩm"
+  | "Hủy đơn";
+
+// Chỉ 2 loại này vào hàng chờ duyệt: form tạo ticket mới chỉ cho 2 loại
+// này, ticket cũ thuộc 3 loại kia vẫn đọc được như cũ và không xuất
+// hiện trong hàng chờ duyệt.
+export const APPROVAL_TICKET_TYPES: TicketType[] = ["Hủy đơn", "Hoàn hàng"];
 
 export type TicketChannel = "Điện thoại" | "Chat" | "Web";
 
@@ -39,6 +54,9 @@ export const TICKET_STATUSES: TicketStatus[] = [
   "Đang xử lý",
   "Chờ khách",
   "Đã đóng",
+  "Chờ duyệt",
+  "Đã duyệt",
+  "Từ chối",
 ];
 
 export const TICKET_TYPES: TicketType[] = [
@@ -47,6 +65,7 @@ export const TICKET_TYPES: TicketType[] = [
   "Đổi địa chỉ",
   "Xác nhận COD",
   "Hỏi sản phẩm",
+  "Hủy đơn",
 ];
 
 export const TICKET_CHANNELS: TicketChannel[] = ["Điện thoại", "Chat", "Web"];
@@ -65,6 +84,9 @@ export const TICKET_STATUS_PILL: Record<TicketStatus, string> = {
   "Đang xử lý": "bg-amber-50 text-amber-800",
   "Chờ khách": "bg-yellow-50 text-yellow-800",
   "Đã đóng": "bg-green-50 text-green-700",
+  "Chờ duyệt": "bg-orange-50 text-orange-800",
+  "Đã duyệt": "bg-blue-50 text-blue-700",
+  "Từ chối": "bg-gray-100 text-gray-600",
 };
 
 // 6 dòng trên trang 1 của thiết kế, giữ nguyên từng giá trị.
@@ -109,17 +131,23 @@ export const RETURN_CHANNELS: ReturnChannelRow[] = [
 ];
 
 export interface ContactHistoryRow {
+  // Giờ gọi, dạng "DD/MM HH:mm" giờ Việt Nam (đổi từ "HH:mm" để các
+  // ngày khác nhau không trông giống nhau).
   time: string;
+  orderId: string;
   customer: string;
+  phone: string;
   channel: TicketChannel;
   result: string;
+  caller: string;
+  durationSeconds: number;
   note: string;
 }
 
 // 4 dòng lịch sử liên hệ gần đây trong thiết kế, giữ nguyên từng giá trị.
 export const CONTACT_HISTORY: ContactHistoryRow[] = [
-  { time: "09:48", customer: "KH-033", channel: "Điện thoại", result: "Thành công", note: "Khách xác nhận nhận hàng trong khung 10:00-10:30, đơn DH-1044 đang giao." },
-  { time: "09:31", customer: "KH-058", channel: "Chat", result: "Không liên lạc được", note: "Đã nhắn 2 lần, hẹn gọi lại 11:00, đơn DH-1033 chờ kho." },
-  { time: "09:12", customer: "KH-027", channel: "Web", result: "Thành công", note: "Khách xác nhận địa chỉ mới, chuyển chờ duyệt hiệu chỉnh, đơn DH-1041." },
-  { time: "08:57", customer: "KH-014", channel: "Chat", result: "Thành công", note: "Khách xác nhận COD, đơn DH-1051 chờ điều xe." },
+  { time: "02/11 09:48", orderId: "DH-1044", customer: "KH-033", phone: "-", channel: "Điện thoại", result: "Thành công", caller: "Mai", durationSeconds: 150, note: "Khách xác nhận nhận hàng trong khung 10:00-10:30, đơn DH-1044 đang giao." },
+  { time: "02/11 09:31", orderId: "DH-1033", customer: "KH-058", phone: "-", channel: "Chat", result: "Không liên lạc được", caller: "-", durationSeconds: 95, note: "Đã nhắn 2 lần, hẹn gọi lại 11:00, đơn DH-1033 chờ kho." },
+  { time: "02/11 09:12", orderId: "DH-1041", customer: "KH-027", phone: "-", channel: "Web", result: "Thành công", caller: "Mai", durationSeconds: 180, note: "Khách xác nhận địa chỉ mới, chuyển chờ duyệt hiệu chỉnh, đơn DH-1041." },
+  { time: "02/11 08:57", orderId: "DH-1051", customer: "KH-014", phone: "-", channel: "Chat", result: "Thành công", caller: "Thu Hằng", durationSeconds: 90, note: "Khách xác nhận COD, đơn DH-1051 chờ điều xe." },
 ];

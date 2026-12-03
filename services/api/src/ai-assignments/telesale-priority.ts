@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
+import type { CallResult } from '../assignments/assignment.types';
 import type { Order } from '../orders/orders.types';
 
 // Luật ưu tiên cuộc gọi telesale, nhân đôi từ web để API tự tính được
 // (bản dự thảo AI chia đơn, câu 13: v1 nhân đôi luật ở API, khóa bằng test
 // chung). Luật này phải khớp đúng buildPriorityRows ở
 // apps/web/app/customer-care/page.tsx: đơn chưa kết thúc mà mốc giao đã qua
-// hoặc trong 24 giờ tới, hoặc địa chỉ tin cậy thấp. Thứ hạng theo ETA tăng
-// dần: quá hạn trước, không có mốc giao xuống cuối.
+// hoặc trong 24 giờ tới, hoặc địa chỉ tin cậy thấp, hoặc đang lỗi phân
+// tách (address.splitError có giá trị), hoặc đang ở Chờ chia (đã chuyển
+// sang hàng chờ CSKH). Đơn chưa tách địa chỉ (tin cậy null) KHÔNG phải
+// ứng viên: tách địa chỉ là việc bấm nút Tách, không cần gọi điện.
+// Thứ hạng theo ETA tăng dần: quá hạn trước, không có mốc giao xuống cuối.
 export const SLA_WINDOW_MS = 24 * 60 * 60 * 1000;
 export const HIGH_VALUE_TOTAL = 300000;
 export const LOW_TRUST_THRESHOLD = 70;
@@ -57,10 +61,21 @@ export function toDisplayRow(
     validDeadline && (deadlineMs as number) - now <= SLA_WINDOW_MS;
   const lowTrust =
     order.addressTrust !== null && order.addressTrust < LOW_TRUST_THRESHOLD;
+  // Lỗi phân tách là lý do riêng, lên trước cả tin cậy thấp (đơn lỗi
+  // tách thường cũng có tin cậy thấp hoặc null); đơn đang ở Chờ chia thì
+  // lý do chờ chia đứng sau SLA (đơn chờ chia mà đã quá/sắp quá hạn thì
+  // lý do SLA nói rõ hơn).
+  const splitError =
+    order.address?.splitError !== undefined &&
+    order.address.splitError !== null;
+  const routed = order.routedToCskhAt !== null;
 
   let reason: string;
   let suggestion: string;
-  if (lowTrust) {
+  if (splitError) {
+    reason = 'Lỗi phân tách';
+    suggestion = 'Gọi xác nhận địa chỉ';
+  } else if (lowTrust) {
     reason = 'Địa chỉ độ tin cậy thấp';
     suggestion = 'Xác nhận địa chỉ';
   } else if (order.total >= HIGH_VALUE_TOTAL) {
@@ -69,6 +84,9 @@ export function toDisplayRow(
   } else if (withinSlaWindow) {
     reason = overdue ? 'Quá SLA giao hẹn' : 'Sắp quá SLA giao hẹn';
     suggestion = `Gọi trước ${formatDeadlineTime(order.deadline)}`;
+  } else if (routed) {
+    reason = 'Chờ chia cho CSKH';
+    suggestion = 'Chia cho CSKH';
   } else {
     reason = '-';
     suggestion = 'Nhắc nhận hàng';
@@ -103,7 +121,10 @@ export function toDisplayRow(
 }
 
 // Tính hàng ưu tiên cho 1 đơn. Trả null khi đơn không phải ứng viên ưu tiên
-// (đã kết thúc, hoặc mốc giao còn xa và địa chỉ tin cậy đủ).
+// (đã kết thúc, hoặc mốc giao còn xa và địa chỉ tin cậy đủ và không lỗi
+// tách và không ở Chờ chia). Đơn lỗi phân tách và đơn đang Chờ chia đều
+// là ứng viên dù mốc giao còn xa. Đơn chưa tách (tin cậy null, không có
+// splitError) thì không phải ứng viên.
 export function toPriorityRow(
   order: Order,
   now: number,
@@ -116,7 +137,11 @@ export function toPriorityRow(
     validDeadline && (deadlineMs as number) - now <= SLA_WINDOW_MS;
   const lowTrust =
     order.addressTrust !== null && order.addressTrust < LOW_TRUST_THRESHOLD;
-  if (!withinSlaWindow && !lowTrust) return null;
+  const splitError =
+    order.address?.splitError !== undefined &&
+    order.address.splitError !== null;
+  const routed = order.routedToCskhAt !== null;
+  if (!withinSlaWindow && !lowTrust && !splitError && !routed) return null;
   return toDisplayRow(order, now);
 }
 
@@ -131,4 +156,36 @@ export function sortPriorityRows(
     if (b.etaMinutes === null) return -1;
     return a.etaMinutes - b.etaMinutes;
   });
+}
+
+// Nhật ký cuộc gọi (chỉ lấy trường cần để tính): kết quả gọi gần nhất
+// của 1 đơn nằm ở nhật ký, không suy được từ phân đơn telesale đã Hoàn
+// thành vì phân đơn chỉ giữ trạng thái, không giữ kết quả gọi.
+export interface CallLogLike {
+  id: string;
+  orderId: string;
+  result: CallResult;
+  createdAt: string;
+}
+
+// Mã đơn đã gọi xong: kết quả gần nhất không phải 'Hẹn gọi lại' thì đơn
+// đánh hoàn thành, không nhảy lại vào hàng đợi gọi (next tay và tự gán
+// đều loại). Đơn có kết quả gần nhất là 'Hẹn gọi lại' hoặc chưa từng
+// gọi thì không có trong tập này. Mới nhất theo createdAt, hòa thì id
+// lớn hơn (tạo sau) lên trước, giống buildHistoryRows ở web.
+export function doneOrderIds(logs: CallLogLike[]): Set<string> {
+  const sorted = [...logs].sort(
+    (a, b) =>
+      Date.parse(b.createdAt) - Date.parse(a.createdAt) ||
+      b.id.localeCompare(a.id),
+  );
+  const latest = new Map<string, CallResult>();
+  for (const log of sorted) {
+    if (!latest.has(log.orderId)) latest.set(log.orderId, log.result);
+  }
+  const done = new Set<string>();
+  for (const [orderId, result] of latest) {
+    if (result !== 'Hẹn gọi lại') done.add(orderId);
+  }
+  return done;
 }

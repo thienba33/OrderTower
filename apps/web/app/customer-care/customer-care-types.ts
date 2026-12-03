@@ -16,6 +16,9 @@ import type {
 // Một ticket CSKH từ API: giống dòng TicketRow trong data/cskh.ts nhưng
 // giờ cập nhật là ISO (updatedAt) thay vì HH:MM, cộng thêm người tạo và
 // thời điểm đóng. Mã đơn là chuỗi tự do, không có khóa ngoại tới đơn.
+// Ticket hủy/hoàn đã qua duyệt/từ chối có thêm người quyết, thời điểm
+// quyết và lý do quyết (3 trường đều null với ticket luồng cũ và ticket
+// đang chờ duyệt).
 export interface ApiTicket {
   id: string;
   customer: string;
@@ -30,6 +33,9 @@ export interface ApiTicket {
   createdAt: string;
   updatedAt: string;
   closedAt: string | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
 }
 
 // 4 KPI đầu của màn CSKH, tính từ DB (KPI thứ 5, hoàn/trả chờ xử lý, đã
@@ -93,6 +99,33 @@ export interface PriorityRow {
   reason: string;
 }
 
+// Thông tin đầy đủ của 1 đơn để hiện trong dòng việc của CSKH: nối từ
+// đơn thật (địa chỉ, tin cậy, tổng tiền, trạng thái) với lý do/gợi ý
+// tính theo luật ưu tiên gọi. Đơn vào hàng chờ vì lỗi tách hoặc khách
+// hạn chế thì lý do là lý do vào hàng chờ, không phải lý do ưu tiên.
+export interface CallOrderInfo {
+  id: string;
+  customer: string;
+  phone: string | null;
+  // Địa chỉ nối đủ cấp, thiếu thì chuỗi thô khách ghi, không có thì "-".
+  address: string;
+  addressTrust: number | null;
+  total: number;
+  // Mốc giao hẹn dạng "DD/MM HH:mm" giờ Việt Nam, "-" khi đơn không có.
+  deadline: string;
+  // "Quá hạn" khi mốc giao đã qua, "XhYY" khi còn hạn, "-" khi không có mốc.
+  eta: string;
+  // Số phút còn lại tới mốc giao hẹn, -1 khi đã quá hạn, null khi không
+  // có mốc. Chỉ để sắp xếp dòng chờ gọi (quá hạn lên trước).
+  etaMinutes: number | null;
+  reason: string;
+  suggestion: string;
+  // Sản phẩm dạng "Tên xN" nối nhau, như cột Sản phẩm của bảng ưu tiên.
+  product: string;
+  channel: string;
+  state: string;
+}
+
 export type AssignmentKind = "telesale" | "warehouse";
 
 export type AssignmentStatus =
@@ -116,7 +149,11 @@ export interface ApiAssignment {
   updatedAt: string;
 }
 
-export type CallResult = "Thành công" | "Thất bại";
+export type CallResult =
+  | "Thành công"
+  | "Thất bại"
+  | "Không nghe máy"
+  | "Hẹn gọi lại";
 
 // Điều chỉnh đơn theo kết quả cuộc gọi CSKH (khớp CallOrderAction của
 // API). 'none' là không điều chỉnh; 3 action chỉ ghi nhận không đổi đơn,
@@ -245,18 +282,54 @@ export interface ApiNextCall {
 
 // Đơn lỗi tách đã chuyển sang hàng chờ CSKH (routedToCskhAt khác null),
 // chờ Điều phối viên chia tay cho nhân viên CSKH cụ thể ở tab Phân chia
-// đơn. Chỉ lấy trường mục này dùng, không lấy toàn bộ đơn.
+// đơn. Chỉ lấy trường mục này dùng, không lấy toàn bộ đơn. reason là lý
+// do đơn vào hàng chờ: ghi chú hạn chế (khách, tỷ lệ) khi đơn của khách
+// đang bị hạn chế, "Lỗi phân tách" khi đơn lỗi tách.
 export interface RoutedOrder {
   id: string;
   customer: string;
   phone: string | null;
   routedToCskhAt: string;
+  reason: string | null;
 }
 
 // Lỗi tải dữ liệu cuộc gọi: hết phiên thì hiện link đăng nhập lại, lỗi
 // khác thì báo tải lại trang. null là tải được. Cùng quy ước như
 // ReturnsError của panel hoàn hàng.
 export type CallsError = "unauthorized" | "load-failed";
+
+// Thống kê cuộc gọi 1 ngày, tính sẵn ở server từ nhật ký cuộc gọi thật
+// (khớp CallStats của API): số liệu cả ngày + từng nhân viên CSKH.
+export interface CallStatsBucket {
+  total: number;
+  success: number;
+  failed: number;
+  noAnswer: number;
+  callback: number;
+  avgDurationSeconds: number;
+}
+
+export interface CallStatsAgentRow extends CallStatsBucket {
+  caller: string;
+}
+
+export interface ApiCallStats {
+  date: string;
+  day: CallStatsBucket;
+  byAgent: CallStatsAgentRow[];
+}
+
+// Lỗi tải thống kê cuộc gọi: cùng quy ước như CallsError.
+export type CallStatsError = "unauthorized" | "load-failed";
+
+// Trạng thái nhận cuộc gọi của nhân viên CSKH (khớp API
+// /cskh-agent-status): sẵn sàng nhận cuộc mới, đang gọi, tạm dừng.
+export type CskhAgentStatusValue = "Sẵn sàng" | "Đang gọi" | "Tạm dừng";
+
+export interface CskhAgentStatus {
+  username: string;
+  status: CskhAgentStatusValue;
+}
 
 // Tài khoản CSKH demo để điều phối viên chọn khi chia đơn gọi điện.
 // demo.cskh-2/3/4 là tài khoản dự kiến tạo thêm trên Keycloak, lúc mới

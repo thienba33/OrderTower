@@ -61,6 +61,29 @@ export interface DriverOrderCard {
   total: number;
 }
 
+// 1 mục trong đợt giao của tài xế: đơn + shipment theo thứ tự giao.
+export interface ApiDispatchWaveItemDetail {
+  orderId: string;
+  position: number;
+  shipmentId: string;
+  order: ApiOrderDetail;
+  shipment: ApiShipment;
+}
+
+// Đợt giao đang chạy của tài xế, kèm đơn + shipment từng mục theo thứ tự
+// giao; null khi tài xế không còn đợt đang giao.
+export interface ApiDispatchWaveDetail {
+  id: string;
+  driverId: string;
+  vehicleId: string;
+  status: "Đang giao" | "Hoàn thành";
+  items: ApiDispatchWaveItemDetail[];
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string | null;
+}
+
 export type DriverListView =
   | { kind: "login" }
   | { kind: "no-driver" }
@@ -72,6 +95,10 @@ export type DriverListView =
       dateLabel: string;
       cards: DriverOrderCard[];
       loadNote: string | null;
+      wave: ApiDispatchWaveDetail | null;
+      waveRequestPending: boolean;
+      // Mã yêu cầu đợt mới đang chờ (DQ-...), null khi không có.
+      waveRequestPendingId: string | null;
     };
 
 export type DriverDetailView =

@@ -1,7 +1,7 @@
 "use client";
 
 // SPDX-License-Identifier: Apache-2.0
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, Search } from "lucide-react";
@@ -110,11 +110,13 @@ export default function OrdersClient({
   channels,
   products,
   roles,
+  initialSearch,
 }: {
   orders: ApiOrder[];
   channels: ApiChannel[];
   products: ApiInventoryItem[];
   roles: string[];
+  initialSearch: string;
 }) {
   // Chỉ vai được API cho tạo đơn mới thấy nút; nhân viên kho chỉ xem đơn.
   const canOpenCreate = roles.some((role) =>
@@ -134,11 +136,20 @@ export default function OrdersClient({
   );
   const defaultProduct = pricedProducts[0]?.sku ?? "";
 
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch);
   const [statusFilter, setStatusFilter] = useState("");
   const [channelFilter, setChannelFilter] = useState("");
   const [dateFilter, setDateFilter] = useState("");
   const [page, setPage] = useState(1);
+
+  // Từ khóa từ ô tìm trên header (?q=...): đồng bộ vào ô tìm của màn
+  // khi tham số đổi trong lúc đang ở màn Đơn hàng (bấm Enter ở header
+  // với từ khóa mới). Gõ trực tiếp trong ô tìm của màn không đổi prop
+  // nên không bị đặt lại.
+  useEffect(() => {
+    setSearch(initialSearch);
+    setPage(1);
+  }, [initialSearch]);
   const [createOpen, setCreateOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -509,14 +520,6 @@ export default function OrdersClient({
         </div>
       </section>
 
-      <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
-        <p className="text-[13px] font-semibold text-slate-900">
-          Rào chắn backend (áp dụng cho mọi chuyển trạng thái)
-        </p>
-        <p className="mt-0.5 text-xs text-slate-600">
-          Mỗi thao tác chuyển trạng thái đều được kiểm tra hợp lệ luồng, đủ tồn kho, không trùng đơn và độ tin cậy địa chỉ tối thiểu tại máy chủ.
-        </p>
-      </div>
 
       <Modal
         open={createOpen}
@@ -586,14 +589,11 @@ export default function OrdersClient({
             <textarea
               value={form.rawAddress}
               onChange={(event) => setForm({ ...form, rawAddress: event.target.value })}
-              placeholder="Dán nguyên văn địa chỉ khách ghi (Zalo, Facebook, landing page...), ví dụ: Số 12 ngõ 34 phố Hàng Bè, p. Trần Hưng Đạo, q. Hoàn Kiếm, Hà Nội"
+              placeholder="Dán nguyên văn địa chỉ khách ghi"
               aria-label="Địa chỉ khách ghi"
               rows={3}
               className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 outline-none placeholder:text-gray-400 focus:border-gray-500"
             />
-            <p className="mt-1 text-xs text-gray-500">
-              Hệ thống tách địa chỉ bằng dữ liệu hành chính mới rồi chấm tin cậy; đơn chưa tách được sẽ vào tab Chờ tách để xử lý.
-            </p>
           </Field>
           <div className="flex gap-3">
             <Field label="Sản phẩm" className="flex-1">

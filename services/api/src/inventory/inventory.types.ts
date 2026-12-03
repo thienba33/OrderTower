@@ -41,3 +41,20 @@ export interface RestockInput {
   quantity: number;
   reason?: string;
 }
+
+// Đầu vào khi tạo sản phẩm mới trong kho: mã SKU duy nhất, tên và đơn vị
+// bắt buộc; đơn giá vắng hoặc null nghĩa là SKU chưa biết giá; tồn đầu kỳ
+// là số nguyên không âm, sản phẩm mới chưa giữ hàng cho đơn nào.
+export interface CreateInventoryInput {
+  sku: string;
+  name: string;
+  unit: string;
+  unitPrice?: number | null;
+  stock: number;
+}
+
+// Đầu vào khi sửa đơn giá của 1 SKU: đơn giá mới là số nguyên không âm,
+// null nghĩa là xóa giá về "chưa biết giá".
+export interface UpdatePriceInput {
+  unitPrice: number | null;
+}

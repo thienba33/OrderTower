@@ -39,6 +39,11 @@ export interface ApiOrderDetail {
   address?: ApiOrderAddress;
   addressTrust: number | null;
   addressLevel: "Tin cậy cao" | "Cần lưu ý" | "Rủi ro cao" | null;
+  // Tọa độ giao hàng (kinh độ/vĩ độ, độ thập phân), lấy 1 lần lúc tách/
+  // xác nhận địa chỉ rồi lưu lại ở API; null khi đơn chưa geocode được.
+  // Màn tài xế chỉ đọc 2 trường này để chấm bản đồ, không geocode lại.
+  addressLatitude: number | null;
+  addressLongitude: number | null;
   // Thời điểm đơn lỗi tách được chuyển sang hàng chờ CSKH, null khi
   // chưa chuyển (API Order.routedToCskhAt).
   routedToCskhAt: string | null;
@@ -50,8 +55,18 @@ export interface ApiOrderDetail {
 export interface ApiWorkflowTransition {
   from: string;
   to: string;
+  // Vai chính của chuyển (giữ lại để tương thích ngược: mọi chuyển cũ chỉ
+  // có 1 vai, và các chỗ hiển thị vẫn dùng vai này).
   role: string;
+  // Danh sách đầy đủ các vai được làm chuyển này, khi 1 chuyển mở cho
+  // nhiều vai. Vắng thì chỉ vai `role` được làm.
+  roles?: string[];
   guard: string;
+}
+
+// Các vai được làm 1 chuyển: danh sách `roles` khi có, không thì vai đơn.
+export function transitionRoles(transition: ApiWorkflowTransition): string[] {
+  return transition.roles ?? [transition.role];
 }
 
 export interface ApiWorkflowDefinition {

@@ -18,6 +18,8 @@ import {
   MIN_ADDRESS_TRUST,
 } from '../address/address.service';
 import { normalizeForMatch } from '../address/address.suggest';
+import { GeocodeService } from '../address/geocode.service';
+import type { Coordinates } from '../address/geocode.service';
 import type {
   AddressEvaluation,
   AddressInput,
@@ -49,6 +51,10 @@ import { WorkflowService } from '../workflow/workflow.service';
 import { InMemoryOrderStore, ORDER_STORE } from './orders.store';
 import type { OrderStore } from './orders.types';
 import {
+  ORDER_RESTRICTED_GUARD,
+  type OrderRestrictedGuard,
+} from './order-restricted-guard';
+import {
   ORDER_RETURN_GATE,
   type OrderReturnGate,
 } from './order-return-gate';
@@ -68,8 +74,11 @@ import type {
 // Trạng thái đóng: không còn chuyển nào đi ra, mọi thao tác đều bị chặn.
 export const CLOSED_STATES = ['Hoàn', 'Hủy'];
 
-// Trạng thái chưa giữ hàng: còn sửa được mặt hàng. Từ "Đang đóng gói" trở đi
-// kho đã giữ hàng cho đơn nên mặt hàng bị khóa, chỉ sửa được khách và địa chỉ.
+// Trạng thái còn sửa được mặt hàng: Mới tạo, Đã kiểm tra, Chờ kho.
+// Đơn giữ hàng từ lúc tạo nên sửa mặt hàng sẽ trả phần giữ cũ (đơn giữ
+// lại từ đầu lúc đóng gói theo mặt hàng mới); từ "Đang đóng gói" trở đi
+// kho đã giữ hàng cho đơn nên mặt hàng bị khóa, chỉ sửa được khách và
+// địa chỉ.
 const EDITABLE_ITEMS_STATES = ['Mới tạo', 'Đã kiểm tra', 'Chờ kho'];
 
 // Tên tệp seed mặc định. Đổi tệp seed rồi khởi động lại thì đơn mẫu mới có hiệu lực.
@@ -108,6 +117,54 @@ const SEED_TARGET_TRANSITIONS: Record<string, string[]> = {
 
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
+}
+
+// 2 địa chỉ có cùng tỉnh/phường/đường không (bỏ khoảng trắng thừa):
+// cùng phần thì tọa độ đã lưu vẫn đúng, không cần geocode lại.
+function sameAddressParts(a: AddressInput, b: AddressInput): boolean {
+  const norm = (value: string | undefined): string =>
+    value === undefined ? '' : value.trim().replace(/\s+/g, ' ');
+  return (
+    norm(a.province) === norm(b.province) &&
+    norm(a.ward) === norm(b.ward) &&
+    norm(a.street) === norm(b.street)
+  );
+}
+
+// Tác dụng kho khi đơn chuyển sang trạng thái đóng (Hủy/Hoàn), dùng
+// chung cho đường chuyển thường (applyTransitionInTransaction) và đường
+// thực thi ticket (applyTicketDecisionInTransaction, nhánh ticket —
+// đường đó KHÔNG đi qua applyTransitionInTransaction mà áp trạng thái
+// trực tiếp qua instances.applyExternalDecision, nên khi rebase nhánh
+// ticket lên dev có commit này thì gọi chung hàm này sau khi lưu đơn,
+// rồi gọi inventory.release / inventory.restockReturned tương ứng trong
+// cùng transaction):
+// - Hủy trước đóng gói mà đơn có cờ giữ: trả phần giữ, stock không đổi.
+// - Hủy sau đóng gói (đơn đang Đang đóng gói / Chờ điều xe / Đang giao):
+//   hàng đã trừ khỏi kệ lúc đóng gói nên cộng lại stock.
+// - Hoàn (chỉ từ Đã giao): hàng vật lý trả về kho nên cộng lại stock.
+// - Hủy đơn đã giao không cộng lại: hàng đang ở tay khách, trả hàng về
+//   kho là việc của Hoàn, không phải Hủy.
+export function stockEffectForClose(
+  from: string,
+  to: string,
+  alreadyReserved: boolean,
+): { release: boolean; restock: boolean } {
+  if (to === 'Hủy' && alreadyReserved) {
+    return { release: true, restock: false };
+  }
+  if (to === 'Hoàn' && from === 'Đã giao') {
+    return { release: false, restock: true };
+  }
+  if (
+    to === 'Hủy' &&
+    (from === 'Đang đóng gói' ||
+      from === 'Chờ điều xe' ||
+      from === 'Đang giao')
+  ) {
+    return { release: false, restock: true };
+  }
+  return { release: false, restock: false };
 }
 
 // Lỗi từ chối chuyển trạng thái được ném ra khỏi transaction để service ghi
@@ -186,6 +243,18 @@ export class OrdersService implements OnModuleInit {
     private readonly outbox?: OutboxService,
     @Optional()
     private readonly idSequence?: IdSequenceService,
+    // Cổng chặn khách hạn chế tùy chọn, đặt cuối cùng: có khi chạy qua
+    // mô-đun (RestrictedFlagModule đăng ký adapter), không có khi dựng
+    // service bằng tay trong kiểm thử. Khi không có thì bỏ qua kiểm tra
+    // vì không có mô-đun hạn chế thì cũng không có cờ nào để chặn.
+    @Optional()
+    @Inject(ORDER_RESTRICTED_GUARD)
+    private readonly restrictedGuard?: OrderRestrictedGuard,
+    // Geocode tọa độ tùy chọn, đặt cuối cùng: có khi chạy qua mô-đun
+    // (AddressModule cấp GeocodeService), không có khi dựng service bằng
+    // tay trong kiểm thử. Khi không có thì đơn không có tọa độ.
+    @Optional()
+    private readonly geocode?: GeocodeService,
     // Hàng đợi bù trừ bền vững của OMS. Optional để test dựng service bằng
     // tay vẫn chạy; khi có, lỗi transaction được ghi lại và retry qua restart.
     @Optional()
@@ -226,6 +295,9 @@ export class OrdersService implements OnModuleInit {
               : {}),
           },
           SEED_CALLER,
+          // Đơn demo là dữ liệu cũ (xem chú thích skipReserve ở
+          // create()): giữ như đơn cũ lúc đóng gói, không giữ lúc tạo.
+          { skipReserve: true },
         );
         for (const to of SEED_TARGET_TRANSITIONS[item.targetState]) {
           await this.transition(created.id, { to }, SEED_CALLER);
@@ -492,14 +564,66 @@ export class OrdersService implements OnModuleInit {
     return { stored: parts, evaluation: this.address.evaluate(parts) };
   }
 
+  // Lấy tọa độ 1 lần lúc địa chỉ được tách/xác nhận. Chỉ geocode khi
+  // địa chỉ đủ 3 phần và danh mục nhận đủ tỉnh/phường/đường; địa chỉ
+  // giữ nguyên mà đã có tọa độ thì giữ lại, không gọi lại; địa chỉ đổi
+  // mà geocode lỗi thì tọa độ về null (không giữ điểm cũ của địa chỉ
+  // khác, vì điểm cũ sẽ thành chấm sai vị trí). Geocode lỗi không chặn
+  // lưu địa chỉ: đơn đó vào danh sách chưa có tọa độ, lấy lại bằng
+  // script backfill hoặc lần sửa địa chỉ sau.
+  private async geocodeAddressOnce(
+    previousAddress: AddressInput | undefined,
+    previousLatitude: number | null,
+    previousLongitude: number | null,
+    nextAddress: AddressInput,
+    evaluation: AddressEvaluation | null,
+  ): Promise<Coordinates | null> {
+    if (
+      !evaluation ||
+      !evaluation.provinceKnown ||
+      !evaluation.wardKnown ||
+      !evaluation.hasStreet
+    ) {
+      return null;
+    }
+    if (
+      previousAddress !== undefined &&
+      sameAddressParts(previousAddress, nextAddress) &&
+      previousLatitude !== null &&
+      previousLongitude !== null
+    ) {
+      return { latitude: previousLatitude, longitude: previousLongitude };
+    }
+    if (!this.geocode) {
+      return null;
+    }
+    try {
+      return await this.geocode.geocode({
+        province: nextAddress.province,
+        ward: nextAddress.ward,
+        street: nextAddress.street,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Geocode lỗi, đơn không có tọa độ: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return null;
+    }
+  }
+
   async create(
     input: CreateOrderInput,
     caller: Caller,
     // Thời điểm ghi cho bản ghi: chỉ đường seed lịch sử dùng để lùi
     // thời gian, vắng thì lấy thời điểm hiện tại. idPrefix LS- cũng chỉ
     // đường seed lịch sử dùng, để đơn lịch sử mang mã LS-1001 trở đi mà
-    // không làm lệch dãy DH- của đơn tạo tay và đơn demo.
-    opts?: { at?: string; idPrefix?: 'LS' },
+    // không làm lệch dãy DH- của đơn tạo tay và đơn demo. skipReserve
+    // chỉ 2 đường seed dùng: đơn seed là dữ liệu cũ đã có từ trước khi
+    // có giữ lúc tạo (tổng lượng đặt của 3 SKU NM-35/NM-RUOC/NM-20 vượt
+    // tồn đầu kỳ vì chỉ đơn tới bước đóng gói mới trừ kho), nên chúng
+    // giữ như đơn cũ (giữ lúc đóng gói) để số tồn cuối sau seed không
+    // đổi; đơn tạo mới sau này luôn giữ lúc tạo.
+    opts?: { at?: string; idPrefix?: 'LS'; skipReserve?: boolean },
   ): Promise<Order> {
     if (
       typeof input.idempotencyKey !== 'string' ||
@@ -569,6 +693,33 @@ export class OrdersService implements OnModuleInit {
       }
       customerId = await this.requireCustomer(input.customerId.trim());
     }
+    // Rào chắn: khách đang trong danh sách hạn chế và đạt ngưỡng chặn
+    // (từ 7 đơn trở lên, tỷ lệ hoàn hoặc không nhận từ 90%) thì không
+    // tạo được đơn mới. 409 như kênh tạm dừng, không ghi audit vì đây là
+    // lỗi lúc tạo, giống đơn trùng idempotencyKey.
+    if (this.restrictedGuard) {
+      const check = await this.restrictedGuard.checkCreate(phone);
+      if (check.blocked) {
+        throw new ConflictException(
+          check.message ??
+            'Khách đang trong danh sách hạn chế nên không tạo được đơn mới.',
+        );
+      }
+    }
+    // Rào chắn: hết tồn kho thì chặn ngay lúc tạo đơn, đừng để đơn đi
+    // tới bước đóng hàng mới báo lỗi. Kiểm tra ở trên so theo khả dụng
+    // (stock - reserved) nên đơn tạo sau khi kho đã giữ hết cho đơn
+    // khác cũng bị chặn; reserve trong transaction dưới đây khóa hàng
+    // rồi kiểm tra lại nên 2 đơn cùng tạo lúc kho chỉ đủ cho 1 thì đơn
+    // sau bị chặn ngay lúc tạo. Không ghi audit vì đây là lỗi lúc tạo,
+    // giống đơn trùng idempotencyKey. Câu chữ giống hệt guard để nhân
+    // viên kho và người tạo đơn thấy cùng 1 lý do.
+    const stock = await this.inventory.checkSufficient(input.items);
+    if (!stock.sufficient) {
+      throw new BadRequestException(
+        `Tồn kho không đủ: ${stock.lacking.map((item) => item.reason).join(' ')}`,
+      );
+    }
     // Tổng tiền do server tính từ giá từng SKU trong kho, client không gửi.
     const total = await this.computeTotal(input.items);
     // Order, instance, audit và outbox nằm trong 1 transaction: lỗi ở bất kỳ
@@ -579,6 +730,23 @@ export class OrdersService implements OnModuleInit {
     let created: Order;
     try {
       created = await this.withTransaction(async (client) => {
+        // Giữ hàng ngay trong cùng transaction với tạo đơn: reserve chỉ
+        // tăng reserved (chưa trừ stock) nên số tồn cuối sau seed không
+        // đổi; tạo đơn lỗi (kể cả reserve lỗi vì kho tụt giữa lúc kiểm
+        // tra và lúc giữ) thì transaction lăn lại, không để lại hàng đã
+        // giữ dở dang. Đường seed bỏ qua bước này (skipReserve) vì đơn
+        // seed là dữ liệu cũ, giữ như đơn cũ lúc đóng gói.
+        if (opts?.skipReserve !== true) {
+          try {
+            await this.inventory.reserve(input.items, client);
+          } catch (error) {
+            const reason =
+              error instanceof Error
+                ? error.message.replace(/^Không giữ được hàng: /, '')
+                : '';
+            throw new BadRequestException(`Tồn kho không đủ: ${reason}`);
+          }
+        }
         const id = await this.nextOrderId(
           opts?.idPrefix === 'LS' ? 'LS' : 'DH',
           client,
@@ -615,8 +783,18 @@ export class OrdersService implements OnModuleInit {
         address: storedAddress ? { ...storedAddress } : undefined,
         addressTrust: evaluation ? evaluation.trust : null,
         addressLevel: evaluation ? evaluation.level : null,
+        // Đơn mới chưa geocode: tọa độ chỉ lấy 1 lần lúc tách/xác nhận
+        // địa chỉ (update), không gọi mạng lúc tạo đơn hay nạp seed
+        // khởi động; đơn cũ lấy tọa độ bằng script backfill.
+        addressLatitude: null,
+        addressLongitude: null,
         // Đơn mới chưa chuyển sang hàng chờ CSKH.
         routedToCskhAt: null,
+        // Hàng của đơn đã giữ từ lúc tạo (reserve trong transaction ở
+        // trên): lúc đóng gói chỉ chuyển giữ thành xuất kho. Đơn seed
+        // (skipReserve) không giữ lúc tạo nên cờ false, đóng gói giữ
+        // như đơn cũ.
+        stockReserved: opts?.skipReserve !== true,
         workflowInstanceId: instance.id,
         state: 'Mới tạo',
         history: [
@@ -747,8 +925,10 @@ export class OrdersService implements OnModuleInit {
     input: TransitionOrderInput,
     caller: Caller,
     // Thời điểm ghi cho bản ghi: chỉ đường seed lịch sử dùng để lùi
-    // thời gian, vắng thì lấy thời điểm hiện tại.
-    opts?: { at?: string },
+    // thời gian, vắng thì lấy thời điểm hiện tại. skipRestock: chỉ đường
+    // seed hoàn hàng dùng để không cộng trả stock (seed là dữ liệu cũ,
+    // số tồn cuối đóng băng tính theo luật cũ).
+    opts?: { at?: string; skipRestock?: boolean },
   ): Promise<Order> {
     return this.applyTransition(id, input, caller, true, opts);
   }
@@ -771,12 +951,132 @@ export class OrdersService implements OnModuleInit {
     return this.applyTransition(id, input, caller, false, opts);
   }
 
+  // Áp trạng thái theo ticket hủy/hoàn đã duyệt (đường thực thi riêng của
+  // ticket, không thêm version workflow mới, không sửa order-flow.json).
+  // Khác transition() thường ở 2 điểm: (1) không kiểm vai theo định
+  // nghĩa (người áp là Quản lý/Quản trị viên, đã được TicketsService
+  // kiểm tra quyền duyệt/áp); (2) không kiểm chuyển theo định nghĩa:
+  // "Hủy" được từ mọi trạng thái chưa đóng (workflow chỉ cho hủy từ
+  // "Mới tạo"/"Đã kiểm tra"), "Hoàn" chỉ từ "Đã giao". Trạng thái đích
+  // và instance workflow đều cập nhật trong cùng 1 transaction qua
+  // WorkflowInstanceService.applyExternalDecision, kèm audit đầy đủ
+  // (ticket nào, ai áp, lý do) và event order.transitioned như chuyển
+  // thường. Không đổi tồn kho: hoàn hàng theo ticket cũng không nhập
+  // lại kho, giống chuyển "Hoàn" thường.
+  // TODO(giữ hàng): đơn đang đóng gói trở đi đã giữ tồn kho từ lúc vào
+  // "Đang đóng gói"; hủy theo ticket chưa trả hàng đã giữ vì
+  // InventoryService chưa có hàm release (nhánh giữ hàng lúc tạo đơn
+  // đang bổ sung vòng đời giữ/trả/xuất). Khi có hàm release thì gọi
+  // release ở đây trước khi lưu đơn, trong cùng transaction.
+  async applyTicketDecision(
+    id: string,
+    to: 'Hủy' | 'Hoàn',
+    caller: Caller,
+    opts: { ticketId: string; reason: string; handling?: string },
+  ): Promise<Order> {
+    const now = new Date().toISOString();
+    try {
+      return await this.withTransaction((client) =>
+        this.applyTicketDecisionInTransaction(id, to, caller, opts, now, client),
+      );
+    } catch (error) {
+      if (error instanceof OrderTransitionDeniedError) {
+        // Transaction đã rollback; ghi audit denial ở giao dịch riêng để
+        // bằng chứng không bị mất và không giữ khóa hàng.
+        await this.audit.append({
+          actor: caller.username,
+          role: caller.roles[0] ?? '',
+          action: 'order.transition.denied',
+          at: now,
+          orderId: id,
+          from: error.from,
+          to: error.to,
+          detail: error.reason,
+        });
+        throw new ConflictException(error.reason);
+      }
+      throw error;
+    }
+  }
+
+  private async applyTicketDecisionInTransaction(
+    id: string,
+    to: 'Hủy' | 'Hoàn',
+    caller: Caller,
+    opts: { ticketId: string; reason: string; handling?: string },
+    now: string,
+    client?: Queryable,
+  ): Promise<Order> {
+    const order = await this.store.findById(id, client, true);
+    if (!order) {
+      throw new NotFoundException(`Không tìm thấy đơn ${id}.`);
+    }
+    const deny = (reason: string): never => {
+      throw new OrderTransitionDeniedError(reason, order.state, to);
+    };
+    // Rào chắn: không sửa đơn đã đóng.
+    if (CLOSED_STATES.includes(order.state)) {
+      deny(
+        `Đơn ${id} đã ở trạng thái đóng "${order.state}", không áp được ticket; ticket vẫn mở để xử lý tay.`,
+      );
+    }
+    // Hoàn hàng chỉ có nghĩa khi đơn đã giao xong cho khách.
+    if (to === 'Hoàn' && order.state !== 'Đã giao') {
+      deny(
+        `Hoàn hàng chỉ áp được cho đơn đang ở trạng thái "Đã giao", đơn ${id} đang ở "${order.state}"; ticket vẫn mở để xử lý tay.`,
+      );
+    }
+    const from = order.state;
+    const updated = await this.instances.applyExternalDecision(
+      order.workflowInstanceId,
+      to,
+      caller,
+      {
+        reason: opts.reason,
+        handling: opts.handling,
+        at: now,
+        client,
+      },
+    );
+    order.state = updated.currentState;
+    order.updatedAt = updated.updatedAt;
+    order.history.push({
+      from,
+      to,
+      by: caller.username,
+      role: caller.roles[0] ?? '',
+      at: now,
+      reason: opts.reason,
+      ...(opts.handling ? { handling: opts.handling } : {}),
+      sourceRef: opts.ticketId,
+    });
+    await this.store.save(order, client);
+    await this.outbox?.append(
+      {
+        type: 'order.transitioned',
+        aggregateType: 'order',
+        aggregateId: order.id,
+        payload: {
+          from,
+          to,
+          by: caller.username,
+          at: now,
+          reason: opts.reason,
+          ticketId: opts.ticketId,
+          stockConsumed: false,
+        },
+      },
+      client,
+    );
+    return copyOrder(order);
+  }
+
   private async applyTransition(
     id: string,
     input: TransitionOrderInput,
     caller: Caller,
     checkRole: boolean,
-    opts?: { at?: string },
+    opts?: { at?: string; skipRestock?: boolean },
   ): Promise<Order> {
     if (typeof input.to !== 'string' || input.to.trim() === '') {
       throw new BadRequestException('to là bắt buộc, dạng chuỗi.');
@@ -807,6 +1107,7 @@ export class OrdersService implements OnModuleInit {
           (info) => {
             transitioned = info;
           },
+          opts,
         ),
       );
     } catch (error) {
@@ -890,6 +1191,7 @@ export class OrdersService implements OnModuleInit {
       from: string;
       to: string;
     }) => void,
+    opts?: { skipRestock?: boolean },
   ): Promise<Order> {
     const order = await this.store.findById(id, client, true);
     if (!order) {
@@ -915,11 +1217,13 @@ export class OrdersService implements OnModuleInit {
         `Không tìm thấy workflow instance của đơn ${id}.`,
       );
     }
+    // Kiểm tra chuyển có trong định nghĩa theo bản đã pin của đơn (không
+    // truyền roles nên chỉ kiểm tra chuyển có tồn tại, không kiểm tra vai).
     const check = this.workflow.canTransition(
       'order-flow',
       order.state,
       input.to,
-      checkRole ? caller.roles : undefined,
+      undefined,
       instance.definitionVersion,
     );
     if (!check.allowed) {
@@ -932,7 +1236,39 @@ export class OrdersService implements OnModuleInit {
       input.to,
       instance.definitionVersion,
     );
+    // Vai kiểm theo bản active đã duyệt, không theo bản đã pin của đơn:
+    // quyền mở rộng (ví dụ thêm vai cho 2 chuyển xác nhận địa chỉ ở
+    // v3) áp dụng cho cả đơn đang chạy, trong khi trạng thái và rào chắn
+    // vẫn theo bản đã pin. Bản active không có chuyển này thì kiểm vai
+    // theo bản đã pin. Đường shipment (checkRole = false) vẫn bỏ qua
+    // vai như cũ.
+    let matchedRole: string | null = null;
+    if (checkRole && transition) {
+      let roleCheck = this.workflow.canTransition(
+        'order-flow',
+        order.state,
+        input.to,
+        caller.roles,
+      );
+      if (!roleCheck.allowed && roleCheck.requiredRole === null) {
+        roleCheck = this.workflow.canTransition(
+          'order-flow',
+          order.state,
+          input.to,
+          caller.roles,
+          instance.definitionVersion,
+        );
+      }
+      if (!roleCheck.allowed) {
+        deny(roleCheck.reason ?? 'Chuyển trạng thái không được phép.');
+      }
+      matchedRole = roleCheck.requiredRole;
+    }
     let consumeStock = false;
+    // Đơn đã giữ hàng từ lúc tạo hay chưa: cờ này quyết định đóng gói
+    // chuyển giữ thành xuất kho (đơn mới) hay giữ như cũ (đơn cũ), và
+    // hủy đơn có trả hàng hay không. Đơn cũ không có cờ về false.
+    const alreadyReserved = order.stockReserved === true;
     // Hướng xử lý dùng cho phần còn lại của luồng: chuỗi tự gõ, hoặc
     // suy ra từ trả hàng đã duyệt khi đóng đơn bằng returnId.
     let handling = input.handling;
@@ -984,16 +1320,23 @@ export class OrdersService implements OnModuleInit {
         }
       }
       if (transition.guard.includes('tồn kho')) {
-        const stock = await this.inventory.checkSufficient(
-          order.items,
-          client,
-        );
-        if (!stock.sufficient) {
-          deny(
-            `Tồn kho không đủ: ${stock.lacking.map((item) => item.reason).join(' ')}`,
+        if (alreadyReserved) {
+          // Đơn đã giữ hàng từ lúc tạo: khả dụng (stock - reserved)
+          // đang tính cả phần giữ của chính đơn này nên kiểm lại sẽ
+          // chặn oan; lúc đóng gói chỉ chuyển giữ thành xuất kho.
+          consumeStock = true;
+        } else {
+          const stock = await this.inventory.checkSufficient(
+            order.items,
+            client,
           );
+          if (!stock.sufficient) {
+            deny(
+              `Tồn kho không đủ: ${stock.lacking.map((item) => item.reason).join(' ')}`,
+            );
+          }
+          consumeStock = true;
         }
-        consumeStock = true;
       }
       // Rào chắn bằng chứng shipment: chuyển sang Đang giao cần có shipment
       // đang giao, chuyển sang Đã giao cần có shipment đã giao kèm ảnh bằng
@@ -1042,7 +1385,12 @@ export class OrdersService implements OnModuleInit {
         },
         caller,
         {
-          skipRoleCheck: !checkRole,
+          // Vai đã kiểm ở trên theo bản active (đường trực tiếp) hoặc
+          // không kiểm vai (đường shipment, vai đã kiểm ở quy tắc
+          // shipment); instance.service giữ kiểm vai theo bản đã pin
+          // cho mặt quản trị engine, nên đường chuyển đơn luôn bỏ qua
+          // kiểm vai ở đây để 2 nơi không cãi nhau về bản nào.
+          skipRoleCheck: true,
           at: now,
           client,
           deferDenialAudit: true,
@@ -1066,8 +1414,11 @@ export class OrdersService implements OnModuleInit {
     // là vai thực tế của caller, không phải requiredRole của workflow. Ví dụ
     // tài xế báo giao thất bại: transition yêu cầu Điều phối viên nhưng actor
     // là Tài xế. Seed dùng caller nhiều vai nên vẫn giữ requiredRole.
+    // Đường trực tiếp ghi vai đã khớp ở role-check (vai thật của người
+    // làm, ví dụ Quản lý xác nhận đơn khi v3 mở vai), không phải vai
+    // chính của chuyển.
     const recordedRole = checkRole
-      ? (check.requiredRole ?? caller.roles[0] ?? '')
+      ? (matchedRole ?? check.requiredRole ?? caller.roles[0] ?? '')
       : caller.roles.length === 1
         ? (caller.roles[0] ?? '')
         : (check.requiredRole ?? caller.roles[0] ?? '');
@@ -1081,6 +1432,24 @@ export class OrdersService implements OnModuleInit {
       ...(input.sourceRef ? { sourceRef: input.sourceRef } : {}),
       ...(handling ? { handling } : {}),
     });
+    // Cờ stockReserved nghĩa là "phần giữ của đơn đang nằm trong
+    // reserved của kho" (hàng còn trên kệ, đơn chưa đóng gói): hủy đơn
+    // đã giữ thì trả phần giữ (cờ về false); đóng gói đơn đã giữ thì
+    // chuyển giữ thành xuất kho (cờ về false). Đơn cũ không có cờ thì
+    // đóng gói chỉ trừ stock, không động reserved (hàng của đơn cũ
+    // chưa từng nằm trong reserved). Giao xong không động kho: đơn mới
+    // đã chuyển giữ thành xuất kho lúc đóng gói, đơn cũ đã trừ stock
+    // lúc đóng gói; hàng đã trừ thì không trừ lần nữa. Đóng đơn
+    // (Hủy/Hoàn) thì trả hàng về kho theo stockEffectForClose: hủy
+    // trước đóng gói chỉ trả phần giữ, hủy sau đóng gói và hoàn hàng
+    // thì cộng lại stock. Đường seed hoàn hàng bỏ qua cộng trả
+    // (skipRestock) để số tồn cuối đóng băng không đổi.
+    const { release: releaseReserved, restock: restockStock } =
+      stockEffectForClose(from, input.to, alreadyReserved);
+    const doRestock = restockStock && opts?.skipRestock !== true;
+    if (releaseReserved || (consumeStock && alreadyReserved)) {
+      order.stockReserved = false;
+    }
     // Lưu đơn trước khi giữ hàng: giống bản bộ nhớ cũ, thay đổi trạng thái
     // đã nằm trong kho thì mới chạm tới kho hàng.
     await this.store.save(order, client);
@@ -1105,7 +1474,11 @@ export class OrdersService implements OnModuleInit {
       client,
     );
     if (consumeStock) {
-      await this.inventory.reserve(order.items, client);
+      if (alreadyReserved) {
+        await this.inventory.consumeReserved(order.items, client);
+      } else {
+        await this.inventory.deductForPacking(order.items, client);
+      }
       await this.outbox?.append(
         {
           type: 'inventory.reserved',
@@ -1119,6 +1492,12 @@ export class OrdersService implements OnModuleInit {
         },
         client,
       );
+    }
+    if (releaseReserved) {
+      await this.inventory.release(order.items, client);
+    }
+    if (doRestock) {
+      await this.inventory.restockReturned(order.items, client);
     }
     return copyOrder(order);
   }
@@ -1380,7 +1759,20 @@ export class OrdersService implements OnModuleInit {
     if (newPhone !== undefined) {
       order.phone = newPhone;
     }
+    // Mặt hàng cũ cần trả giữ khi đổi mặt hàng trên đơn đã giữ hàng
+    // (xem dưới): giữ trong biến cục bộ, không gắn lên đơn để không
+    // lọt ra ngoài qua copyOrder.
+    let releasePreviousItems: OrderItem[] | null = null;
     if (input.items !== undefined) {
+      // Đổi mặt hàng trên đơn đã giữ hàng: phần giữ cũ theo mặt hàng cũ
+      // nên phải trả lại, đơn giữ lại từ đầu lúc đóng gói theo mặt hàng
+      // mới (cờ về false để đóng gói đi đường giữ như cũ). Trả sau khi
+      // lưu đơn để lưu đơn lỗi thì phần giữ cũ còn nguyên, đơn không rơi
+      // vào trạng thái đã đổi mặt hàng nhưng mất giữ.
+      if (order.stockReserved === true) {
+        releasePreviousItems = order.items;
+        order.stockReserved = false;
+      }
       order.items = input.items.map((item) => ({
         sku: item.sku,
         quantity: item.quantity,
@@ -1399,6 +1791,11 @@ export class OrdersService implements OnModuleInit {
     }
     let evaluation = null;
     if (input.address !== undefined) {
+      // Địa chỉ + tọa độ trước khi sửa: để biết địa chỉ có đổi không
+      // khi quyết định giữ hay lấy lại tọa độ (xem geocodeAddressOnce).
+      const previousAddress = order.address;
+      const previousLatitude = order.addressLatitude ?? null;
+      const previousLongitude = order.addressLongitude ?? null;
       const addr = input.address as AddressInput;
       const hasParts =
         addr.province !== undefined ||
@@ -1423,6 +1820,18 @@ export class OrdersService implements OnModuleInit {
         evaluation = resolved.evaluation;
         order.addressTrust = evaluation ? evaluation.trust : null;
         order.addressLevel = evaluation ? evaluation.level : null;
+        // Tọa độ lấy 1 lần lúc tách/xác nhận địa chỉ: mọi đường tách
+        // (suggest tự áp dụng), duyệt đề xuất và sửa tay đều đi qua
+        // update nên chỉ cần móc ở đây.
+        const coords = await this.geocodeAddressOnce(
+          previousAddress,
+          previousLatitude,
+          previousLongitude,
+          resolved.stored,
+          evaluation,
+        );
+        order.addressLatitude = coords?.latitude ?? null;
+        order.addressLongitude = coords?.longitude ?? null;
       }
     }
     const now = new Date().toISOString();
@@ -1436,6 +1845,9 @@ export class OrdersService implements OnModuleInit {
       ...(input.reason ? { reason: input.reason } : {}),
     });
     await this.store.save(order);
+    if (releasePreviousItems !== null) {
+      await this.inventory.release(releasePreviousItems);
+    }
     await this.audit.append({
       actor: caller.username,
       role: caller.roles[0] ?? '',
@@ -1453,11 +1865,21 @@ export class OrdersService implements OnModuleInit {
     return copyOrder(order);
   }
 
-  // Chuyển đơn lỗi tách sang hàng chờ CSKH: chỉ ghi nhận thời điểm chuyển,
-  // không đổi trạng thái/tin cậy/lỗi phân tách; việc chia cho nhân viên cụ
-  // thể do Điều phối viên làm sau ở màn Chăm sóc khách hàng. Chỉ Điều phối
+  // Chuyển đơn sang hàng chờ CSKH: chỉ ghi nhận thời điểm chuyển, không
+  // đổi trạng thái/tin cậy/lỗi phân tách; việc chia cho nhân viên cụ thể
+  // do Điều phối viên làm sau ở màn Chăm sóc khách hàng. Chỉ Điều phối
   // viên trở lên (Quản trị viên, Quản lý, Điều phối viên) được chuyển.
-  async routeToCskh(id: string, caller: Caller): Promise<Order> {
+  // Mặc định chỉ đơn lỗi tách mới chuyển được (cần có splitError, đơn
+  // chưa kết thúc). Khi có opts.reason (đơn của khách vừa vào danh sách
+  // hạn chế, gọi từ approveRestrict) thì bỏ qua kiểm tra lỗi tách: cuộc
+  // gọi này là về khách, không phải để xử lý tiếp đơn. Kiểm tra đơn đã
+  // kết thúc thì LUÔN chạy, kể cả khi có reason: đơn đã kết thúc thì
+  // không chuyển được bằng đường nào.
+  async routeToCskh(
+    id: string,
+    caller: Caller,
+    opts?: { reason?: string },
+  ): Promise<Order> {
     if (!isDispatcherOrAbove(caller.roles)) {
       throw new ConflictException(
         `Chuyển đơn sang hàng chờ CSKH cần vai Điều phối viên trở lên.`,
@@ -1473,8 +1895,9 @@ export class OrdersService implements OnModuleInit {
       );
     }
     if (
-      order.address?.splitError === undefined ||
-      order.address.splitError === null
+      opts?.reason === undefined &&
+      (order.address?.splitError === undefined ||
+        order.address.splitError === null)
     ) {
       throw new ConflictException(
         `Đơn ${id} không có lỗi phân tách, chỉ đơn lỗi tách mới chuyển sang hàng chờ CSKH.`,
@@ -1496,7 +1919,39 @@ export class OrdersService implements OnModuleInit {
       orderId: id,
       from: null,
       to: now,
-      detail: `Đơn ${id} chuyển sang hàng chờ CSKH (lỗi phân tách: ${order.address.splitError.message}).`,
+      detail:
+        opts?.reason !== undefined
+          ? `Đơn ${id} chuyển sang hàng chờ CSKH (${opts.reason}).`
+          : `Đơn ${id} chuyển sang hàng chờ CSKH (lỗi phân tách: ${order.address?.splitError?.message}).`,
+    });
+    return copyOrder(order);
+  }
+
+  // Xóa cờ chuyển sang hàng chờ CSKH sau khi đã gọi xong: đơn rời khỏi
+  // mục Chờ chia. Đơn chưa từng chuyển (cờ đã null) thì không làm gì,
+  // không ghi audit. Chỉ gọi từ ghi nhật ký cuộc gọi, sau khi phân đơn
+  // sang Hoàn thành; người ghi là actor của audit.
+  async clearCskhRoute(id: string, caller: Caller): Promise<Order> {
+    const order = await this.store.findById(id);
+    if (!order) {
+      throw new NotFoundException(`Không tìm thấy đơn ${id}.`);
+    }
+    if (order.routedToCskhAt === null) {
+      return copyOrder(order);
+    }
+    const now = new Date().toISOString();
+    const from = order.routedToCskhAt;
+    order.routedToCskhAt = null;
+    order.updatedAt = now;
+    await this.store.save(order);
+    await this.audit.append({
+      actor: caller.username,
+      role: caller.roles[0] ?? '',
+      action: 'order.unrouted-from-cskh',
+      orderId: id,
+      from,
+      to: null,
+      detail: `Đơn ${id} đã gọi xong, xóa khỏi hàng chờ CSKH.`,
     });
     return copyOrder(order);
   }

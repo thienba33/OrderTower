@@ -21,6 +21,13 @@ export interface ApiRestrictedFlagStats {
   return1m: number;
   return3m: number;
   orders3m: number;
+  ordersTotal: number;
+  returnCount: number;
+  returnTotal: number;
+  notReceivedCount: number;
+  notReceivedTotal: number;
+  meetsThreshold: boolean;
+  thresholdMet: Array<"return" | "notReceived">;
 }
 
 // Một cờ hạn chế kèm đơn đầy đủ và tỷ lệ hoàn của khách: dạng trả về
@@ -40,6 +47,7 @@ export interface ApiRestrictedFlagDetail {
   updatedAt: string;
   order: ApiOrder;
   stats: ApiRestrictedFlagStats;
+  priority: "Cao" | "Thấp";
 }
 
 // Lỗi tải danh sách cờ: hết phiên thì hiện link đăng nhập lại, lỗi khác

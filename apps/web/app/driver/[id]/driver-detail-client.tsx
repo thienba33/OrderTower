@@ -9,6 +9,7 @@ import { ChevronDown, ChevronLeft } from "lucide-react";
 import { DriverPhone } from "@/components/driver/DriverPhone";
 import { Modal } from "@/components/ui/Modal";
 import { formatMoney } from "@/data/orders";
+import { displayActor } from "@/lib/display-actor";
 import {
   DRIVER_SHIPMENT_LABEL,
   DRIVER_SHIPMENT_PILL,
@@ -85,10 +86,6 @@ function PhoneHeader({ title }: { title: string }) {
       <div className="h-px shrink-0 bg-slate-200" />
     </>
   );
-}
-
-function displayActor(actor: string): string {
-  return actor.trim().toLowerCase() === "seed" ? "Hệ thống" : actor;
 }
 
 function PhoneNotice({ title, message, login }: { title: string; message: string; login?: boolean }) {
@@ -339,7 +336,7 @@ function DriverDetailOk({ view }: { view: Extract<DriverDetailView, { kind: "ok"
   return (
     <DriverPhone activeTab={finished ? "history" : "orders"} onTab={() => router.push("/driver")}>
       <PhoneHeader title={`Chi tiết đơn ${order.id}`} />
-      <div className="flex flex-1 flex-col gap-3 p-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
         <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3.5">
           <div className="flex items-center gap-2">
             <p className="min-w-0 flex-1 text-base font-semibold text-slate-900 tabular-nums">{order.id}</p>
@@ -532,9 +529,6 @@ function DriverDetailOk({ view }: { view: Extract<DriverDetailView, { kind: "ok"
                 aria-label="Ảnh bằng chứng giao hàng"
                 className="text-sm text-gray-700 file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-white hover:file:bg-slate-800"
               />
-              <p className="text-xs text-gray-500">
-                Ảnh được upload lên kho đối tượng và kiểm dịch trước khi giao.
-              </p>
             </div>
           ) : (
             <div className="flex flex-col gap-1.5">

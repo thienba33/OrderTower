@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+import { NotFoundException } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import type { Caller } from '../auth/auth.types';
+import type { OrdersService } from '../orders/orders.service';
+import type { ShipmentsService } from '../shipments/shipment.service';
 import { TicketsService, computeTicketKpis } from './tickets.service';
 import { InMemoryTicketStore } from './tickets.store';
 import type { CreateTicketInput, Ticket } from './tickets.types';
@@ -14,6 +17,11 @@ const MANAGER: Caller = {
   userId: 'manager-1',
   username: 'demo.manager',
   roles: ['Quản lý'],
+};
+const ADMIN: Caller = {
+  userId: 'admin-1',
+  username: 'demo.admin',
+  roles: ['Quản trị viên'],
 };
 const DISPATCHER: Caller = {
   userId: 'dispatcher-1',
@@ -34,6 +42,34 @@ async function buildServiceWithEmptyStore(): Promise<TicketsService> {
   return service;
 }
 
+// Service có stub đơn hàng/shipment để test đường áp ticket: stub đơn
+// trả về trạng thái cho trước, stub shipment ghi lại lời gọi hủy.
+async function buildServiceWithStubs(orderState: string): Promise<{
+  service: TicketsService;
+  orders: {
+    findOne: jest.Mock;
+    applyTicketDecision: jest.Mock;
+  };
+  shipments: { cancelForOrder: jest.Mock };
+}> {
+  const audit = new AuditService();
+  const orders = {
+    findOne: jest.fn(async (id: string) => ({ id, state: orderState })),
+    applyTicketDecision: jest.fn(async () => ({})),
+  };
+  const shipments = {
+    cancelForOrder: jest.fn(async () => []),
+  };
+  const service = new TicketsService(
+    audit,
+    new InMemoryTicketStore(),
+    orders as unknown as OrdersService,
+    shipments as unknown as ShipmentsService,
+  );
+  await service.onModuleInit();
+  return { service, orders, shipments };
+}
+
 function createInput(overrides: Partial<CreateTicketInput> = {}): CreateTicketInput {
   return {
     customer: 'KH-100',
@@ -46,21 +82,22 @@ function createInput(overrides: Partial<CreateTicketInput> = {}): CreateTicketIn
 }
 
 describe('TicketsService', () => {
-  it('seed nạp đủ 14 dòng mẫu đóng băng khi bảng còn trống', async () => {
+  it('seed nạp đủ 16 dòng mẫu đóng băng khi bảng còn trống', async () => {
     const service = await buildService();
     const tickets = await service.list();
-    expect(tickets).toHaveLength(14);
+    expect(tickets).toHaveLength(16);
     const ids = tickets.map((ticket) => ticket.id).sort();
     expect(ids[0]).toBe('YC-018');
-    expect(ids[13]).toBe('YC-031');
+    expect(ids[15]).toBe('YC-033');
   });
 
-  it('lọc đúng 4 trạng thái: Mới 4, Đang xử lý 4, Chờ khách 3, Đã đóng 3', async () => {
+  it('lọc đúng 5 trạng thái: Mới 4, Đang xử lý 4, Chờ khách 3, Đã đóng 3, Chờ duyệt 2', async () => {
     const service = await buildService();
     expect((await service.list({ status: 'Mới' })).length).toBe(4);
     expect((await service.list({ status: 'Đang xử lý' })).length).toBe(4);
     expect((await service.list({ status: 'Chờ khách' })).length).toBe(3);
     expect((await service.list({ status: 'Đã đóng' })).length).toBe(3);
+    expect((await service.list({ status: 'Chờ duyệt' })).length).toBe(2);
   });
 
   it('lọc theo loại và kênh: Giao trễ 4 dòng, Chat 6 dòng', async () => {
@@ -104,7 +141,7 @@ describe('TicketsService', () => {
     expect(ticket.handler).toBe('Chưa gán');
     expect(ticket.createdBy).toBe('demo.customer-service');
     expect(ticket.closedAt).toBeNull();
-    expect((await service.list()).length).toBe(15);
+    expect((await service.list()).length).toBe(17);
   });
 
   it('tạo ticket loại Giao trễ thì mặc định vào nhóm chưa gọi lại', async () => {
@@ -252,9 +289,194 @@ describe('TicketsService', () => {
     const service = await buildService();
     await service.create(createInput(), CSKH);
     await service.onModuleInit();
-    expect((await service.list()).length).toBe(15);
+    expect((await service.list()).length).toBe(17);
     const second = await service.create(createInput(), CSKH);
     expect(second.id).toBe('YC-1002');
+  });
+
+  it('tạo ticket Hủy đơn thì vào thẳng Chờ duyệt, không cần gọi lại', async () => {
+    const service = await buildService();
+    const ticket = await service.create(
+      createInput({ type: 'Hủy đơn', orderId: 'DH-1001' }),
+      CSKH,
+    );
+    expect(ticket.status).toBe('Chờ duyệt');
+    expect(ticket.needsCall).toBe(false);
+    expect(ticket.decidedBy).toBeNull();
+    expect(ticket.decisionReason).toBeNull();
+  });
+
+  it('tạo ticket Hoàn hàng thì vào thẳng Chờ duyệt', async () => {
+    const service = await buildService();
+    const ticket = await service.create(
+      createInput({ type: 'Hoàn hàng', orderId: 'LS-1016' }),
+      CSKH,
+    );
+    expect(ticket.status).toBe('Chờ duyệt');
+    expect(ticket.needsCall).toBe(false);
+  });
+
+  it('duyệt ticket chờ duyệt: sang Đã duyệt, người xử lý là người duyệt', async () => {
+    const service = await buildService();
+    const approved = await service.approve(
+      'YC-032',
+      { reason: 'Khách xác nhận hủy, đơn chưa đóng gói.' },
+      MANAGER,
+    );
+    expect(approved.status).toBe('Đã duyệt');
+    expect(approved.decidedBy).toBe('demo.manager');
+    expect(approved.decidedAt).not.toBeNull();
+    expect(approved.decisionReason).toBe(
+      'Khách xác nhận hủy, đơn chưa đóng gói.',
+    );
+    expect(approved.handler).toBe('demo.manager');
+  });
+
+  it('người tạo ticket không tự duyệt ticket của mình', async () => {
+    const service = await buildService();
+    const created = await service.create(
+      createInput({ type: 'Hủy đơn', orderId: 'DH-1001' }),
+      MANAGER,
+    );
+    await expect(
+      service.approve(created.id, {}, MANAGER),
+    ).rejects.toThrow('không được tự duyệt ticket của mình');
+  });
+
+  it('duyệt ticket sai vai (CSKH) thì báo 409', async () => {
+    const service = await buildService();
+    await expect(
+      service.approve('YC-032', {}, CSKH),
+    ).rejects.toThrow('Duyệt ticket cần vai');
+  });
+
+  it('duyệt ticket không ở trạng thái Chờ duyệt thì báo 409', async () => {
+    const service = await buildService();
+    await expect(
+      service.approve('YC-018', {}, MANAGER),
+    ).rejects.toThrow('chỉ duyệt được khi đang chờ duyệt');
+  });
+
+  it('từ chối ticket không có lý do thì báo 400', async () => {
+    const service = await buildService();
+    await expect(
+      service.reject('YC-032', {}, MANAGER),
+    ).rejects.toThrow('Từ chối ticket cần có lý do.');
+    await expect(
+      service.reject('YC-032', { reason: '   ' }, MANAGER),
+    ).rejects.toThrow('Từ chối ticket cần có lý do.');
+  });
+
+  it('từ chối ticket có lý do: sang Từ chối, ghi người và lý do quyết', async () => {
+    const service = await buildService();
+    const rejected = await service.reject(
+      'YC-032',
+      { reason: 'Đơn đã đóng gói, hủy thì mất hàng.' },
+      ADMIN,
+    );
+    expect(rejected.status).toBe('Từ chối');
+    expect(rejected.decidedBy).toBe('demo.admin');
+    expect(rejected.decisionReason).toBe('Đơn đã đóng gói, hủy thì mất hàng.');
+    expect(rejected.handler).toBe('demo.admin');
+    // Từ chối là trạng thái cuối: không duyệt hay áp lại được.
+    await expect(
+      service.approve('YC-032', {}, MANAGER),
+    ).rejects.toThrow('chỉ duyệt được khi đang chờ duyệt');
+  });
+
+  it('đổi trạng thái thường trên ticket hàng chờ duyệt thì báo 409', async () => {
+    const service = await buildService();
+    await expect(
+      service.changeStatus('YC-032', { status: 'Đang xử lý' }, CSKH),
+    ).rejects.toThrow('đang ở hàng chờ duyệt');
+  });
+
+  it('áp ticket hủy đã duyệt: hủy shipment đang chạy, áp đơn sang Hủy, đóng ticket', async () => {
+    const { service, orders, shipments } =
+      await buildServiceWithStubs('Mới tạo');
+    await service.approve('YC-032', {}, MANAGER);
+    const applied = await service.apply('YC-032', ADMIN);
+    expect(applied.status).toBe('Đã đóng');
+    expect(applied.handler).toBe('demo.admin');
+    expect(applied.closedAt).not.toBeNull();
+    expect(shipments.cancelForOrder).toHaveBeenCalledWith(
+      'DH-1001',
+      expect.stringContaining('hủy'),
+      ADMIN,
+    );
+    expect(orders.applyTicketDecision).toHaveBeenCalledWith(
+      'DH-1001',
+      'Hủy',
+      ADMIN,
+      expect.objectContaining({
+        ticketId: 'YC-032',
+        reason: 'Khách gọi hủy đơn, lý do đổi ý không mua nữa',
+      }),
+    );
+    expect(
+      (orders.applyTicketDecision as jest.Mock).mock.calls[0][3],
+    ).not.toHaveProperty('handling');
+  });
+
+  it('áp ticket hoàn đã duyệt: chỉ áp khi đơn đã giao, kèm hướng xử lý', async () => {
+    const { service, orders } = await buildServiceWithStubs('Đã giao');
+    await service.approve('YC-033', {}, MANAGER);
+    const applied = await service.apply('YC-033', ADMIN);
+    expect(applied.status).toBe('Đã đóng');
+    expect(orders.applyTicketDecision).toHaveBeenCalledWith(
+      'LS-1016',
+      'Hoàn',
+      ADMIN,
+      expect.objectContaining({
+        ticketId: 'YC-033',
+        handling:
+          'Khách trả 3 chai nước mắm cá cơm NM-CA, lý do đổi sang loại khác',
+      }),
+    );
+  });
+
+  it('áp ticket hoàn khi đơn chưa giao thì lỗi và ticket vẫn mở', async () => {
+    const { service, orders } =
+      await buildServiceWithStubs('Mới tạo');
+    await service.approve('YC-033', {}, MANAGER);
+    await expect(service.apply('YC-033', ADMIN)).rejects.toThrow(
+      'chỉ áp được cho đơn đang ở trạng thái "Đã giao"',
+    );
+    expect(orders.applyTicketDecision).not.toHaveBeenCalled();
+    expect((await service.get('YC-033')).status).toBe('Đã duyệt');
+  });
+
+  it('áp ticket khi đơn đã đóng thì lỗi và ticket vẫn mở', async () => {
+    const { service, orders } = await buildServiceWithStubs('Hủy');
+    await service.approve('YC-032', {}, MANAGER);
+    await expect(service.apply('YC-032', ADMIN)).rejects.toThrow(
+      'đã ở trạng thái đóng "Hủy"',
+    );
+    expect(orders.applyTicketDecision).not.toHaveBeenCalled();
+    expect((await service.get('YC-032')).status).toBe('Đã duyệt');
+  });
+
+  it('áp ticket khi đơn không có thật thì lỗi và ticket vẫn mở', async () => {
+    const { service, orders } = await buildServiceWithStubs('Mới tạo');
+    orders.findOne.mockRejectedValueOnce(
+      new NotFoundException('Không tìm thấy đơn DH-9999.'),
+    );
+    const created = await service.create(
+      createInput({ type: 'Hủy đơn', orderId: 'DH-9999' }),
+      CSKH,
+    );
+    await service.approve(created.id, {}, MANAGER);
+    await expect(service.apply(created.id, ADMIN)).rejects.toThrow(
+      'không có thật; ticket vẫn mở',
+    );
+    expect((await service.get(created.id)).status).toBe('Đã duyệt');
+  });
+
+  it('áp ticket chưa duyệt thì báo 409', async () => {
+    const { service } = await buildServiceWithStubs('Mới tạo');
+    await expect(service.apply('YC-032', ADMIN)).rejects.toThrow(
+      'chỉ áp được khi đã duyệt',
+    );
   });
 
   it('tệp seed sai thì chặn khởi động', async () => {

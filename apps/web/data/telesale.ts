@@ -33,17 +33,6 @@ export type TelesaleStaff = {
   assignedCalls?: number;
 };
 
-export const TELESALE_STAFF: TelesaleStaff[] = [
-  { id: "NV01", name: "Minh Anh", status: "Đang nhận", totalCalls: 11, success: 8, failed: 3, avgCallTime: "4p12", totalCallTime: "45p32", progressPercent: 61, assignedCalls: 18 },
-  { id: "NV02", name: "Thu Hằng", status: "Đang nhận", totalCalls: 8, success: 6, failed: 2, avgCallTime: "3p48", totalCallTime: "30p24", progressPercent: 52 },
-  { id: "NV03", name: "Quốc Bảo", status: "Tạm dừng", totalCalls: 8, success: 4, failed: 4, avgCallTime: "5p02", totalCallTime: "40p16", progressPercent: 44 },
-  { id: "NV04", name: "Thanh Tú", status: "Đang nhận", totalCalls: 10, success: 9, failed: 1, avgCallTime: "3p30", totalCallTime: "35p00", progressPercent: 68 },
-  { id: "NV05", name: "NV dự phòng 1", status: "Nghỉ", totalCalls: 0, success: 0, failed: 0, avgCallTime: "—", totalCallTime: "—", progressPercent: 0 },
-  { id: "NV06", name: "NV dự phòng 2", status: "Nghỉ", totalCalls: 0, success: 0, failed: 0, avgCallTime: "—", totalCallTime: "—", progressPercent: 0 },
-  { id: "NV07", name: "NV dự phòng 3", status: "Nghỉ", totalCalls: 0, success: 0, failed: 0, avgCallTime: "—", totalCallTime: "—", progressPercent: 0 },
-  { id: "NV08", name: "NV dự phòng 4", status: "Nghỉ", totalCalls: 0, success: 0, failed: 0, avgCallTime: "—", totalCallTime: "—", progressPercent: 0 },
-];
-
 export function staffSuccessRate(staff: TelesaleStaff): number {
   if (staff.totalCalls === 0) return 0;
   return Math.round((staff.success / staff.totalCalls) * 100);

@@ -87,6 +87,14 @@ export const RESTRICTED_STATUS_PILL: Record<RestrictedStatus, string> = {
   "Chờ duyệt thêm": "bg-amber-50 text-amber-800",
 };
 
+// Mức ưu tiên của cờ trong danh sách hạn chế: Cao khi khách đạt ngưỡng
+// chặn tạo đơn (từ 7 đơn trở lên, tỷ lệ hoàn hoặc không nhận từ 90%),
+// còn lại Thấp. Cao xếp lên trước.
+export const RESTRICTED_PRIORITY_PILL: Record<"Cao" | "Thấp", string> = {
+  Cao: "bg-red-50 text-red-700",
+  "Thấp": "bg-gray-100 text-gray-700",
+};
+
 // 6 dong trang 1 la du lieu mau co dinh.
 const EXPLICIT_ROWS: RestrictedRow[] = [
   { id: "DH-1061", date: "02/11", customer: "KH-058", phone: "0918 *** 674", productSku: "NM-25", quantity: 2, return1m: 75, return3m: 67, status: "Hạn chế", source: "CSKH", orders3m: 6, channel: "Nhắn tin" },

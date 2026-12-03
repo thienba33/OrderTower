@@ -2,11 +2,13 @@
 import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
+  ForbiddenException,
   Inject,
   Injectable,
 } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import type { Caller } from '../auth/auth.types';
+import { isDriverOnly } from '../auth/permissions';
 import { DriversService } from '../drivers/driver.service';
 import type { Driver } from '../drivers/driver.types';
 import { ShipmentsService } from '../shipments/shipment.service';
@@ -211,7 +213,32 @@ export class TelemetryService {
     };
   }
 
-  async listTwins(): Promise<VehicleTwin[]> {
+  // Twin của toàn bộ xe; tài xế thuần chỉ thấy twin của xe mình (xe
+  // thường lái + xe đang giao trong chuyến của mình), tài khoản không
+  // gắn tài xế nào thì thấy rỗng. Các vai khác thấy đầy đủ.
+  async listTwins(caller?: Caller): Promise<VehicleTwin[]> {
+    const twins = await this.buildAllTwins();
+    if (!caller || !isDriverOnly(caller.roles)) {
+      return twins;
+    }
+    const allowed = await this.driverVehicleIds(caller.username);
+    return twins.filter((twin) => allowed.has(twin.vehicle.id));
+  }
+
+  // Twin của 1 xe; tài xế thuần xem xe người khác thì 403.
+  async getTwin(vehicleId: string, caller?: Caller): Promise<VehicleTwin> {
+    if (caller && isDriverOnly(caller.roles)) {
+      const allowed = await this.driverVehicleIds(caller.username);
+      if (!allowed.has(vehicleId)) {
+        throw new ForbiddenException(
+          `Tài xế ${caller.username} không được xem xe ${vehicleId} của tài xế khác.`,
+        );
+      }
+    }
+    return this.buildOneTwin(vehicleId);
+  }
+
+  private async buildAllTwins(): Promise<VehicleTwin[]> {
     const [vehicles, shipments, drivers] = await Promise.all([
       this.vehicles.list(),
       this.shipments.list(),
@@ -227,7 +254,7 @@ export class TelemetryService {
     );
   }
 
-  async getTwin(vehicleId: string): Promise<VehicleTwin> {
+  private async buildOneTwin(vehicleId: string): Promise<VehicleTwin> {
     const [vehicle, shipments, drivers] = await Promise.all([
       this.vehicles.get(vehicleId),
       this.shipments.list(),
@@ -239,6 +266,27 @@ export class TelemetryService {
       this.assignedDriversByVehicle(drivers),
       new Map(drivers.map((driver) => [driver.id, driver])),
     );
+  }
+
+  // Các xe thuộc về 1 tài xế: xe thường lái (driver.vehicleId) + xe
+  // trong chuyến đang giao của tài xế đó. Tài khoản không có hồ sơ tài
+  // xế thì tập rỗng.
+  private async driverVehicleIds(username: string): Promise<Set<string>> {
+    const ids = new Set<string>();
+    const driver = await this.drivers.findByUsername(username);
+    if (!driver) {
+      return ids;
+    }
+    if (driver.vehicleId) {
+      ids.add(driver.vehicleId);
+    }
+    const shipments = await this.shipments.list();
+    for (const shipment of shipments) {
+      if (shipment.driverId === driver.id && shipment.vehicleId) {
+        ids.add(shipment.vehicleId);
+      }
+    }
+    return ids;
   }
 
   // Tao du lieu mo phong cho demo: 3 xe online, 1 stale, 1 offline.

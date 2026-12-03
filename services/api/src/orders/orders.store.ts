@@ -62,10 +62,17 @@ function mapOrderRow(
     ...(row.address ? { address: parseJson(row.address) } : {}),
     addressTrust: (row.address_trust as number | null) ?? null,
     addressLevel: (row.address_level as AddressLevel | null) ?? null,
+    // Tọa độ giao hàng, null khi đơn chưa geocode được (cột thêm ở
+    // migration 034, đơn cũ về null).
+    addressLatitude: (row.address_latitude as number | null) ?? null,
+    addressLongitude: (row.address_longitude as number | null) ?? null,
     // Đơn cũ ghi trước migration 030 không có cột này thì về null.
     routedToCskhAt: row.routed_to_cskh_at
       ? toIso(row.routed_to_cskh_at)
       : null,
+    // Đơn cũ ghi trước migration 035 không có cột này thì về false:
+    // đơn cũ chưa giữ hàng lúc tạo nên đóng gói chỉ trừ stock.
+    stockReserved: row.stock_reserved === true,
     // Mọi lần tạo đơn đều gán workflowInstanceId, nên cột này thực tế
     // không bao giờ null dù migration để nullable.
     workflowInstanceId: row.workflow_instance_id as string,
@@ -78,8 +85,10 @@ function mapOrderRow(
 
 const ORDER_COLUMNS = `id, idempotency_key, customer, phone, items, total,
   deadline, state, address, address_trust, address_level,
+  address_latitude, address_longitude,
   routed_to_cskh_at,
-  workflow_instance_id, channel_id, customer_id, created_at, updated_at`;
+  workflow_instance_id, channel_id, customer_id, created_at, updated_at,
+  stock_reserved`;
 
 const ORDER_HISTORY_COLUMNS = `from_state, to_state, actor, role, reason,
   source_ref, handling, created_at`;
@@ -127,10 +136,11 @@ export class PostgresOrderStore implements OrderStore {
       await runner.query(
         `INSERT INTO orders
            (id, idempotency_key, customer, phone, items, total, deadline,
-            state, address, address_trust, address_level, routed_to_cskh_at,
+            state, address, address_trust, address_level,
+            address_latitude, address_longitude, routed_to_cskh_at,
             workflow_instance_id, channel_id, customer_id, created_at,
-            updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+            updated_at, stock_reserved)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
          ON CONFLICT (id) DO UPDATE SET
            idempotency_key = EXCLUDED.idempotency_key,
            customer = EXCLUDED.customer,
@@ -142,12 +152,15 @@ export class PostgresOrderStore implements OrderStore {
            address = EXCLUDED.address,
            address_trust = EXCLUDED.address_trust,
            address_level = EXCLUDED.address_level,
+           address_latitude = EXCLUDED.address_latitude,
+           address_longitude = EXCLUDED.address_longitude,
            routed_to_cskh_at = EXCLUDED.routed_to_cskh_at,
            workflow_instance_id = EXCLUDED.workflow_instance_id,
            channel_id = EXCLUDED.channel_id,
            customer_id = EXCLUDED.customer_id,
            created_at = EXCLUDED.created_at,
-           updated_at = EXCLUDED.updated_at`,
+           updated_at = EXCLUDED.updated_at,
+           stock_reserved = EXCLUDED.stock_reserved`,
         [
           order.id,
           order.idempotencyKey,
@@ -162,12 +175,15 @@ export class PostgresOrderStore implements OrderStore {
           order.address ? JSON.stringify(order.address) : null,
           order.addressTrust,
           order.addressLevel,
+          order.addressLatitude ?? null,
+          order.addressLongitude ?? null,
           order.routedToCskhAt,
           order.workflowInstanceId,
           order.channelId,
           order.customerId,
           order.createdAt,
           order.updatedAt,
+          order.stockReserved === true,
         ],
       );
       await runner.query('DELETE FROM order_history WHERE order_id = $1', [

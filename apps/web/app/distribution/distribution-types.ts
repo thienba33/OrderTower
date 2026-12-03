@@ -36,18 +36,12 @@ export const OVERLOAD_STANDARD = 30;
 // ReturnsError và CallsError của màn Chăm sóc khách hàng.
 export type DistributionError = "unauthorized" | "load-failed";
 
-// 1 mục đề xuất AI chia đơn kho: 1 đơn giao cho 1 nhân viên, kèm lý do +
-// số đầu vào để người duyệt kiểm tra lại được.
+// 1 mục đề xuất AI chia đơn kho: 1 đơn giao cho 1 nhân viên, kèm lý do
+// dạng đợt mới.
 export interface ApiProposalItem {
   orderId: string;
   assignedTo: string;
   reason: string;
-  inputs: {
-    active: number;
-    completed: number;
-    avgMinutes: number | null;
-    score: number;
-  };
   originalAssignmentId: string | null;
 }
 
@@ -76,4 +70,15 @@ export interface ApiDecideResult {
   applied: { orderId: string; assignmentId: string }[];
   failed: { orderId: string; reason: string }[];
   approvalId: string | null;
+}
+
+// Yêu cầu nhận đợt mới của nhân viên kho: nhân viên đóng xong đợt thì gửi
+// để Điều phối viên biết mà chia đợt tiếp.
+export interface ApiWaveRequest {
+  id: string;
+  username: string;
+  status: "Chờ chia" | "Đã xử lý";
+  requestedAt: string;
+  resolvedAt: string | null;
+  resolvedProposalId: string | null;
 }

@@ -137,17 +137,17 @@ async function buildStack() {
 }
 
 // Kiểm tra lớp BI trên bộ dữ liệu mẫu đóng băng mốc 3 (40 SKU, 120 đơn,
-// 13 đơn hoàn, ngày tham chiếu 22/11/2026): mọi số đều phải khớp số liệu
+// 13 đơn hoàn, ngày tham chiếu 27/12/2026): mọi số đều phải khớp số liệu
 // đã công bố trong src/seed/data/README.md. Nếu 1 số lệch thì hoặc seed
 // đổi, hoặc quy tắc BI sai, không được sửa test cho khớp mà không rõ lý
 // do.
 describe('BiService trên dữ liệu mẫu đóng băng', () => {
-  it('ngày tham chiếu 22/11/2026, 8 bất thường, 8 đề xuất chờ duyệt', async () => {
+  it('ngày tham chiếu 27/12/2026, 8 bất thường, 8 đề xuất chờ duyệt', async () => {
     const { seed, bi } = await buildStack();
     await seed.onApplicationBootstrap();
 
     const { referenceDate, rows } = await bi.forecast();
-    expect(referenceDate).toBe('2026-11-22');
+    expect(referenceDate).toBe('2026-12-27');
     const skuRows = rows.filter((row) => row.channelId === null);
     expect(skuRows).toHaveLength(40);
     const nm35 = skuRows.find((row) => row.sku === 'NM-35');
@@ -197,8 +197,8 @@ describe('BiService trên dữ liệu mẫu đóng băng', () => {
 
     const score = await bi.dxScore();
     expect(score.formulaVersion).toBe('v1');
-    expect(score.referenceDate).toBe('2026-11-22');
-    // P: 66/66 đơn đã đóng đi tròn luồng (2 đơn giao thất bại đích là
+    expect(score.referenceDate).toBe('2026-12-27');
+    // P: 66/66 đơn đã đóng đi tròn luồng (3 đơn giao thất bại đích là
     // Chờ điều xe, chưa đóng, nên không tính vào P1); chưa có lần thử
     // chuyển trái phép nào nên P2 chưa đo -> P = 30 x (1 + 0) / 2 = 15.
     expect(score.p.score).toBe(15);
@@ -217,20 +217,24 @@ describe('BiService trên dữ liệu mẫu đóng băng', () => {
     expect(score.i.correctApproved.n).toBe(0);
     expect(score.i.smallSample).toBe(true);
     // H = 100 - 15 - 30 - 0 = 55. Tỷ lệ ngoại lệ: 3 đơn hủy + 13 đơn có
-    // trả hàng + 2 đơn giao thất bại (không trùng nhau) = 18/120.
+    // trả hàng + 3 đơn giao thất bại (không trùng nhau) = 19/120.
     expect(score.h.score).toBe(55);
-    expect(score.h.exceptionRatio.value).toBe(0.15);
+    expect(score.h.exceptionRatio.value).toBe(0.16);
     expect(score.h.exceptionRatio.n).toBe(120);
-    // Tỷ lệ bước làm tay 148/1138 = 0,13: 148 bản ghi audit do tài xế ghi
-    // (xác nhận giao hàng 72, chuyển đơn theo giao hàng 74, báo giao thất
-    // bại 2), còn lại 990 bản ghi do seed ghi (964 ghi đơn lịch sử + 8
-    // ghi cờ hạn chế: 4 tạo cờ, 2 đề xuất hạn chế, 1 duyệt hạn chế, 1
-    // cho đi đơn + 18 ghi phân công kho: 16 cho 8 đơn lịch sử Đang đóng
+    // Tỷ lệ bước làm tay 150/1143 = 0,13: 150 bản ghi audit do con người
+    // thực hiện (xác nhận giao hàng 72, chuyển đơn theo giao hàng 75, báo
+    // giao thất bại 3), còn lại 993 bản ghi do seed ghi (964 ghi đơn lịch
+    // sử + 8 ghi cờ hạn chế: 4 tạo cờ, 2 đề xuất hạn chế, 1 duyệt hạn chế,
+    // 1 cho đi đơn + 18 ghi phân công kho: 16 cho 8 đơn lịch sử Đang đóng
     // gói và 2 cho đơn demo DH-1007, mỗi phân công thêm 2 bản ghi, tạo
-    // phân đơn + bắt đầu phân đơn). Seed ghi thêm 26 bản ghi so với 1112
-    // cũ (8 cờ hạn chế + 18 phân công).
+    // phân đơn + bắt đầu phân đơn + 3 ghi giao hàng cho đơn giao thất bại
+    // thứ 3: tạo shipment, điều xe, chuyển đơn ra giao hàng). Đơn đã kết
+    // thúc (Hoàn/Hủy) không còn được chuyển vào hàng chờ CSKH khi duyệt
+    // hạn chế nên không còn 1 ghi chuyển đơn đó nữa.
+    // Seed ghi thêm 31 bản ghi so với 1112 cũ (8 cờ hạn chế + 18 phân
+    // công + 5 cho đơn giao thất bại thứ 3).
     expect(score.h.manualStepRatio.value).toBe(0.13);
-    expect(score.h.manualStepRatio.n).toBe(1138);
+    expect(score.h.manualStepRatio.n).toBe(1143);
     // Seed không tạo phê duyệt chung nên 2 chỉ số phê duyệt rỗng.
     expect(score.h.avgApprovalWaitMsByType).toEqual([]);
     expect(score.h.decisionsPerPersonPerDayByRole).toEqual([]);

@@ -135,13 +135,13 @@ export const RETURN_WRITE_ROLES: readonly string[] = [
 
 export const INVENTORY_READ_ROLES: readonly string[] = INTERNAL_ROLES;
 
-// Vai được nhập thêm hàng vào kho: nhân viên kho là người nhận hàng thật,
-// quản lý và quản trị viên cũng làm được. Điều phối viên và CSKH xem được
-// màn kho nhưng không được nhập hàng.
+// Vai được ghi tồn kho: nhập thêm hàng, tạo sản phẩm, sửa đơn giá, và
+// đề xuất nhập hàng qua trợ lý. Chỉ quản lý và quản trị viên; nhân viên
+// kho chỉ đóng gói đơn được phân công, không ghi tồn kho. Điều phối viên
+// và CSKH xem được màn kho nhưng không được ghi.
 export const INVENTORY_WRITE_ROLES: readonly string[] = [
   ADMIN,
   MANAGER,
-  WAREHOUSE,
 ];
 
 export const CHANNEL_READ_ROLES: readonly string[] = INTERNAL_ROLES;
@@ -223,9 +223,22 @@ export const OUTBOX_ROLES: readonly string[] = [ADMIN, MANAGER];
 // Automation console (run log, trigger job) chỉ dành cho quản trị viên.
 export const AUTOMATION_ROLES: readonly string[] = [ADMIN];
 
-// Telemetry/twin là dữ liệu vận hành; toàn bộ vai nội bộ được đọc. Chỉ vai
-// điều hành được tạo dữ liệu mô phỏng cho demo.
-export const TELEMETRY_READ_ROLES: readonly string[] = INTERNAL_ROLES;
+// Telemetry/twin là dữ liệu vận hành; chỉ vai điều hành được đọc
+// reading và NGSI (nhân viên kho và CSKH không còn được đọc, tài xế
+// cũng không). Chỉ vai điều hành được tạo dữ liệu mô phỏng cho demo.
+// Riêng endpoint twin cho phép thêm vai Tài xế qua cổng role, nhưng
+// service lọc chỉ trả twin của xe tài xế đó (xem TelemetryService).
+export const TELEMETRY_READ_ROLES: readonly string[] = [
+  ADMIN,
+  MANAGER,
+  DISPATCHER,
+];
+export const TWIN_READ_ROLES: readonly string[] = [
+  ADMIN,
+  MANAGER,
+  DISPATCHER,
+  DRIVER,
+];
 export const TELEMETRY_WRITE_ROLES: readonly string[] = [
   ADMIN,
   MANAGER,

@@ -14,6 +14,7 @@ import type {
   WorkflowTaskTransition,
 } from './task.types';
 import { WorkflowService } from './workflow.service';
+import { transitionRoles } from './workflow.types';
 
 const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 500;
@@ -107,11 +108,19 @@ export class WorkflowTaskService {
     for (const instance of instances) {
       const transitions = this.workflow
         .getTransitions(instance.definitionId, instance.definitionVersion)
-        .filter(
-          (transition) =>
-            transition.from === instance.currentState &&
-            caller.roles.includes(transition.role),
-        );
+        .filter((transition) => {
+          if (transition.from !== instance.currentState) return false;
+          // Vai kiểm theo bản active đã duyệt (như đường chuyển đơn):
+          // quyền mở rộng áp dụng cho cả đơn đang chạy. Bản active không
+          // có chuyển này thì dùng vai của bản đã pin.
+          const active = this.workflow.getTransition(
+            instance.definitionId,
+            transition.from,
+            transition.to,
+          );
+          const allowedRoles = transitionRoles(active ?? transition);
+          return caller.roles.some((role) => allowedRoles.includes(role));
+        });
       if (transitions.length === 0) {
         continue;
       }

@@ -114,7 +114,7 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 | **Lưu trữ file kiểm dịch** | Ảnh bằng chứng giao hàng và chứng từ tải qua API lưu trên SeaweedFS S3, quét ClamAV qua giao thức `INSTREAM`; versioning theo `documentId`, signed URL ngắn hạn và retention xóa mềm + xóa object |
 | **Hợp đồng API** | Snapshot OpenAPI Tier 1/Tier 3 + JSON Schema audit/order/workflow/file trong `packages/contracts`; test so spec với snapshot, cập nhật có kiểm soát |
 | **Nguồn mở chuẩn PoF** | Giấy phép Apache 2.0, kiểm tra REUSE/SPDX trong CI, đầy đủ `CHANGELOG.md`, `LICENSES.md` và SBOM CycloneDX 1.7 |
-| **Kiểm thử & CI** | 91 suite / 822 test API (gồm persistence, RLS, assistant, auth/PII/TLS), typecheck/build/lint web/workspace/oms; CI chạy reuse, API, web, docker build và compose |
+| **Kiểm thử & CI** | 100 suite / 1095 test API (gồm persistence, RLS, assistant, auth/PII/TLS, ticket queue, dispatch waves, call stats), typecheck/build/lint web/workspace/oms; CI chạy reuse, API, web, docker build và compose |
 
 ---
 
@@ -334,7 +334,7 @@ cp .env.example .env
 Mở `.env` và điền các biến bắt buộc trước khi khởi động:
 - `POSTGRES_ADMIN_PASSWORD`, `ORDERTOWER_DB_PASSWORD`, `KEYCLOAK_DB_PASSWORD`
 - `KEYCLOAK_ADMIN_USERNAME`, `KEYCLOAK_ADMIN_PASSWORD`
-- `ORDERTOWER_DEMO_PASSWORD` (mật khẩu cho 14 tài khoản demo `demo.*`)
+- `ORDERTOWER_DEMO_PASSWORD` (mật khẩu cho 18 tài khoản demo `demo.*` và `driver.*`)
 - `ORDERTOWER_SERVICE_CLIENT_SECRET` cho client confidential `ordertower-service`
 - `ORDERTOWER_READ_DB_PASSWORD` cho role PostgREST chỉ đọc
 - Cập nhật mật khẩu tương ứng trong `DATABASE_URL` (core) và

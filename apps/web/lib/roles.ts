@@ -21,9 +21,14 @@
 //   là việc của CSKH; Điều phối viên cũng xem màn CSKH để chia đơn gọi
 //   cho CSKH, và xem mức khẩn qua bảng SLA ở Tổng quan.
 // - Kho thêm Quản lý để giám sát tồn.
+// - Nhân viên kho chỉ đóng gói: chỉ thấy màn Việc của tôi
+//   (/warehouse/my-work), không thấy Kho và tồn kho; nhập thêm hàng,
+//   thêm sản phẩm và sửa giá chỉ Quản lý/Admin làm.
 // - Màn CSKH chỉ CSKH và Điều phối viên (chia đơn); Quản lý xem hiệu
 //   suất CSKH qua Tổng quan/BI, không xem ticket.
-// - Quản trị viên xem tất cả màn.
+// - Quản trị viên xem tất cả màn trừ Việc của tôi của nhân viên kho
+//   (/warehouse/my-work): màn đó chỉ nhân viên kho thấy, để hàng đợi
+//   đóng gói của từng người không lộ sang tài khoản quản trị.
 // - Màn Theo dõi (/tracking) cho mọi vai đã đăng nhập.
 // - Tài khoản có nhiều vai thì hợp nhất các màn được phép.
 // - Vai nào không có trong bảng (không ánh xạ được từ Keycloak) thì chỉ
@@ -55,11 +60,14 @@ export const SCREEN_ORDER: readonly string[] = [
   "/workspace/cold-data",
   "/workspace/map",
   "/orders",
+  "/ticket-queue",
   "/restricted-list",
   "/address-split",
   "/distribution",
   "/warehouse",
+  "/warehouse/my-work",
   "/fleet-twin",
+  "/dispatch-waves",
   "/customer-care",
   "/admin",
   "/admin/automation",
@@ -68,7 +76,10 @@ export const SCREEN_ORDER: readonly string[] = [
 ];
 
 export const ROLE_SCREENS: Record<string, readonly string[]> = {
-  "Quản trị viên": SCREEN_ORDER,
+  // Quản trị viên xem tất cả màn trừ Việc của tôi của nhân viên kho.
+  "Quản trị viên": SCREEN_ORDER.filter(
+    (screen) => screen !== "/warehouse/my-work",
+  ),
   "Quản lý": [
     "/",
     "/workspace",
@@ -91,8 +102,10 @@ export const ROLE_SCREENS: Record<string, readonly string[]> = {
     "/workspace/cold-data",
     "/workspace/map",
     "/orders",
+    "/ticket-queue",
     "/warehouse",
     "/fleet-twin",
+    "/dispatch-waves",
     "/restricted-list",
     "/tracking",
   ],
@@ -116,6 +129,7 @@ export const ROLE_SCREENS: Record<string, readonly string[]> = {
     "/orders",
     "/warehouse",
     "/fleet-twin",
+    "/dispatch-waves",
     "/address-split",
     "/distribution",
     "/customer-care",
@@ -136,8 +150,7 @@ export const ROLE_SCREENS: Record<string, readonly string[]> = {
     "/workspace/assistant",
     "/workspace/search",
     "/orders",
-    "/warehouse",
-    "/fleet-twin",
+    "/warehouse/my-work",
     "/tracking",
   ],
   "Nhân viên chăm sóc khách hàng": [

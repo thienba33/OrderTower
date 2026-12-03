@@ -1,7 +1,6 @@
 "use client";
 
 // SPDX-License-Identifier: Apache-2.0
-import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ORDER_STATUS_PILL, formatMoney, type OrderStatus } from "@/data/orders";
 import type {
@@ -308,19 +307,8 @@ export default function TrackingClient() {
               <p className="mt-2 break-all text-xs text-gray-500">
                 Đã giao kèm ảnh bằng chứng, khóa tệp: {proofKey}.
               </p>
-            ) : (
-              <p className="mt-2 text-xs text-gray-500">Ảnh bằng chứng sẽ hiện ở đây khi giao xong.</p>
-            )}
+            ) : null}
           </section>
-
-          <div className="flex items-center">
-            <Link
-              href="/customer-care"
-              className="flex h-9 items-center justify-center rounded-md border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700"
-            >
-              Tạo yêu cầu hỗ trợ
-            </Link>
-          </div>
         </>
       )}
     </div>

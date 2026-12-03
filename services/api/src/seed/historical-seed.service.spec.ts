@@ -235,7 +235,7 @@ describe('HistoricalSeedService', () => {
     ).toBe(4);
     expect(
       (await shipments.list({ status: 'Giao thất bại' })).length,
-    ).toBe(2);
+    ).toBe(3);
 
     // Seed mới để 1 cặp TX-1001/XE-1001 sẵn sàng cho demo; 4 cặp còn lại
     // đang giữ 4 đơn Đang giao.
@@ -265,9 +265,9 @@ describe('HistoricalSeedService', () => {
       }
     }
 
-    // Mọi thời điểm đều không vượt quá mốc chạy seed 23/11/2026 00:00
+    // Mọi thời điểm đều không vượt quá mốc chạy seed 12/12/2026 00:00
     // UTC, lịch sử đơn tăng dần theo luồng, audit vẫn kiểm tra được.
-    const cap = Date.parse('2026-11-23T00:00:00.000Z');
+    const cap = Date.parse('2026-12-28T00:00:00.000Z');
     for (const order of historical) {
       expect(Date.parse(order.createdAt)).toBeLessThanOrEqual(cap);
       let previous = 0;
@@ -299,15 +299,15 @@ describe('HistoricalSeedService', () => {
     );
     const byId = new Map(all.map((flag) => [flag.id, flag]));
     expect(byId.get('HG-1001')).toMatchObject({
-      orderId: orderIdByKey.get('hist-order-21'),
+      orderId: orderIdByKey.get('hist-order-103'),
       status: 'Hạn chế',
     });
     expect(byId.get('HG-1002')).toMatchObject({
-      orderId: orderIdByKey.get('hist-order-76'),
+      orderId: orderIdByKey.get('hist-order-3'),
       status: 'Chờ duyệt thêm',
     });
     expect(byId.get('HG-1003')).toMatchObject({
-      orderId: orderIdByKey.get('hist-order-90'),
+      orderId: orderIdByKey.get('hist-order-26'),
       status: 'Hoàn nhiều lần',
     });
     expect(byId.get('HG-1004')).toMatchObject({
@@ -417,7 +417,7 @@ describe('HistoricalSeedService', () => {
               customer: 'Hộ nước mắm A',
               channelId: 'K-1001',
               items: [{ sku: 'SKU-KHONG-CO', quantity: 1 }],
-              createdAt: '2026-11-20T02:00:00.000Z',
+              createdAt: '2026-12-09T02:00:00.000Z',
               targetState: 'Mới tạo',
             },
           ],

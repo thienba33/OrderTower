@@ -2,7 +2,6 @@
 
 // SPDX-License-Identifier: Apache-2.0
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   RefreshCw,
@@ -127,10 +126,6 @@ export default function FleetTwinClient({
           <h1 className="text-xl font-bold text-slate-900">
             Giám sát đội xe
           </h1>
-          <p className="mt-1 max-w-3xl text-sm text-gray-600">
-            Theo dõi vị trí, tài xế phụ trách và trạng thái kết nối của
-            từng xe dựa trên dữ liệu cảm biến gần nhất.
-          </p>
         </div>
         {canSimulate ? (
           <button
@@ -221,32 +216,6 @@ export default function FleetTwinClient({
                         <p className="text-xs text-gray-500">
                           Trạng thái: {twin.driver.status}
                         </p>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className={
-                              twin.driver.source === "shipment"
-                                ? "rounded bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-800"
-                                : "rounded bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700"
-                            }
-                          >
-                            {twin.driver.source === "shipment"
-                              ? "Gán theo chuyến"
-                              : "Gán thường lái"}
-                          </span>
-                          {twin.driver.shipmentId ? (
-                            <span className="text-xs text-gray-500">
-                              {twin.driver.shipmentId}
-                            </span>
-                          ) : null}
-                          {twin.driver.orderId ? (
-                            <Link
-                              href={`/orders/${twin.driver.orderId}`}
-                              className="text-xs font-medium text-primary hover:underline"
-                            >
-                              {twin.driver.orderId}
-                            </Link>
-                          ) : null}
-                        </div>
                       </div>
                     ) : (
                       <span className="text-gray-400">Chưa gán</span>
@@ -321,12 +290,6 @@ export default function FleetTwinClient({
         </div>
       </div>
 
-      <p className="text-xs text-gray-500">
-        Ngưỡng: online ≤ 5 phút, stale ≤ 30 phút, còn lại offline. Tài xế được
-        lấy từ chuyến đang giao; nếu chưa có, lấy từ gán thường lái trên hồ sơ
-        tài xế. Dữ liệu cảm biến mẫu chỉ dùng cho demo, không phải số liệu vận
-        hành thật.
-      </p>
     </div>
   );
 }

@@ -51,8 +51,14 @@ import {
 import { WorkflowService } from '../workflow/workflow.service';
 import type { OrderShipmentEvidence } from './order-shipment-gate';
 import type { OrderReturnGate } from './order-return-gate';
-import { OrdersService } from './orders.service';
+import { OrdersService, stockEffectForClose } from './orders.service';
 import { InMemoryOrderStore, PostgresOrderStore } from './orders.store';
+import type { Order } from './orders.types';
+import type { GeocodeService } from '../address/geocode.service';
+import { RestrictedGuardAdapter } from '../restricted-flags/restricted-guard.adapter';
+import { InMemoryRestrictedFlagStore } from '../restricted-flags/restricted-flag.store';
+import type { RestrictedFlag } from '../restricted-flags/restricted-flag.types';
+import { InMemoryReturnStore } from '../returns/return.store';
 
 // Outbox giả có công tắc lỗi để kiểm tra rollback transaction.
 class ToggleOutboxStore extends InMemoryOutboxStore {
@@ -71,6 +77,11 @@ class ToggleOutboxStore extends InMemoryOutboxStore {
 
 async function buildServices(options: {
   withReturnGate?: boolean;
+  withRestrictedGuard?: boolean;
+  // Geocode giả: test đếm số lần gọi và trả tọa độ cố định, không gọi
+  // mạng thật. Không truyền thì service không có geocode, đơn không có
+  // tọa độ.
+  geocode?: GeocodeService;
 } = {}): Promise<{
   orders: OrdersService;
   orderStore: InMemoryOrderStore;
@@ -91,6 +102,10 @@ async function buildServices(options: {
   // Kho trả hàng giả cho cổng trả hàng: test ghi trả hàng vào đây, cổng
   // đọc lại như kho thật.
   returns: Map<string, Return>;
+  // Kho cờ hạn chế và kho trả hàng cho cổng chặn khách hạn chế: test ghi
+  // cờ/đơn/trả hàng vào đây, cổng đọc lại như kho thật.
+  flagStore: InMemoryRestrictedFlagStore;
+  returnStore: InMemoryReturnStore;
 }> {
   const workflow = new WorkflowService();
   workflow.onModuleInit();
@@ -136,6 +151,14 @@ async function buildServices(options: {
     findById: async (id: string) => returns.get(id) ?? null,
   };
   const orderStore = new InMemoryOrderStore();
+  // Kho cờ hạn chế và kho trả hàng cho cổng chặn khách hạn chế.
+  const flagStore = new InMemoryRestrictedFlagStore();
+  const returnStore = new InMemoryReturnStore();
+  const restrictedGuard = new RestrictedGuardAdapter(
+    flagStore,
+    orderStore,
+    returnStore,
+  );
   const orders = new OrdersService(
     workflow,
     audit,
@@ -151,6 +174,12 @@ async function buildServices(options: {
     // returnId); withReturnGate false thì dựng service không có cổng, để
     // kiểm thử chặn khi thiếu cổng.
     options.withReturnGate === false ? undefined : returnGate,
+    undefined, // drivers: kiểm tra chặn không cần tra tài xế
+    undefined, // db: kiểm thử dùng kho bộ nhớ
+    undefined, // outbox: kiểm thử dùng kho bộ nhớ
+    undefined, // idSequence: kiểm thử dùng dãy DH- trong bộ nhớ
+    options.withRestrictedGuard === true ? restrictedGuard : undefined,
+    options.geocode,
   );
   // Xe và tài xế dùng chung cho ShipmentsService: dispatch chỉ nhận xe
   // thật và tài xế thật nên kiểm thử điều xe phải tạo xe và tài xế trước,
@@ -187,6 +216,8 @@ async function buildServices(options: {
     address,
     evidence,
     returns,
+    flagStore,
+    returnStore,
   };
 }
 
@@ -305,6 +336,43 @@ describe('OrdersService', () => {
     ).rejects.toThrow('đã tồn tại');
     expect(await orders.list()).toHaveLength(1);
     expect(await audit.getAll()).toHaveLength(2);
+  });
+
+  it('v3 mở vai xác nhận địa chỉ: Quản lý và Quản trị viên xác nhận được đơn đã pin v1, CSKH vẫn bị chặn', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(
+      createInput('key-v3-roles'),
+      COORDINATOR,
+    );
+    expect(order.state).toBe('Mới tạo');
+    // Đơn pin v1 (bản active mặc định là bản thấp nhất); kích hoạt v3.
+    services.workflow.setActiveVersion('order-flow', '3');
+    const ADMIN: Caller = {
+      userId: 'user-admin',
+      username: 'admin',
+      roles: ['Quản trị viên'],
+    };
+    const checked = await services.orders.transition(
+      order.id,
+      { to: 'Đã kiểm tra' },
+      MANAGER,
+    );
+    expect(checked.state).toBe('Đã kiểm tra');
+    const stocked = await services.orders.transition(
+      order.id,
+      { to: 'Chờ kho' },
+      ADMIN,
+    );
+    expect(stocked.state).toBe('Chờ kho');
+    // CSKH thuần vẫn bị chặn ở cả 2 chuyển.
+    const order2 = await services.orders.create(
+      createInput('key-v3-roles-2'),
+      COORDINATOR,
+    );
+    await expect(
+      services.orders.transition(order2.id, { to: 'Đã kiểm tra' }, CSKH),
+    ).rejects.toThrow('một trong các vai');
+    expect((await services.orders.findOne(order2.id)).state).toBe('Mới tạo');
   });
 
   it('đơn đi tròn 9 trạng thái tới Hoàn', async () => {
@@ -513,51 +581,244 @@ describe('OrdersService', () => {
   it('đóng gói thành công thì giữ hàng trong kho', async () => {
     const { orders, inventory } = await buildServices();
     const order = await orders.create(createInput('key-1'), COORDINATOR);
+    // Giữ hàng từ lúc tạo: kho chưa trừ, chỉ tăng số đã giữ.
+    expect(await inventory.get('NM-40')).toMatchObject({
+      stock: 452,
+      reserved: 2,
+    });
     await orders.transition(order.id, { to: 'Đã kiểm tra' }, COORDINATOR);
     await orders.transition(order.id, { to: 'Chờ kho' }, COORDINATOR);
     const packed = await orders.transition(order.id, {
       to: 'Đang đóng gói',
     }, WAREHOUSE);
     expect(packed.state).toBe('Đang đóng gói');
+    // Đóng gói chuyển giữ thành xuất kho: kho trừ 2, số giữ về 0.
     expect(await inventory.get('NM-40')).toMatchObject({
       stock: 450,
-      reserved: 2,
+      reserved: 0,
     });
   });
 
-  it('tồn kho không đủ thì chặn đóng gói, đơn giữ nguyên trạng thái', async () => {
-    const { orders, audit, inventory } = await buildServices();
-    const order = await orders.create({
-      ...createInput('key-1'),
-      items: [{ sku: 'NM-40', quantity: 9999 }],
-    }, COORDINATOR);
-    await orders.transition(order.id, { to: 'Đã kiểm tra' }, COORDINATOR);
-    await orders.transition(order.id, { to: 'Chờ kho' }, COORDINATOR);
+  it('tồn kho không đủ thì chặn ngay lúc tạo đơn, không tạo đơn', async () => {
+    const { orders, inventory } = await buildServices();
     await expect(
-      orders.transition(order.id, { to: 'Đang đóng gói' }, WAREHOUSE),
+      orders.create({
+        ...createInput('key-1'),
+        items: [{ sku: 'NM-40', quantity: 9999 }],
+      }, COORDINATOR),
     ).rejects.toThrow('Tồn kho không đủ');
-    expect((await orders.findOne(order.id)).state).toBe('Chờ kho');
+    expect(await orders.list()).toHaveLength(0);
     expect(await inventory.get('NM-40')).toMatchObject({
       stock: 452,
       reserved: 0,
     });
-    const denied = (await audit.getAll()).filter(
-      (record) => record.action === 'order.transition.denied',
-    );
-    expect(denied).toHaveLength(1);
   });
 
-  it('SKU không có trong kho thì chặn đóng gói', async () => {
+  it('SKU không có trong kho thì chặn ngay lúc tạo đơn', async () => {
     const { orders } = await buildServices();
-    const order = await orders.create({
+    await expect(
+      orders.create({
+        ...createInput('key-1'),
+        items: [{ sku: 'XX-00', quantity: 1 }],
+      }, COORDINATOR),
+    ).rejects.toThrow('không có trong kho');
+    expect(await orders.list()).toHaveLength(0);
+  });
+
+  it('2 đơn cùng tạo lúc kho chỉ đủ cho 1 thì đơn thứ 2 bị chặn ngay lúc tạo', async () => {
+    const { orders, inventory } = await buildServices();
+    // Kho NM-40 có 452: đơn đầu giữ 400 lúc tạo, đơn sau cần 100 nhưng
+    // khả dụng chỉ còn 52 nên bị chặn ngay lúc tạo, không tạo đơn.
+    const first = await orders.create({
       ...createInput('key-1'),
-      items: [{ sku: 'XX-00', quantity: 1 }],
+      items: [{ sku: 'NM-40', quantity: 400 }],
     }, COORDINATOR);
+    await expect(
+      orders.create({
+        ...createInput('key-2'),
+        items: [{ sku: 'NM-40', quantity: 100 }],
+      }, COORDINATOR),
+    ).rejects.toThrow('Tồn kho không đủ');
+    expect(await orders.list()).toHaveLength(1);
+    expect(await inventory.get('NM-40')).toMatchObject({
+      stock: 452,
+      reserved: 400,
+    });
+    // Đơn đầu đóng gói bình thường: giữ chuyển thành xuất kho 1 lần.
+    await orders.transition(first.id, { to: 'Đã kiểm tra' }, COORDINATOR);
+    await orders.transition(first.id, { to: 'Chờ kho' }, COORDINATOR);
+    const packed = await orders.transition(first.id, { to: 'Đang đóng gói' }, WAREHOUSE);
+    expect(packed.state).toBe('Đang đóng gói');
+    expect(await inventory.get('NM-40')).toMatchObject({
+      stock: 52,
+      reserved: 0,
+    });
+  });
+
+  it('đơn cũ chưa giữ lúc tạo thì đóng gói vẫn trừ kho như cũ (reserved không đổi)', async () => {
+    const { orders, orderStore, inventory } = await buildServices();
+    const order = await orders.create(createInput('key-1'), COORDINATOR);
     await orders.transition(order.id, { to: 'Đã kiểm tra' }, COORDINATOR);
     await orders.transition(order.id, { to: 'Chờ kho' }, COORDINATOR);
+    // Giả lập đơn tạo trước khi có giữ lúc tạo: gỡ cờ giữ và trả phần giữ.
+    await inventory.release(order.items);
+    const current = await orders.findOne(order.id);
+    await orderStore.save({ ...current, stockReserved: false });
+    expect(await inventory.get('NM-40')).toMatchObject({
+      stock: 452,
+      reserved: 0,
+    });
+    // Đóng gói đơn cũ chỉ trừ stock: phần của đơn cũ chưa từng nằm
+    // trong reserved nên tăng reserved ở đây sẽ đếm trùng hàng đã rời
+    // kệ và làm khả dụng tụt oan cho đơn sau.
+    const packed = await orders.transition(order.id, { to: 'Đang đóng gói' }, WAREHOUSE);
+    expect(packed.state).toBe('Đang đóng gói');
+    expect(await inventory.get('NM-40')).toMatchObject({
+      stock: 450,
+      reserved: 0,
+    });
+  });
+
+  it('hủy đơn đã giữ lúc tạo thì trả lại hàng đã giữ', async () => {
+    const { orders, inventory } = await buildServices();
+    const order = await orders.create(createInput('key-1'), COORDINATOR);
+    expect(await inventory.get('NM-40')).toMatchObject({
+      stock: 452,
+      reserved: 2,
+    });
+    const cancelled = await orders.transition(
+      order.id,
+      { to: 'Hủy', reason: 'Khách đổi ý' },
+      COORDINATOR,
+    );
+    expect(cancelled.state).toBe('Hủy');
+    expect(await inventory.get('NM-40')).toMatchObject({
+      stock: 452,
+      reserved: 0,
+    });
+  });
+
+  it('giao xong không trừ trùng hàng đã giữ (đã xuất lúc đóng gói)', async () => {
+    const services = await buildServices();
+    const { orders, inventory } = services;
+    const orderId = await driveToDelivered(services, 'key-1');
+    expect((await orders.findOne(orderId)).state).toBe('Đã giao');
+    expect(await inventory.get('NM-40')).toMatchObject({
+      stock: 450,
+      reserved: 0,
+    });
+  });
+
+  it('hoàn đơn đã giao thì cộng lại stock', async () => {
+    const services = await buildServices();
+    const { orders, inventory } = services;
+    const orderId = await driveToDelivered(services, 'key-1');
+    // Đóng gói đã trừ kho 2, hoàn hàng trả lại đúng 2.
+    expect(await inventory.get('NM-40')).toMatchObject({
+      stock: 450,
+      reserved: 0,
+    });
+    const done = await orders.transition(
+      orderId,
+      { to: 'Hoàn', handling: 'Khách trả vì vỡ 1 chai' },
+      COORDINATOR,
+    );
+    expect(done.state).toBe('Hoàn');
+    expect(await inventory.get('NM-40')).toMatchObject({
+      stock: 452,
+      reserved: 0,
+    });
+  });
+
+  it('hoàn đơn rồi thì chuyển nữa bị chặn, stock không cộng trùng', async () => {
+    const services = await buildServices();
+    const { orders, inventory } = services;
+    const orderId = await driveToDelivered(services, 'key-1');
+    await orders.transition(
+      orderId,
+      { to: 'Hoàn', handling: 'Khách trả vì vỡ 1 chai' },
+      COORDINATOR,
+    );
+    expect(await inventory.get('NM-40')).toMatchObject({
+      stock: 452,
+      reserved: 0,
+    });
     await expect(
-      orders.transition(order.id, { to: 'Đang đóng gói' }, WAREHOUSE),
-    ).rejects.toThrow('không có trong kho');
+      orders.transition(
+        orderId,
+        { to: 'Hoàn', handling: 'Trả lần nữa' },
+        COORDINATOR,
+      ),
+    ).rejects.toThrow('đã ở trạng thái đóng');
+    expect(await inventory.get('NM-40')).toMatchObject({
+      stock: 452,
+      reserved: 0,
+    });
+  });
+
+  it('stockEffectForClose quyết định đúng tác dụng kho khi đóng đơn', () => {
+    // Hủy trước đóng gói mà đơn có cờ giữ: chỉ trả phần giữ.
+    expect(stockEffectForClose('Mới tạo', 'Hủy', true)).toEqual({
+      release: true,
+      restock: false,
+    });
+    expect(stockEffectForClose('Chờ kho', 'Hủy', true)).toEqual({
+      release: true,
+      restock: false,
+    });
+    // Hủy sau đóng gói: hàng đã trừ khỏi kệ nên cộng lại stock.
+    for (const from of ['Đang đóng gói', 'Chờ điều xe', 'Đang giao']) {
+      expect(stockEffectForClose(from, 'Hủy', false)).toEqual({
+        release: false,
+        restock: true,
+      });
+    }
+    // Hoàn hàng: chỉ từ Đã giao mới cộng lại stock.
+    expect(stockEffectForClose('Đã giao', 'Hoàn', false)).toEqual({
+      release: false,
+      restock: true,
+    });
+    // Hủy đơn đã giao không cộng lại (hàng đang ở tay khách, trả hàng
+    // về kho là việc của Hoàn); hủy đơn chưa giữ chưa đóng gói thì
+    // không động kho.
+    expect(stockEffectForClose('Đã giao', 'Hủy', false)).toEqual({
+      release: false,
+      restock: false,
+    });
+    expect(stockEffectForClose('Mới tạo', 'Hủy', false)).toEqual({
+      release: false,
+      restock: false,
+    });
+    expect(stockEffectForClose('Chờ kho', 'Hủy', false)).toEqual({
+      release: false,
+      restock: false,
+    });
+  });
+
+  it('đổi mặt hàng thì trả phần giữ cũ, đóng gói giữ lại theo mặt hàng mới', async () => {
+    const { orders, inventory } = await buildServices();
+    const order = await orders.create(createInput('key-1'), COORDINATOR);
+    const updated = await orders.update(
+      order.id,
+      { items: [{ sku: 'NM-40', quantity: 5 }] },
+      COORDINATOR,
+    );
+    expect(updated.items).toEqual([{ sku: 'NM-40', quantity: 5 }]);
+    expect(updated.stockReserved).toBe(false);
+    expect(await inventory.get('NM-40')).toMatchObject({
+      stock: 452,
+      reserved: 0,
+    });
+    await orders.transition(order.id, { to: 'Đã kiểm tra' }, COORDINATOR);
+    await orders.transition(order.id, { to: 'Chờ kho' }, COORDINATOR);
+    // Đóng gói lại: giữ theo mặt hàng mới — đơn không còn cờ giữ lúc
+    // tạo nên đóng gói như đơn cũ, chỉ trừ stock, reserved không đổi.
+    const packed = await orders.transition(order.id, { to: 'Đang đóng gói' }, WAREHOUSE);
+    expect(packed.state).toBe('Đang đóng gói');
+    expect(await inventory.get('NM-40')).toMatchObject({
+      stock: 447,
+      reserved: 0,
+    });
   });
 
   it('tạo đơn lưu mức tin cậy địa chỉ tính từ địa chỉ', async () => {
@@ -617,18 +878,24 @@ describe('OrdersService', () => {
   });
 
   it('đơn chứa SKU không giá thì total chỉ tính phần có giá', async () => {
-    const { orders } = await buildServices();
+    const { orders, inventory } = await buildServices();
+    // Seed nay không còn SKU nào chưa có giá, nên tạo 1 SKU chưa có giá
+    // ngay trong test để giữ bao phủ cho nhánh (unitPrice ?? 0).
+    await inventory.create(
+      { sku: 'XX-00', name: 'Hàng chưa có giá', unit: 'cái', stock: 10 },
+      COORDINATOR,
+    );
     const order = await orders.create(
       {
         ...createInput('key-1'),
         items: [
           { sku: 'NM-25', quantity: 1 },
-          { sku: 'MT-08', quantity: 2 },
+          { sku: 'XX-00', quantity: 2 },
         ],
       },
       COORDINATOR,
     );
-    // NM-25 93000 x 1 + MT-08 chưa có giá x 2 = 93000.
+    // NM-25 93000 x 1 + XX-00 chưa có giá x 2 = 93000.
     expect(order.total).toBe(93000);
   });
 
@@ -1080,6 +1347,110 @@ describe('OrdersService', () => {
     }, COORDINATOR);
     expect(updated.addressTrust).toBe(30);
     expect(updated.addressLevel).toBe('Rủi ro cao');
+  });
+
+  // Tọa độ lấy 1 lần lúc tách/xác nhận địa chỉ (update), không geocode
+  // lúc tạo đơn hay mở màn: đơn mới tạo chưa có tọa độ.
+  it('tạo đơn chưa có tọa độ, sửa địa chỉ đủ phần thì geocode 1 lần và lưu lại', async () => {
+    const geocode = {
+      geocode: jest.fn(async () => ({ latitude: 21.0278, longitude: 105.8342 })),
+    } as unknown as GeocodeService;
+    const { orders } = await buildServices({ geocode });
+    const order = await orders.create(createInput('key-1'), COORDINATOR);
+    expect(order.addressLatitude).toBeNull();
+    expect(order.addressLongitude).toBeNull();
+    const updated = await orders.update(order.id, {
+      address: {
+        province: 'Hà Nội',
+        ward: 'Phường Hai Bà Trưng',
+        street: 'Số 8 phố Hàng Bè',
+      },
+    }, COORDINATOR);
+    expect(geocode.geocode).toHaveBeenCalledTimes(1);
+    expect(geocode.geocode).toHaveBeenCalledWith({
+      province: 'Hà Nội',
+      ward: 'Phường Hai Bà Trưng',
+      street: 'Số 8 phố Hàng Bè',
+    });
+    expect(updated.addressLatitude).toBe(21.0278);
+    expect(updated.addressLongitude).toBe(105.8342);
+    // Đọc lại từ kho vẫn còn tọa độ (không phải chỉ có trong bản trả về).
+    expect((await orders.findOne(order.id)).addressLatitude).toBe(21.0278);
+  });
+
+  it('sửa lại cùng địa chỉ thì giữ tọa độ, không geocode lại', async () => {
+    const geocode = {
+      geocode: jest.fn(async () => ({ latitude: 21.0278, longitude: 105.8342 })),
+    } as unknown as GeocodeService;
+    const { orders } = await buildServices({ geocode });
+    const order = await orders.create(createInput('key-1'), COORDINATOR);
+    const sameAddress = {
+      province: 'Hà Nội',
+      ward: 'Phường Hai Bà Trưng',
+      street: 'Số 8 phố Hàng Bè',
+    };
+    await orders.update(order.id, { address: sameAddress }, COORDINATOR);
+    const again = await orders.update(order.id, { address: sameAddress }, COORDINATOR);
+    expect(geocode.geocode).toHaveBeenCalledTimes(1);
+    expect(again.addressLatitude).toBe(21.0278);
+    expect(again.addressLongitude).toBe(105.8342);
+  });
+
+  it('đổi địa chỉ thì geocode lại; geocode lỗi thì tọa độ về null, địa chỉ vẫn lưu', async () => {
+    const geocode = {
+      geocode: jest.fn(async () => ({ latitude: 21.0278, longitude: 105.8342 })),
+    } as unknown as GeocodeService;
+    const { orders } = await buildServices({ geocode });
+    const order = await orders.create(createInput('key-1'), COORDINATOR);
+    await orders.update(order.id, {
+      address: {
+        province: 'Hà Nội',
+        ward: 'Phường Hai Bà Trưng',
+        street: 'Số 8 phố Hàng Bè',
+      },
+    }, COORDINATOR);
+    // Lần đổi địa chỉ sau geocode lỗi: tọa độ cũ không được giữ lại
+    // vì điểm cũ là của địa chỉ khác, chấm sai vị trí.
+    (geocode.geocode as jest.Mock).mockRejectedValueOnce(new Error('Nominatim down'));
+    const moved = await orders.update(order.id, {
+      address: {
+        province: 'Hải Phòng',
+        ward: 'Phường Hồng Bàng',
+        street: 'Số 12 Lê Lợi',
+      },
+    }, COORDINATOR);
+    expect(moved.addressTrust).toBe(100);
+    expect(moved.addressLatitude).toBeNull();
+    expect(moved.addressLongitude).toBeNull();
+  });
+
+  it('địa chỉ thiếu phần thì không geocode, tọa độ null', async () => {
+    const geocode = {
+      geocode: jest.fn(async () => ({ latitude: 21.0278, longitude: 105.8342 })),
+    } as unknown as GeocodeService;
+    const { orders } = await buildServices({ geocode });
+    const order = await orders.create(createInput('key-1'), COORDINATOR);
+    const updated = await orders.update(order.id, {
+      address: { province: 'Hà Nội' },
+    }, COORDINATOR);
+    expect(geocode.geocode).not.toHaveBeenCalled();
+    expect(updated.addressLatitude).toBeNull();
+    expect(updated.addressLongitude).toBeNull();
+  });
+
+  it('không có geocode thì sửa địa chỉ vẫn lưu, tọa độ null', async () => {
+    const { orders } = await buildServices();
+    const order = await orders.create(createInput('key-1'), COORDINATOR);
+    const updated = await orders.update(order.id, {
+      address: {
+        province: 'Hà Nội',
+        ward: 'Phường Hai Bà Trưng',
+        street: 'Số 8 phố Hàng Bè',
+      },
+    }, COORDINATOR);
+    expect(updated.addressTrust).toBe(100);
+    expect(updated.addressLatitude).toBeNull();
+    expect(updated.addressLongitude).toBeNull();
   });
 
   it('PATCH đổi phone và deadline, total không đổi', async () => {
@@ -1658,6 +2029,77 @@ describe('OrdersService.routeToCskh', () => {
       services.orders.routeToCskh('DH-9999', COORDINATOR),
     ).rejects.toThrow('Không tìm thấy đơn DH-9999');
   });
+
+  it('route có lý do hạn chế: đơn đã kết thúc thì báo 409 kể cả khi có lý do', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(createInput('key-route-6'), COORDINATOR);
+    await services.orders.transition(
+      order.id,
+      { to: 'Hủy', reason: 'Khách hủy' },
+      COORDINATOR,
+    );
+    await expect(
+      services.orders.routeToCskh(order.id, MANAGER, {
+        reason: 'khách vào danh sách hạn chế (cờ HG-1001), cần telesale liên hệ giải quyết',
+      }),
+    ).rejects.toThrow('đã kết thúc ở trạng thái "Hủy"');
+    expect(
+      (await services.orders.findOne(order.id)).routedToCskhAt,
+    ).toBeNull();
+  });
+
+  it('route có lý do hạn chế: đơn chưa kết thúc, không có lỗi tách vẫn chuyển được, audit ghi lý do', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(createInput('key-route-7'), COORDINATOR);
+    const routed = await services.orders.routeToCskh(order.id, MANAGER, {
+      reason: 'khách vào danh sách hạn chế (cờ HG-1001), cần telesale liên hệ giải quyết',
+    });
+    expect(routed.routedToCskhAt).not.toBeNull();
+    expect(routed.state).toBe('Mới tạo');
+    const records = (await services.audit.getAll()).filter(
+      (record) => record.action === 'order.routed-to-cskh',
+    );
+    expect(records).toHaveLength(1);
+    expect(records[0]?.detail).toContain('khách vào danh sách hạn chế');
+  });
+});
+
+describe('OrdersService.clearCskhRoute', () => {
+  it('xóa cờ đã chuyển: cờ về null, ghi audit unrouted', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(createInput('key-clear-1'), COORDINATOR);
+    await services.orders.routeToCskh(order.id, MANAGER, {
+      reason: 'khách vào danh sách hạn chế (cờ HG-1001), cần telesale liên hệ giải quyết',
+    });
+    expect(
+      (await services.orders.findOne(order.id)).routedToCskhAt,
+    ).not.toBeNull();
+    const cleared = await services.orders.clearCskhRoute(order.id, COORDINATOR);
+    expect(cleared.routedToCskhAt).toBeNull();
+    const records = (await services.audit.getAll()).filter(
+      (record) => record.action === 'order.unrouted-from-cskh',
+    );
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({ actor: 'son', orderId: order.id });
+  });
+
+  it('đơn chưa chuyển thì không làm gì, không ghi audit', async () => {
+    const services = await buildServices();
+    const order = await services.orders.create(createInput('key-clear-2'), COORDINATOR);
+    const cleared = await services.orders.clearCskhRoute(order.id, COORDINATOR);
+    expect(cleared.routedToCskhAt).toBeNull();
+    const records = (await services.audit.getAll()).filter(
+      (record) => record.action === 'order.unrouted-from-cskh',
+    );
+    expect(records).toHaveLength(0);
+  });
+
+  it('đơn không có thì báo 404', async () => {
+    const services = await buildServices();
+    await expect(
+      services.orders.clearCskhRoute('DH-9999', COORDINATOR),
+    ).rejects.toThrow('Không tìm thấy đơn DH-9999');
+  });
 });
 
 describe('OrdersService.cancelWithApproval', () => {
@@ -1814,6 +2256,109 @@ describe('OrdersService.cancelWithApproval', () => {
     expect(
       (await services.approvals.get(approval.id)).appliedAt,
     ).toBeNull();
+  });
+});
+
+describe('OrdersService.applyTicketDecision', () => {
+  // Đưa đơn tới Chờ kho: trạng thái mà transition() thường từ chối hủy.
+  async function driveToWarehouse(
+    services: Awaited<ReturnType<typeof buildServices>>,
+    key: string,
+  ): Promise<string> {
+    const order = await services.orders.create(createInput(key), COORDINATOR);
+    await services.orders.transition(
+      order.id,
+      { to: 'Đã kiểm tra' },
+      COORDINATOR,
+    );
+    await services.orders.transition(order.id, { to: 'Chờ kho' }, COORDINATOR);
+    return order.id;
+  }
+
+  it('hủy đơn ở Chờ kho theo ticket: đơn sang Hủy, instance completed, history ghi ticket', async () => {
+    const services = await buildServices();
+    const orderId = await driveToWarehouse(services, 'key-ticket-1');
+    // Đối chứng: chuyển Hủy thường từ Chờ kho bị workflow từ chối.
+    await expect(
+      services.orders.transition(
+        orderId,
+        { to: 'Hủy', reason: 'Khách hủy' },
+        COORDINATOR,
+      ),
+    ).rejects.toThrow();
+    expect((await services.orders.findOne(orderId)).state).toBe('Chờ kho');
+    const cancelled = await services.orders.applyTicketDecision(
+      orderId,
+      'Hủy',
+      MANAGER,
+      {
+        ticketId: 'YC-032',
+        reason: 'Khách gọi hủy đơn, lý do đổi ý không mua nữa',
+      },
+    );
+    expect(cancelled.state).toBe('Hủy');
+    expect(cancelled.history.at(-1)).toMatchObject({
+      from: 'Chờ kho',
+      to: 'Hủy',
+      by: 'quan-ly',
+      sourceRef: 'YC-032',
+      reason: 'Khách gọi hủy đơn, lý do đổi ý không mua nữa',
+    });
+    const instance = await services.instances.findByBusinessKey(
+      'order-flow',
+      orderId,
+    );
+    expect(instance?.currentState).toBe('Hủy');
+    expect(instance?.status).toBe('completed');
+  });
+
+  it('hoàn đơn đã giao theo ticket: đơn sang Hoàn kèm hướng xử lý', async () => {
+    const services = await buildServices();
+    const orderId = await driveToDelivered(services, 'key-ticket-2');
+    const returned = await services.orders.applyTicketDecision(
+      orderId,
+      'Hoàn',
+      MANAGER,
+      {
+        ticketId: 'YC-033',
+        reason: 'Khách trả 3 chai NM-CA, lý do đổi sang loại khác',
+        handling: 'Khách trả 3 chai NM-CA, lý do đổi sang loại khác',
+      },
+    );
+    expect(returned.state).toBe('Hoàn');
+    expect(returned.history.at(-1)).toMatchObject({
+      from: 'Đã giao',
+      to: 'Hoàn',
+      sourceRef: 'YC-033',
+      handling: 'Khách trả 3 chai NM-CA, lý do đổi sang loại khác',
+    });
+  });
+
+  it('hoàn đơn chưa giao theo ticket thì báo 409, đơn giữ nguyên', async () => {
+    const services = await buildServices();
+    const orderId = await driveToWarehouse(services, 'key-ticket-3');
+    await expect(
+      services.orders.applyTicketDecision(orderId, 'Hoàn', MANAGER, {
+        ticketId: 'YC-033',
+        reason: 'Khách trả hàng',
+      }),
+    ).rejects.toThrow('chỉ áp được cho đơn đang ở trạng thái "Đã giao"');
+    expect((await services.orders.findOne(orderId)).state).toBe('Chờ kho');
+  });
+
+  it('hủy đơn đã đóng theo ticket thì báo 409', async () => {
+    const services = await buildServices();
+    const orderId = await driveToWarehouse(services, 'key-ticket-4');
+    await services.orders.applyTicketDecision(orderId, 'Hủy', MANAGER, {
+      ticketId: 'YC-032',
+      reason: 'Khách hủy',
+    });
+    await expect(
+      services.orders.applyTicketDecision(orderId, 'Hủy', MANAGER, {
+        ticketId: 'YC-034',
+        reason: 'Khách hủy lần nữa',
+      }),
+    ).rejects.toThrow('đã ở trạng thái đóng "Hủy"');
   });
 });
 
@@ -2253,13 +2798,16 @@ describe('OrdersService seed mẫu', () => {
     ).items;
     const initialStock = (sku: string): number =>
       seedStock.find((item) => item.sku === sku)?.stock ?? 0;
+    // Đơn demo là dữ liệu cũ (seed bỏ qua giữ lúc tạo) nên sau seed
+    // reserved về 0: đơn Đang đóng gói đã trừ kho lúc đóng gói mà
+    // không tăng reserved, đơn chưa đóng gói chưa từng giữ.
     expect(await inventory.get('NM-25')).toMatchObject({
       stock: initialStock('NM-25') - 2,
-      reserved: 2,
+      reserved: 0,
     });
     expect(await inventory.get('HS-KHO')).toMatchObject({
       stock: initialStock('HS-KHO') - 2,
-      reserved: 2,
+      reserved: 0,
     });
     // Audit ghi đúng người thực hiện là hệ thống seed, 8 lần tạo đơn.
     const created = (await audit.getAll()).filter(
@@ -2312,5 +2860,141 @@ describe('OrdersService seed mẫu', () => {
     process.env.ORDERS_SEED_PATH = path;
     const { orders } = await buildServices();
     await expect(orders.onModuleInit()).rejects.toThrow('targetState');
+  });
+});
+
+describe('OrdersService chặn tạo đơn cho khách hạn chế cực đoan', () => {
+  const PHONE = '0909999999';
+  const AT = '2026-11-20T10:00:00.000Z';
+
+  // Ghi đơn/trả hàng giả vào kho của cổng chặn, để cổng tính tỷ lệ như
+  // kho thật mà không cần chạy cả luồng giao hàng.
+  async function seedHistory(
+    services: Awaited<ReturnType<typeof buildServices>>,
+    orderCount: number,
+    returnCount: number,
+    failedCount: number,
+  ): Promise<void> {
+    for (let i = 1; i <= orderCount; i += 1) {
+      const history = [];
+      if (i <= failedCount) {
+        history.push({
+          from: 'Đang giao',
+          to: 'Chờ điều xe',
+          by: 'nam',
+          role: 'Tài xế',
+          at: AT,
+          reason: 'Khách không nghe máy, hẹn giao lại.',
+        });
+      }
+      await services.orderStore.save({
+        id: `DH-seed-${i}`,
+        idempotencyKey: `seed-${i}`,
+        customer: 'Khách hạn chế',
+        phone: PHONE,
+        createdAt: AT,
+        state: 'Đã giao',
+        history,
+      } as unknown as Order);
+      if (i <= returnCount) {
+        await services.returnStore.save({
+          id: `TH-seed-${i}`,
+          orderId: `DH-seed-${i}`,
+          reason: 'Khách đổi ý, hàng còn nguyên',
+          status: 'Đã hoàn tiền',
+          createdAt: AT,
+          updatedAt: AT,
+        });
+      }
+    }
+  }
+
+  async function seedRestrictedFlag(
+    services: Awaited<ReturnType<typeof buildServices>>,
+  ): Promise<void> {
+    const flag: RestrictedFlag = {
+      id: 'HG-9001',
+      orderId: 'DH-seed-1',
+      customerId: null,
+      customerPhone: PHONE,
+      status: 'Hạn chế',
+      source: 'CSKH',
+      reason: 'Khách hoàn 7/7 đơn.',
+      createdBy: 'seed',
+      decidedBy: 'seed',
+      decidedAt: AT,
+      createdAt: AT,
+      updatedAt: AT,
+    };
+    await services.flagStore.save(flag);
+  }
+
+  it('chặn khi đủ cả 3: cờ Hạn chế, từ 7 đơn, hoàn 100%, message có số liệu', async () => {
+    const services = await buildServices({ withRestrictedGuard: true });
+    await seedHistory(services, 7, 7, 0);
+    await seedRestrictedFlag(services);
+    await expect(
+      services.orders.create(
+        { ...createInput('key-blocked'), phone: PHONE },
+        COORDINATOR,
+      ),
+    ).rejects.toThrow(
+      'Khách đang trong danh sách hạn chế (7 đơn, hoàn 7 lần, tỷ lệ hoàn 100%, không nhận 0 lần, tỷ lệ không nhận 0%) nên không tạo được đơn mới.',
+    );
+  });
+
+  it('chặn khi đủ cả 3 qua bôm hàng: cờ Hạn chế, 7 đơn, không nhận 7 lần', async () => {
+    const services = await buildServices({ withRestrictedGuard: true });
+    await seedHistory(services, 7, 0, 7);
+    await seedRestrictedFlag(services);
+    await expect(
+      services.orders.create(
+        { ...createInput('key-blocked-nr'), phone: PHONE },
+        COORDINATOR,
+      ),
+    ).rejects.toThrow('tỷ lệ không nhận 100%');
+  });
+
+  it('cho tạo khi chưa có cờ dù hoàn 100% trên 7 đơn', async () => {
+    const services = await buildServices({ withRestrictedGuard: true });
+    await seedHistory(services, 7, 7, 0);
+    const order = await services.orders.create(
+      { ...createInput('key-nofeed'), phone: PHONE },
+      COORDINATOR,
+    );
+    expect(order.phone).toBe(PHONE);
+  });
+
+  it('cho tạo khi có cờ nhưng dưới 7 đơn dù hoàn 100%', async () => {
+    const services = await buildServices({ withRestrictedGuard: true });
+    await seedHistory(services, 6, 6, 0);
+    await seedRestrictedFlag(services);
+    const order = await services.orders.create(
+      { ...createInput('key-under7'), phone: PHONE },
+      COORDINATOR,
+    );
+    expect(order.phone).toBe(PHONE);
+  });
+
+  it('cho tạo khi có cờ, 7 đơn nhưng hoàn 6/7 = 86% dưới 90%', async () => {
+    const services = await buildServices({ withRestrictedGuard: true });
+    await seedHistory(services, 7, 6, 0);
+    await seedRestrictedFlag(services);
+    const order = await services.orders.create(
+      { ...createInput('key-under90'), phone: PHONE },
+      COORDINATOR,
+    );
+    expect(order.phone).toBe(PHONE);
+  });
+
+  it('cho tạo khi đơn không có SĐT dù có cờ hạn chế', async () => {
+    const services = await buildServices({ withRestrictedGuard: true });
+    await seedHistory(services, 7, 7, 0);
+    await seedRestrictedFlag(services);
+    const order = await services.orders.create(
+      createInput('key-nophone'),
+      COORDINATOR,
+    );
+    expect(order.phone).toBeNull();
   });
 });
