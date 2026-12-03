@@ -1,14 +1,89 @@
 # SPDX-License-Identifier: Apache-2.0
 # Hạ tầng của dự án: PostgreSQL, Keycloak, APISIX, SeaweedFS.
+#
+# Tier 1 = core-api (chỉ module lõi, headless)
+# Tier 3 = oms-api (nghiệp vụ OMS; dùng shared kernel trong giai đoạn chuyển tiếp)
+# Hai service dùng chung image build từ services/api, khác entrypoint/port.
+x-api-environment: &api-environment
+  DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
+  CORE_API_URL: ${CORE_API_URL:-http://core-api:3001/api}
+  OMS_API_URL: ${OMS_API_URL:-http://oms-api:3002/api}
+  INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?INTERNAL_API_TOKEN is required}
+  KEYCLOAK_URL: ${KEYCLOAK_URL:-http://localhost:9080}
+  KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+  KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ordertower}
+  KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-ordertower-web}
+  KEYCLOAK_PORTAL_CLIENT_ID: ${KEYCLOAK_PORTAL_CLIENT_ID:-ordertower-portal}
+  ORDERTOWER_SERVICE_CLIENT_SECRET: ${ORDERTOWER_SERVICE_CLIENT_SECRET:?ORDERTOWER_SERVICE_CLIENT_SECRET is required}
+  S3_ENDPOINT: http://seaweedfs:8333
+  S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://localhost:8333}
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:?S3_ACCESS_KEY is required}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:?S3_SECRET_KEY is required}
+  S3_BUCKET: ${S3_BUCKET:?S3_BUCKET is required}
+  FILE_RETENTION_DAYS: ${FILE_RETENTION_DAYS:-0}
+  FILE_RETENTION_INTERVAL_MS: ${FILE_RETENTION_INTERVAL_MS:-86400000}
+  OPENBAO_ENABLED: ${OPENBAO_ENABLED:-1}
+  OPENBAO_ADDR: http://openbao:8200
+  OPENBAO_TOKEN: ${OPENBAO_ROOT_TOKEN:-dev-root-token}
+  OPENBAO_SECRET_PATH: secret/data/ordertower
+  OPENBAO_REQUIRED: ${OPENBAO_REQUIRED:-0}
+  AUTOMATION_ENABLED: ${AUTOMATION_ENABLED:-1}
+  OCR_ENABLED: ${OCR_ENABLED:-true}
+  OCR_LANGUAGES: ${OCR_LANGUAGES:-vie+eng}
+  MQTT_URL: ${MQTT_URL:-mqtt://mosquitto:1883}
+  AUTOMATION_OUTBOX_INTERVAL_MS: ${AUTOMATION_OUTBOX_INTERVAL_MS:-15000}
+  AUTOMATION_SLA_INTERVAL_MS: ${AUTOMATION_SLA_INTERVAL_MS:-60000}
+  AUTOMATION_ARCHIVE_INTERVAL_MS: ${AUTOMATION_ARCHIVE_INTERVAL_MS:-86400000}
+  AUDIT_CHECKPOINT_ENABLED: ${AUDIT_CHECKPOINT_ENABLED:-true}
+  AUDIT_CHECKPOINT_INTERVAL_MS: ${AUDIT_CHECKPOINT_INTERVAL_MS:-86400000}
+  AUDIT_CHECKPOINT_S3_BUCKET: ${AUDIT_CHECKPOINT_S3_BUCKET:-}
+  AUDIT_REPLICA_S3_BUCKET: ${AUDIT_REPLICA_S3_BUCKET:-ordertower-audit-replica}
+  AUDIT_REPLICA_S3_ENDPOINT: ${AUDIT_REPLICA_S3_ENDPOINT:-http://seaweedfs:8333}
+  AUDIT_REPLICA_S3_ACCESS_KEY: ${AUDIT_REPLICA_S3_ACCESS_KEY:-}
+  AUDIT_REPLICA_S3_SECRET_KEY: ${AUDIT_REPLICA_S3_SECRET_KEY:-}
+  AUDIT_REPLICA_S3_REGION: ${AUDIT_REPLICA_S3_REGION:-}
+  AUDIT_WORM_OBJECT_LOCK: ${AUDIT_WORM_OBJECT_LOCK:-false}
+  AUDIT_WORM_RETENTION_DAYS: ${AUDIT_WORM_RETENTION_DAYS:-365}
+  ARCHIVE_RETENTION_DAYS: ${ARCHIVE_RETENTION_DAYS:-0}
+  ARCHIVE_LIMIT: ${ARCHIVE_LIMIT:-500}
+  CLAMAV_ENABLED: ${CLAMAV_ENABLED:-true}
+  CLAMAV_REQUIRED: ${CLAMAV_REQUIRED:-true}
+  CLAMAV_HOST: clamav
+  CLAMAV_PORT: 3310
+  OLLAMA_HOST: ${OLLAMA_HOST:-http://localhost:11434}
+  OLLAMA_MODEL: ${OLLAMA_MODEL:-}
+  CLOUDFLARE_ACCOUNT_ID: ${CLOUDFLARE_ACCOUNT_ID:-}
+  CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
+  CLOUDFLARE_AI_MODEL: ${CLOUDFLARE_AI_MODEL:-}
+  CLOUDFLARE_CHAT_MODEL: ${CLOUDFLARE_CHAT_MODEL:-}
+  CLOUDFLARE_CHAT_FALLBACK_MODEL: ${CLOUDFLARE_CHAT_FALLBACK_MODEL:-}
+  ASSISTANT_AI_PROVIDER: ${ASSISTANT_AI_PROVIDER:-cloudflare}
+  ASSISTANT_AI_BASE_URL: ${ASSISTANT_AI_BASE_URL:-}
+  ASSISTANT_AI_API_KEY: ${ASSISTANT_AI_API_KEY:-}
+  ASSISTANT_AI_MODEL: ${ASSISTANT_AI_MODEL:-}
+  ASSISTANT_AI_FALLBACK_MODEL: ${ASSISTANT_AI_FALLBACK_MODEL:-}
+  ASSISTANT_AI_FALLBACK_PROVIDER: ${ASSISTANT_AI_FALLBACK_PROVIDER:-}
+  ASSISTANT_AI_TIMEOUT_MS: ${ASSISTANT_AI_TIMEOUT_MS:-25000}
+  ASSISTANT_AI_MAX_TOKENS_FIELD: ${ASSISTANT_AI_MAX_TOKENS_FIELD:-max_tokens}
+  ASSISTANT_AI_SUPPORTS_TEMPERATURE: ${ASSISTANT_AI_SUPPORTS_TEMPERATURE:-true}
+  ASSISTANT_AI_ALLOW_PRIVATE_HOST: ${ASSISTANT_AI_ALLOW_PRIVATE_HOST:-false}
+  ASSISTANT_CONVERSATION_TTL_MINUTES: ${ASSISTANT_CONVERSATION_TTL_MINUTES:-1440}
+  ASSISTANT_LOW_STOCK_THRESHOLD: ${ASSISTANT_LOW_STOCK_THRESHOLD:-10}
+  TELEMETRY_DEVICE_KEY: ${TELEMETRY_DEVICE_KEY:-dev-device-key}
+  TELEMETRY_ONLINE_SECONDS: ${TELEMETRY_ONLINE_SECONDS:-300}
+  TELEMETRY_STALE_SECONDS: ${TELEMETRY_STALE_SECONDS:-1800}
+
 services:
   postgres:
-    image: postgres:16
+    build: ./infra/postgres
     environment:
       POSTGRES_USER: ordertower
       POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?POSTGRES_ADMIN_PASSWORD is required}
-      POSTGRES_DB: ordertower
+      POSTGRES_DB: ordertower_core
       KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?KEYCLOAK_DB_PASSWORD is required}
       ORDERTOWER_DB_PASSWORD: ${ORDERTOWER_DB_PASSWORD:?ORDERTOWER_DB_PASSWORD is required}
+      ORDERTOWER_OMS_DB_PASSWORD: ${ORDERTOWER_OMS_DB_PASSWORD:-}
+      ORDERTOWER_READ_DB_PASSWORD: ${ORDERTOWER_READ_DB_PASSWORD:-}
     ports:
       - "127.0.0.1:55432:5432"
     volumes:
@@ -17,15 +92,70 @@ services:
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
 
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ordertower -d ordertower"]
+      test: ["CMD-SHELL", "pg_isready -U ordertower -d postgres"]
       interval: 5s
       timeout: 5s
       retries: 20
 
+  # Migration một lần cho từng database vật lý, chạy trước core-api/oms-api.
+  # Dùng role app (owner) để DDL; runtime API không chạy migration.
+  db-migrate:
+    build: ./services/api
+    command:
+      - sh
+      - -c
+      - >
+        DB_MIGRATION_SCOPE=core DB_SEARCH_PATH=core,public node dist/db/migrate.js &&
+        DB_MIGRATION_SCOPE=oms DB_SEARCH_PATH=oms,public DATABASE_URL="$OMS_MIGRATIONS_DATABASE_URL" node dist/db/migrate.js
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
+      OMS_DATABASE_URL: ${OMS_DATABASE_URL:?OMS_DATABASE_URL is required}
+      OMS_MIGRATIONS_DATABASE_URL: ${OMS_MIGRATIONS_DATABASE_URL:?OMS_MIGRATIONS_DATABASE_URL is required}
+      DB_RUN_MIGRATIONS: "true"
+      NODE_ENV: production
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  # Auto API read-only cho các view tổng hợp trong schema api. Chỉ mở loopback
+  # để demo/kiểm thử; production đặt sau APISIX/NetworkPolicy.
+  postgrest-core:
+    image: postgrest/postgrest:v12.2.12
+    environment:
+      PGRST_DB_URI: postgres://ordertower_read:${ORDERTOWER_READ_DB_PASSWORD:?ORDERTOWER_READ_DB_PASSWORD is required}@postgres:5432/ordertower_core
+      PGRST_DB_SCHEMAS: api
+      PGRST_DB_ANON_ROLE: ordertower_read
+      PGRST_DB_PRE_REQUEST: api.set_tenant
+      PGRST_SERVER_PORT: "3000"
+      PGRST_LOG_LEVEL: info
+    ports:
+      - "127.0.0.1:3004:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgrest-oms:
+    image: postgrest/postgrest:v12.2.12
+    environment:
+      PGRST_DB_URI: postgres://ordertower_read:${ORDERTOWER_READ_DB_PASSWORD:?ORDERTOWER_READ_DB_PASSWORD is required}@postgres:5432/ordertower_oms
+      PGRST_DB_SCHEMAS: api
+      PGRST_DB_ANON_ROLE: ordertower_read
+      PGRST_DB_PRE_REQUEST: api.set_tenant
+      PGRST_SERVER_PORT: "3000"
+      PGRST_LOG_LEVEL: info
+    ports:
+      - "127.0.0.1:3005:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.1
     # Chế độ phát triển: khởi động Keycloak với cơ sở dữ liệu PostgreSQL và nhập realm từ tệp.
-    command: start-dev --import-realm
+    command: start-dev --import-realm --features=token-exchange
     environment:
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
@@ -34,6 +164,7 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:?KEYCLOAK_ADMIN_USERNAME is required}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD is required}
       ORDERTOWER_DEMO_PASSWORD: ${ORDERTOWER_DEMO_PASSWORD:?ORDERTOWER_DEMO_PASSWORD is required for local demo users}
+      ORDERTOWER_SERVICE_CLIENT_SECRET: ${ORDERTOWER_SERVICE_CLIENT_SECRET:?ORDERTOWER_SERVICE_CLIENT_SECRET is required}
       KC_HOSTNAME: http://localhost:9080
       KC_HOSTNAME_ADMIN: http://localhost:8081
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
@@ -43,6 +174,14 @@ services:
       - "127.0.0.1:8081:8080"
     volumes:
       - ./infra/keycloak/realm:/opt/keycloak/data/import:ro
+    healthcheck:
+      # Chỉ kiểm tra cổng HTTP đã mở; realm import vẫn có thể đang chạy,
+      # nên web có start_period riêng và smoke test retry.
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
     depends_on:
       postgres:
         condition: service_healthy
@@ -55,6 +194,13 @@ services:
     volumes:
       - ./infra/apisix/config.yaml:/usr/local/apisix/conf/config.yaml:ro
       - ./infra/apisix/apisix.yaml:/usr/local/apisix/conf/apisix.yaml:ro
+
+  mosquitto:
+    image: eclipse-mosquitto:2.0.20
+    ports:
+      - "127.0.0.1:1883:1883"
+    volumes:
+      - ./infra/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
 
   seaweedfs:
     # Chế độ mini: master, volume, filer và cổng S3 trong một tiến trình.
@@ -87,34 +233,168 @@ services:
       - "127.0.0.1:3310:3310"
     volumes:
       - clamdb:/var/lib/clamav
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 120s
 
-  api:
-    build: ./services/api
-    ports:
-      - "3001:3001"
+  openbao:
+    image: openbao/openbao:2.7.3
+    command: server -dev -dev-root-token-id=${OPENBAO_ROOT_TOKEN:-dev-root-token} -dev-listen-address=0.0.0.0:8200
     environment:
+      BAO_DEV_ROOT_TOKEN_ID: ${OPENBAO_ROOT_TOKEN:-dev-root-token}
+      BAO_ADDR: http://127.0.0.1:8200
+    cap_add:
+      - IPC_LOCK
+    ports:
+      - "127.0.0.1:8200:8200"
+    healthcheck:
+      test: ["CMD", "bao", "status", "-address=http://127.0.0.1:8200"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  openbao-init:
+    image: openbao/openbao:2.7.3
+    depends_on:
+      openbao:
+        condition: service_healthy
+    environment:
+      BAO_ADDR: http://openbao:8200
+      BAO_TOKEN: ${OPENBAO_ROOT_TOKEN:-dev-root-token}
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
-      KEYCLOAK_URL: ${KEYCLOAK_URL:-http://localhost:9080}
-      # URL nội bộ để API lấy discovery và JWKS của Keycloak (jwks_uri công
-      # khai không tới được từ trong container API).
-      KEYCLOAK_INTERNAL_URL: http://keycloak:8080
-      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-ordertower}
-      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-ordertower-web}
-      S3_ENDPOINT: http://seaweedfs:8333
       S3_ACCESS_KEY: ${S3_ACCESS_KEY:?S3_ACCESS_KEY is required}
       S3_SECRET_KEY: ${S3_SECRET_KEY:?S3_SECRET_KEY is required}
-      S3_BUCKET: ${S3_BUCKET:?S3_BUCKET is required}
-      CLAMAV_ENABLED: ${CLAMAV_ENABLED:-true}
-      CLAMAV_REQUIRED: ${CLAMAV_REQUIRED:-true}
-      CLAMAV_HOST: clamav
-      CLAMAV_PORT: 3310
-      OLLAMA_HOST: ${OLLAMA_HOST:-http://localhost:11434}
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-}
+      KEYCLOAK_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD is required}
+      ORDERTOWER_DEMO_PASSWORD: ${ORDERTOWER_DEMO_PASSWORD:?ORDERTOWER_DEMO_PASSWORD is required}
+    volumes:
+      - ./infra/openbao/init.sh:/openbao/init.sh:ro
+    entrypoint: ["/bin/sh", "/openbao/init.sh"]
+    restart: "no"
+
+  core-api:
+    build: ./services/api
+    command: ["node", "dist/main.core.js"]
+    ports:
+      # Chỉ mở trên loopback để debug local; traffic thật phải qua APISIX/WAF.
+      - "127.0.0.1:3001:3001"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3001/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    environment:
+      <<: *api-environment
+      PORT: "3001"
+      DB_SEARCH_PATH: "core,public"
+      DB_APP_ROLE: "core"
+      DB_MIGRATION_SCOPE: "core"
+      DB_RUN_MIGRATIONS: "false"
+      AUDIT_MODE: "direct"
+      NOTIFICATIONS_MODE: "direct"
+      APPROVALS_MODE: "direct"
+      STORAGE_MODE: "direct"
+      WORKFLOW_MODE: "direct"
     depends_on:
+      db-migrate:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       seaweedfs:
         condition: service_healthy
+      clamav:
+        condition: service_started
+      openbao-init:
+        condition: service_completed_successfully
+
+  oms-api:
+    build: ./services/api
+    command: ["node", "dist/main.oms.js"]
+    ports:
+      # Loopback để debug; traffic thật đi qua APISIX/WAF. Grafana đã dùng
+      # host 3002 nên OMS map ra 3003.
+      - "127.0.0.1:3003:3002"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3002/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    environment:
+      <<: *api-environment
+      PORT: "3002"
+      DB_SEARCH_PATH: "oms,public"
+      # OMS dùng role DML-only; db-migrate đã áp schema/RLS trước khi API lên.
+      DB_APP_ROLE: "oms"
+      DB_MIGRATION_SCOPE: "oms"
+      OMS_DATABASE_URL: ${OMS_DATABASE_URL:?OMS_DATABASE_URL is required}
+      DB_RUN_MIGRATIONS: "false"
+      AUDIT_MODE: "outbox"
+      NOTIFICATIONS_MODE: "http"
+      APPROVALS_MODE: "http"
+      STORAGE_MODE: "http"
+      WORKFLOW_MODE: "http"
+      # Chu kỳ quét hàng đợi bù trừ workflow; OMS sở hữu bảng compensation.
+      WORKFLOW_COMPENSATION_INTERVAL_MS: ${WORKFLOW_COMPENSATION_INTERVAL_MS:-5000}
+    depends_on:
+      db-migrate:
+        condition: service_completed_successfully
+      # OMS cần core-api healthy cho CoreClient HTTP.
+      core-api:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_healthy
+      clamav:
+        condition: service_started
+      openbao-init:
+        condition: service_completed_successfully
+
+  waf:
+    build: ./infra/waf
+    ports:
+      - "127.0.0.1:8090:8080"
+    depends_on:
+      core-api:
+        condition: service_healthy
+      oms-api:
+        condition: service_healthy
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+    volumes:
+      - ./infra/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/observability/assistant-alerts.yml:/etc/prometheus/assistant-alerts.yml:ro
+      - promdata:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    depends_on:
+      - core-api
+      - oms-api
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./infra/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3002:3000"
+    depends_on:
+      - prometheus
 
   web:
     build: ./apps/web
@@ -129,10 +409,62 @@ services:
       KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-ordertower-web}
       # Web gọi API qua APISIX (cửa trước), giống mặc định khi chạy dev.
       API_BASE_URL: http://apisix:9080/api
+      # Production sau TLS ingress đặt APP_ORIGIN=https://... và COOKIE_SECURE=true.
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/tracking"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
     depends_on:
-      - api
+      core-api:
+        condition: service_healthy
+      oms-api:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+
+  insight-api:
+    build: ./services/api
+    command: ["node", "dist/main.insight.js"]
+    ports:
+      - "127.0.0.1:3008:3008"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3008/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    environment:
+      <<: *api-environment
+      PORT: "3008"
+      DB_SEARCH_PATH: "oms,public"
+      DB_APP_ROLE: "oms"
+      DB_MIGRATION_SCOPE: "oms"
+      OMS_DATABASE_URL: ${OMS_DATABASE_URL:?OMS_DATABASE_URL is required}
+      DB_RUN_MIGRATIONS: "false"
+      AUDIT_MODE: "outbox"
+      NOTIFICATIONS_MODE: "http"
+      APPROVALS_MODE: "http"
+      STORAGE_MODE: "http"
+      WORKFLOW_MODE: "http"
+    depends_on:
+      db-migrate:
+        condition: service_completed_successfully
+      core-api:
+        condition: service_healthy
+      oms-api:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_healthy
 
 volumes:
   pgdata:
   swdata:
   clamdb:
+  promdata:
+  grafanadata:

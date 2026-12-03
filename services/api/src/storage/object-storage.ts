@@ -8,6 +8,7 @@ import {
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { ObjectStorage, StoredObject } from './storage.types';
 
 export const OBJECT_STORAGE = 'OBJECT_STORAGE';
@@ -17,6 +18,7 @@ export const OBJECT_STORAGE = 'OBJECT_STORAGE';
 export class S3ObjectStorage implements ObjectStorage {
   private readonly logger = new Logger(S3ObjectStorage.name);
   private readonly client: S3Client;
+  private readonly presignClient: S3Client;
 
   constructor(
     private readonly bucket: string,
@@ -24,10 +26,23 @@ export class S3ObjectStorage implements ObjectStorage {
     accessKey: string,
     secretKey: string,
     region = 'us-east-1',
+    publicEndpoint?: string,
+    private readonly objectLock = false,
   ) {
     this.client = new S3Client({
       region,
       endpoint,
+      forcePathStyle: true,
+      credentials: {
+        accessKeyId: accessKey,
+        secretAccessKey: secretKey,
+      },
+    });
+    // URL ký phải dùng host mà trình duyệt truy cập được; trong compose đó là
+    // localhost:8333, không phải seaweedfs:8333 nội bộ.
+    this.presignClient = new S3Client({
+      region,
+      endpoint: publicEndpoint?.trim() || endpoint,
       forcePathStyle: true,
       credentials: {
         accessKeyId: accessKey,
@@ -47,11 +62,22 @@ export class S3ObjectStorage implements ObjectStorage {
         throw error;
       }
     }
-    await this.client.send(new CreateBucketCommand({ Bucket: this.bucket }));
+    await this.client.send(
+      new CreateBucketCommand({
+        Bucket: this.bucket,
+        ...(this.objectLock ? { ObjectLockEnabledForBucket: true } : {}),
+      }),
+    );
     this.logger.log(`Đã tạo bucket ${this.bucket}.`);
   }
 
-  async put(key: string, body: Buffer, contentType: string): Promise<void> {
+  async put(
+    key: string,
+    body: Buffer,
+    contentType: string,
+    options?: { immutable?: boolean },
+  ): Promise<void> {
+    const retentionDays = Number(process.env.AUDIT_WORM_RETENTION_DAYS ?? 365);
     await this.client.send(
       new PutObjectCommand({
         Bucket: this.bucket,
@@ -59,6 +85,14 @@ export class S3ObjectStorage implements ObjectStorage {
         Body: body,
         ContentType: contentType,
         ContentLength: body.length,
+        ...(options?.immutable
+          ? {
+              ObjectLockMode: 'COMPLIANCE',
+              ObjectLockRetainUntilDate: new Date(
+                Date.now() + retentionDays * 24 * 60 * 60 * 1000,
+              ),
+            }
+          : {}),
       }),
     );
   }
@@ -82,6 +116,14 @@ export class S3ObjectStorage implements ObjectStorage {
       new DeleteObjectCommand({ Bucket: this.bucket, Key: key }),
     );
   }
+
+  async presignGet(key: string, expiresSeconds: number): Promise<string> {
+    return getSignedUrl(
+      this.presignClient,
+      new GetObjectCommand({ Bucket: this.bucket, Key: key }),
+      { expiresIn: expiresSeconds },
+    );
+  }
 }
 
 // Bản bộ nhớ dùng cho unit test và môi trường không cấu hình S3.
@@ -95,7 +137,12 @@ export class InMemoryObjectStorage implements ObjectStorage {
     // Không cần làm gì.
   }
 
-  async put(key: string, body: Buffer, contentType: string): Promise<void> {
+  async put(
+    key: string,
+    body: Buffer,
+    contentType: string,
+    _options?: { immutable?: boolean },
+  ): Promise<void> {
     this.objects.set(key, { body: Buffer.from(body), contentType });
   }
 
@@ -112,5 +159,9 @@ export class InMemoryObjectStorage implements ObjectStorage {
 
   async delete(key: string): Promise<void> {
     this.objects.delete(key);
+  }
+
+  async presignGet(key: string, expiresSeconds: number): Promise<string> {
+    return `memory://bucket/${encodeURIComponent(key)}?expires=${expiresSeconds}`;
   }
 }

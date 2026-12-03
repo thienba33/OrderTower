@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { AddressService } from '../address/address.service';
 import { ApprovalService } from '../approvals/approval.service';
 import { InMemoryApprovalStore } from '../approvals/approval.store';
+import { AssignmentsService } from '../assignments/assignment.service';
+import { InMemoryAssignmentStore } from '../assignments/assignment.store';
 import { AuditService } from '../audit/audit.service';
 import type { Caller } from '../auth/auth.types';
 import { ChannelsService } from '../channels/channel.service';
@@ -25,6 +27,8 @@ import { ReturnGateAdapter } from '../returns/return-gate.adapter';
 import { ReturnsService } from '../returns/return.service';
 import { InMemoryReturnStore } from '../returns/return.store';
 import type { ReturnStore } from '../returns/return.types';
+import { RestrictedFlagsService } from '../restricted-flags/restricted-flag.service';
+import { InMemoryRestrictedFlagStore } from '../restricted-flags/restricted-flag.store';
 import { ShipmentGateAdapter } from '../shipments/shipment-gate.adapter';
 import { ShipmentsService } from '../shipments/shipment.service';
 import { InMemoryShipmentStore } from '../shipments/shipment.store';
@@ -102,11 +106,26 @@ async function buildStack() {
     deliveryEvents,
   );
   await shipments.onModuleInit();
+  const flags = new RestrictedFlagsService(
+    orders,
+    returns,
+    audit,
+    new InMemoryRestrictedFlagStore(),
+  );
+  await flags.onModuleInit();
+  const assignments = new AssignmentsService(
+    orders,
+    audit,
+    new InMemoryAssignmentStore(),
+  );
+  await assignments.onModuleInit();
   const seed = new HistoricalSeedService(
     orders,
     shipments,
     returns,
     inventory,
+    flags,
+    assignments,
   );
   return {
     orders,
@@ -115,6 +134,10 @@ async function buildStack() {
     inventory,
     audit,
     deliveryEvents,
+    drivers,
+    vehicles,
+    flags,
+    assignments,
     seed,
   };
 }
@@ -125,9 +148,19 @@ const COORDINATOR: Caller = {
   roles: ['Điều phối viên'],
 };
 
+// 5 tài khoản kho demo nhận phân đơn seed, giống danh sách demo ở màn
+// phân phối đơn hàng.
+const WAREHOUSE_ACCOUNTS = [
+  'demo.warehouse-staff',
+  'demo.warehouse-staff-2',
+  'demo.warehouse-staff-3',
+  'demo.warehouse-staff-4',
+  'demo.warehouse-staff-5',
+];
+
 describe('HistoricalSeedService', () => {
   it('nạp 112 đơn lịch sử qua đường dịch vụ thật, tổng 120 đơn', async () => {
-    const { orders, shipments, returns, inventory, audit, seed } =
+    const { orders, shipments, returns, inventory, audit, seed, drivers, vehicles } =
       await buildStack();
     await seed.onApplicationBootstrap();
 
@@ -156,6 +189,7 @@ describe('HistoricalSeedService', () => {
       {
         idempotencyKey: 'manual-sau-seed',
         customer: 'Hộ nước mắm A',
+        channelId: 'K-1001',
         items: [{ sku: 'NM-40', quantity: 1 }],
       },
       COORDINATOR,
@@ -172,8 +206,8 @@ describe('HistoricalSeedService', () => {
     }
     expect(Object.fromEntries(distribution)).toEqual({
       Hoàn: 63,
-      'Đã giao': 8,
-      'Đang giao': 5,
+      'Đã giao': 9,
+      'Đang giao': 4,
       'Chờ điều xe': 8,
       'Đang đóng gói': 8,
       'Chờ kho': 8,
@@ -191,17 +225,22 @@ describe('HistoricalSeedService', () => {
     expect(nm40?.stock).toBe(452);
     expect((await inventory.list()).length).toBe(40);
 
-    // Shipment: 71 đơn đã giao hàng (63 Hoàn + 8 Đã giao), 5 đơn còn
-    // đang giao giữ 5 tài xế và 5 xe, 2 shipment giao thất bại.
+    // Shipment: 72 đơn đã giao hàng (63 Hoàn + 9 Đã giao), 4 đơn còn
+    // đang giao giữ 4 tài xế và 4 xe, 2 shipment giao thất bại.
     expect(
       (await shipments.list({ status: 'Đã giao' })).length,
-    ).toBe(71);
+    ).toBe(72);
     expect(
       (await shipments.list({ status: 'Đang giao' })).length,
-    ).toBe(5);
+    ).toBe(4);
     expect(
       (await shipments.list({ status: 'Giao thất bại' })).length,
-    ).toBe(2);
+    ).toBe(3);
+
+    // Seed mới để 1 cặp TX-1001/XE-1001 sẵn sàng cho demo; 4 cặp còn lại
+    // đang giữ 4 đơn Đang giao.
+    expect((await drivers.get('TX-1001')).status).toBe('Sẵn sàng');
+    expect((await vehicles.get('XE-1001')).status).toBe('Sẵn sàng');
 
     // Trả hàng: 13 đơn, đúng kết quả từng loại; trả hàng chờ xử lý chỉ
     // ở đơn còn Đã giao, trả hàng đã quyết định chỉ ở đơn đã Hoàn.
@@ -226,9 +265,9 @@ describe('HistoricalSeedService', () => {
       }
     }
 
-    // Mọi thời điểm đều không vượt quá mốc chạy seed 23/11/2026 00:00
+    // Mọi thời điểm đều không vượt quá mốc chạy seed 12/12/2026 00:00
     // UTC, lịch sử đơn tăng dần theo luồng, audit vẫn kiểm tra được.
-    const cap = Date.parse('2026-11-23T00:00:00.000Z');
+    const cap = Date.parse('2026-12-28T00:00:00.000Z');
     for (const order of historical) {
       expect(Date.parse(order.createdAt)).toBeLessThanOrEqual(cap);
       let previous = 0;
@@ -242,11 +281,127 @@ describe('HistoricalSeedService', () => {
     expect((await audit.verify()).valid).toBe(true);
   });
 
-  it('chạy lại thì bỏ qua, không nạp trùng', async () => {
+  it('nạp 4 cờ hạn chế mẫu đúng trạng thái và đúng đơn', async () => {
+    const { orders, flags, seed } = await buildStack();
+    await seed.onApplicationBootstrap();
+
+    const all = await flags.list();
+    expect(all).toHaveLength(4);
+    expect(all.map((flag) => flag.id)).toEqual([
+      'HG-1001',
+      'HG-1002',
+      'HG-1003',
+      'HG-1004',
+    ]);
+    // Mã LS theo thứ tự nạp nên đối chiếu cờ với đơn qua idempotencyKey.
+    const orderIdByKey = new Map(
+      (await orders.list()).map((order) => [order.idempotencyKey, order.id]),
+    );
+    const byId = new Map(all.map((flag) => [flag.id, flag]));
+    expect(byId.get('HG-1001')).toMatchObject({
+      orderId: orderIdByKey.get('hist-order-103'),
+      status: 'Hạn chế',
+    });
+    expect(byId.get('HG-1002')).toMatchObject({
+      orderId: orderIdByKey.get('hist-order-3'),
+      status: 'Chờ duyệt thêm',
+    });
+    expect(byId.get('HG-1003')).toMatchObject({
+      orderId: orderIdByKey.get('hist-order-26'),
+      status: 'Hoàn nhiều lần',
+    });
+    expect(byId.get('HG-1004')).toMatchObject({
+      orderId: orderIdByKey.get('hist-order-24'),
+      status: 'Đã kiểm tra',
+    });
+    // Mọi cờ đều do CSKH báo tay, người tạo là seed; cờ đã duyệt và cờ
+    // đã kiểm tra ghi người quyết định, 2 cờ đang chờ thì chưa.
+    for (const flag of all) {
+      expect(flag.source).toBe('CSKH');
+      expect(flag.createdBy).toBe('seed');
+    }
+    expect(byId.get('HG-1001')?.decidedBy).toBe('seed');
+    expect(byId.get('HG-1004')?.decidedBy).toBe('seed');
+    expect(byId.get('HG-1002')?.decidedBy).toBeNull();
+    expect(byId.get('HG-1003')?.decidedBy).toBeNull();
+  });
+
+  it('8 đơn Đang đóng gói đều có 1 phân đơn kho đang xử lý, đơn Chờ kho chưa có phân đơn', async () => {
+    const { orders, seed, assignments } = await buildStack();
+    await seed.onApplicationBootstrap();
+
+    // Đơn chỉ sang Đang đóng gói khi đã có nhân viên kho được giao, nên
+    // mỗi đơn đang đóng gói phải có đúng 1 phân đơn kho Đang xử lý. Tính
+    // 8 đơn lịch sử cộng thêm đơn demo DH-1007 cũng đang đóng gói.
+    const packing = (await orders.list()).filter(
+      (order) =>
+        order.id.startsWith('LS-') && order.state === 'Đang đóng gói',
+    );
+    expect(packing).toHaveLength(8);
+    const assignees = new Set<string>();
+    for (const order of packing) {
+      const found = await assignments.list({
+        orderId: order.id,
+        kind: 'warehouse',
+      });
+      expect(found).toHaveLength(1);
+      expect(found[0].status).toBe('Đang xử lý');
+      expect(WAREHOUSE_ACCOUNTS).toContain(found[0].assignedTo);
+      assignees.add(found[0].assignedTo);
+    }
+    // Chia đều cho 5 tài khoản kho demo: 8 phân đơn nên cả 5 người đều
+    // có đơn, không dồn hết vào 1 người.
+    expect(assignees.size).toBe(5);
+    // Đơn demo DH-1007 cũng đang đóng gói: có đúng 1 phân đơn kho Đang
+    // xử lý, gán cho 1 trong 5 tài khoản kho demo.
+    const demoPacking = await assignments.list({
+      orderId: 'DH-1007',
+      kind: 'warehouse',
+    });
+    expect(demoPacking).toHaveLength(1);
+    expect(demoPacking[0].status).toBe('Đang xử lý');
+    expect(WAREHOUSE_ACCOUNTS).toContain(demoPacking[0].assignedTo);
+    // Đơn Chờ kho vẫn chưa có phân đơn, chờ Điều phối viên chia.
+    const waiting = (await orders.list()).filter(
+      (order) => order.id.startsWith('LS-') && order.state === 'Chờ kho',
+    );
+    expect(waiting).toHaveLength(8);
+    for (const order of waiting) {
+      expect(
+        await assignments.list({ orderId: order.id, kind: 'warehouse' }),
+      ).toHaveLength(0);
+    }
+  });
+
+  it('đồng bộ logic mới: đơn Mới tạo chưa có tin cậy, đơn Đã kiểm tra trở đi không rủi ro cao', async () => {
     const { orders, seed } = await buildStack();
+    await seed.onApplicationBootstrap();
+
+    const all = await orders.list();
+    // Đơn Mới tạo chỉ lưu chuỗi thô, chưa tách, chưa chấm điểm.
+    const fresh = all.filter((order) => order.state === 'Mới tạo');
+    expect(fresh.length).toBeGreaterThan(0);
+    for (const order of fresh) {
+      expect(order.addressTrust).toBeNull();
+      expect(order.addressLevel).toBeNull();
+    }
+    // Đơn đã qua vòng phân tách địa chỉ (Đã kiểm tra trở đi) không được
+    // ở mức rủi ro cao.
+    const checked = all.filter((order) => order.state !== 'Mới tạo');
+    expect(checked.length).toBeGreaterThan(0);
+    for (const order of checked) {
+      expect(order.addressTrust).not.toBeNull();
+      expect(order.addressTrust as number).toBeGreaterThanOrEqual(70);
+      expect(order.addressLevel).not.toBe('Rủi ro cao');
+    }
+  });
+
+  it('chạy lại thì bỏ qua, không nạp trùng', async () => {
+    const { orders, flags, seed } = await buildStack();
     await seed.onApplicationBootstrap();
     await seed.onApplicationBootstrap();
     expect((await orders.list()).length).toBe(120);
+    expect((await flags.list()).length).toBe(4);
   });
 
   it('kho thiếu SKU thì bỏ qua, không ném lỗi', async () => {
@@ -260,8 +415,9 @@ describe('HistoricalSeedService', () => {
             {
               idempotencyKey: 'hist-thieu-sku',
               customer: 'Hộ nước mắm A',
+              channelId: 'K-1001',
               items: [{ sku: 'SKU-KHONG-CO', quantity: 1 }],
-              createdAt: '2026-11-20T02:00:00.000Z',
+              createdAt: '2026-12-09T02:00:00.000Z',
               targetState: 'Mới tạo',
             },
           ],

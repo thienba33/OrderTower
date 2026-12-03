@@ -3,8 +3,10 @@
 
 import { useMemo, useState } from "react";
 import { Pagination } from "@/components/ui/Pagination";
+import { ShortHash } from "@/components/ui/ShortHash";
 import { Table, type TableColumn } from "@/components/ui/Table";
 import { WORKFLOW_STATUS_PILL, type AuditResult } from "@/data/admin";
+import { isSystemActor } from "@/lib/display-actor";
 import type { AdminView } from "./admin-types";
 import type { ApiAuditRecord, ApiWorkflowDefinition } from "../orders/[id]/order-detail-types";
 
@@ -47,10 +49,27 @@ function formatShortDateTime(iso: string): string {
   return `${get("day")}/${get("month")} ${get("hour")}:${get("minute")}`;
 }
 
+const ACTION_LABEL: Record<string, string> = {
+  "order.created": "Tạo đơn",
+  "order.transitioned": "Chuyển trạng thái",
+  "order.transition.denied": "Chặn chuyển trạng thái",
+  "workflow.instance.started": "Khởi tạo luồng",
+  "shipment.dispatched": "Điều xe giao",
+  "shipment.delivered": "Xác nhận đã giao",
+  "shipment.failed": "Báo giao thất bại",
+  "approval.requested": "Gửi yêu cầu duyệt",
+  "approval.approved": "Phê duyệt",
+  "approval.rejected": "Từ chối duyệt",
+};
+
+function actionLabel(action: string): string {
+  return ACTION_LABEL[action] ?? action;
+}
+
 const workflowColumns: TableColumn<ApiWorkflowDefinition>[] = [
   { key: "definitionId", header: "Mã", render: (row) => <span className="font-medium text-gray-900">{row.definitionId}</span>, cellClassName: "w-[139px]" },
   { key: "name", header: "Luồng", render: (row) => <span className="font-medium text-gray-900">{definitionName(row.definitionId)}</span>, cellClassName: "w-[219px]" },
-  { key: "version", header: "Phiên bản", render: (row) => `v${row.version}`, cellClassName: "w-[119px]" },
+  { key: "version", header: "Phiên bản", render: (row) => `v${row.version}`, cellClassName: "w-[119px] tabular-nums" },
   {
     key: "status",
     header: "Trạng thái",
@@ -63,20 +82,29 @@ const workflowColumns: TableColumn<ApiWorkflowDefinition>[] = [
   },
   { key: "approver", header: "Người duyệt", render: () => "-", cellClassName: "w-[179px]" },
   { key: "appliedDate", header: "Ngày áp dụng", render: () => "-", cellClassName: "w-[159px]" },
-  { key: "rollback", header: "Quay lui", render: () => "Có", cellClassName: "w-[199px]" },
+  {
+    key: "rollback",
+    header: "Quay lui",
+    render: () => (
+      <span className="inline-flex h-[22px] items-center rounded-full bg-emerald-50 px-2.5 text-xs font-medium text-emerald-700">
+        Có
+      </span>
+    ),
+    cellClassName: "w-[199px]",
+  },
 ];
 
 const auditColumns: TableColumn<ApiAuditRecord>[] = [
-  { key: "time", header: "Thời gian", render: (row) => formatShortDateTime(row.at), cellClassName: "w-[139px]" },
-  { key: "user", header: "Người dùng", render: (row) => `${row.actor} (${row.role})`, cellClassName: "w-[199px]" },
-  { key: "action", header: "Hành động", render: (row) => row.action, cellClassName: "w-[239px]" },
-  { key: "target", header: "Đối tượng", render: (row) => row.orderId, cellClassName: "w-[199px]" },
+  { key: "time", header: "Thời gian", render: (row) => formatShortDateTime(row.at), cellClassName: "w-[139px] tabular-nums" },
+  { key: "user", header: "Người dùng", render: (row) => (isSystemActor(row.actor) ? "Hệ thống" : `${row.actor} (${row.role})`), cellClassName: "w-[199px]" },
+  { key: "action", header: "Hành động", render: (row) => <span title={row.action}>{actionLabel(row.action)}</span>, cellClassName: "w-[239px]" },
+  { key: "target", header: "Đối tượng", render: (row) => row.orderId, cellClassName: "w-[199px] tabular-nums" },
   { key: "result", header: "Kết quả", render: (row) => auditResult(row.action), cellClassName: "w-[129px]" },
   {
     key: "hash",
-    header: "Hash",
-    render: (row) => <span className="break-all text-xs text-gray-700">{row.hash}</span>,
-    cellClassName: "w-[278px]",
+    header: "Mã kiểm chứng",
+    render: (row) => <ShortHash hash={row.hash} />,
+    cellClassName: "w-[220px]",
   },
 ];
 
@@ -94,29 +122,26 @@ export default function AdminClient({ view }: { view: AdminView }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold text-gray-900">Quản trị hệ thống</h1>
+      <h1 className="text-xl font-bold text-slate-900">Quản trị hệ thống</h1>
 
       <div className="grid grid-cols-2 gap-3">
         <div className="rounded-lg border bg-white p-5">
-          <p className="text-sm font-medium text-gray-500">Phiên bản Workflow</p>
-          <p className="mt-3 text-2xl font-semibold text-gray-900">{view.definitions.length}</p>
+          <p className="text-sm font-medium text-gray-500">Luồng nghiệp vụ</p>
+          <p className="mt-3 text-xl font-bold text-slate-900 tabular-nums">{view.definitions.length}</p>
         </div>
         <div className="rounded-lg border bg-white p-5">
-          <p className="text-sm font-medium text-gray-500">Audit hôm nay</p>
-          <p className="mt-3 text-2xl font-semibold text-gray-900">{view.auditToday}</p>
+          <p className="text-sm font-medium text-gray-500">Nhật ký kiểm toán hôm nay</p>
+          <p className="mt-3 text-xl font-bold text-slate-900 tabular-nums">{view.auditToday}</p>
         </div>
       </div>
 
       <section className="rounded-lg border bg-white p-4">
         <h2 className="text-sm font-semibold text-gray-900">Người dùng và phân quyền</h2>
-        <p className="mt-2 text-[13px] text-gray-700">
-          Tài khoản người dùng quản lý trong Keycloak Admin Console.
-        </p>
       </section>
 
       <section className="overflow-x-auto rounded-lg border bg-white">
         <div className="flex h-11 items-center px-4">
-          <h2 className="text-sm font-semibold text-gray-900">Định nghĩa Workflow (tệp có phiên bản, engine đọc tệp để quyết định)</h2>
+          <h2 className="text-sm font-semibold text-gray-900">Định nghĩa luồng xử lý (phiên bản tệp cấu hình)</h2>
         </div>
         <Table
           columns={workflowColumns}
@@ -129,7 +154,7 @@ export default function AdminClient({ view }: { view: AdminView }) {
 
       <section className="overflow-x-auto rounded-lg border bg-white">
         <div className="flex h-11 items-center px-4">
-          <h2 className="text-sm font-semibold text-gray-900">Audit log (chỉ ghi thêm, hash nối chuỗi)</h2>
+          <h2 className="text-sm font-semibold text-gray-900">Nhật ký kiểm toán (chỉ ghi thêm, nối chuỗi kiểm chứng)</h2>
         </div>
         <p
           className={`border-b border-gray-200 px-4 py-3 text-sm ${

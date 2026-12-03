@@ -37,6 +37,36 @@ export interface ForecastRow {
   status: 'binh-thuong' | 'khong-ban';
 }
 
+export interface ForecastEvaluationRow {
+  sku: string;
+  name: string | null;
+  actual7d: number;
+  predicted7d: number;
+  // actual - predicted: dương là dự báo thiếu, âm là dự báo thừa.
+  error: number;
+  absError: number;
+  // absolute percentage error; null khi actual = 0.
+  ape: number | null;
+}
+
+export interface ForecastEvaluation {
+  formulaVersion: 'naive-v1';
+  referenceDate: string;
+  window: {
+    actualFrom: string;
+    actualTo: string;
+    predictedFrom: string;
+    predictedTo: string;
+  };
+  overall: {
+    evaluatedSkus: number;
+    mae: number;
+    mape: number | null;
+    bias: number;
+  };
+  rows: ForecastEvaluationRow[];
+}
+
 // 1 bất thường phát hiện bằng quy tắc xác định. inputs ghi rõ mọi con số
 // đầu vào để người duyệt kiểm tra lại được, không có số nào không rõ nguồn.
 export interface Anomaly {

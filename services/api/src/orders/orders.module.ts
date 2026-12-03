@@ -9,16 +9,23 @@ import { DbModule } from '../db/db.module';
 import { DbService } from '../db/db.service';
 import { DriversModule } from '../drivers/driver.module';
 import { InventoryModule } from '../inventory/inventory.module';
+import { OutboxModule } from '../outbox/outbox.module';
+import { RestrictedFlagModule } from '../restricted-flags/restricted-flag.module';
 import { ReturnsModule } from '../returns/return.module';
 import { ShipmentsModule } from '../shipments/shipment.module';
 import { WorkflowModule } from '../workflow/workflow.module';
 import { OrdersController } from './orders.controller';
+import { InternalOrdersController } from './internal-orders.controller';
 import { OrdersService } from './orders.service';
 import { ORDER_STORE, PostgresOrderStore } from './orders.store';
 
 @Module({
   imports: [
-    AddressModule,
+    // Đề xuất chuẩn hóa địa chỉ cần sửa đơn qua OrdersService, đơn lại
+    // chấm điểm địa chỉ qua AddressService nên hai mô-đun tham chiếu nhau;
+    // cả hai phía đều dùng forwardRef, giống cặp OrdersModule -
+    // ShipmentsModule ở dưới.
+    forwardRef(() => AddressModule),
     ApprovalsModule,
     AuditModule,
     ChannelsModule,
@@ -26,6 +33,7 @@ import { ORDER_STORE, PostgresOrderStore } from './orders.store';
     DbModule,
     DriversModule,
     InventoryModule,
+    OutboxModule,
     WorkflowModule,
     // Lấy cổng đọc shipment từ ShipmentsModule. Hai mô-đun tham chiếu nhau
     // (đơn cần bằng chứng shipment, shipment cần chuyển đơn) nên cả hai
@@ -37,8 +45,14 @@ import { ORDER_STORE, PostgresOrderStore } from './orders.store';
     // nên cả hai phía đều dùng forwardRef; vòng lặp chỉ ở mức mô-đun,
     // mức service không lặp vì cổng đọc qua kho, không qua ReturnsService.
     forwardRef(() => ReturnsModule),
+    // Lấy cổng chặn khách hạn chế từ RestrictedFlagModule. Hai mô-đun
+    // tham chiếu nhau (đơn cần chặn khách hạn chế cực đoan, cờ cần đọc
+    // đơn) nên cả hai phía đều dùng forwardRef; vòng lặp chỉ ở mức
+    // mô-đun, mức service không lặp vì cổng đọc qua kho, không qua
+    // RestrictedFlagsService.
+    forwardRef(() => RestrictedFlagModule),
   ],
-  controllers: [OrdersController],
+  controllers: [OrdersController, InternalOrdersController],
   providers: [
     OrdersService,
     {
@@ -47,6 +61,6 @@ import { ORDER_STORE, PostgresOrderStore } from './orders.store';
       inject: [DbService],
     },
   ],
-  exports: [OrdersService],
+  exports: [OrdersService, ORDER_STORE],
 })
 export class OrdersModule {}

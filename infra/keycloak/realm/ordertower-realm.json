@@ -7,16 +7,59 @@
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
   "bruteForceProtected": true,
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA1",
+  "otpPolicyDigits": 6,
+  "otpPolicyPeriod": 30,
+  "otpPolicyLookAheadWindow": 1,
+  "otpPolicyCodeReusable": false,
   "roles": {
     "client": {
       "ordertower-web": [
-        { "name": "admin" },
-        { "name": "dispatcher" },
-        { "name": "warehouse-staff" },
-        { "name": "customer-service" },
-        { "name": "driver" },
-        { "name": "manager" },
-        { "name": "customer" }
+        {
+          "name": "admin"
+        },
+        {
+          "name": "dispatcher"
+        },
+        {
+          "name": "warehouse-staff"
+        },
+        {
+          "name": "customer-service"
+        },
+        {
+          "name": "driver"
+        },
+        {
+          "name": "manager"
+        },
+        {
+          "name": "customer"
+        }
+      ],
+      "ordertower-portal": [
+        {
+          "name": "admin"
+        },
+        {
+          "name": "dispatcher"
+        },
+        {
+          "name": "warehouse-staff"
+        },
+        {
+          "name": "customer-service"
+        },
+        {
+          "name": "driver"
+        },
+        {
+          "name": "manager"
+        },
+        {
+          "name": "customer"
+        }
       ]
     }
   },
@@ -32,9 +75,123 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
       "fullScopeAllowed": true,
-      "redirectUris": ["http://localhost:3000/auth/callback"],
-      "webOrigins": ["http://localhost:3000"],
-      "defaultClientScopes": ["profile", "email", "roles"],
+      "redirectUris": [
+        "http://localhost:3000/auth/callback",
+        "http://localhost:3006/auth/callback",
+        "http://localhost:3007/auth/callback"
+      ],
+      "webOrigins": [
+        "http://localhost:3000",
+        "http://localhost:3006",
+        "http://localhost:3007"
+      ],
+      "defaultClientScopes": [
+        "profile",
+        "email",
+        "roles"
+      ],
+      "protocolMappers": [
+        {
+          "name": "ordertower-web-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "ordertower-web",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "tenant-id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "tenant_id",
+            "claim.name": "tenant_id",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3000/##http://localhost:3006/##http://localhost:3007/"
+      }
+    },
+    {
+      "clientId": "ordertower-portal",
+      "name": "OrderTower Portal (Tầng 2)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": true,
+      "redirectUris": [
+        "http://localhost:3000/workspace/auth/callback"
+      ],
+      "webOrigins": [
+        "http://localhost:3000"
+      ],
+      "defaultClientScopes": [
+        "profile",
+        "email",
+        "roles"
+      ],
+      "protocolMappers": [
+        {
+          "name": "ordertower-web-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "ordertower-web",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "tenant-id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "tenant_id",
+            "claim.name": "tenant_id",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3000/"
+      }
+    },
+    {
+      "clientId": "ordertower-service",
+      "name": "OrderTower Service Account",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${ORDERTOWER_SERVICE_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true,
+      "attributes": {
+        "standard.token.exchange.enabled": "true"
+      },
+      "defaultClientScopes": [
+        "profile",
+        "email",
+        "roles"
+      ],
       "protocolMappers": [
         {
           "name": "ordertower-web-audience",
@@ -46,11 +203,7 @@
             "id.token.claim": "false"
           }
         }
-      ],
-      "attributes": {
-        "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:3000/"
-      }
+      ]
     }
   ],
   "users": [
@@ -71,8 +224,18 @@
         "ordertower-web": [
           "admin"
         ],
-        "account": ["view-profile", "manage-account"]
-      }
+        "account": [
+          "view-profile",
+          "manage-account"
+        ],
+        "ordertower-portal": [
+          "admin"
+        ]
+      },
+      "requiredActions": [
+        "CONFIGURE_TOTP",
+        "CONFIGURE_RECOVERY_AUTHN_CODES"
+      ]
     },
     {
       "username": "demo.dispatcher",
@@ -91,7 +254,13 @@
         "ordertower-web": [
           "dispatcher"
         ],
-        "account": ["view-profile", "manage-account"]
+        "account": [
+          "view-profile",
+          "manage-account"
+        ],
+        "ordertower-portal": [
+          "dispatcher"
+        ]
       }
     },
     {
@@ -111,7 +280,117 @@
         "ordertower-web": [
           "warehouse-staff"
         ],
-        "account": ["view-profile", "manage-account"]
+        "account": [
+          "view-profile",
+          "manage-account"
+        ],
+        "ordertower-portal": [
+          "warehouse-staff"
+        ]
+      }
+    },
+    {
+      "username": "demo.warehouse-staff-2",
+      "enabled": true,
+      "email": "demo.warehouse-staff-2@example.test",
+      "firstName": "Demo",
+      "lastName": "warehouse-staff-2",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${ORDERTOWER_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "ordertower-web": [
+          "warehouse-staff"
+        ],
+        "account": [
+          "view-profile",
+          "manage-account"
+        ],
+        "ordertower-portal": [
+          "warehouse-staff"
+        ]
+      }
+    },
+    {
+      "username": "demo.warehouse-staff-3",
+      "enabled": true,
+      "email": "demo.warehouse-staff-3@example.test",
+      "firstName": "Demo",
+      "lastName": "warehouse-staff-3",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${ORDERTOWER_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "ordertower-web": [
+          "warehouse-staff"
+        ],
+        "account": [
+          "view-profile",
+          "manage-account"
+        ],
+        "ordertower-portal": [
+          "warehouse-staff"
+        ]
+      }
+    },
+    {
+      "username": "demo.warehouse-staff-4",
+      "enabled": true,
+      "email": "demo.warehouse-staff-4@example.test",
+      "firstName": "Demo",
+      "lastName": "warehouse-staff-4",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${ORDERTOWER_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "ordertower-web": [
+          "warehouse-staff"
+        ],
+        "account": [
+          "view-profile",
+          "manage-account"
+        ],
+        "ordertower-portal": [
+          "warehouse-staff"
+        ]
+      }
+    },
+    {
+      "username": "demo.warehouse-staff-5",
+      "enabled": true,
+      "email": "demo.warehouse-staff-5@example.test",
+      "firstName": "Demo",
+      "lastName": "warehouse-staff-5",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${ORDERTOWER_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "ordertower-web": [
+          "warehouse-staff"
+        ],
+        "account": [
+          "view-profile",
+          "manage-account"
+        ],
+        "ordertower-portal": [
+          "warehouse-staff"
+        ]
       }
     },
     {
@@ -131,15 +410,99 @@
         "ordertower-web": [
           "customer-service"
         ],
-        "account": ["view-profile", "manage-account"]
+        "account": [
+          "view-profile",
+          "manage-account"
+        ],
+        "ordertower-portal": [
+          "customer-service"
+        ]
+      }
+    },
+    {
+      "username": "demo.cskh-2",
+      "enabled": true,
+      "email": "demo.cskh-2@example.test",
+      "firstName": "Demo",
+      "lastName": "cskh-2",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${ORDERTOWER_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "ordertower-web": [
+          "customer-service"
+        ],
+        "account": [
+          "view-profile",
+          "manage-account"
+        ],
+        "ordertower-portal": [
+          "customer-service"
+        ]
+      }
+    },
+    {
+      "username": "demo.cskh-3",
+      "enabled": true,
+      "email": "demo.cskh-3@example.test",
+      "firstName": "Demo",
+      "lastName": "cskh-3",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${ORDERTOWER_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "ordertower-web": [
+          "customer-service"
+        ],
+        "account": [
+          "view-profile",
+          "manage-account"
+        ],
+        "ordertower-portal": [
+          "customer-service"
+        ]
+      }
+    },
+    {
+      "username": "demo.cskh-4",
+      "enabled": true,
+      "email": "demo.cskh-4@example.test",
+      "firstName": "Demo",
+      "lastName": "cskh-4",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${ORDERTOWER_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "ordertower-web": [
+          "customer-service"
+        ],
+        "account": [
+          "view-profile",
+          "manage-account"
+        ],
+        "ordertower-portal": [
+          "customer-service"
+        ]
       }
     },
     {
       "username": "demo.driver",
       "enabled": true,
       "email": "demo.driver@example.test",
-      "firstName": "Demo",
-      "lastName": "driver",
+      "firstName": "An",
+      "lastName": "Nguyễn Văn",
       "credentials": [
         {
           "type": "password",
@@ -151,7 +514,117 @@
         "ordertower-web": [
           "driver"
         ],
-        "account": ["view-profile", "manage-account"]
+        "account": [
+          "view-profile",
+          "manage-account"
+        ],
+        "ordertower-portal": [
+          "driver"
+        ]
+      }
+    },
+    {
+      "username": "driver.hoa",
+      "enabled": true,
+      "email": "driver.hoa@example.test",
+      "firstName": "Hoa",
+      "lastName": "Trần Thị",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${ORDERTOWER_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "ordertower-web": [
+          "driver"
+        ],
+        "account": [
+          "view-profile",
+          "manage-account"
+        ],
+        "ordertower-portal": [
+          "driver"
+        ]
+      }
+    },
+    {
+      "username": "driver.phuc",
+      "enabled": true,
+      "email": "driver.phuc@example.test",
+      "firstName": "Phúc",
+      "lastName": "Lê Văn",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${ORDERTOWER_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "ordertower-web": [
+          "driver"
+        ],
+        "account": [
+          "view-profile",
+          "manage-account"
+        ],
+        "ordertower-portal": [
+          "driver"
+        ]
+      }
+    },
+    {
+      "username": "driver.dung",
+      "enabled": true,
+      "email": "driver.dung@example.test",
+      "firstName": "Dũng",
+      "lastName": "Phạm Văn",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${ORDERTOWER_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "ordertower-web": [
+          "driver"
+        ],
+        "account": [
+          "view-profile",
+          "manage-account"
+        ],
+        "ordertower-portal": [
+          "driver"
+        ]
+      }
+    },
+    {
+      "username": "driver.thanh",
+      "enabled": true,
+      "email": "driver.thanh@example.test",
+      "firstName": "Thanh",
+      "lastName": "Đỗ Thị",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${ORDERTOWER_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "ordertower-web": [
+          "driver"
+        ],
+        "account": [
+          "view-profile",
+          "manage-account"
+        ],
+        "ordertower-portal": [
+          "driver"
+        ]
       }
     },
     {
@@ -171,8 +644,18 @@
         "ordertower-web": [
           "manager"
         ],
-        "account": ["view-profile", "manage-account"]
-      }
+        "account": [
+          "view-profile",
+          "manage-account"
+        ],
+        "ordertower-portal": [
+          "manager"
+        ]
+      },
+      "requiredActions": [
+        "CONFIGURE_TOTP",
+        "CONFIGURE_RECOVERY_AUTHN_CODES"
+      ]
     },
     {
       "username": "demo.customer",
@@ -191,7 +674,13 @@
         "ordertower-web": [
           "customer"
         ],
-        "account": ["view-profile", "manage-account"]
+        "account": [
+          "view-profile",
+          "manage-account"
+        ],
+        "ordertower-portal": [
+          "customer"
+        ]
       }
     }
   ]

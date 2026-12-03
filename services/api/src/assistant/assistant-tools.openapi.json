@@ -1,0 +1,509 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "OrderTower Assistant Tools",
+    "version": "1.4.0",
+    "description": "Tool catalog exposed to the OrderTower assistant agent. The backend converts each operation into a JSON-Schema tool definition for the model, then executes the matching internal handler. OpenAPI describes the contract; it does not execute anything. Includes read tools and draft-only write tools; there is no confirm tool."
+  },
+  "x-read-only": false,
+  "paths": {
+    "/tools/get_order_detail": {
+      "post": {
+        "tags": ["assistant-tools"],
+        "operationId": "get_order_detail",
+        "summary": "Chi tiết đơn",
+        "description": "Trạng thái, hạn xử lý, tổng tiền, kênh và SKU/số lượng của một đơn. Không trả tên khách, số điện thoại hay địa chỉ.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "orderId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": ["orderId"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kết quả tool"
+          }
+        }
+      }
+    },
+    "/tools/get_order_timeline": {
+      "post": {
+        "tags": ["assistant-tools"],
+        "operationId": "get_order_timeline",
+        "summary": "Lịch sử trạng thái đơn",
+        "description": "Lịch sử chuyển trạng thái của một đơn theo thời gian; không trả lý do nhạy cảm.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "orderId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": ["orderId"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kết quả tool"
+          }
+        }
+      }
+    },
+    "/tools/get_shipments": {
+      "post": {
+        "tags": ["assistant-tools"],
+        "operationId": "get_shipments",
+        "summary": "Chuyến giao của đơn",
+        "description": "Các chuyến giao của một đơn: mã chuyến, trạng thái, tài xế, xe và thời điểm cập nhật.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "orderId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": ["orderId"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kết quả tool"
+          }
+        }
+      }
+    },
+    "/tools/search_orders": {
+      "post": {
+        "tags": ["assistant-tools"],
+        "operationId": "search_orders",
+        "summary": "Tìm đơn",
+        "description": "Tìm đơn theo trạng thái/kênh/ngày tạo (from,to) và/hoặc quá hạn; trả tối đa 10 đơn mới nhất, kèm tổng số khớp.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "maxLength": 50
+                  },
+                  "channelId": {
+                    "type": "string",
+                    "maxLength": 50
+                  },
+                  "from": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}"
+                  },
+                  "to": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}"
+                  },
+                  "overdueOnly": {
+                    "type": "boolean"
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kết quả tool"
+          }
+        }
+      }
+    },
+    "/tools/propose_restock": {
+      "post": {
+        "tags": ["assistant-tools"],
+        "operationId": "propose_restock",
+        "summary": "Tạo nháp đề xuất nhập kho",
+        "description": "Tạo DRAFT đề xuất nhập kho; KHÔNG cộng tồn, KHÔNG commit. User có quyền nhập kho phải xác nhận trên UI. AI chỉ được gửi sku + quantity + reason.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sku": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "quantity": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100000
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                },
+                "required": ["sku", "quantity"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Draft nhập kho, chưa commit"
+          }
+        }
+      }
+    },
+    "/tools/propose_order_cancel": {
+      "post": {
+        "tags": ["assistant-tools"],
+        "operationId": "propose_order_cancel",
+        "summary": "Tạo nháp đề xuất huỷ đơn",
+        "description": "Tạo DRAFT đề xuất huỷ đơn; KHÔNG huỷ đơn, KHÔNG commit. User có quyền điều phối phải xác nhận trên UI. Chỉ đơn ở trạng thái Mới tạo hoặc Đã kiểm tra mới tạo được draft.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "orderId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 200
+                  }
+                },
+                "required": ["orderId", "reason"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Draft huỷ đơn, chưa commit"
+          }
+        }
+      }
+    },
+    "/tools/get_order_stats": {
+      "post": {
+        "tags": ["assistant-tools"],
+        "operationId": "get_order_stats",
+        "summary": "Thống kê đơn",
+        "description": "Đếm đơn theo trạng thái hoặc kênh, lọc theo ngày tạo (from,to); kèm số đơn quá hạn.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}"
+                  },
+                  "to": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}"
+                  },
+                  "groupBy": {
+                    "type": "string",
+                    "enum": ["state", "channel"]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kết quả tool"
+          }
+        }
+      }
+    },
+    "/tools/list_drivers": {
+      "post": {
+        "tags": ["assistant-tools"],
+        "operationId": "list_drivers",
+        "summary": "Danh sách tài xế",
+        "description": "Liệt kê tài xế theo trạng thái; chỉ trả driverId/status/vehicleId, không tên/SĐT.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "maxLength": 30
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kết quả tool"
+          }
+        }
+      }
+    },
+    "/tools/list_vehicles": {
+      "post": {
+        "tags": ["assistant-tools"],
+        "operationId": "list_vehicles",
+        "summary": "Danh sách xe",
+        "description": "Liệt kê xe theo trạng thái; chỉ trả vehicleId/type/status, không biển số.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "maxLength": 30
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kết quả tool"
+          }
+        }
+      }
+    },
+    "/tools/search_inventory": {
+      "post": {
+        "tags": ["assistant-tools"],
+        "operationId": "search_inventory",
+        "summary": "Tìm tồn kho",
+        "description": "Tìm SKU theo mã hoặc tên và trả tồn khả dụng, reserved, đơn vị; tối đa 10 SKU. Không trả PII.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10
+                  }
+                },
+                "required": ["query"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kết quả tool"
+          }
+        }
+      }
+    },
+    "/tools/get_fleet_summary": {
+      "post": {
+        "tags": ["assistant-tools"],
+        "operationId": "get_fleet_summary",
+        "summary": "Tổng quan đội xe",
+        "description": "Tổng số tài xế/xe và phân bố theo trạng thái; không trả tên, số điện thoại hay biển số.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kết quả tool"
+          }
+        }
+      }
+    },
+    "/tools/get_overdue_tasks": {
+      "post": {
+        "tags": ["assistant-tools"],
+        "operationId": "get_overdue_tasks",
+        "summary": "Task quá hạn",
+        "description": "Tổng số task quá hạn và tối đa 10 task quá hạn trong phạm vi vai của người gọi.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kết quả tool"
+          }
+        }
+      }
+    },
+    "/tools/get_pending_approvals": {
+      "post": {
+        "tags": ["assistant-tools"],
+        "operationId": "get_pending_approvals",
+        "summary": "Approval đang chờ",
+        "description": "Các approval đang chờ duyệt trong phạm vi vai của người gọi.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kết quả tool"
+          }
+        }
+      }
+    },
+    "/tools/get_low_stock": {
+      "post": {
+        "tags": ["assistant-tools"],
+        "operationId": "get_low_stock",
+        "summary": "SKU tồn thấp",
+        "description": "Các SKU có tồn kho thấp trong phạm vi vai của người gọi.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kết quả tool"
+          }
+        }
+      }
+    },
+    "/tools/get_archive_summary": {
+      "post": {
+        "tags": ["assistant-tools"],
+        "operationId": "get_archive_summary",
+        "summary": "Cold data",
+        "description": "Tóm tắt dữ liệu lạnh/lakehouse: số đơn đã archive, số run và dung lượng.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kết quả tool"
+          }
+        }
+      }
+    }
+  }
+}

@@ -9,6 +9,9 @@ ALTER TABLE shipments ADD COLUMN IF NOT EXISTS proof_photo_file_id TEXT;
 
 CREATE TABLE IF NOT EXISTS files (
   id TEXT NOT NULL,
+  document_id TEXT,
+  version INTEGER NOT NULL DEFAULT 1,
+  is_current BOOLEAN NOT NULL DEFAULT true,
   owner_id TEXT NOT NULL,
   owner_username TEXT NOT NULL,
   order_id TEXT,

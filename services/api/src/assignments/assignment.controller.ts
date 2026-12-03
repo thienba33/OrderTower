@@ -25,6 +25,7 @@ import type {
   CancelAssignmentInput,
   CreateAssignmentInput,
   CreateCallLogInput,
+  CreateCallLogResult,
 } from './assignment.types';
 
 @Controller('assignments')
@@ -113,7 +114,7 @@ export class CallLogsController {
   create(
     @Body() body: CreateCallLogInput,
     @Req() req: AuthenticatedRequest,
-  ): Promise<CallLog> {
+  ): Promise<CreateCallLogResult> {
     return this.callLogs.create(body, req.user);
   }
 

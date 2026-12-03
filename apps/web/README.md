@@ -1,7 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Web điều hành
 
-Giao diện điều hành OrderTower: Next.js + Tailwind CSS, dữ liệu mẫu đóng băng, chưa nối API thật.
+Giao diện OrderTower: Next.js + Tailwind CSS. Các màn chính đã nối API thật
+qua APISIX; `/workspace` là điểm vào Tier 2 H-P-D-I, các màn OMS là Tier 3.
+Một số file `data/` còn là dữ liệu mẫu cũ, không dùng cho màn đã nối API.
 
 ## Chạy
 
@@ -13,7 +15,10 @@ npm run dev
 ## Cấu trúc
 
 - `app/`: layout khung (sidebar + header) và các màn hình.
-- `data/`: dữ liệu mẫu đóng băng cho các màn hình.
+- `app/workspace/`: Tier 2 H-P-D-I (hub + my-work/notifications/documents/
+  approvals/analytics/catalog/cold-data/assistant), có subnav riêng.
+- Các route gốc còn lại (`orders`, `warehouse`, `distribution`, ...): Tier 3 OMS.
+- `data/`: dữ liệu mẫu đóng băng cho một số màn cũ.
 - `components/layout/`: Shell, Sidebar, Header.
 - `components/ui/`: Table, Pagination, Filter, Modal, Combobox, SearchInput.
 - `lib/`: đăng nhập Keycloak và client gọi API (chỉ chạy phía server).

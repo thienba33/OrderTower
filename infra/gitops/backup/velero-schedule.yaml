@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0
+# Backup namespace app hằng ngày; yêu cầu Velero + CRD + StorageLocation.
+apiVersion: velero.io/v1
+kind: Schedule
+metadata:
+  name: ordertower-daily
+  namespace: velero
+  labels:
+    app.kubernetes.io/part-of: ordertower
+spec:
+  schedule: "0 2 * * *"
+  template:
+    includedNamespaces:
+      - ordertower
+    excludedResources:
+      - pods
+      - events
+    ttl: 720h0m0s
+    storageLocation: default
+    volumeSnapshotLocations:
+      - default

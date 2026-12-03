@@ -6,10 +6,13 @@ import {
   Injectable,
   NotFoundException,
   OnModuleInit,
+  Optional,
 } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import type { Caller } from '../auth/auth.types';
+import type { Queryable } from '../db/db.types';
 import { computeNextNumber } from '../db/id-counter';
+import { IdSequenceService } from '../db/id-sequence';
 import type {
   StartInstanceInput,
   TransitionInstanceInput,
@@ -17,6 +20,7 @@ import type {
   WorkflowInstanceStatus,
   WorkflowInstanceStore,
 } from './instance.types';
+import { WorkflowTransitionDeniedError } from './instance.types';
 import { WORKFLOW_INSTANCE_STORE } from './instance.store';
 import { WorkflowService } from './workflow.service';
 
@@ -37,6 +41,10 @@ export class WorkflowInstanceService implements OnModuleInit {
     private readonly audit: AuditService,
     @Inject(WORKFLOW_INSTANCE_STORE)
     private readonly store: WorkflowInstanceStore,
+    // Bộ đếm DB cho WF-*; optional để unit test dựng service thủ công vẫn
+    // dùng bộ đếm trong bộ nhớ.
+    @Optional()
+    private readonly idSequence?: IdSequenceService,
   ) {}
 
   // Tiếp tục số thứ tự từ kho: instance đã có WF-1001 thì instance mới là
@@ -53,8 +61,9 @@ export class WorkflowInstanceService implements OnModuleInit {
     input: StartInstanceInput,
     caller: Caller,
     // Thời điểm ghi cho bản ghi: chỉ đường seed lịch sử dùng để lùi
-    // thời gian, vắng thì lấy thời điểm hiện tại.
-    opts?: { at?: string },
+    // thời gian, vắng thì lấy thời điểm hiện tại. client dùng để tạo
+    // instance trong cùng transaction với đơn.
+    opts?: { at?: string; client?: Queryable },
   ): Promise<WorkflowInstance> {
     if (typeof input.definitionId !== 'string' || input.definitionId.trim() === '') {
       throw new BadRequestException('definitionId là bắt buộc, dạng chuỗi.');
@@ -72,7 +81,11 @@ export class WorkflowInstanceService implements OnModuleInit {
     }
     const definition = this.workflow.getDefinition(input.definitionId);
     if (
-      await this.store.findByBusinessKey(input.definitionId, input.businessKey)
+      await this.store.findByBusinessKey(
+        input.definitionId,
+        input.businessKey,
+        opts?.client,
+      )
     ) {
       throw new ConflictException(
         `Đã có instance của luồng "${input.definitionId}" cho businessKey "${input.businessKey}".`,
@@ -80,8 +93,16 @@ export class WorkflowInstanceService implements OnModuleInit {
     }
     const now = opts?.at ?? new Date().toISOString();
     const initialState = this.workflow.getInitialState(input.definitionId);
+    const nextNumber = this.idSequence
+      ? await this.idSequence.next(
+          'workflow:WF',
+          this.nextNumber,
+          opts?.client,
+        )
+      : this.nextNumber;
+    this.nextNumber = nextNumber + 1;
     const instance: WorkflowInstance = {
-      id: `WF-${String(this.nextNumber++).padStart(4, '0')}`,
+      id: `WF-${String(nextNumber).padStart(4, '0')}`,
       definitionId: definition.definitionId,
       definitionVersion: definition.version,
       businessKey: input.businessKey,
@@ -100,23 +121,30 @@ export class WorkflowInstanceService implements OnModuleInit {
       createdAt: now,
       updatedAt: now,
     };
-    await this.store.save(instance);
-    await this.audit.append({
-      actor: caller.username,
-      role: caller.roles[0] ?? '',
-      action: 'workflow.instance.started',
-      at: now,
-      // Audit log dùng chung trường orderId cho mã thực thể nghiệp vụ.
-      orderId: input.businessKey,
-      from: null,
-      to: initialState,
-      detail: `Luồng ${definition.definitionId} v${definition.version}.`,
-    });
+    await this.store.save(instance, opts?.client);
+    await this.audit.append(
+      {
+        actor: caller.username,
+        role: caller.roles[0] ?? '',
+        action: 'workflow.instance.started',
+        at: now,
+        // Audit log dùng chung trường orderId cho mã thực thể nghiệp vụ.
+        orderId: input.businessKey,
+        from: null,
+        to: initialState,
+        detail: `Luồng ${definition.definitionId} v${definition.version}.`,
+      },
+      opts?.client,
+    );
     return copyInstance(instance);
   }
 
-  async get(id: string): Promise<WorkflowInstance> {
-    const instance = await this.store.findById(id);
+  async get(
+    id: string,
+    client?: Queryable,
+    forUpdate = false,
+  ): Promise<WorkflowInstance> {
+    const instance = await this.store.findById(id, client, forUpdate);
     if (!instance) {
       throw new NotFoundException(`Không tìm thấy workflow instance ${id}.`);
     }
@@ -126,8 +154,15 @@ export class WorkflowInstanceService implements OnModuleInit {
   async findByBusinessKey(
     definitionId: string,
     businessKey: string,
+    client?: Queryable,
+    forUpdate = false,
   ): Promise<WorkflowInstance | null> {
-    return this.store.findByBusinessKey(definitionId, businessKey);
+    return this.store.findByBusinessKey(
+      definitionId,
+      businessKey,
+      client,
+      forUpdate,
+    );
   }
 
   async list(filters: {
@@ -159,24 +194,35 @@ export class WorkflowInstanceService implements OnModuleInit {
       // Thời điểm ghi cho bản ghi: chỉ đường seed lịch sử dùng để lùi
       // thời gian, vắng thì lấy thời điểm hiện tại.
       at?: string;
+      // client dùng để đọc/ghi instance + audit trong transaction của đơn.
+      client?: Queryable;
+      // deferDenialAudit: transaction ngoài sẽ rollback; service ngoài ghi
+      // audit denial sau khi rollback để không giữ khóa hàng.
+      deferDenialAudit?: boolean;
     },
   ): Promise<WorkflowInstance> {
     if (typeof input.to !== 'string' || input.to.trim() === '') {
       throw new BadRequestException('to là bắt buộc, dạng chuỗi.');
     }
-    const instance = await this.get(id);
+    const instance = await this.get(id, options?.client, true);
     const now = options?.at ?? new Date().toISOString();
     const deny = async (reason: string): Promise<never> => {
-      await this.audit.append({
-        actor: caller.username,
-        role: caller.roles[0] ?? '',
-        action: 'workflow.instance.transition.denied',
-        at: now,
-        orderId: instance.businessKey,
-        from: instance.currentState,
-        to: input.to,
-        detail: reason,
-      });
+      if (options?.deferDenialAudit) {
+        throw new WorkflowTransitionDeniedError(reason);
+      }
+      await this.audit.append(
+        {
+          actor: caller.username,
+          role: caller.roles[0] ?? '',
+          action: 'workflow.instance.transition.denied',
+          at: now,
+          orderId: instance.businessKey,
+          from: instance.currentState,
+          to: input.to,
+          detail: reason,
+        },
+        options?.client,
+      );
       throw new ConflictException(reason);
     };
     if (instance.status !== 'active') {
@@ -189,6 +235,7 @@ export class WorkflowInstanceService implements OnModuleInit {
       instance.currentState,
       input.to,
       options?.skipRoleCheck ? undefined : caller.roles,
+      instance.definitionVersion,
     );
     if (!check.allowed) {
       await deny(check.reason ?? 'Chuyển trạng thái không được phép.');
@@ -198,7 +245,13 @@ export class WorkflowInstanceService implements OnModuleInit {
     const role = check.requiredRole ?? caller.roles[0] ?? '';
     instance.currentState = input.to;
     instance.updatedAt = now;
-    if (this.workflow.isTerminalState(instance.definitionId, input.to)) {
+    if (
+      this.workflow.isTerminalState(
+        instance.definitionId,
+        input.to,
+        instance.definitionVersion,
+      )
+    ) {
       instance.status = 'completed';
     }
     instance.history.push({
@@ -217,17 +270,64 @@ export class WorkflowInstanceService implements OnModuleInit {
     if (input.reason) {
       detailParts.push(`Lý do: ${input.reason}`);
     }
+    await this.audit.append(
+      {
+        actor: caller.username,
+        role,
+        action: 'workflow.instance.transition',
+        at: now,
+        orderId: instance.businessKey,
+        from,
+        to: input.to,
+        detail: detailParts.join('; '),
+      },
+      options?.client,
+    );
+    await this.store.save(instance, options?.client);
+    return copyInstance(instance);
+  }
+
+  // Bù trừ khi OMS không lưu được order sau khi transition đã commit ở core.
+  // Chỉ lùi đúng 1 bước và chỉ khi trạng thái hiện tại khớp expectedTo.
+  async revertTransition(
+    id: string,
+    expectedTo: string,
+    caller: Caller,
+    reason?: string,
+  ): Promise<WorkflowInstance> {
+    const instance = await this.get(id);
+    if (instance.status !== 'active' && instance.status !== 'completed') {
+      throw new ConflictException(
+        `Instance ${id} đang ở trạng thái "${instance.status}", không bù trừ được.`,
+      );
+    }
+    if (instance.currentState !== expectedTo) {
+      throw new ConflictException(
+        `Instance ${id} đang ở "${instance.currentState}", không phải "${expectedTo}".`,
+      );
+    }
+    const last = instance.history[instance.history.length - 1];
+    if (!last || last.to !== expectedTo || last.from === null) {
+      throw new ConflictException(
+        `Không tìm thấy bước chuyển "${expectedTo}" để bù trừ.`,
+      );
+    }
+    const now = new Date().toISOString();
+    instance.currentState = last.from;
+    instance.status = 'active';
+    instance.updatedAt = now;
+    instance.history.pop();
+    await this.store.save(instance);
     await this.audit.append({
       actor: caller.username,
-      role,
-      action: 'workflow.instance.transition',
+      role: caller.roles[0] ?? '',
+      action: 'workflow.instance.transition.reverted',
       at: now,
       orderId: instance.businessKey,
-      from,
-      to: input.to,
-      detail: detailParts.join('; '),
+      from: expectedTo,
+      to: last.from,
+      detail: reason ?? '',
     });
-    await this.store.save(instance);
     return copyInstance(instance);
   }
 
@@ -296,6 +396,80 @@ export class WorkflowInstanceService implements OnModuleInit {
       detail: '',
     });
     await this.store.save(instance);
+    return copyInstance(instance);
+  }
+
+  // Áp quyết định ngoài định nghĩa workflow (ticket hủy/hoàn đã duyệt):
+  // định nghĩa đơn hàng chỉ cho "Hủy" từ "Mới tạo"/"Đã kiểm tra" và
+  // "Hoàn" từ "Đã giao", nên transition() (kiểm canTransition theo
+  // định nghĩa) luôn từ chối áp ticket cho đơn ở trạng thái khác. Đường
+  // này không dùng định nghĩa mà chỉ kiểm 2 điều kiện an toàn: instance
+  // đang active và trạng thái đích là trạng thái cuối (không có chuyển
+  // ra). Ghi lịch sử + audit y như chuyển thường để đơn và instance
+  // không lệch nhau; đơn áp xong thì instance cũng xong (completed).
+  // Quyền duyệt/áp nằm ở TicketsService, method này không tự kiểm vai.
+  async applyExternalDecision(
+    id: string,
+    to: string,
+    caller: Caller,
+    options?: {
+      reason?: string;
+      handling?: string;
+      at?: string;
+      client?: Queryable;
+    },
+  ): Promise<WorkflowInstance> {
+    const instance = await this.get(id, options?.client, true);
+    const now = options?.at ?? new Date().toISOString();
+    if (instance.status !== 'active') {
+      throw new ConflictException(
+        `Workflow instance ${id} đang ở trạng thái "${instance.status}", không áp được quyết định ngoài.`,
+      );
+    }
+    if (
+      !this.workflow.isTerminalState(
+        instance.definitionId,
+        to,
+        instance.definitionVersion,
+      )
+    ) {
+      throw new ConflictException(
+        `Không áp được quyết định ngoài sang "${to}" vì trạng thái này không phải trạng thái cuối.`,
+      );
+    }
+    const from = instance.currentState;
+    const role = caller.roles[0] ?? '';
+    instance.currentState = to;
+    instance.status = 'completed';
+    instance.updatedAt = now;
+    instance.history.push({
+      from,
+      to,
+      by: caller.username,
+      role,
+      at: now,
+      ...(options?.reason ? { reason: options.reason } : {}),
+      ...(options?.handling ? { handling: options.handling } : {}),
+    });
+    await this.audit.append(
+      {
+        actor: caller.username,
+        role,
+        action: 'workflow.instance.transition',
+        at: now,
+        orderId: instance.businessKey,
+        from,
+        to,
+        detail: [
+          options?.reason ? `Lý do: ${options.reason}.` : null,
+          options?.handling ? `Hướng xử lý: ${options.handling}.` : null,
+        ]
+          .filter((part): part is string => part !== null)
+          .join(' '),
+      },
+      options?.client,
+    );
+    await this.store.save(instance, options?.client);
     return copyInstance(instance);
   }
 

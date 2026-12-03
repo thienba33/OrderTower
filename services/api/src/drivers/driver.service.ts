@@ -241,6 +241,17 @@ export class DriversService implements OnModuleInit {
     return driver;
   }
 
+  // Hồ sơ của chính caller, dùng cho màn tài xế thay vì tải toàn bộ danh sách.
+  async getOwn(caller: Caller): Promise<Driver> {
+    const own = await this.findByUsername(caller.username);
+    if (!own) {
+      throw new NotFoundException(
+        `Tài khoản ${caller.username} chưa gắn với tài xế nào.`,
+      );
+    }
+    return own;
+  }
+
   async assignVehicle(
     id: string,
     input: AssignVehicleInput,

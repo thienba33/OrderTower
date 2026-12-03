@@ -79,8 +79,7 @@ describe('DriversService', () => {
     await drivers.create(
       { name: 'Nam', phone: '0901234567', username: 'nam' },
       COORDINATOR,
-    );
-    const second = await drivers.create(
+    );    const second = await drivers.create(
       { name: 'Tuấn', phone: '0901234568', username: 'tuan' },
       COORDINATOR,
     );
@@ -349,6 +348,20 @@ describe('DriversService', () => {
     );
     expect(driverActions).toHaveLength(1);
     expect(driverActions[0]?.action).toBe('driver.created');
+  });
+
+  it('trả hồ sơ tài xế của chính caller qua getOwn', async () => {
+    const { drivers } = await buildServices();
+    await drivers.create(
+      { name: 'Nam', phone: '0901234567', username: 'nam' },
+      COORDINATOR,
+    );
+
+    const own = await drivers.getOwn(DRIVER);
+    expect(own.username).toBe('nam');
+    await expect(
+      drivers.getOwn({ ...DRIVER, username: 'khong-co' }),
+    ).rejects.toThrow('chưa gắn');
   });
 });
 

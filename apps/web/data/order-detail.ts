@@ -101,14 +101,14 @@ const DH_1044: Omit<OrderDetail, "order"> = {
   ],
   total: 408000,
   events: [
-    { time: "08:12", title: "Mới tạo", description: "Hệ thống tiếp nhận từ kênh Điện thoại", current: false },
+    { time: "08:12", title: "Mới tạo", description: "Hệ thống tiếp nhận từ kênh Nhắn tin", current: false },
     { time: "08:20", title: "Địa chỉ tin cậy thấp", description: "AI chuẩn hóa 78% - chuyển chờ duyệt hiệu chỉnh", current: false },
     { time: "09:12", title: "Đã kiểm tra", description: "Sơn duyệt hiệu chỉnh địa chỉ, lý do: khách xác nhận qua điện thoại", current: false },
     { time: "09:15", title: "Chờ kho - Đang đóng gói", description: "Kho xác nhận đủ tồn, lô H-052 và L-118", current: false },
     { time: "09:40", title: "Đang giao", description: "Văn Hùng (LX01) - Xe 01, ảnh bằng chứng khi giao xong", current: true },
   ],
   audit: [
-    { time: "08:12", actor: "Hệ thống", action: "Tạo đơn", note: "Tiếp nhận kênh Điện thoại", hash: "a91f...c204" },
+    { time: "08:12", actor: "Hệ thống", action: "Tạo đơn", note: "Tiếp nhận kênh Nhắn tin", hash: "a91f...c204" },
     { time: "08:20", actor: "AI chuẩn hóa", action: "Gắn cờ địa chỉ", note: "Độ tin cậy 78%", hash: "b377...9e11" },
     { time: "09:12", actor: "Sơn", action: "Duyệt hiệu chỉnh", note: "Khách xác nhận qua điện thoại", hash: "c802...47ab" },
     { time: "09:40", actor: "Văn Hùng", action: "Bắt đầu giao", note: "Xe 01, mốc giao 10:30", hash: "d1e6...83f0" },

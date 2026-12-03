@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0
+# Tier 3 OMS chỉ nhận traffic từ APISIX/WAF trong namespace.
+apiVersion: v1
+kind: Service
+metadata:
+  name: ordertower-oms-api
+  labels:
+    app.kubernetes.io/name: ordertower-oms-api
+    app.kubernetes.io/part-of: ordertower
+    app.kubernetes.io/tier: oms
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: ordertower-oms-api
+  ports:
+    - name: http
+      port: 3002
+      targetPort: http

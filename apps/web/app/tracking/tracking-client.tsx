@@ -1,7 +1,6 @@
 "use client";
 
 // SPDX-License-Identifier: Apache-2.0
-import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ORDER_STATUS_PILL, formatMoney, type OrderStatus } from "@/data/orders";
 import type {
@@ -103,7 +102,7 @@ function StepDot({ state }: { state: TrackingStep["state"] }) {
     return <span aria-hidden="true" className="size-3 shrink-0 rounded-full bg-green-600" />;
   }
   if (state === "current") {
-    return <span aria-hidden="true" className="size-3 shrink-0 rounded-full bg-red-700" />;
+    return <span aria-hidden="true" className="size-3 shrink-0 rounded-full bg-primary" />;
   }
   return <span aria-hidden="true" className="size-3 shrink-0 rounded-full border-2 border-gray-300 bg-white" />;
 }
@@ -174,7 +173,7 @@ export default function TrackingClient() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold text-gray-900">Theo dõi đơn hàng</h1>
+      <h1 className="text-xl font-bold text-slate-900">Theo dõi đơn hàng</h1>
 
       <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-white p-4">
         <input
@@ -203,7 +202,7 @@ export default function TrackingClient() {
           type="button"
           onClick={() => void lookup()}
           disabled={!canSearch || loading}
-          className="flex h-9 shrink-0 items-center justify-center rounded-md bg-red-700 px-3 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex h-9 shrink-0 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-40"
         >
           {loading ? "Đang tra..." : "Tra cứu"}
         </button>
@@ -234,7 +233,7 @@ export default function TrackingClient() {
                     <div className="flex items-center gap-2">
                       <p
                         className={`flex-1 text-sm font-medium ${
-                          step.state === "current" ? "text-red-700" : "text-gray-900"
+                          step.state === "current" ? "text-primary" : "text-gray-900"
                         }`}
                       >
                         {step.title}
@@ -308,19 +307,8 @@ export default function TrackingClient() {
               <p className="mt-2 break-all text-xs text-gray-500">
                 Đã giao kèm ảnh bằng chứng, khóa tệp: {proofKey}.
               </p>
-            ) : (
-              <p className="mt-2 text-xs text-gray-500">Ảnh bằng chứng sẽ hiện ở đây khi giao xong.</p>
-            )}
+            ) : null}
           </section>
-
-          <div className="flex items-center">
-            <Link
-              href="/customer-care"
-              className="flex h-9 items-center justify-center rounded-md border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700"
-            >
-              Tạo yêu cầu hỗ trợ
-            </Link>
-          </div>
         </>
       )}
     </div>

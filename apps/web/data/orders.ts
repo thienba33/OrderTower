@@ -16,7 +16,10 @@ export type OrderStatus =
   | "Hoàn"
   | "Hủy";
 
-export type OrderChannel = "Chat" | "Web" | "Điện thoại";
+export type OrderChannel =
+  | "Nhắn tin"
+  | "Tự đặt trên website"
+  | "Trực tiếp tại cửa hàng";
 
 export type TrustLevel = "Tin cậy cao" | "Cần lưu ý" | "Rủi ro cao";
 
@@ -47,7 +50,11 @@ export const ORDER_STATUSES: OrderStatus[] = [
   "Hủy",
 ];
 
-export const ORDER_CHANNELS: OrderChannel[] = ["Chat", "Web", "Điện thoại"];
+export const ORDER_CHANNELS: OrderChannel[] = [
+  "Nhắn tin",
+  "Tự đặt trên website",
+  "Trực tiếp tại cửa hàng",
+];
 
 export type OrderProduct = {
   sku: string;
@@ -63,19 +70,19 @@ export const ORDER_PRODUCTS: OrderProduct[] = [
 ];
 
 export function formatMoney(amount: number): string {
-  return `${String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, ".")}đ`;
+  return `${new Intl.NumberFormat("vi-VN").format(amount)} ₫`;
 }
 
 // 8 dong trang 1 la du lieu mau co dinh.
 const EXPLICIT_ORDERS: Order[] = [
-  { id: "DH-1051", channel: "Chat", customer: "KH-014", phone: "0912 *** 456", productSku: "NM-25", quantity: 2, total: 186000, status: "Chờ điều xe", deadline: "02/11 10:00", trust: "Tin cậy cao" },
-  { id: "DH-1041", channel: "Web", customer: "KH-027", phone: "0903 *** 781", productSku: "NM-40", quantity: 1, total: 142000, status: "Đã kiểm tra", deadline: "02/11 11:00", trust: "Rủi ro cao" },
-  { id: "DH-1044", channel: "Điện thoại", customer: "KH-033", phone: "0987 *** 210", productSku: "HS-KHO", quantity: 3, total: 315000, status: "Đang giao", deadline: "02/11 10:30", trust: "Cần lưu ý" },
-  { id: "DH-1038", channel: "Chat", customer: "KH-041", phone: "0934 *** 902", productSku: "NM-25", quantity: 1, total: 93000, status: "Đã kiểm tra", deadline: "02/11 12:00", trust: "Rủi ro cao" },
-  { id: "DH-1055", channel: "Web", customer: "KH-052", phone: "0909 *** 318", productSku: "NM-15", quantity: 2, total: 128000, status: "Chờ kho", deadline: "02/11 14:00", trust: "Tin cậy cao" },
-  { id: "DH-1033", channel: "Chat", customer: "KH-058", phone: "0918 *** 674", productSku: "HS-KHO", quantity: 1, total: 105000, status: "Chờ kho", deadline: "02/11 11:30", trust: "Tin cậy cao" },
-  { id: "DH-1029", channel: "Web", customer: "KH-019", phone: "0906 *** 443", productSku: "NM-40", quantity: 2, total: 284000, status: "Đang đóng gói", deadline: "02/11 09:30", trust: "Tin cậy cao" },
-  { id: "DH-1024", channel: "Chat", customer: "KH-022", phone: "0915 *** 887", productSku: "NM-25", quantity: 4, total: 372000, status: "Đã giao", deadline: "02/11 09:00", trust: "Tin cậy cao" },
+  { id: "DH-1051", channel: "Nhắn tin", customer: "KH-014", phone: "0912 *** 456", productSku: "NM-25", quantity: 2, total: 186000, status: "Chờ điều xe", deadline: "02/11 10:00", trust: "Tin cậy cao" },
+  { id: "DH-1041", channel: "Tự đặt trên website", customer: "KH-027", phone: "0903 *** 781", productSku: "NM-40", quantity: 1, total: 142000, status: "Đã kiểm tra", deadline: "02/11 11:00", trust: "Rủi ro cao" },
+  { id: "DH-1044", channel: "Nhắn tin", customer: "KH-033", phone: "0987 *** 210", productSku: "HS-KHO", quantity: 3, total: 315000, status: "Đang giao", deadline: "02/11 10:30", trust: "Cần lưu ý" },
+  { id: "DH-1038", channel: "Nhắn tin", customer: "KH-041", phone: "0934 *** 902", productSku: "NM-25", quantity: 1, total: 93000, status: "Đã kiểm tra", deadline: "02/11 12:00", trust: "Rủi ro cao" },
+  { id: "DH-1055", channel: "Tự đặt trên website", customer: "KH-052", phone: "0909 *** 318", productSku: "NM-15", quantity: 2, total: 128000, status: "Chờ kho", deadline: "02/11 14:00", trust: "Tin cậy cao" },
+  { id: "DH-1033", channel: "Nhắn tin", customer: "KH-058", phone: "0918 *** 674", productSku: "HS-KHO", quantity: 1, total: 105000, status: "Chờ kho", deadline: "02/11 11:30", trust: "Tin cậy cao" },
+  { id: "DH-1029", channel: "Tự đặt trên website", customer: "KH-019", phone: "0906 *** 443", productSku: "NM-40", quantity: 2, total: 284000, status: "Đang đóng gói", deadline: "02/11 09:30", trust: "Tin cậy cao" },
+  { id: "DH-1024", channel: "Nhắn tin", customer: "KH-022", phone: "0915 *** 887", productSku: "NM-25", quantity: 4, total: 372000, status: "Đã giao", deadline: "02/11 09:00", trust: "Tin cậy cao" },
 ];
 
 // So luong con lai theo tung trang thai, tru 8 dong tren.

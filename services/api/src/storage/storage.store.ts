@@ -28,6 +28,13 @@ export class InMemoryFileStore implements FileStore {
     return found ? copyFile(found) : null;
   }
 
+  async findByDocument(documentId: string): Promise<StoredFile[]> {
+    return [...this.files.values()]
+      .filter((file) => file.documentId === documentId)
+      .sort((a, b) => a.version - b.version)
+      .map(copyFile);
+  }
+
   async list(): Promise<StoredFile[]> {
     return [...this.files.values()]
       .sort((a, b) => a.id.localeCompare(b.id))
@@ -38,6 +45,9 @@ export class InMemoryFileStore implements FileStore {
 function mapRow(row: Record<string, unknown>): StoredFile {
   return {
     id: row.id as string,
+    documentId: (row.document_id as string | undefined) ?? (row.id as string),
+    version: Number(row.version ?? 1),
+    isCurrent: row.is_current !== false,
     ownerId: row.owner_id as string,
     ownerUsername: row.owner_username as string,
     orderId: (row.order_id as string | null) ?? null,
@@ -65,12 +75,16 @@ export class PostgresFileStore implements FileStore {
   async save(file: StoredFile): Promise<void> {
     await this.db.query(
       `INSERT INTO files
-         (id, owner_id, owner_username, order_id, kind, title, category,
-          object_key, original_name, mime, size, sha256, status, scan_note,
-          created_at, scanned_at, deleted_at, delete_reason)
+         (id, document_id, version, is_current, owner_id, owner_username,
+          order_id, kind, title, category, object_key, original_name, mime,
+          size, sha256, status, scan_note, created_at, scanned_at, deleted_at,
+          delete_reason)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
-               $14, $15, $16, $17, $18)
+               $14, $15, $16, $17, $18, $19, $20, $21)
        ON CONFLICT (id) DO UPDATE SET
+         document_id = EXCLUDED.document_id,
+         version = EXCLUDED.version,
+         is_current = EXCLUDED.is_current,
          owner_id = EXCLUDED.owner_id,
          owner_username = EXCLUDED.owner_username,
          order_id = EXCLUDED.order_id,
@@ -90,6 +104,9 @@ export class PostgresFileStore implements FileStore {
          delete_reason = EXCLUDED.delete_reason`,
       [
         file.id,
+        file.documentId,
+        file.version,
+        file.isCurrent,
         file.ownerId,
         file.ownerUsername,
         file.orderId,
@@ -113,9 +130,10 @@ export class PostgresFileStore implements FileStore {
 
   async findById(id: string): Promise<StoredFile | null> {
     const result = await this.db.query(
-      `SELECT id, owner_id, owner_username, order_id, kind, title, category,
-              object_key, original_name, mime, size, sha256, status,
-              scan_note, created_at, scanned_at, deleted_at, delete_reason
+      `SELECT id, document_id, version, is_current, owner_id, owner_username,
+              order_id, kind, title, category, object_key, original_name, mime,
+              size, sha256, status, scan_note, created_at, scanned_at,
+              deleted_at, delete_reason
          FROM files WHERE id = $1`,
       [id],
     );
@@ -123,11 +141,24 @@ export class PostgresFileStore implements FileStore {
     return row ? mapRow(row) : null;
   }
 
+  async findByDocument(documentId: string): Promise<StoredFile[]> {
+    const result = await this.db.query(
+      `SELECT id, document_id, version, is_current, owner_id, owner_username,
+              order_id, kind, title, category, object_key, original_name, mime,
+              size, sha256, status, scan_note, created_at, scanned_at,
+              deleted_at, delete_reason
+         FROM files WHERE document_id = $1 ORDER BY version`,
+      [documentId],
+    );
+    return (result.rows as Array<Record<string, unknown>>).map(mapRow);
+  }
+
   async list(): Promise<StoredFile[]> {
     const result = await this.db.query(
-      `SELECT id, owner_id, owner_username, order_id, kind, title, category,
-              object_key, original_name, mime, size, sha256, status,
-              scan_note, created_at, scanned_at, deleted_at, delete_reason
+      `SELECT id, document_id, version, is_current, owner_id, owner_username,
+              order_id, kind, title, category, object_key, original_name, mime,
+              size, sha256, status, scan_note, created_at, scanned_at,
+              deleted_at, delete_reason
          FROM files ORDER BY id`,
     );
     return (result.rows as Array<Record<string, unknown>>).map(mapRow);

@@ -1,20 +1,14 @@
 "use client";
 
 // SPDX-License-Identifier: Apache-2.0
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, Search } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Pagination } from "@/components/ui/Pagination";
 import { Table, type TableColumn } from "@/components/ui/Table";
-import {
-  ADDRESS_DISTRICTS,
-  ADDRESS_PROVINCES,
-  ADDRESS_WARDS,
-  trustLevel,
-  type AddressProvince,
-} from "@/data/address-split";
+import { trustLevel } from "@/data/address-split";
 import {
   ORDER_STATUSES,
   ORDER_STATUS_PILL,
@@ -116,11 +110,13 @@ export default function OrdersClient({
   channels,
   products,
   roles,
+  initialSearch,
 }: {
   orders: ApiOrder[];
   channels: ApiChannel[];
   products: ApiInventoryItem[];
   roles: string[];
+  initialSearch: string;
 }) {
   // Chỉ vai được API cho tạo đơn mới thấy nút; nhân viên kho chỉ xem đơn.
   const canOpenCreate = roles.some((role) =>
@@ -140,11 +136,20 @@ export default function OrdersClient({
   );
   const defaultProduct = pricedProducts[0]?.sku ?? "";
 
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch);
   const [statusFilter, setStatusFilter] = useState("");
   const [channelFilter, setChannelFilter] = useState("");
   const [dateFilter, setDateFilter] = useState("");
   const [page, setPage] = useState(1);
+
+  // Từ khóa từ ô tìm trên header (?q=...): đồng bộ vào ô tìm của màn
+  // khi tham số đổi trong lúc đang ở màn Đơn hàng (bấm Enter ở header
+  // với từ khóa mới). Gõ trực tiếp trong ô tìm của màn không đổi prop
+  // nên không bị đặt lại.
+  useEffect(() => {
+    setSearch(initialSearch);
+    setPage(1);
+  }, [initialSearch]);
   const [createOpen, setCreateOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -152,10 +157,7 @@ export default function OrdersClient({
     customer: "",
     phone: "",
     channel: "",
-    province: "",
-    district: "",
-    ward: "",
-    street: "",
+    rawAddress: "",
     product: defaultProduct,
     quantity: 2,
     deadline: "",
@@ -182,12 +184,6 @@ export default function OrdersClient({
     return trustLevel(order.addressTrust);
   };
 
-  const districts =
-    form.province === ""
-      ? []
-      : (ADDRESS_DISTRICTS[form.province as AddressProvince] ?? []);
-  const wards = form.district === "" ? [] : (ADDRESS_WARDS[form.district] ?? []);
-
   const kpis = useMemo(() => {
     const count = (status: OrderStatus) => orders.filter((order) => order.state === status).length;
     return [
@@ -195,7 +191,6 @@ export default function OrdersClient({
       { label: "Mới tạo", value: count("Mới tạo") },
       { label: "Chờ kho", value: count("Chờ kho") },
       { label: "Đang giao", value: count("Đang giao") },
-      { label: "Hoàn / Hủy", value: count("Hoàn") + count("Hủy") },
     ];
   }, [orders]);
 
@@ -240,14 +235,14 @@ export default function OrdersClient({
     setPage(1);
   };
 
-  // Địa chỉ phải đủ tỉnh/quận/phường thì API mới chấm được tin cậy; số
-  // nhà/đường và mốc giao hẹn không bắt buộc.
+  // Địa chỉ khách ghi nguyên văn (Zalo/Facebook/landing page...): API tách
+  // bằng dữ liệu hành chính mới rồi chấm tin cậy. Số nhà/đường và mốc
+  // giao hẹn không bắt buộc.
   const canCreate =
     form.customer.trim() !== "" &&
     form.phone.trim() !== "" &&
-    form.province !== "" &&
-    form.district !== "" &&
-    form.ward !== "" &&
+    form.channel !== "" &&
+    form.rawAddress.trim() !== "" &&
     form.product !== "";
 
   const resetForm = () => {
@@ -255,10 +250,7 @@ export default function OrdersClient({
       customer: "",
       phone: "",
       channel: "",
-      province: "",
-      district: "",
-      ward: "",
-      street: "",
+      rawAddress: "",
       product: defaultProduct,
       quantity: 2,
       deadline: "",
@@ -282,15 +274,12 @@ export default function OrdersClient({
           phone: form.phone.trim(),
           items: [{ sku: form.product, quantity: form.quantity }],
           address: {
-            province: form.province,
-            district: form.district,
-            ward: form.ward,
-            ...(form.street.trim() !== "" ? { street: form.street.trim() } : {}),
+            raw: form.rawAddress.trim(),
           },
-          ...(form.channel !== "" ? { channelId: form.channel } : {}),
           ...(form.deadline !== ""
             ? { deadline: new Date(form.deadline).toISOString() }
             : {}),
+          channelId: form.channel,
         }),
       });
       if (!response.ok) {
@@ -357,8 +346,8 @@ export default function OrdersClient({
       key: "total",
       header: "Tổng tiền",
       render: (row) => formatMoney(row.total),
-      cellClassName: "text-xs text-gray-700",
-      headerClassName: "w-[99px]",
+      cellClassName: "text-right text-xs tabular-nums text-gray-700",
+      headerClassName: "w-[99px] text-right",
     },
     {
       key: "status",
@@ -398,7 +387,10 @@ export default function OrdersClient({
       key: "action",
       header: "Hành động",
       render: (row) => (
-        <Link href={`/orders/${row.id}`} className="text-xs font-medium text-red-700 underline">
+        <Link
+          href={`/orders/${row.id}`}
+          className="inline-flex items-center rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-primary"
+        >
           Chi tiết
         </Link>
       ),
@@ -410,23 +402,23 @@ export default function OrdersClient({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-2">
-        <h1 className="flex-1 text-xl font-semibold text-gray-900">Đơn hàng</h1>
+        <h1 className="flex-1 text-xl font-bold text-slate-900">Đơn hàng</h1>
         {canOpenCreate ? (
           <button
             type="button"
             onClick={() => setCreateOpen(true)}
-            className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800"
+            className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800"
           >
             Tạo đơn mới
           </button>
         ) : null}
       </div>
 
-      <section aria-label="Chỉ số đơn hàng" className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+      <section aria-label="Chỉ số đơn hàng" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {kpis.map((kpi) => (
           <div key={kpi.label} className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-5">
             <p className="text-sm font-medium text-gray-600">{kpi.label}</p>
-            <p className="text-2xl font-semibold text-gray-900">{kpi.value}</p>
+            <p className="text-xl font-bold text-slate-900">{kpi.value}</p>
           </div>
         ))}
       </section>
@@ -528,9 +520,6 @@ export default function OrdersClient({
         </div>
       </section>
 
-      <p className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-[13px] font-semibold text-gray-900">
-        Rào chắn backend (áp dụng cho mọi chuyển trạng thái)
-      </p>
 
       <Modal
         open={createOpen}
@@ -549,7 +538,7 @@ export default function OrdersClient({
               type="button"
               disabled={!canCreate || submitting}
               onClick={createOrder}
-              className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {submitting ? "Đang tạo..." : "Tạo đơn"}
             </button>
@@ -588,7 +577,6 @@ export default function OrdersClient({
                 ariaLabel="Chọn kênh"
                 className="w-full"
               >
-                <option value="">Không chọn kênh</option>
                 {channels.map((channel) => (
                   <option key={channel.id} value={channel.id}>
                     {channel.name}
@@ -597,62 +585,14 @@ export default function OrdersClient({
               </SelectWithChevron>
             </Field>
           </div>
-          <Field label="Tỉnh/Thành phố">
-            <SelectWithChevron
-              value={form.province}
-              onChange={(value) =>
-                setForm({ ...form, province: value, district: "", ward: "" })
-              }
-              ariaLabel="Chọn tỉnh/thành phố"
-              className="w-full"
-            >
-              <option value="">Chọn tỉnh/thành phố</option>
-              {ADDRESS_PROVINCES.map((province) => (
-                <option key={province} value={province}>
-                  {province}
-                </option>
-              ))}
-            </SelectWithChevron>
-          </Field>
-          <div className="flex gap-3">
-            <Field label="Quận/Huyện" className="flex-1">
-              <SelectWithChevron
-                value={form.district}
-                onChange={(value) => setForm({ ...form, district: value, ward: "" })}
-                ariaLabel="Chọn quận/huyện"
-                className="w-full"
-              >
-                <option value="">Chọn quận/huyện</option>
-                {districts.map((district) => (
-                  <option key={district} value={district}>
-                    {district}
-                  </option>
-                ))}
-              </SelectWithChevron>
-            </Field>
-            <Field label="Phường/Xã" className="flex-1">
-              <SelectWithChevron
-                value={form.ward}
-                onChange={(value) => setForm({ ...form, ward: value })}
-                ariaLabel="Chọn phường/xã"
-                className="w-full"
-              >
-                <option value="">Chọn phường/xã</option>
-                {wards.map((ward) => (
-                  <option key={ward} value={ward}>
-                    {ward}
-                  </option>
-                ))}
-              </SelectWithChevron>
-            </Field>
-          </div>
-          <Field label="Số nhà, ngõ, phố">
-            <input
-              type="text"
-              value={form.street}
-              onChange={(event) => setForm({ ...form, street: event.target.value })}
-              placeholder="Số nhà, ngõ, phố (không bắt buộc)"
-              className={INPUT_CLASS}
+          <Field label="Địa chỉ khách ghi">
+            <textarea
+              value={form.rawAddress}
+              onChange={(event) => setForm({ ...form, rawAddress: event.target.value })}
+              placeholder="Dán nguyên văn địa chỉ khách ghi"
+              aria-label="Địa chỉ khách ghi"
+              rows={3}
+              className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 outline-none placeholder:text-gray-400 focus:border-gray-500"
             />
           </Field>
           <div className="flex gap-3">

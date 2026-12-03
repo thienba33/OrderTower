@@ -10,8 +10,9 @@ const TABS: { key: DriverTab; label: string }[] = [
   { key: "profile", label: "Tôi" },
 ];
 
-// Khung dien thoai 390px dung chung cho cac man Tai xe: noi dung truyen vao
-// children, dieu huong duoi co dinh 3 muc.
+// Khung giao diện di động cho các màn Tài xế: toàn màn hình, đầy chiều
+// cao viewport, không còn khung web (sidebar/header đã bỏ ở Shell);
+// trên desktop thu về cột 400px ở giữa để giả lập đúng 1 app mobile.
 export function DriverPhone({
   activeTab,
   onTab,
@@ -22,21 +23,37 @@ export function DriverPhone({
   children: ReactNode;
 }) {
   return (
-    <div className="mx-auto flex w-full max-w-[390px] flex-col overflow-hidden rounded-lg border border-gray-200 bg-white">
+    <div className="relative mx-auto flex h-dvh w-full flex-col overflow-hidden bg-white md:max-w-[400px] md:border-x md:border-slate-200">
       {children}
-      <div className="h-px shrink-0 bg-gray-200" />
-      <nav className="flex h-14 shrink-0 items-center justify-center gap-3 px-4 text-center text-[13px]" aria-label="Điều hướng tài xế">
-        {TABS.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            onClick={() => onTab(item.key)}
-            aria-current={activeTab === item.key ? "page" : undefined}
-            className={`min-w-0 flex-1 ${activeTab === item.key ? "font-semibold text-red-700" : "text-gray-500"}`}
-          >
-            {item.label}
-          </button>
-        ))}
+      <div className="mt-auto h-px shrink-0 bg-slate-200" />
+      <nav
+        className="flex h-14 shrink-0 items-stretch bg-white"
+        aria-label="Điều hướng tài xế"
+      >
+        {TABS.map((item) => {
+          const active = activeTab === item.key;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => onTab(item.key)}
+              aria-current={active ? "page" : undefined}
+              className={`relative flex min-h-[48px] min-w-0 flex-1 items-center justify-center px-2 text-sm transition-colors ${
+                active
+                  ? "font-semibold text-primary"
+                  : "font-medium text-slate-500 hover:text-slate-900"
+              }`}
+            >
+              {active && (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-primary"
+                />
+              )}
+              {item.label}
+            </button>
+          );
+        })}
       </nav>
     </div>
   );

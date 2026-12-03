@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Apache-2.0
+# Certificate cho ingress; secret ordertower-tls được ingress.yaml tham chiếu.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: ordertower-tls
+  namespace: ordertower
+spec:
+  secretName: ordertower-tls
+  duration: 2160h
+  renewBefore: 360h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  dnsNames:
+    - ordertower.local
+    - workspace.ordertower.local
+  issuerRef:
+    name: letsencrypt-prod
+    kind: ClusterIssuer

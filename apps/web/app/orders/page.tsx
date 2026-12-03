@@ -22,7 +22,11 @@ async function fetchList<T>(path: string): Promise<T[]> {
   return data as T[];
 }
 
-export default async function OrdersPage() {
+export default async function OrdersPage({
+  searchParams,
+}: {
+  searchParams?: { q?: string | string[] };
+}) {
   const session = await getSession();
   if (!session) {
     redirect("/api/auth/login");
@@ -68,12 +72,18 @@ export default async function OrdersPage() {
     );
   }
 
+  // Từ khóa tìm kiếm từ ô tìm trên header (?q=...): truyền xuống client
+  // làm từ khóa ban đầu cho ô tìm của màn Đơn hàng.
+  const rawQ = searchParams?.q;
+  const initialSearch = Array.isArray(rawQ) ? (rawQ[0] ?? "") : (rawQ ?? "");
+
   return (
     <OrdersClient
       orders={orders}
       channels={channels}
       products={products}
       roles={session.roles}
+      initialSearch={initialSearch}
     />
   );
 }

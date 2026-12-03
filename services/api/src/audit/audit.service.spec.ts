@@ -64,6 +64,45 @@ describe('AuditService', () => {
     listed[0].to = 'Đã giao';
     expect((await audit.verify()).valid).toBe(true);
   });
+
+  it('tìm kiếm audit theo q/order/thời gian và phân trang', async () => {
+    const audit = new AuditService();
+    await audit.append({
+      ...recordInput('DH-1', null, 'Mới tạo'),
+      action: 'order.created',
+      detail: 'tạo đơn mới',
+    });
+    await audit.append({
+      ...recordInput('DH-2', null, 'Mới tạo'),
+      actor: 'lan',
+      action: 'order.cancelled',
+      detail: 'hủy đơn',
+    });
+
+    const byQ = await audit.search({ q: 'hủy', limit: 10 });
+    expect(byQ.total).toBe(1);
+    expect(byQ.items[0].orderId).toBe('DH-2');
+
+    const byOrder = await audit.search({ orderId: 'DH-1' });
+    expect(byOrder.total).toBe(1);
+    expect(byOrder.items[0].action).toBe('order.created');
+
+    const page = await audit.search({ limit: 1, offset: 1 });
+    expect(page.total).toBe(2);
+    expect(page.items).toHaveLength(1);
+    expect(page.items[0].seq).toBe(1);
+
+    await expect(audit.search({ limit: 0 })).rejects.toThrow('limit phải là');
+    await expect(audit.search({ offset: -1 })).rejects.toThrow(
+      'offset phải là',
+    );
+    await expect(audit.search({ from: 'không-phải-ngày' })).rejects.toThrow(
+      'from phải là',
+    );
+    await expect(
+      audit.search({ from: '2026-01-02', to: '2026-01-01' }),
+    ).rejects.toThrow('from phải nhỏ hơn');
+  });
 });
 
 describe('PostgresAuditStore', () => {
@@ -113,5 +152,21 @@ describe('PostgresAuditStore', () => {
     const result = await audit.verify();
     expect(result.valid).toBe(false);
     expect(result.brokenAt).toBe(2);
+  });
+
+  it('search trả total và phân trang trên Postgres', async () => {
+    const db = await createTestDbService();
+    const audit = new AuditService(new PostgresAuditStore(db));
+    await audit.append(recordInput('DH-1', null, 'M?i t?o'));
+    await audit.append(recordInput('DH-2', null, 'M?i t?o'));
+
+    const firstPage = await audit.search({ limit: 1, offset: 0 });
+    expect(firstPage.total).toBe(2);
+    expect(firstPage.items).toHaveLength(1);
+    expect(firstPage.items[0].orderId).toBe('DH-2');
+
+    const byOrder = await audit.search({ orderId: 'DH-1' });
+    expect(byOrder.total).toBe(1);
+    expect(byOrder.items[0].orderId).toBe('DH-1');
   });
 });

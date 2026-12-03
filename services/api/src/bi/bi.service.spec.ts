@@ -6,12 +6,13 @@ import type { InventoryItem } from '../inventory/inventory.types';
 import type { Order } from '../orders/orders.types';
 import type { Return } from '../returns/return.types';
 import { BiService } from './bi.service';
+import { NO_CHANNEL_ID } from './bi.compute';
 import { InMemoryBiStore } from './bi.store';
 import type { Anomaly } from './bi.types';
 
-// Ngày tham chiếu của bộ dữ liệu tổng hợp: 22/11/2026. Cửa sổ 7 ngày gần
-// nhất = 16/11-22/11, cửa sổ trước đó = 09/11-15/11.
-const REF = '2026-11-22';
+// Ngày tham chiếu của bộ dữ liệu tổng hợp: 11/12/2026. Cửa sổ 7 ngày gần
+// nhất = 05/12-11/12, cửa sổ trước đó = 28/11-04/12.
+const REF = '2026-12-11';
 
 function makeOrder(overrides: Partial<Order> & { id: string }): Order {
   return {
@@ -25,7 +26,10 @@ function makeOrder(overrides: Partial<Order> & { id: string }): Order {
     channelId: overrides.channelId ?? 'K-1001',
     customerId: null,
     addressTrust: null,
+    addressLatitude: null,
+    addressLongitude: null,
     addressLevel: null,
+    routedToCskhAt: null,
     workflowInstanceId: `WF-${overrides.id}`,
     state: overrides.state ?? 'Mới tạo',
     history: overrides.history ?? [
@@ -132,19 +136,19 @@ describe('BiService forecast', () => {
         makeOrder({
           id: 'LS-1',
           items: [{ sku: 'NM-35', quantity: 17 }],
-          createdAt: '2026-11-20T10:00:00.000Z',
+          createdAt: '2026-12-09T10:00:00.000Z',
           state: 'Hoàn',
         }),
         makeOrder({
           id: 'LS-2',
           items: [{ sku: 'NM-35', quantity: 7 }],
-          createdAt: '2026-11-12T10:00:00.000Z',
+          createdAt: '2026-12-01T10:00:00.000Z',
           state: 'Hoàn',
         }),
         makeOrder({
           id: 'LS-3',
           items: [{ sku: 'NM-35', quantity: 5 }],
-          createdAt: '2026-11-20T10:00:00.000Z',
+          createdAt: '2026-12-09T10:00:00.000Z',
           state: 'Hủy',
         }),
       ],
@@ -153,7 +157,7 @@ describe('BiService forecast', () => {
     const { referenceDate, rows } = await service.forecast();
     // Ngày tham chiếu là ngày tạo đơn mới nhất (20/11), không phải ngày
     // hiện tại: đơn LS-1/LS-3 ngày 20/11, đơn LS-2 ngày 12/11.
-    expect(referenceDate).toBe('2026-11-20');
+    expect(referenceDate).toBe('2026-12-09');
     expect(rows).toHaveLength(2);
     const skuRow = rows.find((row) => row.channelId === null);
     expect(skuRow?.salesLast7d).toBe(17);
@@ -165,6 +169,55 @@ describe('BiService forecast', () => {
     expect(skuRow?.status).toBe('binh-thuong');
     const channelRow = rows.find((row) => row.channelId === 'K-1001');
     expect(channelRow?.forecast7d).toBe(17);
+  });
+
+  it('đơn chưa có kênh gom vào dòng (không kênh), tổng dòng kênh khớp dòng tổng', async () => {
+    const service = buildService({
+      orders: [
+        makeOrder({
+          id: 'LS-1',
+          items: [{ sku: 'NM-35', quantity: 17 }],
+          createdAt: '2026-12-09T10:00:00.000Z',
+          state: 'Hoàn',
+        }),
+        {
+          // makeOrder mặc định kênh K-1001 nên đơn chưa có kênh phải ghi
+          // đè channelId null sau khi tạo.
+          ...makeOrder({
+            id: 'LS-2',
+            items: [{ sku: 'NM-35', quantity: 5 }],
+            createdAt: '2026-12-09T10:00:00.000Z',
+            state: 'Hoàn',
+          }),
+          channelId: null,
+        },
+        makeOrder({
+          id: 'LS-3',
+          channelId: 'K-1002',
+          items: [{ sku: 'NM-35', quantity: 3 }],
+          createdAt: '2026-12-09T10:00:00.000Z',
+          state: 'Hoàn',
+        }),
+      ],
+      inventory: [makeInventory({ sku: 'NM-35', stock: 5 })],
+    });
+    const { rows } = await service.forecast();
+    // Dòng tổng hợp vẫn tính mọi đơn đã giao, kể cả đơn chưa có kênh.
+    const skuRow = rows.find((row) => row.channelId === null);
+    expect(skuRow?.salesLast7d).toBe(25);
+    // Đơn chưa có kênh có dòng riêng, không bị bỏ qua nữa.
+    const noChannelRow = rows.find(
+      (row) => row.channelId === NO_CHANNEL_ID,
+    );
+    expect(noChannelRow?.salesLast7d).toBe(5);
+    expect(noChannelRow?.forecast7d).toBe(5);
+    const channelRows = rows.filter((row) => row.channelId !== null);
+    expect(channelRows).toHaveLength(3);
+    const channelTotal = channelRows.reduce(
+      (sum, row) => sum + row.salesLast7d,
+      0,
+    );
+    expect(channelTotal).toBe(skuRow?.salesLast7d);
   });
 
   it('tốc độ 0 thì ghi không bán, không tính số ngày tồn kho', async () => {
@@ -182,19 +235,40 @@ describe('BiService forecast', () => {
       orders: [
         makeOrder({
           id: 'DH-1001',
-          createdAt: '2026-11-23T08:00:00.000Z',
+          createdAt: '2026-12-12T08:00:00.000Z',
           state: 'Mới tạo',
         }),
         makeOrder({
           id: 'LS-1001',
-          createdAt: '2026-11-22T10:00:00.000Z',
+          createdAt: '2026-12-11T10:00:00.000Z',
           state: 'Hoàn',
         }),
       ],
       inventory: [makeInventory({ sku: 'NM-25', stock: 486 })],
     });
     const { referenceDate } = await service.forecast();
-    expect(referenceDate).toBe('2026-11-22');
+    expect(referenceDate).toBe('2026-12-11');
+  });
+
+  it('đơn mới chưa giao không đẩy ngày tham chiếu khỏi dữ liệu bán', async () => {
+    const service = buildService({
+      orders: [
+        makeOrder({
+          id: 'LS-1001',
+          createdAt: '2026-12-11T10:00:00.000Z',
+          state: 'Hoàn',
+        }),
+        makeOrder({
+          id: 'DH-1009',
+          createdAt: '2026-12-19T10:00:00.000Z',
+          state: 'Mới tạo',
+        }),
+      ],
+      inventory: [makeInventory({ sku: 'NM-25', stock: 486 })],
+    });
+
+    const { referenceDate } = await service.forecast();
+    expect(referenceDate).toBe('2026-12-11');
   });
 
   it('đơn chưa giao không tính doanh số', async () => {
@@ -203,13 +277,13 @@ describe('BiService forecast', () => {
         makeOrder({
           id: 'LS-1',
           items: [{ sku: 'NM-35', quantity: 10 }],
-          createdAt: '2026-11-20T10:00:00.000Z',
+          createdAt: '2026-12-09T10:00:00.000Z',
           state: 'Chờ kho',
         }),
         makeOrder({
           id: 'LS-2',
           items: [{ sku: 'NM-35', quantity: 3 }],
-          createdAt: '2026-11-20T10:00:00.000Z',
+          createdAt: '2026-12-09T10:00:00.000Z',
           state: 'Hoàn',
         }),
       ],
@@ -224,6 +298,67 @@ describe('BiService forecast', () => {
   });
 });
 
+describe('BiService evaluation', () => {
+  it('backtest naive forecast trả MAE/MAPE/bias và top lệch', async () => {
+    const service = buildService({
+      orders: [
+        makeOrder({
+          id: 'LS-A-actual',
+          items: [{ sku: 'NM-35', quantity: 17 }],
+          createdAt: '2026-12-09T10:00:00.000Z',
+          state: 'Hoàn',
+        }),
+        makeOrder({
+          id: 'LS-A-predicted',
+          items: [{ sku: 'NM-35', quantity: 7 }],
+          createdAt: '2026-12-01T10:00:00.000Z',
+          state: 'Hoàn',
+        }),
+        makeOrder({
+          id: 'LS-B-predicted',
+          items: [{ sku: 'NM-40', quantity: 5 }],
+          createdAt: '2026-12-01T10:00:00.000Z',
+          state: 'Hoàn',
+        }),
+      ],
+      inventory: [
+        makeInventory({ sku: 'NM-35', stock: 100 }),
+        makeInventory({ sku: 'NM-40', stock: 100 }),
+      ],
+    });
+
+    const evaluation = await service.evaluation();
+    expect(evaluation?.formulaVersion).toBe('naive-v1');
+    expect(evaluation?.referenceDate).toBe('2026-12-09');
+    expect(evaluation?.overall).toEqual({
+      evaluatedSkus: 2,
+      mae: 7.5,
+      mape: 0.59,
+      bias: 2.5,
+    });
+    expect(evaluation?.rows[0]).toMatchObject({
+      sku: 'NM-35',
+      actual7d: 17,
+      predicted7d: 7,
+      error: 10,
+      absError: 10,
+    });
+    expect(evaluation?.rows[1]).toMatchObject({
+      sku: 'NM-40',
+      actual7d: 0,
+      predicted7d: 5,
+      error: -5,
+      absError: 5,
+      ape: null,
+    });
+  });
+
+  it('trả null khi chưa có ngày tham chiếu', async () => {
+    const service = buildService({ orders: [], inventory: [] });
+    expect(await service.evaluation()).toBeNull();
+  });
+});
+
 describe('BiService anomalies', () => {
   it('phát hiện tồn kho sắp hết khi số ngày còn lại dưới 7 và có đơn bán', async () => {
     const service = buildService({
@@ -231,7 +366,7 @@ describe('BiService anomalies', () => {
         makeOrder({
           id: 'LS-1',
           items: [{ sku: 'NM-10', quantity: 2 }],
-          createdAt: '2026-11-20T10:00:00.000Z',
+          createdAt: '2026-12-09T10:00:00.000Z',
           state: 'Hoàn',
         }),
       ],
@@ -250,7 +385,7 @@ describe('BiService anomalies', () => {
         makeOrder({
           id: 'LS-1',
           items: [{ sku: 'NM-10', quantity: 7 }],
-          createdAt: '2026-11-20T10:00:00.000Z',
+          createdAt: '2026-12-09T10:00:00.000Z',
           state: 'Hoàn',
         }),
       ],
@@ -263,14 +398,15 @@ describe('BiService anomalies', () => {
   it('phát hiện tỷ lệ hoàn kênh vượt chung hơn 10 điểm phần trăm', async () => {
     const orders: Order[] = [];
     const returns: Return[] = [];
-    // Kênh Chat: 20 đơn đã giao, 9 đơn hoàn (45%). Kênh Web: 20 đơn đã
-    // giao, 1 đơn hoàn (5%). Tỷ lệ chung 10/40 = 25%, Chat vượt 20 điểm.
+    // Kênh Nhắn tin: 20 đơn đã giao, 9 đơn hoàn (45%). Kênh Tự đặt trên
+    // website: 20 đơn đã giao, 1 đơn hoàn (5%). Tỷ lệ chung 10/40 = 25%,
+    // Nhắn tin vượt 20 điểm.
     for (let i = 1; i <= 20; i += 1) {
       orders.push(
         makeOrder({
           id: `CH-${i}`,
           channelId: 'K-1001',
-          createdAt: '2026-11-20T10:00:00.000Z',
+          createdAt: '2026-12-09T10:00:00.000Z',
           state: 'Hoàn',
         }),
       );
@@ -278,7 +414,7 @@ describe('BiService anomalies', () => {
         makeOrder({
           id: `WE-${i}`,
           channelId: 'K-1002',
-          createdAt: '2026-11-20T10:00:00.000Z',
+          createdAt: '2026-12-09T10:00:00.000Z',
           state: 'Hoàn',
         }),
       );
@@ -303,7 +439,7 @@ describe('BiService anomalies', () => {
         makeOrder({
           id: `CH-${i}`,
           channelId: 'K-1001',
-          createdAt: '2026-11-20T10:00:00.000Z',
+          createdAt: '2026-12-09T10:00:00.000Z',
           state: 'Hoàn',
         }),
       );
@@ -321,13 +457,13 @@ describe('BiService anomalies', () => {
         makeOrder({
           id: 'LS-1',
           items: [{ sku: 'NM-35', quantity: 17 }],
-          createdAt: '2026-11-20T10:00:00.000Z',
+          createdAt: '2026-12-09T10:00:00.000Z',
           state: 'Hoàn',
         }),
         makeOrder({
           id: 'LS-2',
           items: [{ sku: 'NM-35', quantity: 7 }],
-          createdAt: '2026-11-12T10:00:00.000Z',
+          createdAt: '2026-12-01T10:00:00.000Z',
           state: 'Hoàn',
         }),
       ],
@@ -345,13 +481,13 @@ describe('BiService anomalies', () => {
         makeOrder({
           id: 'LS-1',
           items: [{ sku: 'NM-35', quantity: 12 }],
-          createdAt: '2026-11-20T10:00:00.000Z',
+          createdAt: '2026-12-09T10:00:00.000Z',
           state: 'Hoàn',
         }),
         makeOrder({
           id: 'LS-2',
           items: [{ sku: 'NM-35', quantity: 4 }],
-          createdAt: '2026-11-12T10:00:00.000Z',
+          createdAt: '2026-12-01T10:00:00.000Z',
           state: 'Hoàn',
         }),
       ],
@@ -367,7 +503,7 @@ describe('BiService anomalies', () => {
         makeOrder({
           id: 'LS-1',
           items: [{ sku: 'NM-10', quantity: 2 }],
-          createdAt: '2026-11-20T10:00:00.000Z',
+          createdAt: '2026-12-09T10:00:00.000Z',
           state: 'Hoàn',
         }),
       ],
@@ -394,7 +530,7 @@ describe('BiService decisions and feedback', () => {
         makeOrder({
           id: 'LS-1',
           items: [{ sku: 'NM-10', quantity: 2 }],
-          createdAt: '2026-11-20T10:00:00.000Z',
+          createdAt: '2026-12-09T10:00:00.000Z',
           state: 'Hoàn',
         }),
       ],
@@ -504,7 +640,7 @@ describe('BiService dx-score', () => {
           orderId: 'LS-1',
           actor: 'manager',
           role: 'Quản lý',
-          at: '2026-11-20T10:00:00.000Z',
+          at: '2026-12-09T10:00:00.000Z',
         }),
       ],
       approvals: [
@@ -514,10 +650,10 @@ describe('BiService dx-score', () => {
           subjectId: 'LS-1',
           reason: 'Sửa địa chỉ',
           requestedBy: 'son',
-          requestedAt: '2026-11-20T09:00:00.000Z',
+          requestedAt: '2026-12-09T09:00:00.000Z',
           status: 'approved',
           decidedBy: 'manager',
-          decidedAt: '2026-11-20T10:00:00.000Z',
+          decidedAt: '2026-12-09T10:00:00.000Z',
           decisionReason: null,
           appliedAt: null,
         },
@@ -532,7 +668,7 @@ describe('BiService dx-score', () => {
         makeOrder({
           id: 'LS-1',
           items: [{ sku: 'NM-10', quantity: 2 }],
-          createdAt: '2026-11-20T10:00:00.000Z',
+          createdAt: '2026-12-09T10:00:00.000Z',
           state: 'Hoàn',
         }),
       ],
@@ -550,7 +686,7 @@ describe('BiService dx-score', () => {
     const score = await lowStock.dxScore();
     expect(score.formulaVersion).toBe('v1');
     // Đơn trong bộ này tạo ngày 20/11 nên ngày tham chiếu là 20/11.
-    expect(score.referenceDate).toBe('2026-11-20');
+    expect(score.referenceDate).toBe('2026-12-09');
     expect(score.total).toBe(100);
     expect(score.i.score).toBe(30);
     expect(score.i.correctApproved.value).toBe(1);
@@ -580,7 +716,7 @@ describe('BiService dx-score', () => {
       { type: 'order.edit.closed', avgMs: 3600000, n: 1 },
     ]);
     expect(main.h.decisionsPerPersonPerDayByRole).toEqual([
-      { role: 'Quản lý', date: '2026-11-20', count: 1 },
+      { role: 'Quản lý', date: '2026-12-09', count: 1 },
     ]);
     expect(main.h.exceptionRatio.value).toBe(0.5);
   });
@@ -609,7 +745,7 @@ describe('BiService dx-score', () => {
         makeOrder({
           id: 'LS-1',
           items: [{ sku: 'NM-35', quantity: 17 }],
-          createdAt: '2026-11-20T10:00:00.000Z',
+          createdAt: '2026-12-09T10:00:00.000Z',
           state: 'Hoàn',
         }),
       ],
@@ -655,7 +791,7 @@ describe('S11 pilot test set', () => {
             id: `P-${sku}-${channelId}`,
             channelId,
             items: [{ sku, quantity: qty }],
-            createdAt: '2026-11-20T10:00:00.000Z',
+            createdAt: '2026-12-09T10:00:00.000Z',
             state: 'Hoàn',
           }),
         );
@@ -664,7 +800,7 @@ describe('S11 pilot test set', () => {
             id: `P-${sku}-${channelId}-prev`,
             channelId,
             items: [{ sku, quantity: qty }],
-            createdAt: '2026-11-12T10:00:00.000Z',
+            createdAt: '2026-12-01T10:00:00.000Z',
             state: 'Hoàn',
           }),
         );
@@ -681,7 +817,7 @@ describe('S11 pilot test set', () => {
           id: `L-${sku}`,
           channelId: 'K-1001',
           items: [{ sku, quantity: 2 }],
-          createdAt: '2026-11-20T10:00:00.000Z',
+          createdAt: '2026-12-09T10:00:00.000Z',
           state: 'Hoàn',
         }),
       );
@@ -700,7 +836,7 @@ describe('S11 pilot test set', () => {
             id: `H-${channelId}-${i}`,
             channelId,
             items: [{ sku: neutralSku, quantity: 1 }],
-            createdAt: '2026-11-20T10:00:00.000Z',
+            createdAt: '2026-12-09T10:00:00.000Z',
             state: 'Hoàn',
           }),
         );
@@ -717,7 +853,7 @@ describe('S11 pilot test set', () => {
           id: `N-${i}`,
           channelId: 'K-1001',
           items: [{ sku: neutralSku, quantity: 1 }],
-          createdAt: '2026-11-20T10:00:00.000Z',
+          createdAt: '2026-12-09T10:00:00.000Z',
           state: 'Hoàn',
         }),
       );
@@ -736,7 +872,7 @@ describe('S11 pilot test set', () => {
           id: `S-${sku}`,
           channelId: 'K-1001',
           items: [{ sku, quantity: 12 }],
-          createdAt: '2026-11-20T10:00:00.000Z',
+          createdAt: '2026-12-09T10:00:00.000Z',
           state: 'Hoàn',
         }),
       );
@@ -745,7 +881,7 @@ describe('S11 pilot test set', () => {
           id: `S-${sku}-prev`,
           channelId: 'K-1001',
           items: [{ sku, quantity: 5 }],
-          createdAt: '2026-11-12T10:00:00.000Z',
+          createdAt: '2026-12-01T10:00:00.000Z',
           state: 'Hoàn',
         }),
       );

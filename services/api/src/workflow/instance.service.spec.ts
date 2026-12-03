@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { Caller } from '../auth/auth.types';
 import { AuditService } from '../audit/audit.service';
 import { createTestDbService } from '../db/test-helpers';
@@ -13,6 +16,12 @@ const COORDINATOR: Caller = {
   userId: 'user-son',
   username: 'son',
   roles: ['Điều phối viên'],
+};
+
+const MANAGER: Caller = {
+  userId: 'user-quanly',
+  username: 'quan-ly',
+  roles: ['Quản lý'],
 };
 
 function buildServices(): {
@@ -130,6 +139,31 @@ describe('WorkflowInstanceService', () => {
     });
   });
 
+  it('revertTransition lùi đúng một bước, kể cả từ trạng thái cuối', async () => {
+    const { instances, audit } = buildServices();
+    const id = await startOrderFlow(instances, 'DH-1099');
+    await instances.transition(id, { to: 'Đã kiểm tra' }, COORDINATOR);
+    await instances.transition(
+      id,
+      { to: 'Hủy', reason: 'test' },
+      COORDINATOR,
+    );
+    const reverted = await instances.revertTransition(
+      id,
+      'Hủy',
+      COORDINATOR,
+      'OMS save failed',
+    );
+    expect(reverted.currentState).toBe('Đã kiểm tra');
+    expect(reverted.status).toBe('active');
+    expect(reverted.history).toHaveLength(2);
+    expect(
+      (await audit.getAll()).filter(
+        (r) => r.action === 'workflow.instance.transition.reverted',
+      ),
+    ).toHaveLength(1);
+  });
+
   it('chuyển trái phép hoặc sai vai thì từ chối kèm audit', async () => {
     const { instances, audit } = buildServices();
     const id = await startOrderFlow(instances, 'DH-1001');
@@ -155,6 +189,55 @@ describe('WorkflowInstanceService', () => {
         (r) => r.action === 'workflow.instance.transition.denied',
       ),
     ).toHaveLength(2);
+  });
+
+  it('áp quyết định ngoài sang trạng thái cuối dù định nghĩa không cho chuyển đó', async () => {
+    const { instances, audit } = buildServices();
+    const id = await startOrderFlow(instances, 'DH-1001');
+    await instances.transition(id, { to: 'Đã kiểm tra' }, COORDINATOR);
+    await instances.transition(id, { to: 'Chờ kho' }, COORDINATOR);
+    // Đối chứng: transition() thường từ chối Hủy từ Chờ kho.
+    await expect(
+      instances.transition(
+        id,
+        { to: 'Hủy', reason: 'Khách hủy' },
+        COORDINATOR,
+      ),
+    ).rejects.toThrow('không có trong định nghĩa');
+    const applied = await instances.applyExternalDecision(id, 'Hủy', MANAGER, {
+      reason: 'Khách gọi hủy đơn, lý do đổi ý không mua nữa',
+    });
+    expect(applied.currentState).toBe('Hủy');
+    expect(applied.status).toBe('completed');
+    expect(applied.history.at(-1)).toMatchObject({
+      from: 'Chờ kho',
+      to: 'Hủy',
+      by: 'quan-ly',
+      reason: 'Khách gọi hủy đơn, lý do đổi ý không mua nữa',
+    });
+    expect(
+      (await audit.getAll()).filter(
+        (record) => record.action === 'workflow.instance.transition',
+      ),
+    ).toHaveLength(3);
+  });
+
+  it('áp quyết định ngoài sang trạng thái không phải trạng thái cuối thì báo 409', async () => {
+    const { instances } = buildServices();
+    const id = await startOrderFlow(instances, 'DH-1001');
+    await expect(
+      instances.applyExternalDecision(id, 'Chờ kho', MANAGER),
+    ).rejects.toThrow('không phải trạng thái cuối');
+    expect((await instances.get(id)).currentState).toBe('Mới tạo');
+  });
+
+  it('áp quyết định ngoài khi instance đã xong thì báo 409', async () => {
+    const { instances } = buildServices();
+    const id = await startOrderFlow(instances, 'DH-1001');
+    await instances.applyExternalDecision(id, 'Hủy', MANAGER);
+    await expect(
+      instances.applyExternalDecision(id, 'Hoàn', MANAGER),
+    ).rejects.toThrow('đang ở trạng thái "completed"');
   });
 
   it('tạm dừng rồi tiếp tục, chuyển khi đang tạm dừng thì chặn', async () => {
@@ -209,6 +292,62 @@ describe('WorkflowInstanceService', () => {
     );
   });
 
+  it('instance pin version lúc start, không đổi theo version active mới', async () => {
+    const originalDir = process.env.WORKFLOW_DEFINITIONS_DIR;
+    const dir = mkdtempSync(join(tmpdir(), 'workflow-pin-'));
+    try {
+      const base = JSON.parse(
+        readFileSync(
+          join(__dirname, 'definitions', 'order-flow.v1.json'),
+          'utf-8',
+        ),
+      ) as {
+        version: string;
+        transitions: Array<Record<string, string>>;
+        [key: string]: unknown;
+      };
+      const v2 = {
+        ...base,
+        version: '2',
+        transitions: base.transitions.map((transition) =>
+          transition.from === 'Mới tạo' && transition.to === 'Đã kiểm tra'
+            ? { ...transition, role: 'Quản lý' }
+            : transition,
+        ),
+      };
+      writeFileSync(join(dir, 'order-flow.v1.json'), JSON.stringify(base));
+      writeFileSync(join(dir, 'order-flow.v2.json'), JSON.stringify(v2));
+      process.env.WORKFLOW_DEFINITIONS_DIR = dir;
+
+      const workflow = new WorkflowService();
+      workflow.onModuleInit();
+      const audit = new AuditService();
+      const instances = new WorkflowInstanceService(
+        workflow,
+        audit,
+        new InMemoryWorkflowInstanceStore(),
+      );
+
+      const oldId = await startOrderFlow(instances, 'DH-1001');
+      workflow.setActiveVersion('order-flow', '2');
+      const newId = await startOrderFlow(instances, 'DH-1002');
+
+      await expect(
+        instances.transition(oldId, { to: 'Đã kiểm tra' }, COORDINATOR),
+      ).resolves.toMatchObject({ definitionVersion: '1', currentState: 'Đã kiểm tra' });
+      await expect(
+        instances.transition(newId, { to: 'Đã kiểm tra' }, COORDINATOR),
+      ).rejects.toThrow('yêu cầu vai "Quản lý"');
+    } finally {
+      if (originalDir === undefined) {
+        delete process.env.WORKFLOW_DEFINITIONS_DIR;
+      } else {
+        process.env.WORKFLOW_DEFINITIONS_DIR = originalDir;
+      }
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('bản sao trả ra không làm đổi instance trong kho', async () => {
     const { instances } = buildServices();
     const id = await startOrderFlow(instances, 'DH-1001');
@@ -227,7 +366,7 @@ describe('PostgresWorkflowInstanceStore', () => {
     const store = new PostgresWorkflowInstanceStore(db);
     const instances = new WorkflowInstanceService(workflow, audit, store);
     const started = await instances.start(
-      { definitionId: 'order-flow', businessKey: 'DH-1001', context: { kenh: 'Web' } },
+      { definitionId: 'order-flow', businessKey: 'DH-1001', context: { kenh: 'Tự đặt trên website' } },
       COORDINATOR,
     );
     expect(started.id).toBe('WF-1001');
@@ -239,7 +378,7 @@ describe('PostgresWorkflowInstanceStore', () => {
     expect(moved.history).toHaveLength(2);
     const loaded = await store.findById(started.id);
     expect(loaded).toEqual(moved);
-    expect(loaded?.context).toEqual({ kenh: 'Web' });
+    expect(loaded?.context).toEqual({ kenh: 'Tự đặt trên website' });
     expect(await store.findByBusinessKey('order-flow', 'DH-1001')).toEqual(
       moved,
     );

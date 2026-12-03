@@ -13,8 +13,8 @@
 // Không đọc, không ghi secret nào; chỉ ghi 2 tệp JSON dữ liệu mẫu.
 //
 // Quy ước dữ liệu (xem thêm services/api/src/seed/data/README.md):
-// - Cửa sổ lịch sử 28 ngày: 26/10/2026 tới 22/11/2026. Mọi thời điểm
-//   sinh ra đều không vượt quá 23/11/2026 00:00 UTC, tức không có bản ghi
+// - Cửa sổ lịch sử 28 ngày: 30/11/2026 tới 27/12/2026. Mọi thời điểm
+//   sinh ra đều không vượt quá 28/12/2026 00:00 UTC, tức không có bản ghi
 //   nào mang thời gian tương lai so với lúc nạp seed.
 // - Đơn lịch sử dùng mã LS-1001 trở đi (LS = lịch sử), không dùng mã DH
 //   để khỏi làm lệch bộ đếm đơn tạo tay DH-1009 của 8 đơn demo.
@@ -29,16 +29,19 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const GENERATOR_SEED = 20261123;
-const WINDOW_START = Date.parse('2026-10-26T02:00:00.000Z');
-const SEED_RUN_CAP = Date.parse('2026-11-23T00:00:00.000Z');
+const WINDOW_START = Date.parse('2026-11-30T02:00:00.000Z');
+const SEED_RUN_CAP = Date.parse('2026-12-28T00:00:00.000Z');
 const HISTORICAL_COUNT = 112;
 
 // Phân bố 9 trạng thái cho 112 đơn lịch sử. Đang giao tối đa 5 vì chỉ có
 // 5 tài xế và 5 xe: đơn ở Đang giao giữ 1 tài xế và 1 xe tới khi giao xong.
+// Quota Đang giao để 4 (không phải 5) để cặp TX-1001/XE-1001 còn sẵn sàng
+// cho demo, khớp snapshot đóng băng: 4 đơn Đang giao giữ 4 cặp, 9 đơn
+// Đã giao.
 const STATE_QUOTAS = {
   Hoàn: 63,
-  'Đã giao': 8,
-  'Đang giao': 5,
+  'Đã giao': 9,
+  'Đang giao': 4,
   'Chờ điều xe': 8,
   'Đang đóng gói': 8,
   'Chờ kho': 8,
@@ -62,23 +65,33 @@ const MAX_OFFSET_HOURS = {
   Hủy: 4,
 };
 
+// Kênh nguồn đơn của đơn lịch sử. Gọi điện thoại đã gộp vào Nhắn tin
+// (K-1001): lượt rút 25% của kênh cũ giữ nguyên để dữ liệu khớp snapshot
+// cũ, đơn rút trúng vẫn mang K-1001 nên chỉ 31 đơn đổi mã, còn lại giữ
+// nguyên. Trọng số giữ tổng 100.
 const CHANNELS = [
-  { id: 'K-1001', name: 'Chat', weight: 40 },
-  { id: 'K-1002', name: 'Web', weight: 35 },
-  { id: 'K-1003', name: 'Điện thoại', weight: 25 },
+  { id: 'K-1001', name: 'Nhắn tin', weight: 40 },
+  { id: 'K-1002', name: 'Tự đặt trên website', weight: 35 },
+  { id: 'K-1001', name: 'Nhắn tin (gọi điện)', weight: 25 },
 ];
 
+// Địa chỉ mẫu theo danh mục hành chính mới (Quyết định 19/2025/QĐ-TTg,
+// 34 tỉnh/thành, 3321 xã/phường, không còn cấp quận/huyện): phường cũ
+// trước sáp nhập đổi sang phường mới (Phạm Đình Hổ -> Hai Bà Trưng,
+// Trần Hưng Đạo -> Cửa Nam, Láng Hạ -> Láng, Hoàng Văn Thụ -> Hồng
+// Bàng); 2 nơi giữ nguyên vì phường vẫn còn trong danh mục mới (Xã
+// Đông Anh, Phường Bãi Cháy) nên giữ cả quận/huyện cũ trong dữ liệu để
+// khớp snapshot đã đóng băng. Tên đường giữ nguyên vì đường không đổi
+// theo sáp nhập.
 const ADDRESSES = [
   {
     province: 'Hà Nội',
-    district: 'Hai Bà Trưng',
-    ward: 'Phường Phạm Đình Hổ',
+    ward: 'Phường Hai Bà Trưng',
     streets: ['phố Hàng Bè', 'phố Huế', 'phố Bạch Mai'],
   },
   {
     province: 'Hà Nội',
-    district: 'Hoàn Kiếm',
-    ward: 'Phường Trần Hưng Đạo',
+    ward: 'Phường Cửa Nam',
     streets: ['phố Trần Hưng Đạo', 'phố Hàng Bài', 'phố Lý Thường Kiệt'],
   },
   {
@@ -89,14 +102,12 @@ const ADDRESSES = [
   },
   {
     province: 'Hà Nội',
-    district: 'Đống Đa',
-    ward: 'Phường Láng Hạ',
+    ward: 'Phường Láng',
     streets: ['phố Láng Hạ', 'phố Thái Hà'],
   },
   {
     province: 'Hải Phòng',
-    district: 'Hồng Bàng',
-    ward: 'Phường Hoàng Văn Thụ',
+    ward: 'Phường Hồng Bàng',
     streets: ['phố Hoàng Văn Thụ', 'phố Quang Trung'],
   },
   {
@@ -107,14 +118,32 @@ const ADDRESSES = [
   },
 ];
 
-// Địa chỉ tin cậy thấp (chỉ tỉnh đúng 40 + địa chỉ chi tiết 10 = 50),
-// chỉ dùng cho đơn còn ở Mới tạo hoặc Đã kiểm tra vì rào chắn địa chỉ
-// chặn đơn tin cậy dưới 70 đi tiếp tới Chờ kho.
+// Địa chỉ tin cậy thấp: chuỗi thô có phường giả "Phường Không Có" để
+// demo tab Lỗi phân tách. Chỉ dùng cho 1 đơn Mới tạo: đơn Đã kiểm tra
+// trở đi phải qua vòng phân tách nên không được ở mức rủi ro cao (tin
+// cậy dưới 70), rào chắn địa chỉ chặn đơn đó đi tiếp tới Chờ kho.
 const LOW_TRUST_ADDRESS = {
   province: 'Hà Nội',
   district: 'Quận Không Có',
   ward: 'Phường Không Có',
   street: 'Số 12 ngõ 34 phố Hàng Bè',
+};
+
+// Phường thật cho đơn Đã kiểm tra lọt vào nhóm tin cậy thấp (theo
+// snapshot đã đóng băng, sửa tay ở c4bcf55): hist-order-9 dùng Cửa Nam,
+// hist-order-112 dùng Hai Bà Trưng. Cùng mẫu FAKE_WARD_FIX trong
+// OrdersService: sửa dữ liệu cũ theo mã đơn, không đoán phường.
+const LOW_TRUST_CHECKED_FIX = {
+  'hist-order-9': {
+    province: 'Hà Nội',
+    ward: 'Phường Cửa Nam',
+    street: 'Số 12 ngõ 34 phố Hàng Bè',
+  },
+  'hist-order-112': {
+    province: 'Hà Nội',
+    ward: 'Phường Hai Bà Trưng',
+    street: 'Số 12 ngõ 34 phố Hàng Bè',
+  },
 };
 
 const CUSTOMERS = [
@@ -149,6 +178,28 @@ const CUSTOMERS = [
   'Nhà hàng Kiên',
   'Cửa hàng tạp hóa Tâm',
 ];
+
+// SĐT cố định theo tên khách: mỗi khách đúng 1 SĐT trong toàn bộ dữ liệu
+// mẫu, để thống kê hạn chế nối đúng khách theo SĐT (trước đây SĐT sinh
+// ngẫu nhiên theo từng đơn nên 112 đơn chỉ dùng 62 số, 1 số gắn cho 5
+// khách khác nhau). Đơn demo dùng số 01-08 riêng (xem
+// services/api/src/orders/data/orders.seed.json) nên số lịch sử bắt đầu
+// từ 10. 2 khách lạm dụng cho cờ hạn chế mẫu ở cuối (xem phần gán khách
+// lạm dụng trong generate()).
+const PHONE_BY_CUSTOMER = Object.fromEntries([
+  ...CUSTOMERS.map((name, index) => [
+    name,
+    `09012345${String(10 + index).padStart(2, '0')}`,
+  ]),
+  ['Cửa hàng tạp hóa Lâm', '0901234540'],
+  ['Quán ăn Hùng', '0901234541'],
+]);
+
+// 2 khách lạm dụng cho cờ hạn chế mẫu (không nằm trong CUSTOMERS để lượt
+// chọn khách ngẫu nhiên không gán thêm đơn cho họ): Lâm hoàn nhiều lần,
+// Hùng bôm hàng. Gán đơn cho họ ở phần cuối generate(), xem đó.
+const ABUSE_RETURN_CUSTOMER = 'Cửa hàng tạp hóa Lâm';
+const ABUSE_NOT_RECEIVED_CUSTOMER = 'Quán ăn Hùng';
 
 const RETURN_REASONS = [
   'Hàng bị vỡ khi vận chuyển',
@@ -187,13 +238,13 @@ const CATALOG = [
   { sku: 'NM-40', name: 'Nước mắm 40 độ 500ml', unit: 'chai', unitPrice: 142000, weight: 0, finalStock: 452 },
   { sku: 'HS-KHO', name: 'Hải sản khô 500g', unit: 'gói', unitPrice: 105000, weight: 10, finalStock: 304 },
   { sku: 'NM-15', name: 'Nước mắm 15 độ 500ml', unit: 'chai', unitPrice: 64000, weight: 9, finalStock: 398 },
-  { sku: 'MT-08', name: 'Mắm tôm 250g', unit: 'hũ', unitPrice: null, weight: 4, finalStock: 87 },
-  { sku: 'CK-03', name: 'Cá khô 300g', unit: 'gói', unitPrice: null, weight: 5, finalStock: 324 },
-  { sku: 'NM-30', name: 'Nước mắm 30 độ 500ml', unit: 'chai', unitPrice: null, weight: 5, finalStock: 251 },
-  { sku: 'NM-45', name: 'Nước mắm 45 độ 500ml', unit: 'chai', unitPrice: null, weight: 3, finalStock: 91 },
-  { sku: 'MT-12', name: 'Mắm tôm 500g', unit: 'hũ', unitPrice: null, weight: 3, finalStock: 93 },
-  { sku: 'HS-MUC', name: 'Mực khô 200g', unit: 'gói', unitPrice: null, weight: 4, finalStock: 89 },
-  { sku: 'CK-07', name: 'Cá khô 500g', unit: 'gói', unitPrice: null, weight: 4, finalStock: 106 },
+  { sku: 'MT-08', name: 'Mắm tôm 250g', unit: 'hũ', unitPrice: 55000, weight: 4, finalStock: 87 },
+  { sku: 'CK-03', name: 'Cá khô 300g', unit: 'gói', unitPrice: 65000, weight: 5, finalStock: 324 },
+  { sku: 'NM-30', name: 'Nước mắm 30 độ 500ml', unit: 'chai', unitPrice: 105000, weight: 5, finalStock: 251 },
+  { sku: 'NM-45', name: 'Nước mắm 45 độ 500ml', unit: 'chai', unitPrice: 155000, weight: 3, finalStock: 91 },
+  { sku: 'MT-12', name: 'Mắm tôm 500g', unit: 'hũ', unitPrice: 95000, weight: 3, finalStock: 93 },
+  { sku: 'HS-MUC', name: 'Mực khô 200g', unit: 'gói', unitPrice: 150000, weight: 4, finalStock: 89 },
+  { sku: 'CK-07', name: 'Cá khô 500g', unit: 'gói', unitPrice: 105000, weight: 4, finalStock: 106 },
   { sku: 'NM-10', name: 'Nước mắm 10 độ 500ml', unit: 'chai', unitPrice: 45000, weight: 7, lowStock: true },
   { sku: 'NM-20', name: 'Nước mắm 20 độ 500ml', unit: 'chai', unitPrice: 78000, weight: 9, lowStock: true },
   { sku: 'NM-35', name: 'Nước mắm 35 độ 500ml', unit: 'chai', unitPrice: 118000, weight: 22, spike: true, lowStock: true },
@@ -286,8 +337,8 @@ function generate() {
   const random = mulberry32(GENERATOR_SEED);
   const bySku = new Map(CATALOG.map((item) => [item.sku, item]));
   const spikeSku = CATALOG.find((item) => item.spike).sku;
-  const last7Start = Date.parse('2026-11-16T00:00:00.000Z');
-  const prev7Start = Date.parse('2026-11-09T00:00:00.000Z');
+  const last7Start = Date.parse('2026-12-21T00:00:00.000Z');
+  const prev7Start = Date.parse('2026-12-14T00:00:00.000Z');
 
   // Danh sách trạng thái đích đúng phân bố, xáo trộn xác định.
   const states = [];
@@ -298,7 +349,11 @@ function generate() {
   }
   const shuffledStates = shuffle(random, states);
 
-  // 3 đơn tin cậy thấp, chỉ ở Mới tạo hoặc Đã kiểm tra.
+  // 3 đơn tin cậy thấp, chỉ ở Mới tạo hoặc Đã kiểm tra. Giữ nguyên cách
+  // chọn để không đổi dãy số ngẫu nhiên phía sau và khớp snapshot đã
+  // đóng băng. Nhưng đơn Đã kiểm tra không được ở mức rủi ro cao nên 2
+  // đơn Đã kiểm tra trong nhóm này dùng phường thật cố định (xem
+  // LOW_TRUST_CHECKED_FIX), chỉ đơn Mới tạo giữ chuỗi thô xấu.
   const lowTrustIndexes = new Set();
   const earlyIndexes = shuffledStates
     .map((state, index) => ({ state, index }))
@@ -308,13 +363,14 @@ function generate() {
     lowTrustIndexes.add(index);
   }
 
-  // 2 đơn Chờ điều xe từng giao thất bại 1 lần rồi quay lại.
+  // 3 đơn Chờ điều xe từng giao thất bại 1 lần rồi quay lại (2 đơn cũ
+  // cộng 1 đơn cho khách bôm hàng mẫu ở phần gán khách lạm dụng).
   const failedIndexes = new Set();
   const dispatchable = shuffledStates
     .map((state, index) => ({ state, index }))
     .filter((entry) => entry.state === 'Chờ điều xe')
     .map((entry) => entry.index);
-  for (const index of shuffle(random, dispatchable).slice(0, 2)) {
+  for (const index of shuffle(random, dispatchable).slice(0, 3)) {
     failedIndexes.add(index);
   }
 
@@ -330,13 +386,26 @@ function generate() {
     const createdMs = Math.floor(createdAt / 60000) * 60000;
     const channel = pickWeighted(random, CHANNELS);
     const customer = CUSTOMERS[Math.floor(random() * CUSTOMERS.length)];
-    let phoneNumber = 10 + Math.floor(random() * 90);
-    if (phoneNumber === 67 || phoneNumber === 68 || phoneNumber === 69) {
-      phoneNumber = 70;
-    }
-    const phone = `09012345${String(phoneNumber).padStart(2, '0')}`;
-    const address = lowTrustIndexes.has(index)
-      ? { ...LOW_TRUST_ADDRESS }
+    // SĐT cố định theo tên khách (xem PHONE_BY_CUSTOMER). Vẫn rút 1 lượt
+    // ngẫu nhiên rồi bỏ để dãy số phía sau không đổi (xem ghi chú PRNG
+    // đầu tệp).
+    void random();
+    const phone = PHONE_BY_CUSTOMER[customer];
+    const idempotencyKey = `hist-order-${index + 1}`;
+    // Đơn tin cậy thấp ở Mới tạo giữ địa chỉ xấu (sau đó đổi thành chuỗi
+    // thô xấu ở dưới); đơn Đã kiểm tra trong nhóm này dùng phường thật
+    // cố định. Đơn tin cậy thấp bỏ qua bước chọn địa điểm nên không tốn
+    // lượt ngẫu nhiên, giữ nguyên dãy số phía sau.
+    const parts = lowTrustIndexes.has(index)
+      ? targetState === 'Mới tạo'
+        ? { ...LOW_TRUST_ADDRESS }
+        : {
+            ...(LOW_TRUST_CHECKED_FIX[idempotencyKey] ?? {
+              province: 'Hà Nội',
+              ward: 'Phường Hai Bà Trưng',
+              street: 'Số 12 ngõ 34 phố Hàng Bè',
+            }),
+          }
       : (() => {
           const place =
             ADDRESSES[Math.floor(random() * ADDRESSES.length)];
@@ -347,6 +416,16 @@ function generate() {
             street: `Số ${1 + Math.floor(random() * 120)} ${place.streets[Math.floor(random() * place.streets.length)]}`,
           };
         })();
+    // Đơn Mới tạo chỉ lưu chuỗi thô, chưa tách, chưa chấm điểm (luồng
+    // địa chỉ mới): nối các phần đã chọn thành chuỗi khách ghi.
+    const address =
+      targetState === 'Mới tạo'
+        ? {
+            raw: [parts.street, parts.ward, parts.district, parts.province]
+              .filter((part) => part !== undefined && part !== '')
+              .join(', '),
+          }
+        : parts;
     const lineCount = random() < 0.7 ? 1 : 2;
     const items = [];
     const usedSkus = new Set();
@@ -374,7 +453,7 @@ function generate() {
       dayStart(createdMs) + deadlineDays * 24 * 60 * 60 * 1000 + 10 * 60 * 60 * 1000,
     );
     const order = {
-      idempotencyKey: `hist-order-${index + 1}`,
+      idempotencyKey,
       customer,
       phone,
       items,
@@ -433,10 +512,11 @@ function generate() {
     list.push(order);
     byChannel.set(order.channelId, list);
   }
+  // Trả hàng gộp theo kênh mới: 1 đơn hoàn của kênh Gọi điện thoại cũ
+  // chuyển sang Nhắn tin (9 + 1 = 10), tổng vẫn 13 đơn hoàn.
   const returnPlan = [
-    { channelId: 'K-1001', count: 9 },
+    { channelId: 'K-1001', count: 10 },
     { channelId: 'K-1002', count: 3 },
-    { channelId: 'K-1003', count: 1 },
   ];
   const nonPendingOutcomes = shuffle(random, [
     ...Array(5).fill('refunded'),
@@ -648,6 +728,52 @@ function generate() {
     };
   });
 
+  // Gán khách lạm dụng cho cờ hạn chế mẫu (xem
+  // src/seed/data/restricted-flags.seed.json): chỉ đổi tên khách và SĐT
+  // của đơn có sẵn, không đổi trạng thái, mặt hàng hay trả hàng nên không
+  // lệch phân bố trạng thái, số đơn hoàn hay số liệu BI. Chọn theo
+  // idempotencyKey đã sắp xếp để xác định qua các lần chạy.
+  // - Lâm: 5 đơn đã giao, 4 đơn hoàn (80% > ngưỡng 70%).
+  // - Hùng: 5 đơn, 3 đơn giao thất bại 1 lần (60% >= ngưỡng 60%).
+  const orderByKey = new Map(
+    orders.map((order) => [order.idempotencyKey, order]),
+  );
+  const sortedKeys = [...orderByKey.keys()].sort();
+  const returnKeys = sortedKeys.filter((key) => {
+    const order = orderByKey.get(key);
+    return (
+      order.return !== undefined &&
+      DELIVERED_STATES.has(order.targetState)
+    );
+  });
+  const lamKeys = [
+    ...returnKeys.slice(0, 4),
+    sortedKeys.find(
+      (key) =>
+        !returnKeys.includes(key) &&
+        DELIVERED_STATES.has(orderByKey.get(key).targetState),
+    ),
+  ];
+  const failedKeys = sortedKeys.filter(
+    (key) => orderByKey.get(key).failOnce === true,
+  );
+  const hungKeys = [
+    ...failedKeys,
+    ...sortedKeys
+      .filter((key) => !lamKeys.includes(key) && !failedKeys.includes(key))
+      .slice(0, 2),
+  ];
+  for (const key of lamKeys) {
+    const order = orderByKey.get(key);
+    order.customer = ABUSE_RETURN_CUSTOMER;
+    order.phone = PHONE_BY_CUSTOMER[ABUSE_RETURN_CUSTOMER];
+  }
+  for (const key of hungKeys) {
+    const order = orderByKey.get(key);
+    order.customer = ABUSE_NOT_RECEIVED_CUSTOMER;
+    order.phone = PHONE_BY_CUSTOMER[ABUSE_NOT_RECEIVED_CUSTOMER];
+  }
+
   return { orders, inventory, reserved, soldLast7, soldPrev7 };
 }
 
@@ -716,18 +842,17 @@ function validate(data) {
     DELIVERED_STATES.has(order.targetState),
   );
   const overallRate = returns.length / delivered.length;
-  const chatDelivered = delivered.filter(
+  // Tỷ lệ hoàn kênh Nhắn tin chỉ dùng để báo cáo, không còn kiểm tra
+  // vượt ngưỡng: sau khi gộp Gọi điện thoại vào Nhắn tin, kênh này có
+  // 10/46 = 21,7% so với chung 18,1%, chênh 3,6 điểm nên không còn là
+  // bất thường tỷ lệ hoàn cao trong lớp BI.
+  const msgDelivered = delivered.filter(
     (order) => order.channelId === 'K-1001',
   ).length;
-  const chatReturns = returns.filter(
+  const msgReturns = returns.filter(
     (order) => order.channelId === 'K-1001',
   ).length;
-  const chatRate = chatDelivered > 0 ? chatReturns / chatDelivered : 0;
-  if (chatReturns < 3 || chatRate - overallRate <= 0.1) {
-    errors.push(
-      `tỷ lệ hoàn kênh Chat chưa vượt ngưỡng: Chat ${(chatRate * 100).toFixed(1)}% (${chatReturns}/${chatDelivered}), chung ${(overallRate * 100).toFixed(1)}%`,
-    );
-  }
+  const msgRate = msgDelivered > 0 ? msgReturns / msgDelivered : 0;
   const spikeLast = soldLast7.get('NM-35') ?? 0;
   const spikePrev = soldPrev7.get('NM-35') ?? 0;
   if (spikePrev < 5 || spikeLast <= 2 * spikePrev) {
@@ -765,7 +890,7 @@ function validate(data) {
   if (nm40.stock !== 452) {
     errors.push(`tồn kho NM-40 cần 452, có ${nm40.stock}`);
   }
-  return { errors, distribution, returns: returns.length, chatRate, overallRate, spikeLast, spikePrev, lowStock };
+  return { errors, distribution, returns: returns.length, msgRate, overallRate, spikeLast, spikePrev, lowStock };
 }
 
 function report(data, check) {
@@ -778,9 +903,9 @@ function report(data, check) {
       .map(([state, count]) => `${state} ${count}`)
       .join(', ')}`,
   );
-  lines.push(`Đơn hoàn: ${check.returns} (Chat ${orders.filter((o) => o.return && o.channelId === 'K-1001').length}, Web ${orders.filter((o) => o.return && o.channelId === 'K-1002').length}, Điện thoại ${orders.filter((o) => o.return && o.channelId === 'K-1003').length})`);
+  lines.push(`Đơn hoàn: ${check.returns} (Nhắn tin ${orders.filter((o) => o.return && o.channelId === 'K-1001').length}, Tự đặt trên website ${orders.filter((o) => o.return && o.channelId === 'K-1002').length})`);
   lines.push(
-    `Tỷ lệ hoàn: chung ${(check.overallRate * 100).toFixed(1)}%, Chat ${(check.chatRate * 100).toFixed(1)}%`,
+    `Tỷ lệ hoàn: chung ${(check.overallRate * 100).toFixed(1)}%, Nhắn tin ${(check.msgRate * 100).toFixed(1)}%`,
   );
   lines.push(
     `Cầu NM-35: 7 ngày trước ${check.spikePrev}, 7 ngày cuối ${check.spikeLast}`,
@@ -818,7 +943,7 @@ function main() {
   };
   const historicalFile = {
     items: data.orders,
-    note: '112 đơn lịch sử nạp lúc API khởi động sau 8 đơn demo, qua đường dịch vụ thật (create rồi transition hợp lệ, kèm shipment và trả hàng khi cần) với thời gian lùi xác định trong 28 ngày 26/10-22/11/2026. Mã đơn LS-1001 trở đi (LS = lịch sử). Xem services/api/src/seed/data/README.md.',
+    note: '112 đơn lịch sử nạp lúc API khởi động sau 8 đơn demo, qua đường dịch vụ thật (create rồi transition hợp lệ, kèm shipment và trả hàng khi cần) với thời gian lùi xác định trong 28 ngày 30/11-27/12/2026. Mã đơn LS-1001 trở đi (LS = lịch sử). Xem services/api/src/seed/data/README.md.',
   };
   const inventoryPath = outDir
     ? join(outDir, 'inventory.seed.json')

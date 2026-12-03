@@ -4,6 +4,8 @@ import { ApprovalService } from '../approvals/approval.service';
 import { InMemoryApprovalStore } from '../approvals/approval.store';
 import { AuditService } from '../audit/audit.service';
 import type { Caller } from '../auth/auth.types';
+import { ChannelsService } from '../channels/channel.service';
+import { InMemoryChannelStore } from '../channels/channel.store';
 import { InventoryService } from '../inventory/inventory.service';
 import { OrdersService } from '../orders/orders.service';
 import { WorkflowInstanceService } from '../workflow/instance.service';
@@ -48,6 +50,8 @@ async function buildServices(options: {
     new InMemoryWorkflowInstanceStore(),
   );
   const approvals = new ApprovalService(audit, new InMemoryApprovalStore());
+  const channels = new ChannelsService(audit, new InMemoryChannelStore());
+  await channels.onModuleInit();
   // Cổng đọc shipment dùng chung kho với ShipmentsService, để rào chắn
   // bằng chứng shipment ở chuyển đơn thấy đúng trạng thái vừa lưu.
   const shipmentStore = new InMemoryShipmentStore();
@@ -61,6 +65,7 @@ async function buildServices(options: {
     approvals,
     undefined,
     gate,
+    channels,
   );
   // Xe và tài xế dùng chung cho ShipmentsService: dispatch chỉ nhận
   // xe thật và tài xế thật nên kiểm thử điều xe phải tạo xe và tài xế
@@ -137,8 +142,7 @@ const MANAGER: Caller = {
 
 const ORDER_ADDRESS = {
   province: 'Hà Nội',
-  district: 'Hai Bà Trưng',
-  ward: 'Phường Phạm Đình Hổ',
+  ward: 'Phường Hai Bà Trưng',
   street: 'Số 8 phố Hàng Bè',
 };
 
@@ -149,6 +153,7 @@ async function createOrderReady(orders: OrdersService, key: string) {
     {
       idempotencyKey: key,
       customer: 'Hộ nước mắm A',
+      channelId: 'K-1001',
       items: [{ sku: 'NM-40', quantity: 2 }],
       address: ORDER_ADDRESS,
     },
@@ -249,6 +254,7 @@ describe('ShipmentsService', () => {
       {
         idempotencyKey: 'key-1',
         customer: 'Hộ nước mắm A',
+        channelId: 'K-1001',
         items: [{ sku: 'NM-40', quantity: 2 }],
         address: ORDER_ADDRESS,
       },
@@ -432,6 +438,7 @@ describe('ShipmentsService', () => {
       {
         idempotencyKey: 'key-1',
         customer: 'Hộ nước mắm A',
+        channelId: 'K-1001',
         items: [{ sku: 'NM-40', quantity: 2 }],
         address: ORDER_ADDRESS,
       },
@@ -668,6 +675,12 @@ describe('ShipmentsService', () => {
     expect((await services.orders.findOne(order.id)).state).toBe(
       'Chờ điều xe',
     );
+    const failedOrder = await services.orders.findOne(order.id);
+    expect(failedOrder.history.at(-1)).toMatchObject({
+      by: 'nam',
+      role: 'Tài xế',
+      to: 'Chờ điều xe',
+    });
     // Giao thất bại trả xe về Sẵn sàng.
     expect((await services.vehicles.get(vehicle.id)).status).toBe('Sẵn sàng');
     const failedAudit = (await services.audit.getAll()).filter(
@@ -790,6 +803,109 @@ describe('ShipmentsService', () => {
     );
     expect(again.id).toBe('GH-1002');
     expect(again.status).toBe('Chờ điều xe');
+  });
+
+  it('cancelForOrder hủy shipment Chờ điều xe theo ticket, không cần vai Điều phối viên', async () => {
+    const services = await buildServices();
+    const { order, shipment } = await createShipmentReady(services);
+    const cancelled = await services.shipments.cancelForOrder(
+      order.id,
+      'Đơn hủy theo ticket YC-032 đã duyệt.',
+      MANAGER,
+    );
+    expect(cancelled).toHaveLength(1);
+    expect(cancelled[0].id).toBe(shipment.id);
+    expect(cancelled[0].status).toBe('Đã hủy');
+    expect(cancelled[0].history.at(-1)).toMatchObject({
+      to: 'Đã hủy',
+      by: 'quan-ly',
+    });
+    expect(await actionCount(services.audit, 'shipment.cancelled')).toBe(1);
+    // cancelForOrder chỉ hủy shipment, không đổi trạng thái đơn (đơn
+    // đổi sau ở applyTicketDecision).
+    expect((await services.orders.findOne(order.id)).state).toBe(
+      'Chờ điều xe',
+    );
+  });
+
+  it('cancelForOrder hủy shipment Đang giao và trả xe, tài xế về Sẵn sàng', async () => {
+    const services = await buildServices();
+    const { order, shipment } = await createShipmentReady(services);
+    const vehicle = await createVehicleReady(services);
+    const driver = await createDriverReady(services);
+    await services.shipments.dispatch(
+      shipment.id,
+      { driverId: driver.id, vehicleId: vehicle.id },
+      COORDINATOR,
+    );
+    const cancelled = await services.shipments.cancelForOrder(
+      order.id,
+      'Đơn hủy theo ticket YC-032 đã duyệt.',
+      MANAGER,
+    );
+    expect(cancelled).toHaveLength(1);
+    expect(cancelled[0].status).toBe('Đã hủy');
+    expect((await services.vehicles.get(vehicle.id)).status).toBe('Sẵn sàng');
+    expect((await services.drivers.get(driver.id)).status).toBe('Sẵn sàng');
+    // Không ghi sự kiện giao thất bại: đơn sắp bị hủy, không quay lại
+    // hàng đợi điều xe.
+    expect((await services.orders.findOne(order.id)).state).toBe('Đang giao');
+  });
+
+  it('cancelForOrder không có shipment đang chạy thì trả về rỗng, gọi lại vẫn rỗng', async () => {
+    const services = await buildServices();
+    const { order, shipment } = await createShipmentReady(services);
+    await services.shipments.cancelForOrder(
+      order.id,
+      'Đơn hủy theo ticket YC-032 đã duyệt.',
+      MANAGER,
+    );
+    expect(
+      await services.shipments.cancelForOrder(
+        order.id,
+        'Đơn hủy theo ticket YC-032 đã duyệt.',
+        MANAGER,
+      ),
+    ).toEqual([]);
+    expect(await services.shipments.get(shipment.id)).toMatchObject({
+      status: 'Đã hủy',
+    });
+    // Đơn chưa từng có shipment: cũng trả về rỗng.
+    const other = await createOrderReady(services.orders, 'key-no-ship');
+    expect(
+      await services.shipments.cancelForOrder(
+        other.id,
+        'Đơn hủy theo ticket YC-032 đã duyệt.',
+        MANAGER,
+      ),
+    ).toEqual([]);
+  });
+
+  it('cancelForOrder giữ nguyên shipment Giao thất bại làm lịch sử', async () => {
+    const services = await buildServices();
+    const { order, shipment } = await createShipmentReady(services);
+    const vehicle = await createVehicleReady(services);
+    const driver = await createDriverReady(services);
+    await services.shipments.dispatch(
+      shipment.id,
+      { driverId: driver.id, vehicleId: vehicle.id },
+      COORDINATOR,
+    );
+    await services.shipments.fail(
+      shipment.id,
+      { reason: 'Khách không nghe máy' },
+      DRIVER,
+    );
+    expect(
+      await services.shipments.cancelForOrder(
+        order.id,
+        'Đơn hủy theo ticket YC-032 đã duyệt.',
+        MANAGER,
+      ),
+    ).toEqual([]);
+    expect((await services.shipments.get(shipment.id)).status).toBe(
+      'Giao thất bại',
+    );
   });
 
   it('get không tìm thấy thì 404, list lọc theo đơn và trạng thái', async () => {

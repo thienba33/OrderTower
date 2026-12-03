@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { GENESIS_PREV_HASH, computeAuditHash } from './audit.hash';
-import type { AuditRecord, NewAuditRecord } from './audit.types';
-import type { Transactional } from '../db/db.types';
+import type {
+  AuditRecord,
+  AuditSearchFilters,
+  AuditSearchResult,
+  NewAuditRecord,
+} from './audit.types';
+import type { Queryable, Transactional } from '../db/db.types';
 
 export const AUDIT_STORE = 'AUDIT_STORE';
 
@@ -9,8 +14,12 @@ export const AUDIT_STORE = 'AUDIT_STORE';
 // định khi chạy thật. Cả hai đều phải giữ đúng ngữ nghĩa chuỗi hash: số thứ
 // tự tăng dần, prevHash nối đúng bản ghi trước.
 export interface AuditStore {
-  append(input: NewAuditRecord): Promise<AuditRecord>;
+  // client dùng để ghi cùng transaction với nghiệp vụ; không truyền thì
+  // store tự mở giao dịch riêng.
+  append(input: NewAuditRecord, client?: Queryable): Promise<AuditRecord>;
   getAll(): Promise<AuditRecord[]>;
+  latest(): Promise<AuditRecord | null>;
+  search(filters: AuditSearchFilters): Promise<AuditSearchResult>;
 }
 
 // Dựng bản ghi đầy đủ từ số thứ tự, prevHash và đầu vào. Thời điểm at được
@@ -39,7 +48,10 @@ function buildRecord(
 export class InMemoryAuditStore implements AuditStore {
   private readonly records: AuditRecord[] = [];
 
-  async append(input: NewAuditRecord): Promise<AuditRecord> {
+  async append(
+    input: NewAuditRecord,
+    _client?: Queryable,
+  ): Promise<AuditRecord> {
     const previous = this.records[this.records.length - 1];
     const record = buildRecord(
       this.records.length + 1,
@@ -53,6 +65,56 @@ export class InMemoryAuditStore implements AuditStore {
   async getAll(): Promise<AuditRecord[]> {
     return this.records.map((record) => ({ ...record }));
   }
+
+  async latest(): Promise<AuditRecord | null> {
+    const record = this.records[this.records.length - 1];
+    return record ? { ...record } : null;
+  }
+
+  async search(filters: AuditSearchFilters): Promise<AuditSearchResult> {
+    const limit = filters.limit ?? 50;
+    const offset = filters.offset ?? 0;
+    const q = filters.q?.trim().toLowerCase();
+    const actor = filters.actor?.trim().toLowerCase();
+    const action = filters.action?.trim().toLowerCase();
+    const orderId = filters.orderId?.trim();
+    const from = filters.from ? Date.parse(filters.from) : null;
+    const to = filters.to ? Date.parse(filters.to) : null;
+    const matched = this.records
+      .filter((record) => {
+        if (actor && !record.actor.toLowerCase().includes(actor)) {
+          return false;
+        }
+        if (action && !record.action.toLowerCase().includes(action)) {
+          return false;
+        }
+        if (orderId && record.orderId !== orderId) {
+          return false;
+        }
+        if (from !== null && Date.parse(record.at) < from) {
+          return false;
+        }
+        if (to !== null && Date.parse(record.at) > to) {
+          return false;
+        }
+        if (q) {
+          const haystack =
+            `${record.actor} ${record.action} ${record.orderId} ` +
+            `${record.from ?? ''} ${record.to ?? ''} ${record.detail}`;
+          if (!haystack.toLowerCase().includes(q)) {
+            return false;
+          }
+        }
+        return true;
+      })
+      .sort((a, b) => b.seq - a.seq);
+    return {
+      items: matched.slice(offset, offset + limit).map((record) => ({ ...record })),
+      total: matched.length,
+      limit,
+      offset,
+    };
+  }
 }
 
 export class PostgresAuditStore implements AuditStore {
@@ -60,9 +122,28 @@ export class PostgresAuditStore implements AuditStore {
 
   // Ghi trong 1 giao dịch: khóa bản ghi cuối chuỗi, đọc prevHash, băm rồi
   // mới chèn. Hai lần ghi đồng thời không thể cùng nối vào 1 prevHash.
-  async append(input: NewAuditRecord): Promise<AuditRecord> {
-    return this.db.withTransaction(async (client) => {
-      const last = await client.query(
+  async append(
+    input: NewAuditRecord,
+    client?: Queryable,
+  ): Promise<AuditRecord> {
+    const write = async (runner: Queryable): Promise<AuditRecord> => {
+      // Relay audit có thể retry sau khi đã append nhưng chưa markProcessed.
+      // source_event_id + unique index bảo đảm không tạo bản ghi trùng.
+      if (input.sourceEventId !== undefined) {
+        const existing = await runner.query(
+          `SELECT seq, at, actor, role, action, order_id, from_state, to_state,
+                  detail, prev_hash, hash
+             FROM audit_log
+            WHERE source_event_id = $1
+            LIMIT 1`,
+          [input.sourceEventId],
+        );
+        const existingRow = (existing.rows as Array<Record<string, unknown>>)[0];
+        if (existingRow) {
+          return mapAuditRow(existingRow);
+        }
+      }
+      const last = await runner.query(
         'SELECT seq, hash FROM audit_log ORDER BY seq DESC LIMIT 1 FOR UPDATE',
       );
       // pg trả cột BIGINT về dạng chuỗi (vì số nguyên 64-bit vượt quá số
@@ -73,28 +154,56 @@ export class PostgresAuditStore implements AuditStore {
       const prevHash = lastRow ? lastRow.hash : GENESIS_PREV_HASH;
       const seq = lastRow ? Number(lastRow.seq) + 1 : 1;
       const record = buildRecord(seq, prevHash, input);
-      await client.query(
-        `INSERT INTO audit_log
-          (seq, at, actor, role, action, order_id, from_state, to_state,
-           detail, prev_hash, hash, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-        [
-          record.seq,
-          record.at,
-          record.actor,
-          record.role,
-          record.action,
-          record.orderId,
-          record.from,
-          record.to,
-          record.detail,
-          record.prevHash,
-          record.hash,
-          record.at,
-        ],
-      );
+      if (input.sourceEventId === undefined) {
+        await runner.query(
+          `INSERT INTO audit_log
+            (seq, at, actor, role, action, order_id, from_state, to_state,
+             detail, prev_hash, hash, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+          [
+            record.seq,
+            record.at,
+            record.actor,
+            record.role,
+            record.action,
+            record.orderId,
+            record.from,
+            record.to,
+            record.detail,
+            record.prevHash,
+            record.hash,
+            record.at,
+          ],
+        );
+      } else {
+        await runner.query(
+          `INSERT INTO audit_log
+            (seq, at, actor, role, action, order_id, from_state, to_state,
+             detail, prev_hash, hash, created_at, source_event_id)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+          [
+            record.seq,
+            record.at,
+            record.actor,
+            record.role,
+            record.action,
+            record.orderId,
+            record.from,
+            record.to,
+            record.detail,
+            record.prevHash,
+            record.hash,
+            record.at,
+            input.sourceEventId,
+          ],
+        );
+      }
       return record;
-    });
+    };
+    if (client) {
+      return write(client);
+    }
+    return this.db.withTransaction(write);
   }
 
   async getAll(): Promise<AuditRecord[]> {
@@ -104,6 +213,74 @@ export class PostgresAuditStore implements AuditStore {
          FROM audit_log ORDER BY seq ASC`,
     );
     return (result.rows as Array<Record<string, unknown>>).map(mapAuditRow);
+  }
+
+  async latest(): Promise<AuditRecord | null> {
+    const result = await this.db.query(
+      `SELECT seq, at, actor, role, action, order_id, from_state, to_state,
+              detail, prev_hash, hash
+         FROM audit_log ORDER BY seq DESC LIMIT 1`,
+    );
+    const row = result.rows[0] as Record<string, unknown> | undefined;
+    return row ? mapAuditRow(row) : null;
+  }
+
+  async search(filters: AuditSearchFilters): Promise<AuditSearchResult> {
+    const limit = filters.limit ?? 50;
+    const offset = filters.offset ?? 0;
+    const conditions: string[] = [];
+    const params: unknown[] = [];
+    const add = (condition: (placeholder: string) => string, value: unknown) => {
+      params.push(value);
+      conditions.push(condition(`$${params.length}`));
+    };
+    if (filters.q) {
+      add(
+        (p) =>
+          `(actor ILIKE ${p} OR action ILIKE ${p} OR order_id ILIKE ${p} ` +
+          `OR detail ILIKE ${p} OR from_state ILIKE ${p} OR to_state ILIKE ${p})`,
+        `%${filters.q}%`,
+      );
+    }
+    if (filters.actor) {
+      add((p) => `actor ILIKE ${p}`, `%${filters.actor}%`);
+    }
+    if (filters.action) {
+      add((p) => `action ILIKE ${p}`, `%${filters.action}%`);
+    }
+    if (filters.orderId) {
+      add((p) => `order_id = ${p}`, filters.orderId);
+    }
+    if (filters.from) {
+      add((p) => `at >= ${p}::timestamptz`, filters.from);
+    }
+    if (filters.to) {
+      add((p) => `at <= ${p}::timestamptz`, filters.to);
+    }
+    const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const count = await this.db.query(
+      `SELECT count(*)::int AS total FROM audit_log ${where}`,
+      params,
+    );
+    const total = Number(
+      (count.rows[0] as { total?: number | string } | undefined)?.total ?? 0,
+    );
+    params.push(limit, offset);
+    const result = await this.db.query(
+      `SELECT seq, at, actor, role, action, order_id, from_state, to_state,
+              detail, prev_hash, hash
+         FROM audit_log
+         ${where}
+        ORDER BY seq DESC
+        LIMIT $${params.length - 1} OFFSET $${params.length}`,
+      params,
+    );
+    return {
+      items: (result.rows as Array<Record<string, unknown>>).map(mapAuditRow),
+      total,
+      limit,
+      offset,
+    };
   }
 }
 

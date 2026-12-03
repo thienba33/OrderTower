@@ -6,13 +6,133 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, X } from "lucide-react";
-import { NAV_SECTIONS, NAV_TOP, type NavLeaf } from "./navigation";
+import {
+  visibleNavSections,
+  visibleNavTop,
+  type NavLeaf,
+  type NavSection,
+} from "./navigation";
 import { allowedScreens } from "@/lib/roles";
 import type { Session } from "@/lib/auth";
 
-function NavRow({ item, onNavigate }: { item: NavLeaf; onNavigate?: () => void }) {
+function isActivePath(pathname: string, href: string): boolean {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function navItemStartsWith(
+  sections: NavSection[],
+  prefix: string,
+  pathname: string,
+): boolean {
+  for (const section of sections) {
+    for (const item of section.items) {
+      if (
+        item.href !== prefix &&
+        item.href.startsWith(`${prefix}/`) &&
+        (pathname === item.href || pathname.startsWith(`${item.href}/`))
+      ) {
+        return true;
+      }
+    }
+    if (
+      section.children &&
+      navItemStartsWith(section.children, prefix, pathname)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isNavActive(pathname: string, href: string): boolean {
+  if (href === "/") {
+    return pathname === "/";
+  }
+  if (pathname === href) {
+    return true;
+  }
+  if (!pathname.startsWith(`${href}/`)) {
+    return false;
+  }
+  // Tránh highlight nhầm mục cha (vd /admin) khi đang ở mục con riêng (/admin/automation).
+  return !navItemStartsWith(visibleNavSections(), href, pathname);
+}
+
+function filterSection(
+  section: NavSection,
+  isVisible: (href: string) => boolean,
+): NavSection | null {
+  const items = section.items.filter((item) => isVisible(item.href));
+  const children = (section.children ?? [])
+    .map((child) => filterSection(child, isVisible))
+    .filter((child): child is NavSection => child !== null);
+  if (items.length === 0 && children.length === 0) {
+    return null;
+  }
+  return { ...section, items, children };
+}
+
+function sectionContainsPath(
+  section: NavSection,
+  pathname: string,
+): boolean {
+  return (
+    section.items.some((item) => isActivePath(pathname, item.href)) ||
+    (section.children ?? []).some((child) =>
+      sectionContainsPath(child, pathname),
+    )
+  );
+}
+
+function findActivePath(
+  sections: NavSection[],
+  pathname: string,
+): string[] {
+  for (const section of sections) {
+    if (!sectionContainsPath(section, pathname)) {
+      continue;
+    }
+    const childPath = section.children
+      ? findActivePath(section.children, pathname)
+      : [];
+    return [section.label, ...childPath];
+  }
+  return [];
+}
+
+function defaultOpenState(
+  sections: NavSection[],
+  activePath: string[],
+  depth = 0,
+): Record<string, boolean> {
+  const state: Record<string, boolean> = {};
+  for (const section of sections) {
+    const isActive = activePath.includes(section.label);
+    // Folder Tier 2 mở sẵn để thấy H/P/D/I; Tier 3 và các nhóm khác đóng sẵn.
+    const openByDefault =
+      depth === 0 && section.label.startsWith("Tier 2");
+    state[section.label] = openByDefault || isActive;
+    if (section.children) {
+      Object.assign(
+        state,
+        defaultOpenState(section.children, activePath, depth + 1),
+      );
+    }
+  }
+  return state;
+}
+
+function NavRow({
+  item,
+  collapsed,
+  onNavigate,
+}: {
+  item: NavLeaf;
+  collapsed?: boolean;
+  onNavigate?: () => void;
+}) {
   const pathname = usePathname();
-  const active = pathname === item.href;
+  const active = isNavActive(pathname, item.href);
   const Icon = item.icon;
 
   return (
@@ -20,34 +140,45 @@ function NavRow({ item, onNavigate }: { item: NavLeaf; onNavigate?: () => void }
       href={item.href}
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
+      title={collapsed ? item.label : undefined}
       className={
-        active
-          ? "flex h-10 items-center gap-3 rounded-md bg-red-700 px-3 text-sm font-medium text-white"
-          : "flex h-10 items-center gap-3 rounded-md px-3 text-sm font-medium text-gray-800 hover:bg-gray-100"
+        collapsed
+          ? active
+            ? "flex h-10 items-center justify-center rounded-md bg-primary text-sm font-medium text-white"
+            : "flex h-10 items-center justify-center rounded-md text-sm font-medium text-slate-700 hover:bg-slate-100"
+          : active
+            ? "flex h-10 items-center gap-3 rounded-md bg-primary px-3 text-sm font-medium text-white"
+            : "flex h-10 items-center gap-3 rounded-md px-3 text-sm font-medium text-slate-700 hover:bg-slate-100"
       }
     >
       <Icon size={18} className="shrink-0" />
-      <span className="min-w-0 flex-1 truncate">{item.label}</span>
-      {item.badge ? (
-        <span
-          className={
-            active
-              ? "flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-white px-1 text-[11px] font-medium text-red-700"
-              : "flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-700 px-1 text-[11px] font-medium text-white"
-          }
-        >
-          {item.badge}
-        </span>
-      ) : null}
+      {collapsed ? null : (
+        <>
+          <span className="min-w-0 flex-1 truncate">{item.label}</span>
+          {item.badge ? (
+            <span
+              className={
+                active
+                  ? "flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-white px-1 text-[11px] font-medium text-slate-900"
+                  : "flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-destructive px-1 text-[11px] font-medium text-white"
+              }
+            >
+              {item.badge}
+            </span>
+          ) : null}
+        </>
+      )}
     </Link>
   );
 }
 
 function SidebarBody({
+  collapsed,
   headerAction,
   onNavigate,
   session,
 }: {
+  collapsed?: boolean;
   headerAction?: ReactNode;
   onNavigate?: () => void;
   session?: Session | null;
@@ -57,96 +188,174 @@ function SidebarBody({
   const allowed = session ? allowedScreens(session.roles) : null;
   const isVisible = (href: string): boolean =>
     allowed === null || allowed.includes(href);
-  const visibleSections = NAV_SECTIONS.map((section) => ({
-    ...section,
-    items: section.items.filter((item) => isVisible(item.href)),
-  })).filter((section) => section.items.length > 0);
-  const showTop = isVisible(NAV_TOP.href);
-  const [openSections, setOpenSections] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(NAV_SECTIONS.map((section) => [section.label, true])),
+  const visibleSections = visibleNavSections()
+    .map((section) => filterSection(section, isVisible))
+    .filter((section): section is NavSection => section !== null);
+  const pathname = usePathname();
+  const topItem = visibleNavTop();
+  const showTop = isVisible(topItem.href);
+  const activePath = findActivePath(visibleSections, pathname);
+  const activePathKey = activePath.join("|");
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>(
+    () => defaultOpenState(visibleSections, activePath),
   );
+
+  // Điều hướng sang màn khác thì mở nhóm chứa màn đó; không đóng các nhóm
+  // người dùng đang mở.
+  useEffect(() => {
+    if (activePathKey === "") {
+      return;
+    }
+    const labels = activePathKey.split("|");
+    setOpenSections((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const label of labels) {
+        if (!next[label]) {
+          next[label] = true;
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [activePathKey]);
+
+  const toggleSection = (label: string): void => {
+    setOpenSections((prev) => ({
+      ...prev,
+      [label]: !(prev[label] ?? false),
+    }));
+  };
+
+  const renderSection = (section: NavSection, depth: number): ReactNode => {
+    const open = collapsed || (openSections[section.label] ?? false);
+    const Icon = section.icon;
+    const headerPadding = depth === 0 ? "px-3" : "pl-6 pr-3";
+    const itemsPadding =
+      depth === 0
+        ? section.children
+          ? "pl-6"
+          : "pl-3"
+        : "pl-9";
+
+    return (
+      <li key={section.label} className="space-y-1">
+        {collapsed ? null : (
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => toggleSection(section.label)}
+            className={`flex h-9 w-full items-center justify-between gap-2 rounded-md ${headerPadding} text-left text-[13px] font-medium transition-colors hover:bg-slate-100 ${
+              open ? "text-slate-900" : "text-slate-600"
+            }`}
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              {Icon ? (
+                <Icon
+                  size={15}
+                  className={`shrink-0 ${section.iconClass ?? "text-slate-500"}`}
+                />
+              ) : null}
+              <span className="truncate">{section.label}</span>
+            </span>
+            <ChevronDown
+              size={14}
+              className={`shrink-0 transition-transform ${open ? "" : "-rotate-90"}`}
+            />
+          </button>
+        )}
+        {open ? (
+          <>
+            {section.items.length > 0 ? (
+              <ul className={`space-y-1 ${collapsed ? "" : itemsPadding}`}>
+                {section.items.map((item) => (
+                  <li key={item.href}>
+                    <NavRow
+                      item={item}
+                      collapsed={collapsed}
+                      onNavigate={onNavigate}
+                    />
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {section.children && section.children.length > 0 ? (
+              <ul className="space-y-1">
+                {section.children.map((child) =>
+                  renderSection(child, depth + 1),
+                )}
+              </ul>
+            ) : null}
+          </>
+        ) : null}
+      </li>
+    );
+  };
 
   return (
     <>
-      <div className="flex h-16 shrink-0 items-center gap-2.5 border-b px-3">
-        <Image
-          src="/logo-mark.png"
-          alt="OrderTower"
-          width={32}
-          height={32}
-          className="h-8 w-8 shrink-0 object-contain"
-        />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[15px] font-medium leading-tight text-gray-900">
-            OrderTower
-          </p>
-          <p className="truncate text-[11px] leading-tight text-gray-500">
-            Điều hành đơn hàng
-          </p>
-        </div>
+      <div
+        className={
+          collapsed
+            ? "flex h-14 shrink-0 items-center justify-center border-b px-2"
+            : "flex h-14 shrink-0 items-center gap-2.5 border-b px-3"
+        }
+      >
+        {collapsed ? (
+          <Image
+            src="/ordertower_favicon.png"
+            alt="OrderTower"
+            width={32}
+            height={32}
+            className="h-8 w-8 shrink-0 object-contain"
+          />
+        ) : (
+          <div className="min-w-0 flex-1">
+            <Image
+              src="/ordertower_logo.png"
+              alt="OrderTower"
+              width={200}
+              height={28}
+              className="h-7 w-auto max-w-full object-contain object-left"
+            />
+          </div>
+        )}
         {headerAction}
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 py-4">
+      <nav className={`flex-1 overflow-y-auto px-3 py-4 ${collapsed ? "px-2" : ""}`}>
         <ul className="space-y-1">
           {showTop ? (
             <li>
-              <NavRow item={NAV_TOP} onNavigate={onNavigate} />
+              <NavRow
+                item={topItem}
+                collapsed={collapsed}
+                onNavigate={onNavigate}
+              />
             </li>
           ) : null}
-          {visibleSections.map((section) => {
-            const open = openSections[section.label] ?? true;
-            return (
-              <li key={section.label} className="space-y-1">
-                <button
-                  type="button"
-                  aria-expanded={open}
-                  onClick={() =>
-                    setOpenSections((prev) => ({ ...prev, [section.label]: !open }))
-                  }
-                  className="flex h-9 w-full items-center justify-between px-3 text-left text-xs font-medium text-gray-500"
-                >
-                  {section.label}
-                  <ChevronDown
-                    size={14}
-                    className={`shrink-0 transition-transform ${open ? "" : "-rotate-90"}`}
-                  />
-                </button>
-                {open && (
-                  <ul className="space-y-1 pl-3">
-                    {section.items.map((item) => (
-                      <li key={item.href}>
-                        <NavRow item={item} onNavigate={onNavigate} />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            );
-          })}
+          {visibleSections.map((section) => renderSection(section, 0))}
         </ul>
       </nav>
 
-      <div className="shrink-0 border-t px-3 py-3">
-        <p className="text-[11px] font-medium leading-relaxed text-gray-900">
-          OrderTower · Bản mô phỏng
-        </p>
-        <p className="text-[11px] leading-relaxed text-gray-500">
-          Dữ liệu mẫu đóng băng 02/11/2026
-        </p>
-        <p className="text-[11px] leading-relaxed text-gray-500">
-          Chưa nối hệ thống thật
-        </p>
-      </div>
+      {collapsed ? null : (
+        <div className="shrink-0 border-t px-3 py-3">
+          <p className="text-[11px] leading-relaxed text-slate-500">
+            OrderTower · v0.2.0
+          </p>
+        </div>
+      )}
     </>
   );
 }
 
 export function Sidebar({
+  collapsed = false,
   open,
   onClose,
   session,
 }: {
+  collapsed?: boolean;
   open: boolean;
   onClose: () => void;
   session?: Session | null;
@@ -170,8 +379,12 @@ export function Sidebar({
 
   return (
     <>
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r bg-white md:flex">
-        <SidebarBody session={session} />
+      <aside
+        className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r bg-white md:flex ${
+          collapsed ? "w-16" : "w-80"
+        }`}
+      >
+        <SidebarBody collapsed={collapsed} session={session} />
       </aside>
       {open && (
         <div className="fixed inset-0 z-50 md:hidden">
@@ -181,7 +394,7 @@ export function Sidebar({
             onClick={onClose}
             className="absolute inset-0 h-full w-full bg-black/50"
           />
-          <aside className="absolute inset-y-0 left-0 flex h-full w-60 flex-col bg-white">
+          <aside className="absolute inset-y-0 left-0 flex h-full w-80 flex-col bg-white">
             <SidebarBody
               session={session}
               onNavigate={onClose}
@@ -190,7 +403,7 @@ export function Sidebar({
                   type="button"
                   aria-label="Đóng menu"
                   onClick={onClose}
-                  className="rounded-md p-2 hover:bg-gray-100"
+                  className="rounded-md p-2 hover:bg-slate-100"
                 >
                   <X size={20} />
                 </button>

@@ -1,5 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-# Kịch bản demo Mốc 2 (15 phút)
+# Kịch bản demo Mốc 2 (15 phút) — LỊCH SỬ
+
+> **Đã lỗi thời.** Dùng [demo-final-runbook.md](demo-final-runbook.md) cho
+> vòng chung kết. Tài liệu này giữ lại để đối chiếu lịch sử Mốc 2.
 
 Demo trên máy Sơn, cho Mốc 2 ngày Thứ Năm 19/11/2026. Kịch bản này dựa
 trên mục 10 của plan, nhưng CHỈ ghi những gì demo được hôm nay. Đoạn
@@ -49,7 +52,7 @@ Web chạy cùng compose, mở http://localhost:3000.
 
 Tài khoản demo Keycloak (mật khẩu là `ORDERTOWER_DEMO_PASSWORD`
 trong `.env`): `demo.dispatcher` (Điều phối viên),
-`demo.warehouse-staff` (Nhân viên kho), `demo.driver` (Tài xế),
+`demo.warehouse-staff` (Nhân viên kho), `demo.driver` + `driver.hoa/phuc/dung/thanh` (Tài xế),
 `demo.manager` (Quản lý), `demo.admin` (Quản trị viên),
 `demo.customer-service` (Nhân viên chăm sóc khách hàng).
 
@@ -58,9 +61,9 @@ trong `.env`): `demo.dispatcher` (Điều phối viên),
 API tự nạp khi khởi động lần đầu với cơ sở dữ liệu trống:
 
 - Xe: XE-1001 (29H-11111) đến XE-1005 (30K-55555).
-- Tài xế: TX-1001 Nguyễn Văn An, username `demo.driver` (khớp tài
-  khoản demo Keycloak, màn Tài xế nhận ra tài khoản đang đăng nhập),
-  đến TX-1005 Đỗ Thị Thanh.
+- Tài xế: TX-1001 Nguyễn Văn An (`demo.driver`) đến TX-1005 Đỗ Thị
+  Thanh (`driver.thanh`); cả 5 username đều khớp tài khoản Keycloak,
+  màn Tài xế nhận ra tài khoản đang đăng nhập.
 - Đơn mẫu: DH-1001 đến DH-1008 (Mới tạo x2, Đã kiểm tra x2, Chờ kho
   x2, Đang đóng gói x1, Chờ điều xe x1; DH-1001 tin cậy thấp 50 để
   màn Telesale/SLA có dữ liệu, còn lại tin cậy 100).

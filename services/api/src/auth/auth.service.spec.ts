@@ -12,6 +12,7 @@ describe('AuthService', () => {
     url: process.env.KEYCLOAK_URL,
     realm: process.env.KEYCLOAK_REALM,
     clientId: process.env.KEYCLOAK_CLIENT_ID,
+    portalClientId: process.env.KEYCLOAK_PORTAL_CLIENT_ID,
   };
   let server: Server;
   let baseUrl: string;
@@ -67,7 +68,9 @@ describe('AuthService', () => {
             ? 'KEYCLOAK_URL'
             : key === 'realm'
               ? 'KEYCLOAK_REALM'
-              : 'KEYCLOAK_CLIENT_ID';
+              : key === 'clientId'
+                ? 'KEYCLOAK_CLIENT_ID'
+                : 'KEYCLOAK_PORTAL_CLIENT_ID';
       if (value === undefined) {
         delete process.env[envKey];
       } else {
@@ -78,22 +81,32 @@ describe('AuthService', () => {
 
   async function signToken(options: {
     clientRoles?: string[];
+    portalRoles?: string[];
     realmRoles?: string[];
     issuer?: string;
     expiresIn?: string;
     signWith?: CryptoKey;
+    tenantId?: string;
+    omitSub?: boolean;
   }): Promise<string> {
-    return new SignJWT({
+    let jwt = new SignJWT({
       realm_access: { roles: options.realmRoles ?? [] },
       resource_access: {
         'ordertower-web': { roles: options.clientRoles ?? [] },
+        'ordertower-portal': { roles: options.portalRoles ?? [] },
       },
       preferred_username: 'son',
+      ...(options.tenantId !== undefined
+        ? { tenant_id: options.tenantId }
+        : {}),
     })
       .setProtectedHeader({ alg: 'RS256', kid: KID })
       .setIssuer(options.issuer ?? `${baseUrl}/realms/ordertower`)
-      .setAudience('ordertower-web')
-      .setSubject('user-son')
+      .setAudience('ordertower-web');
+    if (!options.omitSub) {
+      jwt = jwt.setSubject('user-son');
+    }
+    return jwt
       .setIssuedAt()
       .setExpirationTime(options.expiresIn ?? '1h')
       .sign(options.signWith ?? privateKey);
@@ -109,11 +122,50 @@ describe('AuthService', () => {
     });
   });
 
+  it('fallback userId về preferred_username khi token thiếu sub', async () => {
+    const service = new AuthService();
+    const token = await signToken({
+      clientRoles: ['dispatcher'],
+      omitSub: true,
+    });
+    await expect(service.verifyToken(token)).resolves.toEqual({
+      userId: 'son',
+      username: 'son',
+      roles: ['Điều phối viên'],
+    });
+  });
+
+  it('lấy tenant_id từ claim, thiếu claim thì không gắn tenant', async () => {
+    const service = new AuthService();
+    const withTenant = await signToken({
+      clientRoles: ['dispatcher'],
+      tenantId: 'tenant-b',
+    });
+    await expect(service.verifyToken(withTenant)).resolves.toMatchObject({
+      tenantId: 'tenant-b',
+    });
+
+    const noTenant = await signToken({ clientRoles: ['dispatcher'] });
+    await expect(service.verifyToken(noTenant)).resolves.not.toHaveProperty(
+      'tenantId',
+    );
+  });
+
   it('nhận cả vai realm_access', async () => {
     const service = new AuthService();
     const token = await signToken({ realmRoles: ['admin'] });
     const caller = await service.verifyToken(token);
     expect(caller.roles).toEqual(['Quản trị viên']);
+  });
+
+  it('nhận vai của client thứ hai cho ứng dụng Tầng 2', async () => {
+    const service = new AuthService();
+    const token = await signToken({ portalRoles: ['dispatcher'] });
+    await expect(service.verifyToken(token)).resolves.toEqual({
+      userId: 'user-son',
+      username: 'son',
+      roles: ['Điều phối viên'],
+    });
   });
 
   it('token không có vai nào thì roles rỗng', async () => {

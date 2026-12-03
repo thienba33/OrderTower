@@ -4,6 +4,8 @@ import { ApprovalService } from '../approvals/approval.service';
 import { InMemoryApprovalStore } from '../approvals/approval.store';
 import { AuditService } from '../audit/audit.service';
 import type { Caller } from '../auth/auth.types';
+import { ChannelsService } from '../channels/channel.service';
+import { InMemoryChannelStore } from '../channels/channel.store';
 import { DriversService } from '../drivers/driver.service';
 import { InMemoryDriverStore } from '../drivers/driver.store';
 import type { DriverStore } from '../drivers/driver.types';
@@ -46,6 +48,8 @@ async function buildServices(): Promise<{
     new InMemoryWorkflowInstanceStore(),
   );
   const approvals = new ApprovalService(audit, new InMemoryApprovalStore());
+  const channels = new ChannelsService(audit, new InMemoryChannelStore());
+  await channels.onModuleInit();
   // Cổng đọc shipment dùng chung kho với ShipmentsService, để rào chắn
   // bằng chứng shipment ở chuyển đơn thấy đúng trạng thái vừa lưu.
   const shipmentStore = new InMemoryShipmentStore();
@@ -59,6 +63,7 @@ async function buildServices(): Promise<{
     approvals,
     undefined,
     gate,
+    channels,
   );
   // Xe và tài xế dùng chung cho ShipmentsService: dispatch chỉ nhận
   // xe thật và tài xế thật nên kiểm thử điều xe phải tạo xe và tài xế
@@ -129,8 +134,7 @@ const MANAGER: Caller = {
 
 const ORDER_ADDRESS = {
   province: 'Hà Nội',
-  district: 'Hai Bà Trưng',
-  ward: 'Phường Phạm Đình Hổ',
+  ward: 'Phường Hai Bà Trưng',
   street: 'Số 8 phố Hàng Bè',
 };
 
@@ -141,6 +145,7 @@ async function createOrderReady(orders: OrdersService, key: string) {
     {
       idempotencyKey: key,
       customer: 'Hộ nước mắm A',
+      channelId: 'K-1001',
       items: [{ sku: 'NM-40', quantity: 2 }],
       address: ORDER_ADDRESS,
     },

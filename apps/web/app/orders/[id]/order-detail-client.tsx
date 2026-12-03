@@ -5,8 +5,10 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown } from "lucide-react";
+import { ShortHash } from "@/components/ui/ShortHash";
 import { Table, type TableColumn } from "@/components/ui/Table";
 import { trustLevel } from "@/data/address-split";
+import { displayActor } from "@/lib/display-actor";
 import {
   ORDER_STATUS_PILL,
   ORDER_TRUST_TEXT,
@@ -24,6 +26,7 @@ import type {
   ApiVehicle,
   ApiWorkflowTransition,
 } from "./order-detail-types";
+import { transitionRoles } from "./order-detail-types";
 
 const INPUT_CLASS =
   "h-10 w-full rounded-md border border-gray-300 bg-white px-3 text-sm text-gray-700 outline-none focus:border-gray-500";
@@ -151,7 +154,8 @@ export default function OrderDetailClient({
     () =>
       transitions.filter(
         (transition) =>
-          transition.from === order.state && roles.includes(transition.role),
+          transition.from === order.state &&
+          transitionRoles(transition).some((role) => roles.includes(role)),
       ),
     [transitions, order.state, roles],
   );
@@ -440,17 +444,17 @@ export default function OrderDetailClient({
 
   const auditColumns: TableColumn<ApiAuditRecord>[] = [
     { key: "time", header: "Thời gian", render: (row) => formatShortDateTime(row.at), cellClassName: "text-xs text-gray-700", headerClassName: "w-[139px]" },
-    { key: "actor", header: "Người thực hiện", render: (row) => row.actor, cellClassName: "text-xs text-gray-700", headerClassName: "w-[179px]" },
+    { key: "actor", header: "Người thực hiện", render: (row) => displayActor(row.actor), cellClassName: "text-xs text-gray-700", headerClassName: "w-[179px]" },
     { key: "action", header: "Hành động", render: (row) => row.action, cellClassName: "text-xs text-gray-700", headerClassName: "w-[259px]" },
     { key: "note", header: "Lý do / ghi chú", render: (row) => row.detail, cellClassName: "text-xs text-gray-700", headerClassName: "w-[259px]" },
-    { key: "hash", header: "Hash", render: (row) => row.hash, cellClassName: "text-xs text-gray-700 break-all", headerClassName: "w-[318px]" },
+    { key: "hash", header: "Mã kiểm chứng", render: (row) => <ShortHash hash={row.hash} />, cellClassName: "text-xs text-gray-700", headerClassName: "w-[220px]" },
   ];
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-2">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h1 className="text-xl font-semibold text-gray-900">Chi tiết đơn hàng {order.id}</h1>
+          <h1 className="text-xl font-bold text-slate-900">Chi tiết đơn hàng {order.id}</h1>
           <p className="text-xs text-gray-500">
             Kênh {channelName} - Đặt lúc {formatDateTime(order.createdAt)} - Người tạo: {creator}
           </p>
@@ -460,13 +464,14 @@ export default function OrderDetailClient({
         >
           {order.state}
         </span>
-        <button
-          type="button"
-          onClick={() => window.print()}
+        <Link
+          href={`/orders/${order.id}/packing-slip`}
+          target="_blank"
+          rel="noopener noreferrer"
           className="flex h-9 shrink-0 items-center rounded-md border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 hover:bg-gray-100"
         >
           In phiếu
-        </button>
+        </Link>
       </div>
 
       <div className="flex flex-col gap-3 xl:flex-row">
@@ -584,8 +589,9 @@ export default function OrderDetailClient({
                 <button
                   type="button"
                   disabled={!canConfirm}
+                  title={needsShipment ? "Chuyển này cần có shipment; dùng mục Giao hàng (Shipment) bên dưới để điều xe hoặc giao hàng trước." : undefined}
                   onClick={confirmTransition}
-                  className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {submitting ? "Đang chuyển..." : "Xác nhận chuyển"}
                 </button>
@@ -721,7 +727,7 @@ export default function OrderDetailClient({
                   onClick={() =>
                     postShipment("/api/shipments", { orderId: order.id }, "create")
                   }
-                  className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {busyAction === "create" ? "Đang tạo..." : "Tạo shipment"}
                 </button>
@@ -789,7 +795,7 @@ export default function OrderDetailClient({
                         "dispatch",
                       )
                     }
-                    className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {busyAction === "dispatch" ? "Đang điều xe..." : "Điều xe"}
                   </button>
@@ -812,10 +818,6 @@ export default function OrderDetailClient({
                   className={INPUT_CLASS}
                 />
               </label>
-              <p className="text-xs text-gray-500">
-                Nhập khóa tệp bằng chứng đã lưu trong kho đối tượng; upload file
-                làm sau.
-              </p>
               <div>
                 <button
                   type="button"
@@ -827,7 +829,7 @@ export default function OrderDetailClient({
                       "deliver",
                     )
                   }
-                  className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {busyAction === "deliver" ? "Đang giao..." : "Xác nhận đã giao"}
                 </button>
@@ -858,7 +860,7 @@ export default function OrderDetailClient({
                       "fail",
                     )
                   }
-                  className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {busyAction === "fail" ? "Đang báo..." : "Báo giao thất bại"}
                 </button>
@@ -889,7 +891,7 @@ export default function OrderDetailClient({
                       "cancel",
                     )
                   }
-                  className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {busyAction === "cancel" ? "Đang hủy..." : "Hủy shipment"}
                 </button>
@@ -938,7 +940,7 @@ export default function OrderDetailClient({
                         onClick={() =>
                           postReturn(`/api/returns/${ret.id}/approve`, {}, "approve-return")
                         }
-                        className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {busyAction === "approve-return" ? "Đang duyệt..." : "Duyệt"}
                       </button>
@@ -979,7 +981,7 @@ export default function OrderDetailClient({
                       onClick={() =>
                         postReturn(`/api/returns/${ret.id}/refund`, {}, "refund-return")
                       }
-                      className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+                      className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       {busyAction === "refund-return" ? "Đang hoàn tiền..." : "Hoàn tiền"}
                     </button>
@@ -1012,7 +1014,7 @@ export default function OrderDetailClient({
                       "create-return",
                     )
                   }
-                  className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {busyAction === "create-return" ? "Đang tạo..." : "Tạo trả hàng"}
                 </button>

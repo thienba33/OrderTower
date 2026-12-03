@@ -33,17 +33,6 @@ export type TelesaleStaff = {
   assignedCalls?: number;
 };
 
-export const TELESALE_STAFF: TelesaleStaff[] = [
-  { id: "NV01", name: "Minh Anh", status: "Đang nhận", totalCalls: 11, success: 8, failed: 3, avgCallTime: "4p12", totalCallTime: "45p32", progressPercent: 61, assignedCalls: 18 },
-  { id: "NV02", name: "Thu Hằng", status: "Đang nhận", totalCalls: 8, success: 6, failed: 2, avgCallTime: "3p48", totalCallTime: "30p24", progressPercent: 52 },
-  { id: "NV03", name: "Quốc Bảo", status: "Tạm dừng", totalCalls: 8, success: 4, failed: 4, avgCallTime: "5p02", totalCallTime: "40p16", progressPercent: 44 },
-  { id: "NV04", name: "Thanh Tú", status: "Đang nhận", totalCalls: 10, success: 9, failed: 1, avgCallTime: "3p30", totalCallTime: "35p00", progressPercent: 68 },
-  { id: "NV05", name: "NV dự phòng 1", status: "Nghỉ", totalCalls: 0, success: 0, failed: 0, avgCallTime: "—", totalCallTime: "—", progressPercent: 0 },
-  { id: "NV06", name: "NV dự phòng 2", status: "Nghỉ", totalCalls: 0, success: 0, failed: 0, avgCallTime: "—", totalCallTime: "—", progressPercent: 0 },
-  { id: "NV07", name: "NV dự phòng 3", status: "Nghỉ", totalCalls: 0, success: 0, failed: 0, avgCallTime: "—", totalCallTime: "—", progressPercent: 0 },
-  { id: "NV08", name: "NV dự phòng 4", status: "Nghỉ", totalCalls: 0, success: 0, failed: 0, avgCallTime: "—", totalCallTime: "—", progressPercent: 0 },
-];
-
 export function staffSuccessRate(staff: TelesaleStaff): number {
   if (staff.totalCalls === 0) return 0;
   return Math.round((staff.success / staff.totalCalls) * 100);
@@ -82,13 +71,13 @@ export type PriorityOrder = {
 };
 
 const EXPLICIT_PRIORITY_ORDERS: PriorityOrder[] = [
-  { id: "DH-1051", channel: "Chat", customer: "KH-014", phone: "0912 *** 456", deadline: "02/11 10:00", product: "NM-25 x2", eta: "2h30", suggestion: "Gọi trước 10:00", reason: "Sắp quá SLA giao hẹn", callStatus: "Chờ gọi", assignStatus: "Chưa chia" },
-  { id: "DH-1041", channel: "Web", customer: "KH-027", phone: "0903 *** 781", deadline: "02/11 11:00", product: "NM-40 x1", eta: "3h05", suggestion: "Xác nhận địa chỉ", reason: "Địa chỉ độ tin cậy thấp", callStatus: "Chờ gọi", assignStatus: "Chưa chia" },
-  { id: "DH-1044", channel: "Điện thoại", customer: "KH-033", phone: "0987 *** 210", deadline: "02/11 10:30", product: "HS-KHO x3", eta: "2h10", suggestion: "Xác nhận COD", reason: "Đơn giá trị cao", callStatus: "Đang gọi", assignStatus: "Đang gọi" },
-  { id: "DH-1038", channel: "Chat", customer: "KH-041", phone: "0934 *** 902", deadline: "02/11 12:00", product: "NM-25 x1", eta: "4h20", suggestion: "Xác nhận địa chỉ", reason: "Địa chỉ độ tin cậy thấp", callStatus: "Chờ gọi", assignStatus: "Chưa chia" },
-  { id: "DH-1055", channel: "Web", customer: "KH-052", phone: "0909 *** 318", deadline: "02/11 14:00", product: "NM-15 x2", eta: "5h00", suggestion: "Nhắc nhận hàng", reason: "Khách hẹn giờ nhận", callStatus: "Chờ gọi", assignStatus: "Chưa chia" },
-  { id: "DH-1033", channel: "Chat", customer: "KH-058", phone: "0918 *** 674", deadline: "02/11 11:30", product: "HS-KHO x1", eta: "3h40", suggestion: "Xác nhận COD", reason: "Sắp quá SLA giao hẹn", callStatus: "Chờ gọi", assignStatus: "Đã chia" },
-  { id: "DH-1019", channel: "Web", customer: "KH-063", phone: "0905 *** 129", deadline: "02/11 15:00", product: "NM-40 x2", eta: "6h10", suggestion: "Nhắc nhận hàng", callStatus: "Chờ gọi", assignStatus: "Chưa chia" },
+  { id: "DH-1051", channel: "Nhắn tin", customer: "KH-014", phone: "0912 *** 456", deadline: "02/11 10:00", product: "NM-25 x2", eta: "2h30", suggestion: "Gọi trước 10:00", reason: "Sắp quá SLA giao hẹn", callStatus: "Chờ gọi", assignStatus: "Chưa chia" },
+  { id: "DH-1041", channel: "Tự đặt trên website", customer: "KH-027", phone: "0903 *** 781", deadline: "02/11 11:00", product: "NM-40 x1", eta: "3h05", suggestion: "Xác nhận địa chỉ", reason: "Địa chỉ độ tin cậy thấp", callStatus: "Chờ gọi", assignStatus: "Chưa chia" },
+  { id: "DH-1044", channel: "Nhắn tin", customer: "KH-033", phone: "0987 *** 210", deadline: "02/11 10:30", product: "HS-KHO x3", eta: "2h10", suggestion: "Xác nhận COD", reason: "Đơn giá trị cao", callStatus: "Đang gọi", assignStatus: "Đang gọi" },
+  { id: "DH-1038", channel: "Nhắn tin", customer: "KH-041", phone: "0934 *** 902", deadline: "02/11 12:00", product: "NM-25 x1", eta: "4h20", suggestion: "Xác nhận địa chỉ", reason: "Địa chỉ độ tin cậy thấp", callStatus: "Chờ gọi", assignStatus: "Chưa chia" },
+  { id: "DH-1055", channel: "Tự đặt trên website", customer: "KH-052", phone: "0909 *** 318", deadline: "02/11 14:00", product: "NM-15 x2", eta: "5h00", suggestion: "Nhắc nhận hàng", reason: "Khách hẹn giờ nhận", callStatus: "Chờ gọi", assignStatus: "Chưa chia" },
+  { id: "DH-1033", channel: "Nhắn tin", customer: "KH-058", phone: "0918 *** 674", deadline: "02/11 11:30", product: "HS-KHO x1", eta: "3h40", suggestion: "Xác nhận COD", reason: "Sắp quá SLA giao hẹn", callStatus: "Chờ gọi", assignStatus: "Đã chia" },
+  { id: "DH-1019", channel: "Tự đặt trên website", customer: "KH-063", phone: "0905 *** 129", deadline: "02/11 15:00", product: "NM-40 x2", eta: "6h10", suggestion: "Nhắc nhận hàng", callStatus: "Chờ gọi", assignStatus: "Chưa chia" },
 ];
 
 // 11 don suy ra, xep theo moc giao tang dan.
@@ -191,12 +180,12 @@ export type WorkItem = {
 // KPI ca (11 cuoc, 8 thanh cong, 3 that bai) lon hon so dong ve, giu nguyen
 // so trong khung vi 5 cuoc con lai khong ve.
 export const MINH_ANH_WORK: WorkItem[] = [
-  { id: "DH-1044", channel: "Điện thoại", customer: "KH-033", phone: "0987 *** 210", deadline: "02/11 10:30", duration: "4p12", result: "Đang gọi" },
-  { id: "DH-1051", channel: "Chat", customer: "KH-014", phone: "0912 *** 456", deadline: "02/11 10:00", duration: null, result: "Chờ gọi" },
-  { id: "DH-1038", channel: "Chat", customer: "KH-041", phone: "0934 *** 902", deadline: "02/11 12:00", duration: null, result: "Chờ gọi" },
-  { id: "DH-1029", channel: "Web", customer: "KH-019", phone: "0906 *** 443", deadline: "02/11 09:30", duration: "3p48", result: "Thành công" },
-  { id: "DH-1024", channel: "Web", customer: "KH-022", phone: "0915 *** 887", deadline: "02/11 09:00", duration: "5p02", result: "Thất bại" },
-  { id: "DH-1019", channel: "Web", customer: "KH-063", phone: "0905 *** 129", deadline: "02/11 15:00", duration: null, result: "Chờ gọi" },
+  { id: "DH-1044", channel: "Nhắn tin", customer: "KH-033", phone: "0987 *** 210", deadline: "02/11 10:30", duration: "4p12", result: "Đang gọi" },
+  { id: "DH-1051", channel: "Nhắn tin", customer: "KH-014", phone: "0912 *** 456", deadline: "02/11 10:00", duration: null, result: "Chờ gọi" },
+  { id: "DH-1038", channel: "Nhắn tin", customer: "KH-041", phone: "0934 *** 902", deadline: "02/11 12:00", duration: null, result: "Chờ gọi" },
+  { id: "DH-1029", channel: "Tự đặt trên website", customer: "KH-019", phone: "0906 *** 443", deadline: "02/11 09:30", duration: "3p48", result: "Thành công" },
+  { id: "DH-1024", channel: "Tự đặt trên website", customer: "KH-022", phone: "0915 *** 887", deadline: "02/11 09:00", duration: "5p02", result: "Thất bại" },
+  { id: "DH-1019", channel: "Tự đặt trên website", customer: "KH-063", phone: "0905 *** 129", deadline: "02/11 15:00", duration: null, result: "Chờ gọi" },
 ];
 
 export const MINH_ANH_SHIFT = { done: 11, assigned: 18, percent: 61 };

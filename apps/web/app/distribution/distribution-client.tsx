@@ -10,16 +10,20 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Pagination } from "@/components/ui/Pagination";
 import { Table, type TableColumn } from "@/components/ui/Table";
+import { ORDER_STATUS_PILL, type OrderStatus } from "@/data/orders";
 import {
   DEMO_WAREHOUSE_ACCOUNTS,
   OVERLOAD_STANDARD,
   type ApiAssignment,
+  type ApiDecideResult,
   type ApiOrder,
+  type ApiProposal,
+  type ApiWaveRequest,
   type AssignmentStatus,
   type DistributionError,
 } from "./distribution-types";
@@ -70,6 +74,26 @@ function itemsDetail(order: ApiOrder): string {
   return order.items.map((item) => `${item.sku} x${item.quantity}`).join(", ");
 }
 
+const VN_TIMEZONE = "Asia/Ho_Chi_Minh";
+
+// ISO -> "DD/MM HH:mm" giờ Việt Nam, sai thì "-".
+function formatShortDateTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return "-";
+  }
+  const parts = new Intl.DateTimeFormat("vi-VN", {
+    timeZone: VN_TIMEZONE,
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(date);
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  return `${get("day")}/${get("month")} ${get("hour")}:${get("minute")}`;
+}
+
 // Phân đơn kho đang hoạt động mới nhất theo đơn (API chỉ cho 1 phân đơn
 // đang hoạt động mỗi (đơn, loại), nhưng vẫn lấy mới nhất cho chắc).
 function activeAssignmentByOrder(
@@ -97,7 +121,20 @@ export default function DistributionClient({
   const isDispatcher = roles.includes("Điều phối viên");
 
   const [tab, setTab] = useState<Tab>("all");
-  const [subTab, setSubTab] = useState<SubTab>("assigned");
+  // Mở mặc định tab Chưa chia khi chưa có phân đơn đang hoạt động nhưng có
+  // đơn chờ kho/đóng gói cần chia, tránh mở vào màn trống.
+  const [subTab, setSubTab] = useState<SubTab>(() => {
+    const activeByOrder = activeAssignmentByOrder(assignments);
+    const hasAssigned = orders.some(
+      (order) =>
+        PACKING_STATES.includes(order.state) && activeByOrder.has(order.id),
+    );
+    const hasUnassigned = orders.some(
+      (order) =>
+        PACKING_STATES.includes(order.state) && !activeByOrder.has(order.id),
+    );
+    return !hasAssigned && hasUnassigned ? "unassigned" : "assigned";
+  });
   const [search, setSearch] = useState("");
   const [stateFilter, setStateFilter] = useState("");
   const [workerFilter, setWorkerFilter] = useState("");
@@ -111,11 +148,78 @@ export default function DistributionClient({
   const [dialogAssignee, setDialogAssignee] = useState("");
   const [dialogErrorText, setDialogErrorText] = useState("");
   const [attentionErrorText, setAttentionErrorText] = useState("");
+  const [tableErrorText, setTableErrorText] = useState("");
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
   // Lựa chọn nhân viên cho từng đơn ở tab Cần chú ý; chưa chọn thì lấy
   // người gợi ý (ít phân đơn đang hoạt động nhất).
   const [assignChoice, setAssignChoice] = useState<Record<string, string>>({});
+
+  // Modal AI chia đơn kho: bước 1 chọn nhân viên đang làm việc, bước 2
+  // duyệt đề xuất theo đợt (đổi người nhận, bỏ đơn, áp dụng/từ chối).
+  const [proposalOpen, setProposalOpen] = useState(false);
+  const [proposal, setProposal] = useState<ApiProposal | null>(null);
+  const [proposalBusy, setProposalBusy] = useState<string | null>(null);
+  const [proposalError, setProposalError] = useState("");
+  const [workingStaff, setWorkingStaff] = useState<string[]>([
+    ...DEMO_WAREHOUSE_ACCOUNTS,
+  ]);
+  const [editedAssignee, setEditedAssignee] = useState<Record<string, string>>({});
+  const [removedOrderIds, setRemovedOrderIds] = useState<string[]>([]);
+  const [rejectReason, setRejectReason] = useState("");
+  const [showReject, setShowReject] = useState(false);
+  const [decideResult, setDecideResult] = useState<ApiDecideResult | null>(null);
+
+  // Đề xuất gần đây (để mở lại đề xuất đang chờ duyệt vượt tải sau khi
+  // Quản lý đã duyệt). Tải khi vào tab Cần chú ý.
+  const [recentProposals, setRecentProposals] = useState<ApiProposal[]>([]);
+  const loadRecentProposals = async () => {
+    try {
+      const response = await fetch("/api/ai-assignments/warehouse/proposals");
+      if (!response.ok) return;
+      const data = (await response.json()) as ApiProposal[];
+      setRecentProposals(data.slice(0, 5));
+    } catch {
+      // Không chặn màn hình khi tải danh sách đề xuất lỗi.
+    }
+  };
+  useEffect(() => {
+    if (tab === "attention") {
+      void loadRecentProposals();
+    }
+  }, [tab]);
+
+  // Yêu cầu nhận đợt mới đang chờ (nhân viên kho đóng xong đợt thì gửi để
+  // Điều phối viên biết mà chia đợt tiếp). Tải khi vào màn, chỉ Điều phối
+  // viên thấy.
+  const [waveRequests, setWaveRequests] = useState<ApiWaveRequest[]>([]);
+  const loadWaveRequests = async () => {
+    try {
+      const response = await fetch("/api/ai-assignments/warehouse/wave-requests");
+      if (!response.ok) return;
+      const data = (await response.json()) as ApiWaveRequest[];
+      setWaveRequests(data);
+    } catch {
+      // Không chặn màn hình khi tải danh sách yêu cầu lỗi.
+    }
+  };
+  useEffect(() => {
+    if (isDispatcher) {
+      void loadWaveRequests();
+    }
+  }, [isDispatcher]);
+
+  // Mở lại 1 đề xuất đã lưu trong modal để duyệt tiếp.
+  const openProposal = (item: ApiProposal) => {
+    setProposal(item);
+    setProposalError("");
+    setEditedAssignee({});
+    setRemovedOrderIds([]);
+    setRejectReason("");
+    setShowReject(false);
+    setDecideResult(null);
+    setProposalOpen(true);
+  };
 
   const packingRows = useMemo<PackingRow[]>(() => {
     const activeByOrder = activeAssignmentByOrder(assignments);
@@ -403,6 +507,163 @@ export default function DistributionClient({
     router.refresh();
   };
 
+  // Chia đơn ngay trong dòng của bảng Xem tất cả: cùng lựa chọn nhân
+  // viên và nút Chia đơn như thẻ Chờ phân công, lỗi hiện ngay trên bảng.
+  const submitAssignTable = async (row: PackingRow) => {
+    const ok = await createAssignment(
+      row.order.id,
+      choiceFor(row.order.id),
+      `assign-${row.order.id}`,
+      setTableErrorText,
+    );
+    if (!ok) return;
+    router.refresh();
+  };
+
+  // Mở modal AI chia đơn: bước 1 chọn nhân viên đang làm việc (mặc định
+  // tick đủ 3 tài khoản demo kho); bỏ tick ai thì người đó không nhận đơn
+  // trong đợt này.
+  const openProposalModal = () => {
+    setProposal(null);
+    setProposalError("");
+    setWorkingStaff([...DEMO_WAREHOUSE_ACCOUNTS]);
+    setEditedAssignee({});
+    setRemovedOrderIds([]);
+    setRejectReason("");
+    setShowReject(false);
+    setDecideResult(null);
+    setProposalOpen(true);
+  };
+
+  // Gửi đề xuất AI chia đơn qua route nội bộ; lỗi hiện message của API.
+  const submitPropose = async () => {
+    setProposalBusy("propose");
+    setProposalError("");
+    try {
+      const exclude = DEMO_WAREHOUSE_ACCOUNTS.filter(
+        (name) => !workingStaff.includes(name),
+      );
+      const response = await fetch("/api/ai-assignments/warehouse/propose", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ exclude }),
+      });
+      if (!response.ok) {
+        const data: unknown = await response.json().catch(() => null);
+        const message = (data as { message?: unknown } | null)?.message;
+        setProposalError(
+          typeof message === "string" && message !== ""
+            ? message
+            : `Không đề xuất được (${response.status}).`,
+        );
+        return;
+      }
+      const data = (await response.json()) as ApiProposal;
+      setProposal(data);
+      setEditedAssignee({});
+      setRemovedOrderIds([]);
+    } catch {
+      setProposalError("Không gọi được máy chủ, thử lại sau.");
+    } finally {
+      setProposalBusy(null);
+    }
+  };
+
+  // Chia lại đơn của nhân viên nghỉ đột xuất: mở modal với đề xuất chia lại.
+  const submitReassign = async (staffName: string) => {
+    setProposalBusy(`reassign-${staffName}`);
+    setProposalError("");
+    setProposal(null);
+    setEditedAssignee({});
+    setRemovedOrderIds([]);
+    setRejectReason("");
+    setShowReject(false);
+    setDecideResult(null);
+    setProposalOpen(true);
+    try {
+      const response = await fetch("/api/ai-assignments/warehouse/reassign", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ assignedTo: staffName }),
+      });
+      if (!response.ok) {
+        const data: unknown = await response.json().catch(() => null);
+        const message = (data as { message?: unknown } | null)?.message;
+        setProposalError(
+          typeof message === "string" && message !== ""
+            ? message
+            : `Không chia lại được (${response.status}).`,
+        );
+        return;
+      }
+      const data = (await response.json()) as ApiProposal;
+      setProposal(data);
+    } catch {
+      setProposalError("Không gọi được máy chủ, thử lại sau.");
+    } finally {
+      setProposalBusy(null);
+    }
+  };
+
+  // Duyệt đề xuất: áp dụng cả đợt 1 lần (dùng danh sách đã sửa trong modal
+  // nếu có), hoặc từ chối kèm lý do bắt buộc. Đề xuất vượt tải thì API
+  // chuyển sang phê duyệt ở Hàng đợi duyệt, không áp dụng trực tiếp.
+  const submitDecide = async (decision: "approved" | "rejected") => {
+    if (proposal === null) return;
+    if (decision === "rejected" && rejectReason.trim() === "") {
+      setProposalError("Từ chối đề xuất cần có lý do.");
+      return;
+    }
+    setProposalBusy(`decide-${decision}`);
+    setProposalError("");
+    try {
+      const items = proposal.items
+        .filter((item) => !removedOrderIds.includes(item.orderId))
+        .map((item) => ({
+          orderId: item.orderId,
+          assignedTo: editedAssignee[item.orderId] ?? item.assignedTo,
+        }));
+      const response = await fetch(
+        `/api/ai-assignments/warehouse/${encodeURIComponent(proposal.id)}/decision`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            decision,
+            ...(decision === "rejected"
+              ? { reason: rejectReason.trim() }
+              : {}),
+            ...(decision === "approved" ? { items } : {}),
+          }),
+        },
+      );
+      if (!response.ok) {
+        const data: unknown = await response.json().catch(() => null);
+        const message = (data as { message?: unknown } | null)?.message;
+        setProposalError(
+          typeof message === "string" && message !== ""
+            ? message
+            : `Không duyệt được (${response.status}).`,
+        );
+        return;
+      }
+      const data = (await response.json()) as ApiDecideResult;
+      setProposal(data.proposal);
+      setDecideResult(data);
+      // Danh sách đề xuất gần đây là state client: tải lại để đề xuất vừa
+      // quyết định đổi trạng thái ngay, không còn hiện Mở lại.
+      await loadRecentProposals();
+      // Đề xuất vừa áp dụng có thể đã xử lý xong yêu cầu nhận đợt mới của
+      // nhân viên được gồm trong đợt, tải lại danh sách yêu cầu ngay.
+      await loadWaveRequests();
+      router.refresh();
+    } catch {
+      setProposalError("Không gọi được máy chủ, thử lại sau.");
+    } finally {
+      setProposalBusy(null);
+    }
+  };
+
   const submitDialogAssign = async () => {
     if (dialogRow === null) return;
     const row = dialogRow;
@@ -464,19 +725,54 @@ export default function DistributionClient({
     {
       key: "state",
       header: "Trạng thái đơn",
-      render: (row) => row.order.state,
+      render: (row) => (
+        <span
+          className={`inline-flex h-[22px] items-center whitespace-nowrap rounded-full px-2.5 text-xs font-medium ${ORDER_STATUS_PILL[row.order.state as OrderStatus] ?? "bg-slate-100 text-slate-700"}`}
+        >
+          {row.order.state}
+        </span>
+      ),
       cellClassName: "text-xs text-gray-700",
       headerClassName: "w-[149px]",
     },
     {
       key: "worker",
       header: "Nhân viên",
-      render: (row) =>
-        row.assignment === null ? (
-          <span className="text-gray-400">-</span>
-        ) : (
-          row.assignment.assignedTo
-        ),
+      render: (row) => {
+        if (row.assignment !== null) return row.assignment.assignedTo;
+        if (!isDispatcher) return <span className="text-gray-400">-</span>;
+        const assignee = choiceFor(row.order.id);
+        const overloaded = overloadFor(assignee);
+        return (
+          <span className="block">
+            <span className="relative block">
+              <select
+                value={assignee}
+                onChange={(event) =>
+                  setAssignChoice((prev) => ({
+                    ...prev,
+                    [row.order.id]: event.target.value,
+                  }))
+                }
+                aria-label={`Chia đơn ${row.order.id} cho nhân viên kho`}
+                className="h-9 w-full appearance-none rounded-md border border-gray-300 bg-white pl-3 pr-8 text-sm text-gray-700 outline-none focus:border-gray-500"
+              >
+                {DEMO_WAREHOUSE_ACCOUNTS.map((name) => (
+                  <option key={name} value={name}>
+                    {name} ({activeCounts.get(name) ?? 0} đơn đang làm)
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={16} aria-hidden="true" className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
+            </span>
+            {overloaded && (
+              <span className="mt-1 block whitespace-normal text-xs font-medium text-red-700">
+                Vượt tải chuẩn 30 đơn/đợt
+              </span>
+            )}
+          </span>
+        );
+      },
       cellClassName: "text-xs text-gray-700",
       headerClassName: "w-[218px]",
     },
@@ -499,16 +795,26 @@ export default function DistributionClient({
     {
       key: "actions",
       header: "Hành động",
-      render: (row) => (
-        <button
-          type="button"
-          onClick={() => openDialog(row)}
-          className="text-xs font-medium text-red-700 underline"
-        >
-          Chi tiết
-        </button>
-      ),
-      headerClassName: "w-[79px]",
+      render: (row) =>
+        row.assignment === null && isDispatcher ? (
+          <button
+            type="button"
+            disabled={busyKey !== null}
+            onClick={() => void submitAssignTable(row)}
+            className="inline-flex h-9 items-center rounded-md bg-primary px-3 text-[13px] font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+          >
+            {busyKey === `assign-${row.order.id}` ? "Đang chia..." : "Chia đơn"}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => openDialog(row)}
+            className="inline-flex items-center rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-primary"
+          >
+            Chi tiết
+          </button>
+        ),
+      headerClassName: "w-[110px]",
     },
   ];
 
@@ -524,14 +830,16 @@ export default function DistributionClient({
       key: "active",
       header: "Đơn đang làm",
       render: (name) => String(activeCounts.get(name) ?? 0),
-      cellClassName: "text-xs text-gray-700",
+      align: "right",
+      cellClassName: "text-xs tabular-nums text-gray-700",
       headerClassName: "w-[149px]",
     },
     {
       key: "done",
       header: "Đơn đã xong",
       render: (name) => String(completedCounts.get(name) ?? 0),
-      cellClassName: "text-xs text-gray-700",
+      align: "right",
+      cellClassName: "text-xs tabular-nums text-gray-700",
       headerClassName: "w-[149px]",
     },
     {
@@ -542,13 +850,32 @@ export default function DistributionClient({
       cellClassName: "text-xs text-gray-700",
       headerClassName: "w-[189px]",
     },
+    {
+      key: "reassign",
+      header: "Chia lại",
+      render: (name) =>
+        isDispatcher && (activeCounts.get(name) ?? 0) > 0 ? (
+          <button
+            type="button"
+            disabled={proposalBusy !== null}
+            onClick={() => void submitReassign(name)}
+            className="flex h-8 items-center justify-center rounded-md border border-gray-300 px-2 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+          >
+            {proposalBusy === `reassign-${name}` ? "Đang chia..." : "Chia lại"}
+          </button>
+        ) : (
+          <span className="text-xs text-gray-400">-</span>
+        ),
+      cellClassName: "text-xs",
+      headerClassName: "w-[110px]",
+    },
   ];
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-2">
-        <h1 className="flex-1 text-lg font-bold text-gray-900">Phân phối đơn hàng</h1>
-        <div className="flex gap-2">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-xl font-bold text-slate-900">Phân phối đơn hàng</h1>
+        <div className="flex flex-wrap items-center gap-2">
           {TABS.map((item) => (
             <button
               key={item.key}
@@ -556,33 +883,63 @@ export default function DistributionClient({
               onClick={() => setTab(item.key)}
               className={`flex h-9 items-center justify-center rounded-md px-3 text-sm ${
                 tab === item.key
-                  ? "bg-red-700 font-bold text-white"
-                  : "border border-gray-100 bg-white font-medium text-gray-700 hover:bg-gray-50"
+                  ? "bg-primary font-bold text-white"
+                  : "border border-slate-200 bg-white font-medium text-slate-700 hover:bg-slate-50"
               }`}
             >
               {item.label}
             </button>
           ))}
+          {isDispatcher && (
+            <button
+              type="button"
+              disabled={busyKey !== null}
+              onClick={openProposalModal}
+              className="flex h-9 items-center justify-center rounded-md border border-primary bg-white px-3 text-sm font-medium text-primary hover:bg-red-50 disabled:opacity-50"
+            >
+              AI chia đơn
+            </button>
+          )}
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
-        <div className="flex items-center gap-3 px-4 py-3">
-          <p className="flex-1 text-sm">
-            <span className="font-bold text-red-800">
-              {distributionError !== null
-                ? "- ĐƠN CHỜ KHO / - ĐƠN ĐANG ĐÓNG GÓI / - NHÂN VIÊN ĐANG LÀM:"
-                : `${waitingCount} ĐƠN CHỜ KHO / ${packingCount} ĐƠN ĐANG ĐÓNG GÓI / ${workingStaffCount} NHÂN VIÊN ĐANG LÀM:`}
-            </span>
-            <span className="text-gray-500">
-              {" "}
-              Phân đơn đóng gói theo tài khoản nhân viên kho thật, điều phối
-              viên chia đơn ở tab Cần chú ý.
-            </span>
+      {isDispatcher && (
+        <section aria-label="Yêu cầu nhận đợt mới" className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
+          <p className="text-sm font-semibold text-gray-900">
+            Yêu cầu nhận đợt mới ({waveRequests.length})
           </p>
-        </div>
-        <div className="h-[3px] w-full bg-red-600" />
-      </div>
+          {waveRequests.length === 0 ? (
+            <p className="text-sm text-gray-500">
+              Chưa có nhân viên kho nào yêu cầu nhận đợt mới.
+            </p>
+          ) : (
+            waveRequests.map((item) => (
+              <p key={item.id} className="text-sm text-gray-700">
+                <span className="font-medium text-gray-900">{item.username}</span>
+                {" · gửi lúc "}
+                {formatShortDateTime(item.requestedAt)}
+              </p>
+            ))
+          )}
+        </section>
+      )}
+
+      <section aria-label="Chỉ số phân phối" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[
+          { label: "Đơn chờ kho", value: distributionError !== null ? "-" : waitingCount },
+          { label: "Đơn đang đóng gói", value: distributionError !== null ? "-" : packingCount },
+          { label: "Nhân viên đang làm", value: distributionError !== null ? "-" : workingStaffCount },
+          {
+            label: "Đề xuất AI chờ duyệt",
+            value: recentProposals.filter((item) => item.status === "Chờ duyệt" || item.status === "Chờ duyệt vượt tải").length,
+          },
+        ].map((kpi) => (
+          <div key={kpi.label} className="flex flex-col justify-between gap-2 rounded-lg border border-slate-200 bg-white p-4 sm:p-5">
+            <p className="text-sm font-medium text-slate-600">{kpi.label}</p>
+            <p className="text-xl font-bold text-slate-900 tabular-nums">{kpi.value}</p>
+          </div>
+        ))}
+      </section>
 
       {distributionError !== null ? (
         <p className="rounded-lg border border-gray-200 bg-white px-4 py-6 text-sm text-gray-700">
@@ -602,17 +959,17 @@ export default function DistributionClient({
         <>
           {tab === "all" && (
             <>
-              <div className="flex gap-1 rounded-lg border border-gray-300 bg-white p-1">
+              <div className="flex gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1">
                 <button
                   type="button"
                   onClick={() => {
                     setSubTab("assigned");
                     setPage(1);
                   }}
-                  className={`flex h-9 flex-1 items-center justify-center rounded-md px-4 text-sm ${
+                  className={`flex h-9 flex-1 items-center justify-center rounded-md px-4 text-sm transition-colors ${
                     subTab === "assigned"
-                      ? "border border-gray-200 bg-white font-bold text-red-700"
-                      : "text-gray-500"
+                      ? "bg-white font-semibold text-primary shadow-sm"
+                      : "bg-transparent font-medium text-slate-600 hover:text-slate-900"
                   }`}
                 >
                   Đã chia
@@ -623,10 +980,10 @@ export default function DistributionClient({
                     setSubTab("unassigned");
                     setPage(1);
                   }}
-                  className={`flex h-9 flex-1 items-center justify-center rounded-md px-4 text-sm ${
+                  className={`flex h-9 flex-1 items-center justify-center rounded-md px-4 text-sm transition-colors ${
                     subTab === "unassigned"
-                      ? "border border-gray-200 bg-white font-bold text-red-700"
-                      : "text-gray-500"
+                      ? "bg-white font-semibold text-primary shadow-sm"
+                      : "bg-transparent font-medium text-slate-600 hover:text-slate-900"
                   }`}
                 >
                   Chưa chia
@@ -696,11 +1053,36 @@ export default function DistributionClient({
                   <Pagination page={allSafePage} totalPages={allTotalPages} onPageChange={setPage} range={allRange} />
                 </div>
               </section>
+              {tableErrorText !== "" && (
+                <p className="text-sm text-red-700">{tableErrorText}</p>
+              )}
             </>
           )}
 
           {tab === "attention" && (
-            <div className="grid gap-4 lg:grid-cols-3">
+            <div>
+              {isDispatcher && recentProposals.length > 0 && (
+                <div className="mb-4 flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-3">
+                  <p className="text-xs font-semibold text-gray-900">Đề xuất gần đây</p>
+                  {recentProposals.map((item) => (
+                    <div key={item.id} className="flex flex-wrap items-center gap-2 text-xs text-gray-700">
+                      <span className="font-medium text-gray-900">{item.id}</span>
+                      <span>{item.items.length} đơn</span>
+                      <span>{item.status}</span>
+                      {item.status === "Chờ duyệt" || item.status === "Chờ duyệt vượt tải" ? (
+                        <button
+                          type="button"
+                          onClick={() => openProposal(item)}
+                          className="rounded-md border border-gray-300 px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                        >
+                          Mở lại
+                        </button>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="grid gap-4 lg:grid-cols-3">
               <div className="flex flex-col gap-2">
                 <div className="flex h-11 items-center rounded-lg border border-gray-200 bg-white px-4">
                   <p className="text-xs font-semibold text-gray-900">
@@ -754,7 +1136,7 @@ export default function DistributionClient({
                               type="button"
                               disabled={busyKey !== null}
                               onClick={() => void submitAssignCard(row)}
-                              className="flex h-9 w-full items-center justify-center rounded-md bg-red-700 text-[13px] font-medium text-white hover:bg-red-800 disabled:opacity-50"
+                              className="flex h-9 w-full items-center justify-center rounded-md bg-primary text-[13px] font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                             >
                               {busyKey === `assign-${row.order.id}`
                                 ? "Đang chia..."
@@ -794,25 +1176,70 @@ export default function DistributionClient({
                     Không có đơn nào đang đóng gói.
                   </p>
                 ) : (
-                  packingPaged.map((row) => (
-                    <div key={row.order.id} className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
-                      <p className="text-xs font-medium text-gray-900">
-                        {row.order.id} - {itemsSummary(row.order)}
-                      </p>
-                      <p className="text-xs text-gray-700">
-                        Nhân viên:{" "}
-                        {row.assignment === null
-                          ? "Chưa chia"
-                          : `${row.assignment.assignedTo} (${row.assignment.status})`}
-                      </p>
-                      <Link
-                        href={`/orders/${row.order.id}`}
-                        className="text-xs font-medium text-red-700 underline"
-                      >
-                        Xem đơn
-                      </Link>
-                    </div>
-                  ))
+                  packingPaged.map((row) => {
+                    const assignee = choiceFor(row.order.id);
+                    const overloaded = overloadFor(assignee);
+                    return (
+                      <div key={row.order.id} className="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
+                        <p className="text-xs font-medium text-gray-900">
+                          {row.order.id} - {itemsSummary(row.order)}
+                        </p>
+                        <p className="text-xs text-gray-700">
+                          Nhân viên:{" "}
+                          {row.assignment === null
+                            ? "Chưa chia"
+                            : `${row.assignment.assignedTo} (${row.assignment.status})`}
+                        </p>
+                        {row.assignment === null && isDispatcher && (
+                          <>
+                            <div className="relative">
+                              <select
+                                value={assignee}
+                                onChange={(event) =>
+                                  setAssignChoice((prev) => ({
+                                    ...prev,
+                                    [row.order.id]: event.target.value,
+                                  }))
+                                }
+                                aria-label={`Chia đơn ${row.order.id} cho nhân viên kho`}
+                                className="h-9 w-full appearance-none rounded-md border border-gray-300 bg-white pl-3 pr-8 text-sm text-gray-700 outline-none focus:border-gray-500"
+                              >
+                                {DEMO_WAREHOUSE_ACCOUNTS.map((name) => (
+                                  <option key={name} value={name}>
+                                    {name} ({activeCounts.get(name) ?? 0} đơn đang làm)
+                                  </option>
+                                ))}
+                              </select>
+                              <ChevronDown size={16} aria-hidden="true" className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                            </div>
+                            {overloaded && (
+                              <p className="text-xs font-medium text-red-700">
+                                Vượt tải chuẩn 30 đơn/đợt
+                              </p>
+                            )}
+                            <button
+                              type="button"
+                              disabled={busyKey !== null}
+                              onClick={() => void submitAssignCard(row)}
+                              className="flex h-9 w-full items-center justify-center rounded-md bg-primary text-[13px] font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                            >
+                              {busyKey === `assign-${row.order.id}`
+                                ? "Đang chia..."
+                                : "Chia đơn"}
+                            </button>
+                          </>
+                        )}
+                        <div className="flex flex-wrap items-center gap-3">
+                          <Link
+                            href={`/orders/${row.order.id}`}
+                            className="text-xs font-medium text-slate-900 underline"
+                          >
+                            Xem đơn
+                          </Link>
+                        </div>
+                      </div>
+                    );
+                  })
                 )}
                 {packingInProgress.length > 0 && (
                   <div className="rounded-lg border border-gray-200 bg-white">
@@ -847,6 +1274,7 @@ export default function DistributionClient({
                   </Link>
                 </div>
               </div>
+            </div>
             </div>
           )}
 
@@ -900,7 +1328,7 @@ export default function DistributionClient({
                   type="button"
                   disabled={busyKey !== null}
                   onClick={() => void submitDialogAssign()}
-                  className="flex h-9 items-center rounded-md bg-red-700 px-3 text-sm font-medium text-white hover:bg-red-800 disabled:opacity-50"
+                  className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                 >
                   {busyKey === `dialog-assign-${dialogRow.order.id}`
                     ? "Đang gửi..."
@@ -950,6 +1378,7 @@ export default function DistributionClient({
                 <div className="relative">
                   <select
                     id="distribution-dialog-assignee"
+                    title={dialogRow.assignment !== null ? "Phân công lại hủy phân đơn cũ (lý do “Phân công lại”) rồi tạo phân đơn mới." : undefined}
                     value={dialogAssignee === "" ? suggestedStaff : dialogAssignee}
                     onChange={(event) => setDialogAssignee(event.target.value)}
                     className="h-10 w-full appearance-none rounded-md border border-gray-300 bg-white pl-3 pr-8 text-sm text-gray-700 outline-none focus:border-gray-500"
@@ -969,12 +1398,6 @@ export default function DistributionClient({
                     Vượt tải chuẩn 30 đơn/đợt
                   </p>
                 )}
-                {dialogRow.assignment !== null && (
-                  <p className="text-xs text-gray-500">
-                    Phân công lại hủy phân đơn cũ (lý do “Phân công lại”) rồi
-                    tạo phân đơn mới.
-                  </p>
-                )}
               </div>
             )}
             <Link
@@ -985,6 +1408,284 @@ export default function DistributionClient({
             </Link>
             {dialogErrorText !== "" && (
               <p className="text-sm text-red-700">{dialogErrorText}</p>
+            )}
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        open={proposalOpen}
+        onClose={() => {
+          setProposalOpen(false);
+          setProposal(null);
+          setDecideResult(null);
+        }}
+        wide
+        title={
+          proposal === null
+            ? "AI chia đơn kho"
+            : `Đề xuất ${proposal.id} (${proposal.items.length} đơn)`
+        }
+        footer={
+          proposal === null ? (
+            <button
+              type="button"
+              disabled={proposalBusy !== null || workingStaff.length === 0}
+              onClick={() => void submitPropose()}
+              className="flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+            >
+              {proposalBusy === "propose" ? "Đang đề xuất..." : "Đề xuất chia đơn"}
+            </button>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {proposal.status === "Chờ duyệt" && (
+                <>
+                  <button
+                    type="button"
+                    disabled={proposalBusy !== null}
+                    title={proposal.overloaded ? "Đề xuất này vượt tải. Bấm Áp dụng sẽ gửi yêu cầu phê duyệt tới Quản lý/Quản trị viên, chưa tạo phân đơn ngay." : undefined}
+                    onClick={() => void submitDecide("approved")}
+                    className="flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                  >
+                    {proposalBusy === "decide-approved" ? "Đang áp dụng..." : "Áp dụng"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={proposalBusy !== null}
+                    onClick={() => setShowReject((prev) => !prev)}
+                    className="flex h-9 items-center justify-center rounded-md border border-gray-300 px-3 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                  >
+                    Từ chối
+                  </button>
+                </>
+              )}
+              {proposal.status === "Chờ duyệt vượt tải" && (
+                <button
+                  type="button"
+                  disabled={proposalBusy !== null}
+                  onClick={() => void submitDecide("approved")}
+                  className="flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                  {proposalBusy === "decide-approved" ? "Đang áp dụng..." : "Áp dụng sau phê duyệt"}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setProposalOpen(false);
+                  setProposal(null);
+                  setDecideResult(null);
+                }}
+                className="flex h-9 items-center justify-center rounded-md border border-gray-300 px-3 text-sm font-medium text-gray-700 hover:bg-gray-50"
+              >
+                Đóng
+              </button>
+            </div>
+          )
+        }
+      >
+        {proposal === null ? (
+          <div className="flex flex-col gap-3">
+            {staffList.map((name) => (
+              <label key={name} className="flex items-center gap-2 text-sm text-gray-900">
+                <input
+                  type="checkbox"
+                  checked={workingStaff.includes(name)}
+                  onChange={(event) => {
+                    if (event.target.checked) {
+                      setWorkingStaff((prev) => [...prev, name]);
+                    } else {
+                      setWorkingStaff((prev) => prev.filter((item) => item !== name));
+                    }
+                  }}
+                  className="h-4 w-4 accent-red-700"
+                />
+                {name} ({activeCounts.get(name) ?? 0} đơn đang làm)
+              </label>
+            ))}
+            {proposalError !== "" && (
+              <p className="text-sm text-red-700">{proposalError}</p>
+            )}
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3">
+            <p className="text-sm text-gray-700">
+              Đề xuất {proposal.items.length} đơn cho{" "}
+              {new Set(proposal.items.map((item) => item.assignedTo)).size}{" "}
+              nhân viên kho.
+              {proposal.status === "Chờ duyệt" &&
+                " Người duyệt xem xét, sửa (đổi người nhận, bỏ đơn) rồi mới áp dụng."}
+            </p>
+            {proposal.status === "Đã từ chối" && (
+              <p className="text-sm font-medium text-red-700">
+                Đã từ chối
+                {proposal.decisionReason !== null && proposal.decisionReason !== ""
+                  ? `: ${proposal.decisionReason}.`
+                  : "."}
+              </p>
+            )}
+            {proposal.status === "Chờ duyệt vượt tải" && (
+              <p className="text-sm font-medium text-amber-700">
+                Đang chờ Quản lý/Quản trị viên duyệt vượt tải ở Hàng đợi duyệt
+                (phê duyệt {proposal.approvalId ?? ""}). Sau khi được duyệt,
+                mở lại đề xuất này và bấm Áp dụng sau phê duyệt.
+              </p>
+            )}
+            {proposal.skipped.length > 0 && (
+              <p className="text-sm text-gray-500">
+                Bỏ qua {proposal.skipped.length} đơn:{" "}
+                {proposal.skipped
+                  .map((item) => `${item.orderId} (${item.reason})`)
+                  .join("; ")}
+              </p>
+            )}
+            {decideResult !== null && decideResult.failed.length > 0 && (
+              <p className="text-sm text-red-700">
+                {decideResult.failed.length} mục lỗi:{" "}
+                {decideResult.failed
+                  .map((item) => `${item.orderId} (${item.reason})`)
+                  .join("; ")}
+              </p>
+            )}
+            {decideResult !== null && decideResult.applied.length > 0 && (
+              <p className="text-sm text-green-700">
+                Đã tạo {decideResult.applied.length} phân đơn.
+              </p>
+            )}
+            {Array.from(
+              new Set(
+                proposal.items.map(
+                  (item) => editedAssignee[item.orderId] ?? item.assignedTo,
+                ),
+              ),
+            ).map((assignee) => {
+              const groupItems = proposal.items.filter(
+                (item) =>
+                  (editedAssignee[item.orderId] ?? item.assignedTo) === assignee &&
+                  !removedOrderIds.includes(item.orderId),
+              );
+              if (groupItems.length === 0) return null;
+              const active = activeCounts.get(assignee) ?? 0;
+              return (
+                <div
+                  key={assignee}
+                  className="flex flex-col gap-2 rounded-lg border border-gray-200 p-3"
+                >
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <p className="text-sm font-semibold text-gray-900">{assignee}</p>
+                    <p className="text-xs text-gray-500">
+                      Đang làm {active} · Nhận thêm {groupItems.length} · Tổng{" "}
+                      {active + groupItems.length}
+                    </p>
+                  </div>
+                  <table className="w-full text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-gray-200 text-xs text-gray-500">
+                        <th className="py-1 pr-2 font-medium">Đơn</th>
+                        <th className="py-1 pr-2 font-medium">Người nhận</th>
+                        {proposal.status === "Chờ duyệt" && (
+                          <th className="w-10 py-1 font-medium" aria-label="Bỏ đơn" />
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {groupItems.map((item) => {
+                        const order = orders.find((o) => o.id === item.orderId);
+                        return (
+                          <tr
+                            key={item.orderId}
+                            className="border-b border-gray-100 last:border-0"
+                          >
+                            <td className="py-2 pr-2">
+                              <span className="font-medium text-gray-900">
+                                {item.orderId}
+                              </span>
+                              {order !== undefined && (
+                                <span className="text-gray-500">
+                                  {" "}- {itemsSummary(order)}
+                                </span>
+                              )}
+                              {item.originalAssignmentId !== null && (
+                                <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">
+                                  Chia lại
+                                </span>
+                              )}
+                              <span className="block text-xs text-gray-500">
+                                {item.reason}
+                              </span>
+                            </td>
+                            <td className="py-2 pr-2">
+                              {proposal.status === "Chờ duyệt" ? (
+                                <select
+                                  value={editedAssignee[item.orderId] ?? item.assignedTo}
+                                  onChange={(event) =>
+                                    setEditedAssignee((prev) => ({
+                                      ...prev,
+                                      [item.orderId]: event.target.value,
+                                    }))
+                                  }
+                                  aria-label={`Đổi người nhận đơn ${item.orderId}`}
+                                  className="h-8 rounded-md border border-gray-300 px-2 text-xs text-gray-700"
+                                >
+                                  {staffList.map((name) => (
+                                    <option key={name} value={name}>
+                                      {name}
+                                    </option>
+                                  ))}
+                                </select>
+                              ) : (
+                                <span className="text-gray-700">
+                                  {editedAssignee[item.orderId] ?? item.assignedTo}
+                                </span>
+                              )}
+                            </td>
+                            {proposal.status === "Chờ duyệt" && (
+                              <td className="py-2 text-right">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setRemovedOrderIds((prev) => [...prev, item.orderId])
+                                  }
+                                  aria-label={`Bỏ đơn ${item.orderId} khỏi đợt`}
+                                  className="rounded-md px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-50"
+                                >
+                                  Bỏ
+                                </button>
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              );
+            })}
+            {showReject && proposal.status === "Chờ duyệt" && (
+              <div className="flex flex-col gap-2">
+                <label htmlFor="proposal-reject-reason" className="text-sm font-medium text-gray-900">
+                  Lý do từ chối (bắt buộc)
+                </label>
+                <input
+                  id="proposal-reject-reason"
+                  type="text"
+                  value={rejectReason}
+                  onChange={(event) => setRejectReason(event.target.value)}
+                  placeholder="Ví dụ: Chia chưa đều, làm lại."
+                  className="h-9 rounded-md border border-gray-300 px-3 text-sm text-gray-900 placeholder:text-gray-500"
+                />
+                <button
+                  type="button"
+                  disabled={proposalBusy !== null || rejectReason.trim() === ""}
+                  onClick={() => void submitDecide("rejected")}
+                  className="flex h-9 w-fit items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                  {proposalBusy === "decide-rejected" ? "Đang từ chối..." : "Xác nhận từ chối"}
+                </button>
+              </div>
+            )}
+            {proposalError !== "" && (
+              <p className="text-sm text-red-700">{proposalError}</p>
             )}
           </div>
         )}

@@ -1,119 +1,260 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-# Kiến trúc
-## Tổng quan
+# Kiến trúc hiện tại — OrderTower
 
-Hệ thống có 2 tầng:
+> Cập nhật: 01/12/2026, nhánh `feat/dx-os-3tier-foundation`.
+> Đây là **trạng thái hiện tại**. Kiến trúc đích 3 tầng xem
+> `docs/olp-2026-target-architecture.md`; kế hoạch chuyển đổi xem
+> `docs/olp-2026-workplan.md`.
 
-- **Tầng 1 (lõi dùng chung):** định danh, SSO và phân quyền RBAC (Keycloak +
-  `AuthGuard`/`RolesGuard`), cổng API (APISIX), Postgres 16, kho đối tượng
-  (SeaweedFS mini) kèm kiểm dịch ClamAV (`storage`), Workflow engine tự viết
-  trong NestJS, nhật ký `audit` nối chuỗi hash SHA-256 và mô-đun `approvals`.
-  Tầng này không có giao diện nghiệp vụ cho người dùng cuối, nhưng thiết kế để
-  cắm thêm ứng dụng khác.
-- **Tầng 2 (ứng dụng duy nhất):** OrderTower, web Next.js 14 cho điều
-  hành đơn hàng của một hộ kinh doanh nhỏ.
+## 1. Tóm tắt
 
-Luồng gọi: trình duyệt -> APISIX (:9080) -> API NestJS (:3001) ->
-Postgres / SeaweedFS / ClamAV. Keycloak chạy sau APISIX, chỉ phục vụ đăng nhập
-và cấp token. API tự xác thực token bằng JWKS lấy từ Keycloak nội bộ, không tin
-header do gateway gắn thêm.
+OrderTower hiện có **3 backend deployable + 1 web app chính** (`:3000`,
+chứa cả Tier 2 H-P-D-I và Tier 3 OMS); `apps/workspace`/`apps/oms` là app
+tách rời tùy chọn, không chạy mặc định:
 
-## Stack đã chốt
+- `core-api` (`services/api/src/main.core.ts`): Tier 1, chỉ nạp
+  `CoreModule` (auth, workflow, audit, storage, approvals, notification,
+  outbox, metrics); không nạp OMS.
+- `oms-api` (`services/api/src/main.oms.ts`): Tier 3, nạp Auth/Tenant/
+  Observability + `OmsModule` (orders, inventory, shipments, returns, tickets,
+  ...); dịch vụ core đi qua `CoreClient`/outbox, không import `CoreModule` tổng.
+- `insight-api` (`services/api/src/main.insight.ts`): Tier 2 capability API
+  cho BI/catalog/archive/assistant/telemetry; workspace và OMS gọi qua
+  APISIX/WAF. Giai đoạn chuyển tiếp dùng chung provider OMS; có thể chuyển
+  sang gọi `oms-api` HTTP khi cần tách DB tuyệt đối.
+- `main.ts` chọn `APP_MODE=all|core|oms|insight`; `libs/core`/`libs/oms`/
+  `libs/insight` là boundary công khai, `dependency-cruiser` chặn core → OMS.
+  `packages/contracts` giữ snapshot OpenAPI Tier 1/3 + JSON Schema.
+- `apps/web` (Next.js, `:3000`): UI chính, chứa `/workspace` (Tier 2 H-P-D-I)
+  và các route OMS/admin (Tier 3). Sidebar chia `Tier 2 · H/P/D/I` dạng
+  accordion; mỗi nhóm mở ra các tab con.
+- `apps/workspace` (Next.js) và `apps/oms` (Next.js): app tách rời tùy chọn,
+  tái dùng page/component `apps/web`; không nằm trong compose mặc định.
+- D/I không còn nằm trong `OmsModule`; OMS API chỉ còn nghiệp vụ đơn/kho/
+  vận tải. `insight-api` phục vụ D/I cho cả workspace và OMS.
+- Dữ liệu tách database vật lý: `ordertower_core` (schema `core`) cho Tier 1
+  và `ordertower_oms` (schema `oms`) cho Tier 3; mỗi DB chỉ còn
+  `schema_migrations` ở `public`. `core-api` dùng `DB_SEARCH_PATH=core,public`,
+  `oms-api` dùng `oms,public`.
+- Tách quyền DB: `core-api` dùng role `ordertower_app` (owner/migration +
+  RLS); `oms-api` dùng role `ordertower_oms` chỉ DML, không DDL, và chờ
+  schema/RLS sẵn sàng (`DB_APP_ROLE=oms`, `DB_RUN_MIGRATIONS=false`).
+  `ordertower_oms` không có CONNECT vào `ordertower_core`.
+- `db-migrate` chạy migration/RLS một lần cho từng DB trước khi API khởi
+  động; `DB_MIGRATION_SCOPE=core|oms` lọc migration theo tên (`_oms_`).
+- Hạ tầng Docker Compose 18 service: PostgreSQL + PostGIS, Keycloak, APISIX,
+  WAF, SeaweedFS, ClamAV, OpenBao, Mosquitto, core-api, oms-api, insight-api,
+  db-migrate, postgrest-core, postgrest-oms, web, Prometheus, Grafana.
+- 59 migration SQL (001-056); 101 suite / 1097 test API; web typecheck/lint/
+  build pass.
 
-| Thành phần | Lựa chọn |
-| --- | --- |
-| API | NestJS 12.4.2, TypeScript 5.9.3, `pg` 8.23.1, `jose` 6.2.17, `@aws-sdk/client-s3` 3.1177.0 |
-| Workflow engine | Mô-đun tự viết trong NestJS, định nghĩa luồng dạng tệp JSON có phiên bản |
-| Cơ sở dữ liệu | Postgres 16, migration SQL viết tay có phiên bản (001-014) |
-| Kho đối tượng | SeaweedFS 4.51 chế độ `weed mini` (S3) |
-| Kiểm dịch upload | ClamAV (`clamav/clamav:stable`), giao tiếp TCP `INSTREAM` cổng 3310 |
-| Cổng API | APISIX 3.19.0-debian standalone, không dùng etcd |
-| Định danh và SSO | Keycloak 26.8.1, realm `ordertower`, client `ordertower-web` |
-| Web | Next.js 14.2.35, React 18.3.1, Tailwind 3.4.17, TypeScript 5.6.3 |
-| Hạ tầng chạy | Docker Compose, 7 dịch vụ: `postgres`, `keycloak`, `apisix`, `seaweedfs`, `clamav`, `api`, `web` |
+Đây là bước tách 3 tầng: **core-api không còn chứa OMS**, UI Tier 2/3 đã
+tách route group, dữ liệu đã tách database vật lý (`ordertower_core`/
+`ordertower_oms`) và OMS dùng role DML-only. Audit của OMS đã đi qua
+outbox + HTTP ingest (`audit.record`); notifications, approvals, storage và
+workflow instance đã đi qua CoreClient HTTP. OMS không còn import
+`CoreModule` tổng; id counters và order outbox đã tách sang `oms`; audit
+read và workflow version store cũng đi qua CoreClient. OMS **không còn đọc/
+ghi dữ liệu bảng core**; core đọc dữ liệu OMS (workflow task/storage) qua
+`OmsClient` HTTP, không query chéo schema. Compensation order/workflow nằm
+trong `oms.workflow_compensations` và retry qua restart.
 
-Không dùng trong MVP: Flowable, Qdrant, PostGIS, MinIO, TypeORM, Prisma.
+## 2. Luồng chạy hiện tại
 
-## API (services/api)
+```text
+Browser
+  │
+  ├─▶ Web Next.js :3000 ──▶ APISIX :9080 ──▶ WAF :8080
+  │        │                     │              ├─ core routes ─▶ core-api :3001
+  │        │                     │              └─ OMS routes  ─▶ oms-api :3002
+  │        │                     ├─▶ Keycloak :8080
+  │        │                     └─▶ (public routes)
+  │        └─ PKCE S256 ──▶ Keycloak :9080
+  │
+  └─▶ Keycloak Admin :8081 (loopback)
+```
 
-### Mô-đun
+- Web gọi API qua APISIX/WAF (`API_BASE_URL=http://apisix:9080/api`).
+- `/api/audit`, `/api/approvals`, `/api/workflow`, `/api/files`,
+  `/api/notifications`, `/api/metrics`, `/api/health` → `core-api`.
+- Các route còn lại (`/api/orders`, `/api/public/tracking`,
+  `/api/telemetry`, ...) → `oms-api`.
+- OMS gọi nội bộ core-api `POST /api/audit/ingest` bằng
+  `X-Internal-Token` (`INTERNAL_API_TOKEN`); NetworkPolicy chỉ mở
+  backend → core-api:3001.
+- Notifications của OMS đi qua CoreClient:
+  `/api/notifications/internal/{ingest,list,all,read,read-all}`; OMS không
+  đọc/ghi trực tiếp bảng `core.notifications`.
+- Approvals của OMS đi qua CoreClient:
+  `/api/approvals/internal/{request,get,list,approve,reject,mark-applied}`;
+  OMS không đọc/ghi trực tiếp bảng `core.approvals`.
+- Files/storage của OMS đi qua CoreClient:
+  `/api/files/internal/{upload,list,get,content,delete,proof-photo}`; OMS
+  không đọc/ghi trực tiếp bảng `core.files`.
+- Workflow instance của OMS đi qua CoreClient:
+  `/api/workflow/internal/instances/{start,transition,get,find,list,suspend,
+  resume,terminate}`; OMS không đọc/ghi trực tiếp `core.workflow_instances`.
+- core-api/oms-api chỉ publish loopback `3001`/`3003` (host) để debug;
+  traffic thật qua APISIX/WAF.
+- Keycloak admin chỉ loopback `127.0.0.1:8081`.
+- Public routes: `/api/health`, `/api/openapi.json`,
+  `/api/oms/openapi.json`, `/api/public/tracking`, `/api/telemetry/readings`
+  (device key).
 
-| Mô-đun | Trách nhiệm |
-| --- | --- |
-| workflow | Registry đọc mọi tệp `*.json` trong thư mục định nghĩa; instance có vòng đời riêng (tạm dừng, tiếp tục, kết thúc); chuyển trạng thái chỉ qua định nghĩa |
-| orders | Đơn hàng, 9 trạng thái, 10 chuyển trạng thái; kiểm tra trùng mã idempotency, tồn kho, độ tin cậy địa chỉ, hướng xử lý khi đóng đơn |
-| approvals | Phê duyệt chung: chỉ trạng thái chờ duyệt mới duyệt được, người xin không tự duyệt, từ chối bắt buộc có lý do, 1 phê duyệt chỉ dùng 1 lần |
-| audit | Nhật ký chỉ thêm không sửa, nối chuỗi hash SHA-256, endpoint `/api/audit/verify` kiểm chứng chuỗi |
-| auth | Guard toàn cục (`AuthGuard` + `RolesGuard`), chỉ `GET /api/health` và `GET /api/public/tracking` là công khai (`@Public`); xác thực JWT Keycloak qua JWKS nội bộ, ánh xạ role Keycloak sang tên vai trò nghiệp vụ và kiểm tra quyền từng endpoint bằng `@Roles` (`src/auth/permissions.ts`) |
-| address | Bảng địa danh 3 tỉnh (Hà Nội, Hải Phòng, Quảng Ninh); chấm tin cậy tỉnh 40 + quận/huyện 30 + phường/xã 20 + địa chỉ chi tiết 10, ngưỡng tối thiểu 70 |
-| inventory | Tồn kho theo SKU, 40 SKU có sẵn; số tồn hiển thị là số còn dùng được (tồn trừ giữ chỗ) |
-| shipments | Shipment 5 trạng thái, tối đa 1 shipment đang mở mỗi đơn; điều xe cần tài xế và xe thật đang sẵn sàng; giao hàng cần ảnh bằng chứng (`proofPhotoFileId` hoặc `proofPhotoKey`); tài xế chỉ xem/thao tác shipment của chính mình |
-| vehicles | Xe, biển số duy nhất, 3 trạng thái (Sẵn sàng, Đang giao, Bảo trì) |
-| drivers | Tài xế, số điện thoại và tên đăng nhập duy nhất; tài xế chỉ giao hoặc báo thất bại shipment của chính mình |
-| delivery-events | Nhật ký giao hàng chỉ thêm không sửa; sự kiện tự động khi điều xe, giao hàng, báo thất bại; không có trường GPS; tài xế chỉ xem sự kiện thuộc shipment của mình |
-| channels | Kênh Chat, Web, Điện thoại; đơn hàng kiểm tra channelId tồn tại |
-| returns | Hoàn hàng, chỉ tạo khi đơn đã giao và chỉ 1 hoàn đang mở mỗi đơn; duyệt/từ chối chỉ Quản lý và Quản trị viên, hoàn tiền chỉ Điều phối viên |
-| customers | Khách hàng, số điện thoại duy nhất; đơn hàng kiểm tra customerId tồn tại |
-| assignments | Phân công đơn telesale và kho, nhật ký cuộc gọi; điều phối viên chia đơn, nhân viên chăm sóc khách hàng ghi log cuộc gọi; tối đa 1 phân công đang mở mỗi loại trên mỗi đơn |
-| restricted-flags | Cờ hoàn nhiều lần và đề xuất hạn chế; CSKH tạo và đề xuất, Quản lý và Quản trị viên duyệt hoặc từ chối; khách hạn chế suy ra từ cờ, không lưu cờ trên khách hàng |
-| public-tracking | Tra cứu đơn công khai bằng mã đơn và số điện thoại; không trả số điện thoại, hash audit hay thông tin nội bộ |
-| bi | Lớp BI pilot dùng quy tắc xác định (`src/bi/`): dự báo nhu cầu theo SKU/kênh, phát hiện 3 bất thường, sinh đề xuất hành động kèm đầu vào đối soát, duyệt/từ chối và ghi phản hồi (`Quản lý`/`Quản trị viên`), tính và lưu snapshot `DX-Score v1` (H-P-D-I, tổng 100) |
-| tickets | Ticket CSKH tối thiểu (`src/tickets/`): tạo và chuyển trạng thái xuôi 1 chiều (`Mới` -> `Đang xử lý` -> `Chờ khách` -> `Đã đóng`), tính 4 KPI trực tiếp từ DB, nạp 14 mẫu đóng băng (`YC-018`..`YC-031`) khi bảng trống |
-| storage | Dịch vụ file dùng chung Tầng 1 (`src/storage/`): upload (`POST /api/files`), tải nội dung (`GET /api/files/:id/content`), xóa mềm; lưu trên SeaweedFS S3 qua `@aws-sdk/client-s3`, quét ClamAV qua `INSTREAM` (fail-closed khi `CLAMAV_REQUIRED=true`), hỗ trợ ảnh bằng chứng giao hàng |
-| seed | `HistoricalSeedService` (`src/seed/`) nạp 112 đơn lịch sử (`LS-1001`..`LS-1112`) trong 28 ngày kèm 78 shipment, 13 trả hàng và 151 sự kiện giao hàng qua đường dịch vụ thật khi DB trống |
-| db | Pool `pg`, chạy migration theo thứ tự, lỗi thiếu `DATABASE_URL` thì dừng ngay khi khởi động |
+## 3. Module API
 
-### Lưu bền
+### 3.1. Module lõi — `core-api`
 
-Migration SQL viết tay trong `src/db/migrations/`:
+| Module | Trách nhiệm |
+|---|---|
+| `auth` | Xác thực JWT Keycloak qua JWKS, RBAC 7 vai, `AuthGuard`/`RolesGuard` |
+| `tenant` | Claim `tenant_id`, context request, RLS |
+| `workflow` | Registry JSON từ file + DB, instance, task, deployment, SLA, uỷ quyền task; BPMN 2.0 export/import/preview, BPMN runtime `bpmn-engine`, đồng bộ OMS |
+| `approvals` | Phê duyệt dùng chung, người xin không tự duyệt; OMS dùng CoreClient |
+| `audit` | Append-only, hash chain SHA-256, WORM trigger, verify + search; ingest nội bộ từ OMS |
+| `storage` | SeaweedFS S3, ClamAV `INSTREAM`, metadata/file, versioning `documentId/version`, signed URL ngắn hạn, retention scheduler; OMS dùng CoreClient |
+| `notifications` | Hộp thư theo vai/user, read/unread; OMS dùng CoreClient |
+| `outbox` | Event ghi cùng transaction, relay retry/dead-letter; OMS audit publisher |
+| `observability` | JSON log, request-id, metrics Prometheus |
+| `openapi` | OpenAPI 3.1 cho API |
+| `db` | Pool, migration, RLS/tenant trigger |
 
-- 001: 8 bảng khởi tạo (đơn, workflow instance, audit, phê duyệt, tồn kho và bảng phụ)
-- 002: shipments; 003: vehicles; 004: drivers; 005: delivery-events
-- 006: channels + `orders.channel_id`; 007: returns
-- 008: customers + `orders.customer_id`
-- 009: trường đơn (số điện thoại, mốc giao hẹn, tổng tiền) + giá đơn vị trong kho
-- 010: assignments + call_logs; 011: restricted_flags
-- 012: `bi_recommendations`, `bi_feedback`, `dx_score_snapshots`
-- 013: `tickets`
-- 014: `files` + `shipments.proof_photo_file_id`
+### 3.2. Module nghiệp vụ — `oms-api`
 
-Dữ liệu mẫu: API tự seed khi kho trống gồm 40 SKU, 5 xe, 5 tài xế, 3 kênh,
-8 đơn demo (`DH-1001`..`DH-1008`), 112 đơn lịch sử (`LS-1001`..`LS-1112`,
-78 shipment, 13 trả hàng, 151 sự kiện giao hàng) và 14 ticket CSKH mẫu
-(`YC-018`..`YC-031`, từ `*.seed.json` và `scripts/generate-sample-data.mjs`).
+`orders`, `inventory`, `shipments`, `vehicles`, `drivers`,
+`delivery-events`, `channels`, `customers`, `returns`, `assignments`,
+`restricted-flags`, `public-tracking`, `tickets`, `bi`, `catalog`,
+`ai-assignments`, `assistant`, `address`, `archive`, `automation`,
+`telemetry`.
 
-Mỗi mô-đun có interface store và bản cài đặt Postgres riêng; store
-trong bộ nhớ chỉ giữ lại cho test đơn vị. Test: 27 suite (`npm test` với
-Jest `--experimental-vm-modules`), gồm 26 suite unit/service (375 test)
-và 1 suite kiểm thử tích hợp toàn app trên `pg-mem`
-(`persistence.integration.spec.ts`, 3 test).
-Giới hạn đã biết: lưu nhiều thực thể liên quan là nhiều bước nối tiếp,
-không phải 1 giao dịch chung; `persistence.integration.spec.ts` chạy lâu
-trên `pg-mem` (~48–57 giây/test, tổng ~165 giây cho cả suite) vì mỗi
-`app.init()` nạp lại toàn bộ 112 đơn lịch sử qua đường dịch vụ thật.
+> `bi`, `assistant`, `archive`, `telemetry` có thể chuyển thành module
+> Tier 2/analytics thay vì OMS thuần.
 
-### Luồng đơn và rào chắn
+## 4. Dữ liệu và migration
 
-Định nghĩa luồng `services/api/src/workflow/definitions/order-flow.v1.json`
-(definitionId `order-flow`, version 1): 9 trạng thái (Mới tạo, Đã kiểm
-tra, Chờ kho, Đang đóng gói, Chờ điều xe, Đang giao, Đã giao, Hoàn,
-Hủy), 10 chuyển trạng thái, mỗi chuyển trạng thái ghi rõ vai trò được
-phép và rào chắn áp dụng.
+- PostgreSQL 16; migration viết tay trong `services/api/src/db/migrations/`.
+- 44 file: 001 init → 042 read-only views core/oms.
+- Các nhóm chính:
+  - 001–014: đơn, workflow, audit, shipment, vehicle, driver, event,
+    channel, return, customer, assignment, flag, BI, ticket, file.
+  - 015–017: workflow active version, transaction/outbox, tenancy/RLS.
+  - 018–022: telemetry/twin, address proposal, lakehouse, automation.
+  - 023–030: AI assignment, assistant conversation/rate limit/draft,
+    call-log action, route CSKH, cancel approval, source ref.
+  - 031: tách schema — chuyển bảng lõi sang `core`.
+  - 032–033: chuyển bảng OMS sang `oms` và cấp quyền DML cho role OMS;
+    `public` chỉ còn `schema_migrations`.
+  - 034–035: audit outbox idempotency (`source_event_id`) và policy cho
+    core relay đọc outbox mọi tenant.
+  - 036: `oms.audit_outbox` + publisher OMS đẩy audit qua HTTP sang core.
+  - 037–038: `oms.id_counters` và `oms.outbox_events` tách khỏi core.
+  - 039: `oms.workflow_compensations` cho hàng đợi bù trừ workflow bền vững.
+  - 040: trigger append-only (WORM) + index tra cứu `core.audit_log`.
+  - 041: `core.workflow_definitions` + `oms.workflow_definitions` cho
+    BPMN import persist và đồng bộ runtime.
+  - 042: schema `api` + view read-only cho PostgREST ở core/OMS.
+  - 043: `api.set_tenant()` pre-request + view lọc tenant cho PostgREST.
+  - 044: `core.audit_checkpoints` append-only cho checkpoint ra S3.
+  - 045: `core.workflow_task_delegations` cho uỷ quyền task.
+  - 046: `core.bpmn_runtime_instances` cho BPMN runtime `bpmn-engine`.
+  - 047: `document_id`/`version`/`is_current` cho versioning file.
+  - 048: `sha256` + `replica_key` cho checkpoint audit.
+  - 049: `core.form_definitions`/`core.form_submissions` cho form designer.
+  - 050: PostGIS `geom Point(4326)` + GIST cho telemetry.
+- `schema_migrations` ghi version; không đổi tên migration đã phát hành.
+  Volume cũ có thể còn version cũ (`019_lakehouse_archive`,
+  `027_order_history_source_ref`); fresh clone nạp baseline 001-039.
+- Database vật lý: `ordertower_core` (schema `core`) và `ordertower_oms`
+  (schema `oms`). `DB_SEARCH_PATH`: core = `core,public`, OMS = `oms,public`.
+  `schema_migrations` giữ ở `public` mỗi DB. `db-migrate` chạy DDL/RLS một
+  lần cho từng DB; API đặt `DB_RUN_MIGRATIONS=false`.
+  `DB_MIGRATION_SCOPE=core|oms` lọc migration theo token `_oms_` trong tên;
+  baseline nằm trong `infra/postgres/init/baseline/`.
+  Test pg-mem bỏ qua 031–050 vì không hỗ trợ `ALTER TABLE ... SET SCHEMA`,
+  grant và policy nâng cao.
+- Role DB: `ordertower_app` sở hữu schema/migration và bật RLS;
+  `ordertower_oms` chỉ có `SELECT/INSERT/UPDATE/DELETE` trên schema `oms`,
+  `USAGE/SELECT` trên sequence, `EXECUTE` function — không `CREATE`, không
+  CONNECT vào `ordertower_core`.
+  `oms-api` chờ `oms.orders` có RLS trước khi phục vụ; `core-api` chờ
+  `core.workflow_instances`. Chỉ `db-migrate` chạy migration/RLS.
+  `DB_APP_ROLE=oms` buộc OMS đọc `OMS_DATABASE_URL`; core-api luôn dùng
+  `DATABASE_URL` kể cả khi secret dùng chung envFrom.
+  Volume cũ chạy `make db-roles` và `make db-split` để tạo/cập nhật role,
+  database và grant.
+- RLS: `tenant_id` + trigger + `FORCE ROW LEVEL SECURITY`; audit giữ chuỗi
+  hash toàn cục. `outbox_events` có policy riêng cho `ordertower_app` để
+  relay nền đọc mọi tenant; role OMS vẫn bị lọc theo tenant.
+- Outbox core: `core.outbox_events` cho order/automation; relay core 5s.
+- Audit outbox OMS: `oms.audit_outbox` ghi trong cùng transaction nghiệp vụ
+  (`AUDIT_MODE=outbox`); publisher OMS 5s gọi HTTP `POST /api/audit/ingest`
+  sang core (internal token). Payload mang `tenantId`; core chạy lại tenant
+  context trước khi append `audit_log` với `source_event_id` chống trùng;
+  retry/dead-letter.
+- Audit trực tiếp vẫn dùng cho core-api và test (`AUDIT_MODE=direct`).
+- Audit checkpoint: scheduler core ghi `{seq,hash,checked}` + SHA-256 ra
+  primary/replica object storage; `replica_key` lưu DB; verify so hash
+  primary/replica; Object Lock tùy chọn qua `AUDIT_WORM_OBJECT_LOCK`. Bucket
+  checkpoint tách qua `AUDIT_CHECKPOINT_S3_BUCKET`; replica dùng endpoint/
+  credential/region riêng qua `AUDIT_REPLICA_S3_*`.
+- Storage: metadata/hash ở `core.files`; object ở SeaweedFS S3. API ký URL
+  tải ngắn hạn bằng `S3_PUBLIC_ENDPOINT` (30–3600s). Retention chạy ở core
+  theo `FILE_RETENTION_DAYS`/`FILE_RETENTION_INTERVAL_MS`; 0 = tắt.
+- PostgREST: `postgrest-core`/`postgrest-oms` chỉ đọc schema `api` (view tổng
+  hợp, không PII) bằng role `ordertower_read` chỉ SELECT; APISIX route
+  `/api/auto/{core,oms}/*` xác thực JWT và chuyển `X-Userinfo`; pre-request
+  `api.set_tenant()` set `app.tenant_id` để view lọc tenant. Loopback
+  `:3004`/`:3005` vẫn chỉ dùng nội bộ.
 
-5 rào chắn: không xác nhận trùng đơn; không chuyển kho khi tồn không
-đủ; không điều xe khi độ tin cậy địa chỉ dưới ngưỡng; không đóng đơn
-khi thiếu hướng xử lý; không sửa đơn đã đóng khi thiếu lý do và phê
-duyệt. Chuyển trạng thái trái phép bị từ chối kèm lý do và ghi audit
-`order.transition.denied`. Sửa đơn đã đóng cần phê duyệt loại
-`order.edit.closed` đã duyệt, đúng đơn, chưa dùng.
+## 5. Identity và bảo mật
 
-Audit: mỗi bản ghi có số thứ tự, hash của bản ghi trước và hash của
-chính nó (SHA-256). Endpoint verify kiểm tra toàn chuỗi và báo bản ghi
-đầu tiên bị hỏng nếu có. 5 điểm phê duyệt trong luồng: xác nhận đơn
-trùng, sửa đơn đã đóng, duyệt đề xuất hoàn hàng, duyệt phân công vượt
-quy tắc, duyệt thay đổi định nghĩa luồng.
+- Keycloak 26.8.1, realm `ordertower`, client `ordertower-web` (PKCE
+  public), `ordertower-portal` (chưa dùng UI) và `ordertower-service`
+  (confidential, service account).
+- Access token chứa audience `ordertower-web`, role, `tenant_id`.
+- API xác thực JWT bằng `jose` + JWKS nội bộ; role map sang 7 vai nghiệp vụ.
+- Service account `ordertower-service` lấy token bằng client_credentials;
+  `make keycloak-service-role` gán role `dispatcher` + `realm-management`
+  (`view-users`/`query-users`/`manage-users`) và bật
+  `standard.token.exchange.enabled`; token exchange V2 service→`ordertower-web`
+  đã kiểm chứng.
+- `admin-users` (core-api) gọi Keycloak Admin API bằng service token:
+  list user, đọc/gán/gỡ client role; chỉ vai Quản trị viên.
+- MFA TOTP bắt buộc `demo.admin`/`demo.manager` qua required action.
+- APISIX OIDC + rate limit + security headers; WAF Coraza/CRS.
+- Internal token `INTERNAL_API_TOKEN` cho audit ingest OMS → core; so sánh
+  timing-safe, endpoint từ chối OMS và request thiếu/sai token. Có thể thay
+  dần bằng service account/mTLS.
+- Profile TLS/mTLS (`compose.tls.yaml`): APISIX HTTPS `:9443`; core-api/
+  oms-api HTTPS bắt buộc client cert (`TLS_REQUEST_CERT`); Caddy WAF và
+  OMS→core (undici Agent) dùng client cert; Prometheus scrape HTTPS + mTLS.
+  OpenBao production-like: Raft, TLS, AppRole, audit file declarative.
+  Script `scripts/gen-dev-certs.sh` chỉ dùng local; production dùng
+  cert-manager/CA thật. Web/Keycloak local vẫn HTTP sau TLS ingress ở K8s.
+- RLS tenant; audit hash chain + trigger append-only (WORM) chặn
+  UPDATE/DELETE/TRUNCATE; tra cứu audit qua `/api/audit/search`; file ClamAV
+  fail-closed.
+- Cookie web: `httpOnly`, `sameSite=lax`, `Secure` theo `COOKIE_SECURE`
+  (đã sửa cả middleware refresh).
+- PII: public tracking chỉ trả tỉnh/quận/phường; audit đổi địa chỉ đã mask
+  số nhà (xem `services/api/src/common/pii.ts`).
 
-### Xác thực và phân quyền
+## 6. Web hiện tại
+
+| Nhóm | Màn |
+|---|---|
+| Tier 2 hub | `/workspace` (H/P/D/I) |
+| H | `/workspace/my-work`, `/workspace/notifications`, `/workspace/drive`, `/workspace/wiki`, `/workspace/calendar`, `/` tổng quan theo vai, `/tracking`, `/driver` |
+| P | `/workspace/documents` (e-Office), `/workspace/approvals`, `/workspace/processes` (BPMN), `/workspace/kanban`, `/workspace/forms` |
+| D | `/workspace/analytics`, `/workspace/catalog`, `/workspace/cold-data`, `/workspace/map` |
+| I | `/workspace/assistant`, `/workspace/search`, `/workspace/agents`, `/workspace/ocr` |
+| Tier 3 OMS | `/orders`, `/orders/[id]`, `/ticket-queue`, `/warehouse`, `/warehouse/my-work`, `/distribution`, `/dispatch-waves`, `/customer-care`, `/restricted-list`, `/address-split`, `/fleet-twin` |
+| Quản trị | `/admin` (audit, workflow), `/admin/automation` |
+
+Sidebar của web app `:3000` có folder `Tier 2 — Không gian số H-P-D-I` bọc
+4 nhóm H/P/D/I; mỗi folder mở độc lập, không đóng folder khác. Tier 3 bọc
+nghiệp vụ OMS, `Hệ thống` và `Di động và mô phỏng`. Trang `/workspace` là
+hub H-P-D-I; không cần cổng UI thứ hai cho demo.
 
 - Web dùng luồng Authorization Code + PKCE S256 với Keycloak. Người
   dùng bấm nút đăng nhập, Keycloak xác thực, web đổi code lấy token ở
@@ -128,65 +269,75 @@ quy tắc, duyệt thay đổi định nghĩa luồng.
   có trong bảng ánh xạ bị bỏ. Người thực hiện và vai trò không bao giờ
   lấy từ body request.
 - Tài khoản demo trong realm `ordertower`: `demo.admin`,
-  `demo.dispatcher`, `demo.warehouse-staff`, `demo.customer-service`,
-  `demo.driver`, `demo.manager`, `demo.customer`; mật khẩu demo đặt
+  `demo.dispatcher`, `demo.warehouse-staff` (+`-2`..`-5`),
+  `demo.customer-service` (+`demo.cskh-2`..`demo.cskh-4`),
+  `demo.driver` (+`driver.hoa/phuc/dung/thanh`), `demo.manager`, `demo.customer`; mật khẩu demo đặt
   qua biến môi trường, không ghi trong repo.
 
-## Web (apps/web)
+## 7. Bốn nguyên lý — trạng thái hiện tại
 
-Next.js 14 App Router, server component gọi API thật qua `lib/api.ts`
-(`apiFetch`, token lấy từ cookie httpOnly). Khi chưa đăng nhập, các
-trang (trừ `/tracking`) chuyển thẳng tới trang đăng nhập Keycloak.
+| Nguyên lý | Hiện tại |
+|---|---|
+| (i) Hot/cold | Archive Parquet/S3 + manifest + cold analytics + scheduler; chưa purge OLTP |
+| (ii) IT/OT | Telemetry HTTP + twin + NGSI-LD tối giản; mô phỏng |
+| (iii) Governance | Lineage DX-Score + feedback; chưa catalog/quality toàn hệ |
+| (iv) Zero-Trust | WAF, ClamAV, OpenBao dev/prod TLS + AppRole, RLS, SSO, mTLS nội bộ profile, NetworkPolicy, ArgoCD, backup/restore; chưa DR tự động |
 
-Các màn đã nối API thật (kèm luồng đăng nhập, phân quyền giao diện theo
-vai trò và thao tác upload ảnh/giao hàng trên chi tiết đơn & màn tài xế):
+## 8. Kiểm thử và build
 
-| Màn | Đường dẫn | Nguồn API chính |
-| --- | --- | --- |
-| Đăng nhập | nút trên header | Keycloak PKCE, `lib/auth.ts` |
-| Danh sách đơn | /orders | GET /api/orders, POST /api/orders |
-| Chi tiết đơn | /orders/[id] | GET /api/orders/:id, chuyển trạng thái, audit |
-| Giao hàng | trên trang chi tiết đơn | POST /api/shipments, dispatch/deliver/fail/cancel |
-| Hàng đợi duyệt | /approval-queue | GET /api/approvals, approve/reject |
-| Theo dõi đơn hàng | /tracking | GET /api/public/tracking, không cần đăng nhập |
-| Tài xế | /driver, /driver/[id] | GET /api/shipments theo tài xế đăng nhập, upload ảnh qua `/api/files` |
-| Tổng quan | / (trang chủ) | Hiển thị theo vai trò từ `/api/orders`, `approvals`, `audit`, `inventory` |
-| Kho | /warehouse | GET /api/inventory + /api/assignments (mục Việc của tôi) |
-| Phân tách địa chỉ | /address-split | GET /api/orders + PATCH địa chỉ |
-| Quản trị | /admin | GET /api/audit + /api/audit/verify + /api/workflow/definitions |
-| Chăm sóc khách hàng | /customer-care | GET/POST `/api/returns`, `/api/assignments`, `/api/call-logs`, `/api/tickets`, `/api/tickets/kpis` |
-| Danh sách hạn chế | /restricted-list | GET /api/restricted-flags |
-| Phân phối đơn | /distribution | GET /api/assignments + /api/orders |
-| BI & DX-Score | /bi-dx-score | GET/POST `/api/bi/forecast`, `anomalies`, `recommendations`, `feedback`, `dx-score` |
+- `services/api`: 101 suite / 1097 test pass (bao gồm persistence, RLS,
+  assistant, workflow, archive, telemetry, compensation, auth/PII/TLS,
+  contract snapshot, APP_MODE, forms/OCR, ticket queue, dispatch waves).
+- `npm run lint:deps`: 302 module, 0 vi phạm core → OMS.
+- `compose.tls.yaml`: `make tls-smoke` 8/8 pass (APISIX TLS, core/oms mTLS,
+  OpenBao TLS + AppRole, từ chối client không cert).
+- `apps/web`: typecheck, lint (1 warning hook deps), build pass.
+- `apps/workspace`/`apps/oms` (tùy chọn): typecheck, lint, build pass.
+- `reuse lint`: 938/938 file compliant.
+- `docker compose config -q`: pass; 18 service (core-api + oms-api +
+  insight-api + web + db-migrate + postgrest-core/oms).
+- `kubectl kustomize infra/gitops/app`: pass.
+- CI: reuse, API typecheck/build/test, web typecheck/lint/build, docker build,
+  compose.
 
-`/telesale` không còn là màn riêng, chuyển hướng sang `/customer-care` từ PR #63.
-Route proxy `/api/files` và `/api/files/[id]/content` trên web chuyển tiếp upload/tải file tới API storage.
+## 9. Giới hạn đã biết
 
-## Hạ tầng và chạy thử
+- Core/OMS đã tách deployable, database vật lý (`ordertower_core`/
+  `ordertower_oms`) và role DB (`ordertower_app` vs `ordertower_oms`
+  DML-only); audit OMS đã qua `oms.audit_outbox` + HTTP ingest,
+  notifications/approvals/storage/workflow instance, audit read và workflow
+  version store đã qua CoreClient; OMS không còn import `CoreModule` tổng;
+  `id_counters` và order outbox đã tách sang schema `oms`. OMS **không còn
+  đọc/ghi dữ liệu bảng core**; core đọc dữ liệu OMS (workflow task/storage)
+  qua `OmsClient` HTTP, không query chéo schema. Order + workflow có
+  compensation bền vững trong `oms.workflow_compensations`, retry qua
+  restart. Phase 2b đã xong.
+- UI chính là `apps/web` (`:3000`) với route group `/workspace/*` cho Tier 2
+  và route OMS/admin cho Tier 3. `apps/workspace`/`apps/oms` là app tách rời
+  tùy chọn, tái dùng page/component web qua `experimental.externalDir`.
+- Order-flow vẫn chạy state machine JSON; đã có BPMN 2.0 export/import
+  persist, designer view, đồng bộ OMS và BPMN runtime `bpmn-engine` song song
+  cho definition BPMN.
+- AI là tool-calling + truy vấn từ khóa + citation + fallback luật; chưa
+  vector RAG/OCR.
+- Lakehouse là Parquet + manifest; chưa Iceberg/Trino/DuckDB.
+- Twin là telemetry HTTP mô phỏng; chưa MQTT/Orion/PostGIS.
+- Lineage trong phạm vi DX-Score; chưa catalog/quality toàn hệ.
+- GitOps đã tách `core-api`/`oms-api`/web; APISIX/WAF/Keycloak/Postgres/
+  observability vẫn ngoài scope manifest app, chưa có Velero/DR tự động.
+- `apps/driver`, `packages/shared` còn là khung; `seeds/sample-orders.json`
+  là dữ liệu cũ không dùng.
+- `main` đang cũ hơn `dev`; release `v0.1.0` chưa chứa các tính năng mới.
 
-`compose.yaml` chạy 7 dịch vụ. Cổng: APISIX 9080, API 3001, web 3000,
-Keycloak 9080 qua APISIX và console quản trị 8081 trên máy local,
-SeaweedFS 8333/8888/9333, ClamAV 3310. Biến môi trường bắt buộc xem
-`.env.example`; API yêu cầu `DATABASE_URL`, `KEYCLOAK_URL`,
-`KEYCLOAK_INTERNAL_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`, các
-biến `S3_*` và cấu hình kiểm dịch `CLAMAV_*` (`CLAMAV_ENABLED`,
-`CLAMAV_REQUIRED`, `CLAMAV_HOST`, `CLAMAV_PORT`).
+## 10. Hướng chuyển đổi
 
-Chạy API riêng: `cd services/api && npm install && npm run start:dev`
-(cổng 3001, `GET /api/health` và `GET /api/public/tracking` là 2
-endpoint công khai). Chạy
-web riêng: `cd apps/web && npm install && npm run dev` (cổng 3000).
+1. Tách `libs/core`/`libs/oms` + `packages/contracts`; chặn import chéo.
+2. Thay shared kernel bằng `CoreClient`/outbox; tách database core/oms hoàn
+   toàn (schema + role DB đã xong ở Phase 2a/2b.1/2b.2).
+3. Dựng H/P/D/I đầy đủ trong `/workspace` của web `:3000`; app tách rời là
+   tùy chọn.
+4. BPMN/PostgREST/search/event bus/WORM.
+5. Archive/purge, telemetry/twin, catalog/quality, TLS/GitOps/DR.
+6. PoF + release + demo 15 phút.
 
-CI (`.github/workflows/ci.yml`): kiểm tra giấy phép REUSE và cú pháp
-`docker compose config -q` trên mọi PR và khi push lên main. Chưa có
-CI chạy test hay build.
-
-## Chưa có
-
-Những mục này chưa triển khai trong bản `v0.1.0` hoặc thuộc giai đoạn tiếp theo:
-
-- **AI 1 (chuẩn hóa địa chỉ bằng mô hình), AI 2 (cảnh báo trễ) và Ollama thực tế:** mới có lớp BI pilot dùng quy tắc xác định và chuẩn hóa địa chỉ theo bảng địa danh 3 tỉnh; chưa có service Ollama trong `compose.yaml` và chưa chọn mô hình LLM.
-- **Tách riêng `apps/driver` và `packages/shared`:** hiện mới có khung `README.md`/`package.json`; màn hình tài xế đang chạy trong `apps/web/app/driver`.
-- **CI tự động cho test/build:** `.github/workflows/ci.yml` hiện chỉ chạy `reuse lint` và `docker compose config -q`, chưa chạy `npm test` hay `npm run build`.
-- **Phát hành và đồng bộ nhánh `main`:** `CHANGELOG.md` đã chốt `[0.1.0]` trên nhánh chuẩn bị phát hành từ `dev`; cần merge `dev` vào `main`, gắn tag `v0.1.0` và chạy `scripts/make-release.sh v0.1.0` để xuất GitHub Release.
-- **Kiểm chứng E2E trình duyệt đầy đủ với cả 7 dịch vụ:** đã kiểm chứng `docker compose up -d --build` khởi động đủ 7 dịch vụ (`postgres`, `seaweedfs`, `clamav` healthy; `api` chạy đủ 14 migration và seed 120 đơn + 14 ticket; `apisix` định tuyến `/api/health`, `/api/public/tracking` và chặn 401 với route bảo vệ; Keycloak trả OIDC discovery; `web` phục vụ SSR cổng 3000), còn kịch bản đăng nhập và thao tác đầu-cuối trên trình duyệt qua mọi màn hình cần chạy kiểm chứng thủ công/E2E riêng.
+Xem chi tiết `docs/olp-2026-workplan.md`.

@@ -17,6 +17,7 @@ import { ReturnsService } from '../returns/return.service';
 import {
   computeDxScore,
   computeForecast,
+  computeForecastEvaluation,
   detectAnomalies,
   recommendationDraftFor,
   referenceDateOf,
@@ -30,6 +31,7 @@ import type {
   DxScore,
   DxScoreSnapshot,
   ForecastRow,
+  ForecastEvaluation,
   Recommendation,
   RecordFeedbackInput,
 } from './bi.types';
@@ -272,5 +274,26 @@ export class BiService implements OnModuleInit {
 
   async latestDxScoreSnapshot(): Promise<DxScoreSnapshot | null> {
     return this.store.latestSnapshot();
+  }
+
+  async evaluation(): Promise<ForecastEvaluation | null> {
+    const orders = await this.ordersService.list();
+    const inventory = await this.inventoryService.list();
+    const referenceDate = referenceDateOf(orders);
+    return computeForecastEvaluation(orders, inventory, referenceDate);
+  }
+
+  async dxScoreHistory(limit: unknown): Promise<DxScoreSnapshot[]> {
+    const parsed =
+      typeof limit === 'number'
+        ? limit
+        : typeof limit === 'string' && limit.trim() !== ''
+          ? Number(limit)
+          : 10;
+    const size = Number.isFinite(parsed)
+      ? Math.min(50, Math.max(1, Math.floor(parsed)))
+      : 10;
+    const snapshots = await this.store.listSnapshots();
+    return snapshots.slice(-size).reverse();
   }
 }

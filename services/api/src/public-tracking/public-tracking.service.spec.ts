@@ -53,7 +53,10 @@ function makeOrder(overrides: Partial<Order> & { id: string }): Order {
     channelId: 'K-1001',
     customerId: null,
     addressTrust: null,
+    addressLatitude: null,
+    addressLongitude: null,
     addressLevel: null,
+    routedToCskhAt: null,
     workflowInstanceId: 'WF-1001',
     state: 'Đã giao',
     history: [
@@ -183,6 +186,13 @@ async function buildServices(): Promise<{
   const audit = new AuditService();
   const inventory = new InventoryService();
   await inventory.onModuleInit();
+  // Seed nay không còn SKU nào chưa có giá, nên tạo 1 SKU chưa có giá
+  // ngay trong test để giữ bao phủ cho nhánh đơn giá null ở tra cứu
+  // công khai (đơn DH-1008 dưới đây dùng SKU này).
+  await inventory.create(
+    { sku: 'XX-00', name: 'Hàng chưa có giá', unit: 'cái', stock: 10 },
+    { userId: 'u1', username: 'seed', roles: ['Quản trị viên'] },
+  );
   const address = new AddressService();
   address.onModuleInit();
   const instances = new WorkflowInstanceService(
@@ -392,7 +402,7 @@ async function buildServices(): Promise<{
     makeOrder({
       id: 'DH-1008',
       phone: '0908888888',
-      items: [{ sku: 'MT-08', quantity: 1 }],
+      items: [{ sku: 'XX-00', quantity: 1 }],
       total: 0,
       state: 'Mới tạo',
       history: [
@@ -507,8 +517,9 @@ describe('PublicTrackingService', () => {
       deadline: '2026-11-20T10:00:00.000Z',
       createdAt: '2026-11-18T01:00:00.000Z',
       channelId: 'K-1001',
+      // Số nhà/tên đường bị ẩn khỏi endpoint công khai; chỉ giữ phần
+      // hành chính để khách nhận diện khu vực giao.
       address: {
-        street: '12 Ngõ 34 Đường Lê Lợi',
         ward: 'Phường Hàng Bài',
         district: 'Quận Hoàn Kiếm',
         province: 'Hà Nội',
@@ -546,6 +557,9 @@ describe('PublicTrackingService', () => {
     expect(body).not.toContain(ORDER_PHONE);
     expect(body).not.toContain(DRIVER_PHONE);
     expect(body).not.toContain('Nguyễn Văn A');
+    // Không lộ số nhà/tên đường qua endpoint công khai.
+    expect(body).not.toContain('12 Ngõ 34');
+    expect(body).not.toContain('Đường Lê Lợi');
   });
 
   it('đơn chưa có shipment thì shipment null, sự kiện rỗng, không có ảnh', async () => {
@@ -573,7 +587,7 @@ describe('PublicTrackingService', () => {
     const { tracking } = await buildServices();
     const result = await tracking.track('DH-1008', '0908888888');
     expect(result.order.items).toEqual([
-      { sku: 'MT-08', quantity: 1, name: 'Mắm tôm 250g', unitPrice: null },
+      { sku: 'XX-00', quantity: 1, name: 'Hàng chưa có giá', unitPrice: null },
     ]);
   });
 

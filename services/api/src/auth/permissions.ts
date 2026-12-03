@@ -53,6 +53,20 @@ export const ORDER_WRITE_ROLES: readonly string[] = [
   CUSTOMER_SERVICE,
 ];
 
+// Huỷ đơn là chuyển trạng thái theo order-flow; định nghĩa hiện tại chỉ cho
+// Điều phối viên huỷ ở "Mới tạo"/"Đã kiểm tra". Dùng cho draft AI Phase 2.
+export const ORDER_CANCEL_ROLES: readonly string[] = [DISPATCHER];
+
+// Vai được gọi AI chuẩn hóa địa chỉ (suggest + duyệt đề xuất): đúng các
+// vai mở được màn phân tách địa chỉ ở web (apps/web/lib/roles.ts).
+// Quản trị viên thấy mọi màn; điều phối viên và CSKH là 2 vai làm việc
+// với địa chỉ; quản lý KHÔNG mở được màn này nên không có trong danh sách.
+export const ADDRESS_SPLIT_ROLES: readonly string[] = [
+  ADMIN,
+  DISPATCHER,
+  CUSTOMER_SERVICE,
+];
+
 // Vai có thể gọi endpoint chuyển trạng thái đơn trực tiếp. Service workflow
 // vẫn kiểm tra đúng vai của từng chuyển; đây chỉ là lớp chặn thô.
 export const ORDER_TRANSITION_ROLES: readonly string[] = [
@@ -121,6 +135,15 @@ export const RETURN_WRITE_ROLES: readonly string[] = [
 
 export const INVENTORY_READ_ROLES: readonly string[] = INTERNAL_ROLES;
 
+// Vai được ghi tồn kho: nhập thêm hàng, tạo sản phẩm, sửa đơn giá, và
+// đề xuất nhập hàng qua trợ lý. Chỉ quản lý và quản trị viên; nhân viên
+// kho chỉ đóng gói đơn được phân công, không ghi tồn kho. Điều phối viên
+// và CSKH xem được màn kho nhưng không được ghi.
+export const INVENTORY_WRITE_ROLES: readonly string[] = [
+  ADMIN,
+  MANAGER,
+];
+
 export const CHANNEL_READ_ROLES: readonly string[] = INTERNAL_ROLES;
 
 export const CUSTOMER_READ_ROLES: readonly string[] = [
@@ -180,7 +203,51 @@ export const APPROVAL_READ_ROLES: readonly string[] = [
 
 export const WORKFLOW_READ_ROLES: readonly string[] = INTERNAL_ROLES;
 
+// Trợ lý AI đọc dữ liệu vận hành; tài xế/khách hàng không có màn này.
+export const ASSISTANT_ROLES: readonly string[] = [
+  ADMIN,
+  MANAGER,
+  DISPATCHER,
+  WAREHOUSE,
+  CUSTOMER_SERVICE,
+];
+
 export const WORKFLOW_INSTANCE_ROLES: readonly string[] = [ADMIN, MANAGER];
+
+// Deploy definition mới là thay đổi cấu hình luồng, chỉ quản lý/admin.
+export const WORKFLOW_DEPLOY_ROLES: readonly string[] = [ADMIN, MANAGER];
+
+// Outbox là dữ liệu vận hành nội bộ, chỉ quản lý/admin xem và relay.
+export const OUTBOX_ROLES: readonly string[] = [ADMIN, MANAGER];
+
+// Automation console (run log, trigger job) chỉ dành cho quản trị viên.
+export const AUTOMATION_ROLES: readonly string[] = [ADMIN];
+
+// Telemetry/twin là dữ liệu vận hành; chỉ vai điều hành được đọc
+// reading và NGSI (nhân viên kho và CSKH không còn được đọc, tài xế
+// cũng không). Chỉ vai điều hành được tạo dữ liệu mô phỏng cho demo.
+// Riêng endpoint twin cho phép thêm vai Tài xế qua cổng role, nhưng
+// service lọc chỉ trả twin của xe tài xế đó (xem TelemetryService).
+export const TELEMETRY_READ_ROLES: readonly string[] = [
+  ADMIN,
+  MANAGER,
+  DISPATCHER,
+];
+export const TWIN_READ_ROLES: readonly string[] = [
+  ADMIN,
+  MANAGER,
+  DISPATCHER,
+  DRIVER,
+];
+export const TELEMETRY_WRITE_ROLES: readonly string[] = [
+  ADMIN,
+  MANAGER,
+  DISPATCHER,
+];
+
+// Archive/lakehouse là dữ liệu quản trị; chỉ quản lý và quản trị viên.
+export const ARCHIVE_READ_ROLES: readonly string[] = [ADMIN, MANAGER];
+export const ARCHIVE_WRITE_ROLES: readonly string[] = [ADMIN, MANAGER];
 
 export function hasAnyRole(
   callerRoles: readonly string[],
@@ -204,3 +271,9 @@ export function isDriverOnly(callerRoles: readonly string[]): boolean {
 export function isDispatcherOrAbove(callerRoles: readonly string[]): boolean {
   return callerRoles.some((role) => PRIVILEGED_ROLES.includes(role));
 }
+
+// Form designer: quản lý tạo/sửa/publish; mọi vai nội bộ được xem và gửi.
+export const FORM_WRITE_ROLES: readonly string[] = [ADMIN, MANAGER];
+
+// OCR tài liệu/ảnh: vai vận hành được tải lên và đọc kết quả.
+export const OCR_ROLES: readonly string[] = [ADMIN, MANAGER, DISPATCHER, CUSTOMER_SERVICE];

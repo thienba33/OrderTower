@@ -3,6 +3,7 @@ import type {
   AddressInput,
   AddressLevel,
 } from '../address/address.types';
+import type { Queryable } from '../db/db.types';
 
 export interface OrderItem {
   sku: string;
@@ -16,6 +17,8 @@ export interface OrderHistoryEntry {
   role: string;
   at: string;
   reason?: string;
+  // Tham chiếu nguồn ghi lịch sử (vd. assistant-draft:<id>) để idempotency.
+  sourceRef?: string;
   // Hướng xử lý ghi khi đóng đơn (chuyển sang Hoàn).
   handling?: string;
 }
@@ -46,6 +49,22 @@ export interface Order {
   // Mức tin cậy địa chỉ tính lúc tạo đơn, null khi đơn không có địa chỉ.
   addressTrust: number | null;
   addressLevel: AddressLevel | null;
+  // Tọa độ giao hàng (kinh độ/vĩ độ, độ thập phân), lấy 1 lần bằng
+  // Nominatim lúc tách/xác nhận địa chỉ rồi lưu lại (xem GeocodeService
+  // và OrdersService.update); null khi chưa geocode được. Màn tài xế
+  // chỉ đọc 2 cột này, không geocode lại. Không bao giờ chấm bừa: đơn
+  // null tọa độ thì không lên bản đồ.
+  addressLatitude: number | null;
+  addressLongitude: number | null;
+  // Thời điểm đơn lỗi tách được chuyển sang hàng chờ CSKH (ISO), null khi
+  // chưa chuyển. Chỉ là cờ ghi nhận, không đổi trạng thái/tin cậy/lỗi.
+  routedToCskhAt: string | null;
+  // Đơn đã giữ hàng từ lúc tạo hay chưa. true = hàng của đơn đang nằm
+  // trong reserved của kho (từ lúc tạo), lúc đóng gói chỉ chuyển giữ
+  // thành xuất kho chứ không giữ trùng; false/vắng = đơn cũ tạo trước
+  // khi có giữ lúc tạo, lúc đóng gói chỉ trừ stock. Hủy đơn chỉ trả
+  // hàng khi cờ này true.
+  stockReserved?: boolean;
   // Id của workflow instance quản lý trạng thái của đơn.
   workflowInstanceId: string;
   state: string;
@@ -58,8 +77,15 @@ export interface Order {
 // interface này, service phía trên không đổi. Mọi phương thức đều bất đồng bộ
 // vì kho Postgres cần chờ truy vấn.
 export interface OrderStore {
-  save(order: Order): Promise<void>;
-  findById(id: string): Promise<Order | null>;
+  // client dùng để ghi/đọc trong transaction của service; không truyền thì
+  // store tự mở giao dịch riêng. forUpdate khóa hàng order khi chuyển trạng
+  // thái để hai request đồng thời không cùng thắng.
+  save(order: Order, client?: Queryable): Promise<void>;
+  findById(
+    id: string,
+    client?: Queryable,
+    forUpdate?: boolean,
+  ): Promise<Order | null>;
   findByIdempotencyKey(key: string): Promise<Order | null>;
   list(): Promise<Order[]>;
 }
@@ -71,7 +97,8 @@ export interface CreateOrderInput {
   // khoảng trắng cũng về null.
   phone?: string;
   items: OrderItem[];
-  channelId?: string;
+  // Kênh nguồn đơn, bắt buộc: đơn mới luôn phải có kênh.
+  channelId: string;
   customerId?: string;
   address?: AddressInput;
   // Mốc giao hẹn, chuỗi Date.parse được; chuỗi rỗng về null, không parse
@@ -88,7 +115,9 @@ export interface OrderSeedItem {
   customer: string;
   phone?: string;
   items: OrderItem[];
-  channelId?: string;
+  // Kênh bắt buộc: đơn tạo qua API cũng bắt buộc channelId nên seed
+  // không có đơn chưa có kênh.
+  channelId: string;
   address?: AddressInput;
   deadline?: string;
   targetState:
@@ -103,6 +132,8 @@ export interface OrderSeedItem {
 export interface TransitionOrderInput {
   to: string;
   reason?: string;
+  // Tham chiếu nguồn (vd. assistant-draft:<id>) để chống áp dụng 2 lần.
+  sourceRef?: string;
   // Hướng xử lý, bắt buộc khi guard của chuyển nhắc tới hướng xử lý.
   handling?: string;
   // Id trả hàng đã duyệt, thay cho hướng xử lý tự gõ khi đóng đơn.
@@ -114,7 +145,9 @@ export interface UpdateOrderInput {
   // Gửi null thì gỡ số điện thoại khỏi đơn.
   phone?: string | null;
   items?: OrderItem[];
-  channelId?: string | null;
+  // Đổi kênh: phải là kênh thật và đang hoạt động; gửi null thì 400 vì
+  // không được gỡ kênh khỏi đơn.
+  channelId?: string;
   customerId?: string | null;
   address?: AddressInput;
   // Gửi null thì gỡ mốc giao hẹn khỏi đơn; chuỗi phải Date.parse được.

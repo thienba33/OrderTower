@@ -1,0 +1,12 @@
+{
+  "name": "@ordertower/contracts",
+  "version": "1.0.0",
+  "private": true,
+  "description": "OpenAPI snapshots và JSON Schema contract của OrderTower",
+  "license": "Apache-2.0",
+  "files": [
+    "openapi",
+    "schemas",
+    "README.md"
+  ]
+}

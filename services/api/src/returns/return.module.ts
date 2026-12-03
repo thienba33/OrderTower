@@ -29,6 +29,6 @@ import type { ReturnStore } from './return.types';
       inject: [RETURN_STORE],
     },
   ],
-  exports: [ReturnsService, ORDER_RETURN_GATE],
+  exports: [ReturnsService, ORDER_RETURN_GATE, RETURN_STORE],
 })
 export class ReturnsModule {}

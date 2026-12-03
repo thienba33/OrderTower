@@ -87,37 +87,45 @@ export const RESTRICTED_STATUS_PILL: Record<RestrictedStatus, string> = {
   "Chờ duyệt thêm": "bg-amber-50 text-amber-800",
 };
 
+// Mức ưu tiên của cờ trong danh sách hạn chế: Cao khi khách đạt ngưỡng
+// chặn tạo đơn (từ 7 đơn trở lên, tỷ lệ hoàn hoặc không nhận từ 90%),
+// còn lại Thấp. Cao xếp lên trước.
+export const RESTRICTED_PRIORITY_PILL: Record<"Cao" | "Thấp", string> = {
+  Cao: "bg-red-50 text-red-700",
+  "Thấp": "bg-gray-100 text-gray-700",
+};
+
 // 6 dong trang 1 la du lieu mau co dinh.
 const EXPLICIT_ROWS: RestrictedRow[] = [
-  { id: "DH-1061", date: "02/11", customer: "KH-058", phone: "0918 *** 674", productSku: "NM-25", quantity: 2, return1m: 75, return3m: 67, status: "Hạn chế", source: "CSKH", orders3m: 6, channel: "Chat" },
-  { id: "DH-1058", date: "02/11", customer: "KH-041", phone: "0934 *** 902", productSku: "NM-40", quantity: 1, return1m: 67, return3m: 60, status: "Hoàn nhiều lần", source: "AI cảnh báo", orders3m: 5, channel: "Web" },
-  { id: "DH-1052", date: "01/11", customer: "KH-027", phone: "0903 *** 781", productSku: "HS-KHO", quantity: 2, return1m: 33, return3m: 40, status: "Đã kiểm tra", source: "Hệ thống", orders3m: 4, channel: "Chat" },
-  { id: "DH-1049", date: "01/11", customer: "KH-063", phone: "0905 *** 129", productSku: "NM-15", quantity: 1, return1m: 80, return3m: 71, status: "Hạn chế", source: "AI cảnh báo", orders3m: 7, channel: "Điện thoại" },
-  { id: "DH-1046", date: "01/11", customer: "KH-019", phone: "0906 *** 443", productSku: "NM-25", quantity: 3, return1m: 50, return3m: 55, status: "Hoàn nhiều lần", source: "Hệ thống", orders3m: 5, channel: "Web" },
-  { id: "DH-1042", date: "31/10", customer: "KH-052", phone: "0909 *** 318", productSku: "NM-40", quantity: 2, return1m: 20, return3m: 25, status: "Đã hủy", source: "CSKH", orders3m: 3, channel: "Chat" },
+  { id: "DH-1061", date: "02/11", customer: "KH-058", phone: "0918 *** 674", productSku: "NM-25", quantity: 2, return1m: 75, return3m: 67, status: "Hạn chế", source: "CSKH", orders3m: 6, channel: "Nhắn tin" },
+  { id: "DH-1058", date: "02/11", customer: "KH-041", phone: "0934 *** 902", productSku: "NM-40", quantity: 1, return1m: 67, return3m: 60, status: "Hoàn nhiều lần", source: "AI cảnh báo", orders3m: 5, channel: "Tự đặt trên website" },
+  { id: "DH-1052", date: "01/11", customer: "KH-027", phone: "0903 *** 781", productSku: "HS-KHO", quantity: 2, return1m: 33, return3m: 40, status: "Đã kiểm tra", source: "Hệ thống", orders3m: 4, channel: "Nhắn tin" },
+  { id: "DH-1049", date: "01/11", customer: "KH-063", phone: "0905 *** 129", productSku: "NM-15", quantity: 1, return1m: 80, return3m: 71, status: "Hạn chế", source: "AI cảnh báo", orders3m: 7, channel: "Nhắn tin" },
+  { id: "DH-1046", date: "01/11", customer: "KH-019", phone: "0906 *** 443", productSku: "NM-25", quantity: 3, return1m: 50, return3m: 55, status: "Hoàn nhiều lần", source: "Hệ thống", orders3m: 5, channel: "Tự đặt trên website" },
+  { id: "DH-1042", date: "31/10", customer: "KH-052", phone: "0909 *** 318", productSku: "NM-40", quantity: 2, return1m: 20, return3m: 25, status: "Đã hủy", source: "CSKH", orders3m: 3, channel: "Nhắn tin" },
 ];
 
 // 18 dong con lai, chia theo trang thai de tong du 24 ban ghi:
 // Da kiem tra 8, Hoan nhieu lan 7, Han che 5, Da huy 3, Cho duyet them 1.
 const DERIVED_ROWS: RestrictedRow[] = [
-  { id: "DH-1037", date: "31/10", customer: "KH-030", phone: "0915 *** 221", productSku: "NM-25", quantity: 1, return1m: 72, return3m: 68, status: "Hạn chế", source: "AI cảnh báo", orders3m: 6, channel: "Chat" },
-  { id: "DH-1035", date: "31/10", customer: "KH-047", phone: "0912 *** 630", productSku: "HS-KHO", quantity: 1, return1m: 45, return3m: 52, status: "Hoàn nhiều lần", source: "Hệ thống", orders3m: 4, channel: "Web" },
-  { id: "DH-1031", date: "30/10", customer: "KH-012", phone: "0903 *** 114", productSku: "NM-40", quantity: 1, return1m: 30, return3m: 35, status: "Đã kiểm tra", source: "Hệ thống", orders3m: 3, channel: "Điện thoại" },
-  { id: "DH-1028", date: "30/10", customer: "KH-066", phone: "0987 *** 502", productSku: "NM-15", quantity: 2, return1m: 58, return3m: 61, status: "Hoàn nhiều lần", source: "AI cảnh báo", orders3m: 5, channel: "Chat" },
-  { id: "DH-1026", date: "30/10", customer: "KH-071", phone: "0934 *** 845", productSku: "NM-25", quantity: 2, return1m: 25, return3m: 28, status: "Đã kiểm tra", source: "CSKH", orders3m: 2, channel: "Web" },
-  { id: "DH-1021", date: "29/10", customer: "KH-023", phone: "0906 *** 377", productSku: "NM-40", quantity: 1, return1m: 81, return3m: 74, status: "Hạn chế", source: "AI cảnh báo", orders3m: 8, channel: "Điện thoại" },
-  { id: "DH-1018", date: "29/10", customer: "KH-055", phone: "0918 *** 908", productSku: "HS-KHO", quantity: 3, return1m: 48, return3m: 44, status: "Đã kiểm tra", source: "Hệ thống", orders3m: 4, channel: "Chat" },
-  { id: "DH-1015", date: "29/10", customer: "KH-038", phone: "0909 *** 156", productSku: "NM-15", quantity: 1, return1m: 63, return3m: 59, status: "Hoàn nhiều lần", source: "CSKH", orders3m: 6, channel: "Web" },
-  { id: "DH-1012", date: "28/10", customer: "KH-060", phone: "0912 *** 489", productSku: "NM-25", quantity: 1, return1m: 15, return3m: 18, status: "Đã hủy", source: "CSKH", orders3m: 2, channel: "Chat" },
-  { id: "DH-1009", date: "28/10", customer: "KH-017", phone: "0903 *** 742", productSku: "NM-40", quantity: 2, return1m: 38, return3m: 42, status: "Đã kiểm tra", source: "Hệ thống", orders3m: 3, channel: "Điện thoại" },
-  { id: "DH-1006", date: "28/10", customer: "KH-074", phone: "0987 *** 263", productSku: "HS-KHO", quantity: 1, return1m: 55, return3m: 57, status: "Hoàn nhiều lần", source: "AI cảnh báo", orders3m: 5, channel: "Web" },
-  { id: "DH-1003", date: "27/10", customer: "KH-026", phone: "0934 *** 591", productSku: "NM-25", quantity: 2, return1m: 22, return3m: 30, status: "Đã kiểm tra", source: "CSKH", orders3m: 3, channel: "Chat" },
-  { id: "DH-1101", date: "27/10", customer: "KH-081", phone: "0906 *** 834", productSku: "NM-15", quantity: 3, return1m: 66, return3m: 70, status: "Hạn chế", source: "AI cảnh báo", orders3m: 7, channel: "Điện thoại" },
-  { id: "DH-1105", date: "27/10", customer: "KH-044", phone: "0915 *** 318", productSku: "NM-40", quantity: 1, return1m: 41, return3m: 47, status: "Đã kiểm tra", source: "Hệ thống", orders3m: 4, channel: "Web" },
-  { id: "DH-1109", date: "26/10", customer: "KH-069", phone: "0918 *** 675", productSku: "HS-KHO", quantity: 2, return1m: 53, return3m: 49, status: "Hoàn nhiều lần", source: "CSKH", orders3m: 5, channel: "Chat" },
-  { id: "DH-1112", date: "26/10", customer: "KH-033", phone: "0909 *** 402", productSku: "NM-25", quantity: 1, return1m: 12, return3m: 20, status: "Đã hủy", source: "Hệ thống", orders3m: 2, channel: "Điện thoại" },
-  { id: "DH-1116", date: "26/10", customer: "KH-090", phone: "0912 *** 147", productSku: "NM-25", quantity: 2, return1m: 44, return3m: 58, status: "Chờ duyệt thêm", source: "AI cảnh báo", orders3m: 4, channel: "Chat" },
-  { id: "DH-1119", date: "25/10", customer: "KH-086", phone: "0903 *** 860", productSku: "NM-40", quantity: 1, return1m: 29, return3m: 33, status: "Đã kiểm tra", source: "CSKH", orders3m: 3, channel: "Web" },
+  { id: "DH-1037", date: "31/10", customer: "KH-030", phone: "0915 *** 221", productSku: "NM-25", quantity: 1, return1m: 72, return3m: 68, status: "Hạn chế", source: "AI cảnh báo", orders3m: 6, channel: "Nhắn tin" },
+  { id: "DH-1035", date: "31/10", customer: "KH-047", phone: "0912 *** 630", productSku: "HS-KHO", quantity: 1, return1m: 45, return3m: 52, status: "Hoàn nhiều lần", source: "Hệ thống", orders3m: 4, channel: "Tự đặt trên website" },
+  { id: "DH-1031", date: "30/10", customer: "KH-012", phone: "0903 *** 114", productSku: "NM-40", quantity: 1, return1m: 30, return3m: 35, status: "Đã kiểm tra", source: "Hệ thống", orders3m: 3, channel: "Nhắn tin" },
+  { id: "DH-1028", date: "30/10", customer: "KH-066", phone: "0987 *** 502", productSku: "NM-15", quantity: 2, return1m: 58, return3m: 61, status: "Hoàn nhiều lần", source: "AI cảnh báo", orders3m: 5, channel: "Nhắn tin" },
+  { id: "DH-1026", date: "30/10", customer: "KH-071", phone: "0934 *** 845", productSku: "NM-25", quantity: 2, return1m: 25, return3m: 28, status: "Đã kiểm tra", source: "CSKH", orders3m: 2, channel: "Tự đặt trên website" },
+  { id: "DH-1021", date: "29/10", customer: "KH-023", phone: "0906 *** 377", productSku: "NM-40", quantity: 1, return1m: 81, return3m: 74, status: "Hạn chế", source: "AI cảnh báo", orders3m: 8, channel: "Nhắn tin" },
+  { id: "DH-1018", date: "29/10", customer: "KH-055", phone: "0918 *** 908", productSku: "HS-KHO", quantity: 3, return1m: 48, return3m: 44, status: "Đã kiểm tra", source: "Hệ thống", orders3m: 4, channel: "Nhắn tin" },
+  { id: "DH-1015", date: "29/10", customer: "KH-038", phone: "0909 *** 156", productSku: "NM-15", quantity: 1, return1m: 63, return3m: 59, status: "Hoàn nhiều lần", source: "CSKH", orders3m: 6, channel: "Tự đặt trên website" },
+  { id: "DH-1012", date: "28/10", customer: "KH-060", phone: "0912 *** 489", productSku: "NM-25", quantity: 1, return1m: 15, return3m: 18, status: "Đã hủy", source: "CSKH", orders3m: 2, channel: "Nhắn tin" },
+  { id: "DH-1009", date: "28/10", customer: "KH-017", phone: "0903 *** 742", productSku: "NM-40", quantity: 2, return1m: 38, return3m: 42, status: "Đã kiểm tra", source: "Hệ thống", orders3m: 3, channel: "Nhắn tin" },
+  { id: "DH-1006", date: "28/10", customer: "KH-074", phone: "0987 *** 263", productSku: "HS-KHO", quantity: 1, return1m: 55, return3m: 57, status: "Hoàn nhiều lần", source: "AI cảnh báo", orders3m: 5, channel: "Tự đặt trên website" },
+  { id: "DH-1003", date: "27/10", customer: "KH-026", phone: "0934 *** 591", productSku: "NM-25", quantity: 2, return1m: 22, return3m: 30, status: "Đã kiểm tra", source: "CSKH", orders3m: 3, channel: "Nhắn tin" },
+  { id: "DH-1101", date: "27/10", customer: "KH-081", phone: "0906 *** 834", productSku: "NM-15", quantity: 3, return1m: 66, return3m: 70, status: "Hạn chế", source: "AI cảnh báo", orders3m: 7, channel: "Nhắn tin" },
+  { id: "DH-1105", date: "27/10", customer: "KH-044", phone: "0915 *** 318", productSku: "NM-40", quantity: 1, return1m: 41, return3m: 47, status: "Đã kiểm tra", source: "Hệ thống", orders3m: 4, channel: "Tự đặt trên website" },
+  { id: "DH-1109", date: "26/10", customer: "KH-069", phone: "0918 *** 675", productSku: "HS-KHO", quantity: 2, return1m: 53, return3m: 49, status: "Hoàn nhiều lần", source: "CSKH", orders3m: 5, channel: "Nhắn tin" },
+  { id: "DH-1112", date: "26/10", customer: "KH-033", phone: "0909 *** 402", productSku: "NM-25", quantity: 1, return1m: 12, return3m: 20, status: "Đã hủy", source: "Hệ thống", orders3m: 2, channel: "Nhắn tin" },
+  { id: "DH-1116", date: "26/10", customer: "KH-090", phone: "0912 *** 147", productSku: "NM-25", quantity: 2, return1m: 44, return3m: 58, status: "Chờ duyệt thêm", source: "AI cảnh báo", orders3m: 4, channel: "Nhắn tin" },
+  { id: "DH-1119", date: "25/10", customer: "KH-086", phone: "0903 *** 860", productSku: "NM-40", quantity: 1, return1m: 29, return3m: 33, status: "Đã kiểm tra", source: "CSKH", orders3m: 3, channel: "Tự đặt trên website" },
 ];
 
 export const RESTRICTED_ROWS: RestrictedRow[] = [...EXPLICIT_ROWS, ...DERIVED_ROWS];

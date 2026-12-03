@@ -1,0 +1,2273 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "OrderTower Core Platform API",
+    "version": "0.1.0",
+    "description": "Tier 1 — DX-OS Open-Core headless. Chỉ mô tả identity, workflow, approval, audit, file, notification và health; không chứa nghiệp vụ OMS. Xác thực bằng Bearer JWT Keycloak."
+  },
+  "servers": [
+    {
+      "url": "/api",
+      "description": "API qua APISIX / Nest global prefix"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "System"
+    },
+    {
+      "name": "Public"
+    },
+    {
+      "name": "Orders"
+    },
+    {
+      "name": "Inventory"
+    },
+    {
+      "name": "Shipments"
+    },
+    {
+      "name": "Drivers"
+    },
+    {
+      "name": "Vehicles"
+    },
+    {
+      "name": "Returns"
+    },
+    {
+      "name": "Customers"
+    },
+    {
+      "name": "Tickets"
+    },
+    {
+      "name": "BI"
+    },
+    {
+      "name": "Assistant"
+    },
+    {
+      "name": "Approvals"
+    },
+    {
+      "name": "Audit"
+    },
+    {
+      "name": "Files"
+    },
+    {
+      "name": "Notifications"
+    }
+  ],
+  "paths": {
+    "/openapi.json": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "operationId": "getOpenApiSpec",
+        "summary": "OpenAPI spec của API core",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu không hợp lệ."
+          },
+          "401": {
+            "description": "Thiếu hoặc sai access token."
+          },
+          "403": {
+            "description": "Không đủ quyền."
+          },
+          "404": {
+            "description": "Không tìm thấy tài nguyên."
+          }
+        },
+        "security": []
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "operationId": "getHealth",
+        "summary": "Health check công khai",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu không hợp lệ."
+          },
+          "401": {
+            "description": "Thiếu hoặc sai access token."
+          },
+          "403": {
+            "description": "Không đủ quyền."
+          },
+          "404": {
+            "description": "Không tìm thấy tài nguyên."
+          }
+        },
+        "security": []
+      }
+    },
+    "/approvals": {
+      "get": {
+        "tags": [
+          "Approvals"
+        ],
+        "operationId": "listApprovals",
+        "summary": "Danh sách phê duyệt",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Approval"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu không hợp lệ."
+          },
+          "401": {
+            "description": "Thiếu hoặc sai access token."
+          },
+          "403": {
+            "description": "Không đủ quyền."
+          },
+          "404": {
+            "description": "Không tìm thấy tài nguyên."
+          }
+        },
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subjectId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Approvals"
+        ],
+        "operationId": "requestApproval",
+        "summary": "Tạo yêu cầu phê duyệt",
+        "responses": {
+          "200": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Approval"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu không hợp lệ."
+          },
+          "401": {
+            "description": "Thiếu hoặc sai access token."
+          },
+          "403": {
+            "description": "Không đủ quyền."
+          },
+          "404": {
+            "description": "Không tìm thấy tài nguyên."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestApprovalInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/approvals/{id}": {
+      "get": {
+        "tags": [
+          "Approvals"
+        ],
+        "operationId": "getApproval",
+        "summary": "Chi tiết phê duyệt",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Approval"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu không hợp lệ."
+          },
+          "401": {
+            "description": "Thiếu hoặc sai access token."
+          },
+          "403": {
+            "description": "Không đủ quyền."
+          },
+          "404": {
+            "description": "Không tìm thấy tài nguyên."
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/approvals/{id}/approve": {
+      "post": {
+        "tags": [
+          "Approvals"
+        ],
+        "operationId": "approveApproval",
+        "summary": "Duyệt yêu cầu",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Approval"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu không hợp lệ."
+          },
+          "401": {
+            "description": "Thiếu hoặc sai access token."
+          },
+          "403": {
+            "description": "Không đủ quyền."
+          },
+          "404": {
+            "description": "Không tìm thấy tài nguyên."
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/approvals/{id}/reject": {
+      "post": {
+        "tags": [
+          "Approvals"
+        ],
+        "operationId": "rejectApproval",
+        "summary": "Từ chối yêu cầu",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Approval"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu không hợp lệ."
+          },
+          "401": {
+            "description": "Thiếu hoặc sai access token."
+          },
+          "403": {
+            "description": "Không đủ quyền."
+          },
+          "404": {
+            "description": "Không tìm thấy tài nguyên."
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/audit": {
+      "get": {
+        "tags": [
+          "Audit"
+        ],
+        "operationId": "listAudit",
+        "summary": "Nhật ký audit",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AuditRecord"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu không hợp lệ."
+          },
+          "401": {
+            "description": "Thiếu hoặc sai access token."
+          },
+          "403": {
+            "description": "Không đủ quyền."
+          },
+          "404": {
+            "description": "Không tìm thấy tài nguyên."
+          }
+        }
+      }
+    },
+    "/audit/verify": {
+      "get": {
+        "tags": [
+          "Audit"
+        ],
+        "operationId": "verifyAudit",
+        "summary": "Kiểm tra chuỗi hash audit",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu không hợp lệ."
+          },
+          "401": {
+            "description": "Thiếu hoặc sai access token."
+          },
+          "403": {
+            "description": "Không đủ quyền."
+          },
+          "404": {
+            "description": "Không tìm thấy tài nguyên."
+          }
+        }
+      }
+    },
+    "/files": {
+      "get": {
+        "tags": [
+          "Files"
+        ],
+        "operationId": "listFiles",
+        "summary": "Danh sách file",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FileMetadata"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu không hợp lệ."
+          },
+          "401": {
+            "description": "Thiếu hoặc sai access token."
+          },
+          "403": {
+            "description": "Không đủ quyền."
+          },
+          "404": {
+            "description": "Không tìm thấy tài nguyên."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Files"
+        ],
+        "operationId": "uploadFile",
+        "summary": "Upload file (multipart/form-data)",
+        "responses": {
+          "200": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileMetadata"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu không hợp lệ."
+          },
+          "401": {
+            "description": "Thiếu hoặc sai access token."
+          },
+          "403": {
+            "description": "Không đủ quyền."
+          },
+          "404": {
+            "description": "Không tìm thấy tài nguyên."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/files/{id}": {
+      "get": {
+        "tags": [
+          "Files"
+        ],
+        "operationId": "getFile",
+        "summary": "Metadata file",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileMetadata"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu không hợp lệ."
+          },
+          "401": {
+            "description": "Thiếu hoặc sai access token."
+          },
+          "403": {
+            "description": "Không đủ quyền."
+          },
+          "404": {
+            "description": "Không tìm thấy tài nguyên."
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/files/{id}/content": {
+      "get": {
+        "tags": [
+          "Files"
+        ],
+        "operationId": "downloadFile",
+        "summary": "Tải nội dung file",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu không hợp lệ."
+          },
+          "401": {
+            "description": "Thiếu hoặc sai access token."
+          },
+          "403": {
+            "description": "Không đủ quyền."
+          },
+          "404": {
+            "description": "Không tìm thấy tài nguyên."
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/notifications": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "listNotifications",
+        "summary": "Thông báo của caller",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu không hợp lệ."
+          },
+          "401": {
+            "description": "Thiếu hoặc sai access token."
+          },
+          "403": {
+            "description": "Không đủ quyền."
+          },
+          "404": {
+            "description": "Không tìm thấy tài nguyên."
+          }
+        },
+        "parameters": [
+          {
+            "name": "unreadOnly",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ]
+      }
+    },
+    "/notifications/read-all": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "markAllNotificationsRead",
+        "summary": "Đánh dấu tất cả đã đọc",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu không hợp lệ."
+          },
+          "401": {
+            "description": "Thiếu hoặc sai access token."
+          },
+          "403": {
+            "description": "Không đủ quyền."
+          },
+          "404": {
+            "description": "Không tìm thấy tài nguyên."
+          }
+        }
+      }
+    },
+    "/notifications/{id}/read": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "markNotificationRead",
+        "summary": "Đánh dấu một thông báo đã đọc",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Notification"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu không hợp lệ."
+          },
+          "401": {
+            "description": "Thiếu hoặc sai access token."
+          },
+          "403": {
+            "description": "Không đủ quyền."
+          },
+          "404": {
+            "description": "Không tìm thấy tài nguyên."
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/workflow/definitions": {
+      "get": {
+        "tags": [
+          "Workflow"
+        ],
+        "operationId": "listWorkflowDefinitions",
+        "summary": "Danh sách định nghĩa workflow",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/workflow/definition": {
+      "get": {
+        "tags": [
+          "Workflow"
+        ],
+        "operationId": "getWorkflowDefinition",
+        "summary": "Chi tiết định nghĩa workflow",
+        "parameters": [
+          {
+            "name": "definitionId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/workflow/instances": {
+      "get": {
+        "tags": [
+          "Workflow"
+        ],
+        "operationId": "listWorkflowInstances",
+        "summary": "Danh sách instance workflow",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Workflow"
+        ],
+        "operationId": "startWorkflowInstance",
+        "summary": "Khởi tạo instance workflow",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/workflow/instances/{id}/transitions": {
+      "post": {
+        "tags": [
+          "Workflow"
+        ],
+        "operationId": "transitionWorkflowInstance",
+        "summary": "Chuyển trạng thái instance workflow",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/workflow/tasks": {
+      "get": {
+        "tags": [
+          "Workflow"
+        ],
+        "operationId": "listWorkflowTasks",
+        "summary": "Task inbox theo vai",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "integer"
+          },
+          "message": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "statusCode",
+          "message"
+        ],
+        "additionalProperties": true
+      },
+      "OrderItem": {
+        "type": "object",
+        "properties": {
+          "sku": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "sku",
+          "quantity"
+        ],
+        "additionalProperties": true
+      },
+      "Order": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "DH-1001"
+          },
+          "idempotencyKey": {
+            "type": "string"
+          },
+          "customer": {
+            "type": "string"
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderItem"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "deadline": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "channelId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "customerId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string"
+          },
+          "addressTrust": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "addressLevel": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workflowInstanceId": {
+            "type": "string"
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "items",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": true
+      },
+      "CreateOrderInput": {
+        "type": "object",
+        "properties": {
+          "idempotencyKey": {
+            "type": "string"
+          },
+          "customer": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderItem"
+            }
+          },
+          "channelId": {
+            "type": "string"
+          },
+          "customerId": {
+            "type": "string"
+          },
+          "deadline": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "address": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "idempotencyKey",
+          "customer",
+          "items",
+          "channelId"
+        ],
+        "additionalProperties": true
+      },
+      "UpdateOrderInput": {
+        "type": "object",
+        "properties": {
+          "customer": {
+            "type": "string"
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderItem"
+            }
+          },
+          "channelId": {
+            "type": "string"
+          },
+          "customerId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deadline": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "address": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true
+          },
+          "reason": {
+            "type": "string"
+          },
+          "approvalId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "TransitionOrderInput": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "handling": {
+            "type": "string"
+          },
+          "returnId": {
+            "type": "string"
+          },
+          "sourceRef": {
+            "type": "string",
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "to"
+        ],
+        "additionalProperties": true
+      },
+      "InventoryItem": {
+        "type": "object",
+        "properties": {
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "unitPrice": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "stock": {
+            "type": "integer"
+          },
+          "reserved": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sku",
+          "name",
+          "unit",
+          "stock",
+          "reserved"
+        ],
+        "additionalProperties": true
+      },
+      "RestockInput": {
+        "type": "object",
+        "properties": {
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "quantity"
+        ],
+        "additionalProperties": true
+      },
+      "Shipment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "SH-1001"
+          },
+          "orderId": {
+            "type": "string"
+          },
+          "driverId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vehicleId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "Chờ điều xe",
+              "Đang giao",
+              "Đã giao",
+              "Giao thất bại",
+              "Đã hủy"
+            ]
+          },
+          "proofPhotoFileId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "orderId",
+          "status"
+        ],
+        "additionalProperties": true
+      },
+      "CreateShipmentInput": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "orderId"
+        ],
+        "additionalProperties": true
+      },
+      "DispatchShipmentInput": {
+        "type": "object",
+        "properties": {
+          "driverId": {
+            "type": "string"
+          },
+          "vehicleId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "driverId",
+          "vehicleId"
+        ],
+        "additionalProperties": true
+      },
+      "DeliverShipmentInput": {
+        "type": "object",
+        "properties": {
+          "proofPhotoFileId": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "proofPhotoFileId"
+        ],
+        "additionalProperties": true
+      },
+      "FailShipmentInput": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "additionalProperties": true
+      },
+      "Driver": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "TX-1001"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "vehicleId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "Sẵn sàng",
+              "Đang giao",
+              "Tạm nghỉ"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "phone",
+          "username",
+          "status"
+        ],
+        "additionalProperties": true
+      },
+      "CreateDriverInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "phone",
+          "username"
+        ],
+        "additionalProperties": true
+      },
+      "AssignVehicleInput": {
+        "type": "object",
+        "properties": {
+          "vehicleId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicleId"
+        ],
+        "additionalProperties": true
+      },
+      "Vehicle": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "XE-1001"
+          },
+          "plate": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "Sẵn sàng",
+              "Đang giao",
+              "Bảo trì"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "plate",
+          "type",
+          "status"
+        ],
+        "additionalProperties": true
+      },
+      "CreateVehicleInput": {
+        "type": "object",
+        "properties": {
+          "plate": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "plate",
+          "type"
+        ],
+        "additionalProperties": true
+      },
+      "Return": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "TH-1001"
+          },
+          "orderId": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "Chờ duyệt",
+              "Đã duyệt",
+              "Từ chối",
+              "Đã hoàn tiền"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "orderId",
+          "reason",
+          "status"
+        ],
+        "additionalProperties": true
+      },
+      "CreateReturnInput": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "orderId",
+          "reason"
+        ],
+        "additionalProperties": true
+      },
+      "Customer": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "phone"
+        ],
+        "additionalProperties": true
+      },
+      "CreateCustomerInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "phone"
+        ],
+        "additionalProperties": true
+      },
+      "Ticket": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "YC-018"
+          },
+          "orderId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "customer": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "Mới",
+              "Đang xử lý",
+              "Chờ khách",
+              "Đã đóng"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "status"
+        ],
+        "additionalProperties": true
+      },
+      "CreateTicketInput": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "customer": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "content"
+        ],
+        "additionalProperties": true
+      },
+      "UpdateTicketStatusInput": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "additionalProperties": true
+      },
+      "Approval": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "AP-1001"
+          },
+          "type": {
+            "type": "string"
+          },
+          "subjectId": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "rejected"
+            ]
+          },
+          "requestedBy": {
+            "type": "string"
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decidedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decidedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "appliedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "subjectId",
+          "status"
+        ],
+        "additionalProperties": true
+      },
+      "RequestApprovalInput": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "subjectId": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "subjectId",
+          "reason"
+        ],
+        "additionalProperties": true
+      },
+      "AuditRecord": {
+        "type": "object",
+        "properties": {
+          "seq": {
+            "type": "integer"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "orderId": {
+            "type": "string"
+          },
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          },
+          "prevHash": {
+            "type": "string"
+          },
+          "hash": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "seq",
+          "action",
+          "orderId",
+          "hash"
+        ],
+        "additionalProperties": true
+      },
+      "FileMetadata": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "filename",
+          "contentType",
+          "size"
+        ],
+        "additionalProperties": true
+      },
+      "Notification": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "actionHref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "readAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "title",
+          "createdAt"
+        ],
+        "additionalProperties": true
+      },
+      "BiForecastRow": {
+        "type": "object",
+        "properties": {
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "channelId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "salesLast7d": {
+            "type": "integer"
+          },
+          "salesPrev7d": {
+            "type": "integer"
+          },
+          "velocityPerDay": {
+            "type": "number"
+          },
+          "forecast7d": {
+            "type": "integer"
+          },
+          "stock": {
+            "type": "integer"
+          },
+          "daysLeft": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "binh-thuong",
+              "khong-ban"
+            ]
+          }
+        },
+        "required": [
+          "sku",
+          "channelId",
+          "forecast7d",
+          "status"
+        ],
+        "additionalProperties": true
+      },
+      "BiAnomaly": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "sku": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "channelId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "inputs": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true
+          },
+          "referenceDate": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "type",
+          "title",
+          "referenceDate"
+        ],
+        "additionalProperties": true
+      },
+      "BiRecommendation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "anomalyKey": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "Chờ duyệt",
+              "Đã duyệt",
+              "Đã từ chối"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "anomalyKey",
+          "type",
+          "status"
+        ],
+        "additionalProperties": true
+      },
+      "BiDecisionInput": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "rejected"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "additionalProperties": true
+      },
+      "BiFeedbackInput": {
+        "type": "object",
+        "properties": {
+          "correct": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "correct"
+        ],
+        "additionalProperties": true
+      },
+      "DxScore": {
+        "type": "object",
+        "properties": {
+          "formulaVersion": {
+            "type": "string",
+            "enum": [
+              "v1"
+            ]
+          },
+          "referenceDate": {
+            "type": "string"
+          },
+          "computedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "p": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true
+          },
+          "d": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true
+          },
+          "i": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true
+          },
+          "h": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "formulaVersion",
+          "referenceDate",
+          "total"
+        ],
+        "additionalProperties": true
+      },
+      "DxScoreSnapshot": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "formulaVersion": {
+            "type": "string"
+          },
+          "referenceDate": {
+            "type": "string"
+          },
+          "computedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "p": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true
+          },
+          "d": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true
+          },
+          "i": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true
+          },
+          "h": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "total"
+        ],
+        "additionalProperties": true
+      },
+      "ForecastEvaluationRow": {
+        "type": "object",
+        "properties": {
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "actual7d": {
+            "type": "integer"
+          },
+          "predicted7d": {
+            "type": "integer"
+          },
+          "error": {
+            "type": "integer"
+          },
+          "absError": {
+            "type": "integer"
+          },
+          "ape": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "sku",
+          "actual7d",
+          "predicted7d",
+          "error"
+        ],
+        "additionalProperties": true
+      },
+      "ForecastEvaluation": {
+        "type": "object",
+        "properties": {
+          "formulaVersion": {
+            "type": "string",
+            "enum": [
+              "naive-v1"
+            ]
+          },
+          "referenceDate": {
+            "type": "string"
+          },
+          "window": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true
+          },
+          "overall": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": true
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ForecastEvaluationRow"
+            }
+          }
+        },
+        "required": [
+          "formulaVersion",
+          "referenceDate",
+          "overall",
+          "rows"
+        ],
+        "additionalProperties": true
+      },
+      "AssistantQueryInput": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500
+          },
+          "conversationId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "additionalProperties": true
+      },
+      "AssistantAnswer": {
+        "type": "object",
+        "properties": {
+          "answer": {
+            "type": "string"
+          },
+          "citations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true
+            }
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "ai",
+              "rules"
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "toolsUsed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "drafts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true
+            }
+          },
+          "conversationId": {
+            "type": "string"
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "answer",
+          "mode",
+          "conversationId"
+        ],
+        "additionalProperties": true
+      },
+      "AssistantDraftDecisionInput": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "additionalProperties": true
+      },
+      "PublicTracking": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "timeline": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": [
+          "orderId",
+          "state"
+        ],
+        "additionalProperties": true
+      }
+    }
+  }
+}

@@ -159,4 +159,123 @@ describe('StorageService', () => {
     const deleted = await service.delete(file.id, 'đổi ảnh', DISPATCHER);
     expect(deleted.status).toBe('deleted');
   });
+
+  it('ký URL tải ngắn hạn cho file sạch', async () => {
+    const { service } = buildServices();
+    const file = await service.upload(
+      {
+        buffer: IMAGE,
+        originalName: 'anh.jpg',
+        mime: 'image/jpeg',
+        size: IMAGE.length,
+        kind: 'proof_photo',
+        orderId: 'DH-1001',
+      },
+      DISPATCHER,
+    );
+    const signed = await service.createDownloadUrl(file.id, DISPATCHER, 120);
+    expect(signed.url).toContain('memory://bucket/');
+    expect(signed.url).toContain('expires=120');
+    expect(Date.parse(signed.expiresAt)).toBeGreaterThan(Date.now());
+    await expect(
+      service.createDownloadUrl(file.id, DISPATCHER, 5),
+    ).rejects.toThrow(BadRequestException);
+    await service.delete(file.id, 'test', DISPATCHER);
+    await expect(
+      service.createDownloadUrl(file.id, DISPATCHER),
+    ).rejects.toThrow('đã bị xóa');
+  });
+
+  it('retention xóa mềm file cũ và xóa object, giữ file mới', async () => {
+    const { service, store } = buildServices();
+    const oldFile = await service.upload(
+      {
+        buffer: IMAGE,
+        originalName: 'old.jpg',
+        mime: 'image/jpeg',
+        size: IMAGE.length,
+        kind: 'attachment',
+      },
+      DISPATCHER,
+    );
+    oldFile.createdAt = new Date(
+      Date.now() - 10 * 24 * 60 * 60 * 1000,
+    ).toISOString();
+    await store.save(oldFile);
+    const fresh = await service.upload(
+      {
+        buffer: IMAGE,
+        originalName: 'fresh.jpg',
+        mime: 'image/jpeg',
+        size: IMAGE.length,
+        kind: 'attachment',
+      },
+      DISPATCHER,
+    );
+
+    const result = await service.applyRetention(5, 10);
+    expect(result).toEqual({ scanned: 1, deleted: 1, objectsDeleted: 1 });
+    expect((await store.findById(oldFile.id))?.status).toBe('deleted');
+    expect((await store.findById(fresh.id))?.status).toBe('clean');
+    await expect(
+      service.contentForCaller(oldFile.id, DISPATCHER),
+    ).rejects.toThrow();
+  });
+
+  it('tạo phiên bản mới theo documentId và giữ bản cũ', async () => {
+    const { service } = buildServices();
+    const v1 = await service.upload(
+      {
+        buffer: IMAGE,
+        originalName: 'hop-dong.pdf',
+        mime: 'application/pdf',
+        size: IMAGE.length,
+        kind: 'document',
+      },
+      DISPATCHER,
+    );
+    expect(v1.documentId).toBe(v1.id);
+    expect(v1.version).toBe(1);
+    expect(v1.isCurrent).toBe(true);
+
+    const v2 = await service.upload(
+      {
+        buffer: Buffer.from('hop-dong-v2'),
+        originalName: 'hop-dong-v2.pdf',
+        mime: 'application/pdf',
+        size: 12,
+        kind: 'document',
+        documentId: v1.documentId,
+      },
+      DISPATCHER,
+    );
+    expect(v2.documentId).toBe(v1.documentId);
+    expect(v2.version).toBe(2);
+    expect(v2.isCurrent).toBe(true);
+
+    const all = await service.listForCaller(
+      { documentId: v1.documentId },
+      DISPATCHER,
+    );
+    expect(all).toHaveLength(2);
+    const latest = await service.listForCaller(
+      { documentId: v1.documentId, latestOnly: true },
+      DISPATCHER,
+    );
+    expect(latest).toHaveLength(1);
+    expect(latest[0].id).toBe(v2.id);
+    await expect(
+      service.upload(
+        {
+          buffer: IMAGE,
+          originalName: 'x.pdf',
+          mime: 'application/pdf',
+          size: IMAGE.length,
+          kind: 'document',
+          documentId: 'F-9999',
+        },
+        DISPATCHER,
+      ),
+    ).rejects.toThrow('Không tìm thấy tài liệu');
+  });
 });

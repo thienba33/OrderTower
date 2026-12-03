@@ -30,10 +30,10 @@ export const DRIVER_SHIPMENT_LABEL: Record<ApiShipmentStatus, string> = {
 
 export const DRIVER_SHIPMENT_PILL: Record<ApiShipmentStatus, string> = {
   "Chờ điều xe": "bg-amber-50 text-amber-800",
-  "Đang giao": "bg-green-50 text-green-700",
-  "Đã giao": "bg-gray-100 text-gray-700",
+  "Đang giao": "bg-sky-50 text-sky-700",
+  "Đã giao": "bg-emerald-50 text-emerald-700",
   "Giao thất bại": "bg-red-50 text-red-700",
-  "Đã hủy": "bg-gray-100 text-gray-700",
+  "Đã hủy": "bg-slate-100 text-slate-700",
 };
 
 // Shipment đang hoạt động (hiện ở tab Đơn) và đã kết thúc (tab Lịch sử).
@@ -61,6 +61,29 @@ export interface DriverOrderCard {
   total: number;
 }
 
+// 1 mục trong đợt giao của tài xế: đơn + shipment theo thứ tự giao.
+export interface ApiDispatchWaveItemDetail {
+  orderId: string;
+  position: number;
+  shipmentId: string;
+  order: ApiOrderDetail;
+  shipment: ApiShipment;
+}
+
+// Đợt giao đang chạy của tài xế, kèm đơn + shipment từng mục theo thứ tự
+// giao; null khi tài xế không còn đợt đang giao.
+export interface ApiDispatchWaveDetail {
+  id: string;
+  driverId: string;
+  vehicleId: string;
+  status: "Đang giao" | "Hoàn thành";
+  items: ApiDispatchWaveItemDetail[];
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string | null;
+}
+
 export type DriverListView =
   | { kind: "login" }
   | { kind: "no-driver" }
@@ -72,6 +95,10 @@ export type DriverListView =
       dateLabel: string;
       cards: DriverOrderCard[];
       loadNote: string | null;
+      wave: ApiDispatchWaveDetail | null;
+      waveRequestPending: boolean;
+      // Mã yêu cầu đợt mới đang chờ (DQ-...), null khi không có.
+      waveRequestPendingId: string | null;
     };
 
 export type DriverDetailView =

@@ -11,6 +11,7 @@ import type {
   DxRatio,
   DxScore,
   ForecastRow,
+  ForecastEvaluation,
   Recommendation,
 } from './bi.types';
 
@@ -25,6 +26,10 @@ export const MIN_CHANNEL_RETURNS = 3;
 export const SPIKE_MULTIPLIER = 2;
 export const MIN_BASELINE_UNITS = 5;
 
+// Đơn chưa có kênh nguồn đơn gom vào một dòng riêng để tổng các dòng kênh
+// khớp tổng chung; mọi đơn đã giao đều thuộc đúng một dòng kênh.
+export const NO_CHANNEL_ID = '(không kênh)';
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const CLOSED_STATES = ['Hoàn', 'Hủy'];
 // Đơn đã giao = đơn từng đạt trạng thái 'Đã giao' (đang ở 'Đã giao' hoặc
@@ -36,7 +41,7 @@ const SYSTEM_ACTORS = ['seed', 'system'];
 // 8 đơn demo DH-1001..DH-1008 có createdAt là thời điểm khởi động API,
 // không phải thời gian nghiệp vụ, nên không dùng để neo cửa sổ 7 ngày:
 // ngày tham chiếu của bộ dữ liệu mẫu đóng băng là ngày tạo đơn lịch sử
-// mới nhất (22/11/2026). Đơn thật tạo tay (DH-1009 trở đi) có createdAt
+// mới nhất (27/12/2026). Đơn thật tạo tay (DH-1009 trở đi) có createdAt
 // là thời gian thật nên vẫn neo cửa sổ bình thường.
 export const DEMO_FIXTURE_ORDER_IDS = [
   'DH-1001',
@@ -57,14 +62,23 @@ function datePart(iso: string): string {
   return new Date(Date.parse(iso)).toISOString().slice(0, 10);
 }
 
-// Ngày dữ liệu mới nhất (YYYY-MM-DD) của bộ dữ liệu: ngày tạo đơn mới
-// nhất, trừ 8 đơn demo có createdAt là thời điểm khởi động. Hết đơn (trừ
-// đơn demo) thì lấy ngày mới nhất của toàn bộ; không có đơn nào thì null.
+// Ngày dữ liệu mới nhất (YYYY-MM-DD) của bộ dữ liệu. Bỏ qua đơn còn ở
+// bước đầu (Mới tạo/Đã kiểm tra) để một đơn mới tạo chưa vào kho không
+// đẩy cửa sổ 7 ngày ra khỏi vùng dữ liệu lịch sử. Nếu mọi đơn đều ở bước
+// đầu thì fallback ngày tạo đơn mới nhất; không có đơn nào thì null.
 export function referenceDateOf(orders: Order[]): string | null {
   const business = orders.filter(
     (order) => !DEMO_FIXTURE_ORDER_IDS.includes(order.id),
   );
-  const pool = business.length > 0 ? business : orders;
+  const operational = business.filter(
+    (order) => order.state !== 'Mới tạo' && order.state !== 'Đã kiểm tra',
+  );
+  const pool =
+    operational.length > 0
+      ? operational
+      : business.length > 0
+        ? business
+        : orders;
   if (pool.length === 0) {
     return null;
   }
@@ -128,12 +142,13 @@ function salesInWindow(
         sales.set(item.sku, entry);
       }
       entry.total += item.quantity;
-      if (order.channelId !== null) {
-        entry.byChannel.set(
-          order.channelId,
-          (entry.byChannel.get(order.channelId) ?? 0) + item.quantity,
-        );
-      }
+      // Đơn chưa có kênh gom vào dòng '(không kênh)' thay vì bỏ qua, để
+      // tổng các dòng kênh khớp tổng chung của SKU.
+      const channelId = order.channelId ?? NO_CHANNEL_ID;
+      entry.byChannel.set(
+        channelId,
+        (entry.byChannel.get(channelId) ?? 0) + item.quantity,
+      );
     }
   }
   return sales;
@@ -149,8 +164,7 @@ export function computeForecast(
   orders: Order[],
   inventory: InventoryItem[],
   referenceDate: string | null,
-): ForecastRow[] {
-  if (referenceDate === null) {
+): ForecastRow[] {  if (referenceDate === null) {
     return [];
   }
   const bounds = windowBounds(referenceDate);
@@ -201,6 +215,75 @@ export function computeForecast(
     }
   }
   return rows;
+}
+
+// Backtest naive forecast: dự báo 7 ngày gần nhất bằng số bán 7 ngày trước
+// đó, so với thực tế. Đây là đánh giá rule-based minh bạch, không phải ML.
+export function computeForecastEvaluation(
+  orders: Order[],
+  inventory: InventoryItem[],
+  referenceDate: string | null,
+): ForecastEvaluation | null {
+  if (referenceDate === null) {
+    return null;
+  }
+  const bounds = windowBounds(referenceDate);
+  const actual = salesInWindow(orders, bounds.lastStartMs, bounds.lastEndMs);
+  const predicted = salesInWindow(orders, bounds.prevStartMs, bounds.prevEndMs);
+  const dateOf = (ms: number): string =>
+    new Date(ms).toISOString().slice(0, 10);
+
+  let absErrorSum = 0;
+  let errorSum = 0;
+  let apeSum = 0;
+  let apeCount = 0;
+  let evaluated = 0;
+  const rows = [...inventory]
+    .sort((a, b) => a.sku.localeCompare(b.sku))
+    .map((item) => {
+      const actual7d = actual.get(item.sku)?.total ?? 0;
+      const predicted7d = predicted.get(item.sku)?.total ?? 0;
+      const error = actual7d - predicted7d;
+      const absError = Math.abs(error);
+      const ape = actual7d > 0 ? absError / actual7d : null;
+      if (actual7d > 0 || predicted7d > 0) {
+        evaluated += 1;
+        absErrorSum += absError;
+        errorSum += error;
+        if (ape !== null) {
+          apeSum += ape;
+          apeCount += 1;
+        }
+      }
+      return {
+        sku: item.sku,
+        name: item.name,
+        actual7d,
+        predicted7d,
+        error,
+        absError,
+        ape,
+      };
+    })
+    .sort((a, b) => b.absError - a.absError || a.sku.localeCompare(b.sku));
+
+  return {
+    formulaVersion: 'naive-v1',
+    referenceDate,
+    window: {
+      actualFrom: dateOf(bounds.lastStartMs),
+      actualTo: dateOf(bounds.lastEndMs - DAY_MS),
+      predictedFrom: dateOf(bounds.prevStartMs),
+      predictedTo: dateOf(bounds.prevEndMs - DAY_MS),
+    },
+    overall: {
+      evaluatedSkus: evaluated,
+      mae: evaluated === 0 ? 0 : round2(absErrorSum / evaluated),
+      mape: apeCount === 0 ? null : round2(apeSum / apeCount),
+      bias: evaluated === 0 ? 0 : round2(errorSum / evaluated),
+    },
+    rows,
+  };
 }
 
 function hasRepeatedState(order: Order): boolean {

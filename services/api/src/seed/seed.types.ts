@@ -5,13 +5,15 @@ import type { OrderItem } from '../orders/orders.types';
 // Một mục trong tệp seed đơn lịch sử (historical-orders.seed.json), sinh
 // bởi scripts/generate-sample-data.mjs. Đơn được tạo qua đường dịch vụ
 // thật (create rồi transition hợp lệ, kèm shipment và trả hàng khi cần)
-// với thời gian lùi xác định trong 28 ngày 26/10-22/11/2026.
+// với thời gian lùi xác định trong 28 ngày 30/11-27/12/2026.
 export interface HistoricalOrderSeedItem {
   idempotencyKey: string;
   customer: string;
   phone?: string;
   items: OrderItem[];
-  channelId?: string;
+  // Kênh bắt buộc: đơn tạo qua API cũng bắt buộc channelId nên seed
+  // không có đơn chưa có kênh.
+  channelId: string;
   address?: AddressInput;
   deadline?: string;
   // Thời điểm tạo đơn (ISO). Mọi bước sau lệch theo giờ cố định từ mốc
@@ -44,4 +46,22 @@ export interface HistoricalOrderSeedItem {
 export interface HistoricalReturnSeed {
   reason: string;
   outcome: 'pending' | 'approved' | 'refunded' | 'rejected';
+}
+
+// Một mục trong tệp seed cờ hạn chế (restricted-flags.seed.json). Cờ
+// tham chiếu đơn lịch sử bằng idempotencyKey, không ghi mã LS trực tiếp
+// vì mã LS theo thứ tự nạp. Cờ được tạo qua đúng luồng thật của mô-đun
+// restricted-flags (tạo cờ rồi đề xuất/duyệt/cho đi đơn theo trạng thái
+// đích), với thời điểm là lúc API khởi động.
+export interface RestrictedFlagSeedItem {
+  // idempotencyKey của đơn lịch sử gắn cờ.
+  orderKey: string;
+  // Lý do tạo cờ, tùy chọn giống tạo cờ tay.
+  reason?: string;
+  // Lý do đề xuất hạn chế, bắt buộc khi đích là "Chờ duyệt thêm" hoặc
+  // "Hạn chế".
+  proposeReason?: string;
+  // Trạng thái cuối của cờ sau khi seed: 1 trong 4 trạng thái dùng cho
+  // demo. Không dùng "Đã hủy" làm đích seed.
+  targetState: 'Hoàn nhiều lần' | 'Chờ duyệt thêm' | 'Hạn chế' | 'Đã kiểm tra';
 }

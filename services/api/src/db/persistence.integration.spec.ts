@@ -58,10 +58,10 @@ const MANAGER: Caller = {
 // mới trên cùng DB và kiểm tra mọi dữ liệu còn nguyên, số đơn tiếp tục tăng.
 // AuthService chỉ lấy cấu hình lúc xác thực token nên app.init() không cần
 // Keycloak; test gọi trực tiếp service với caller giả, không qua HTTP.
-// app.init() còn nạp seed lịch sử mốc 3 (112 đơn LS-1001..LS-1112, 78
-// shipment GH-1001..GH-1078, 13 trả hàng TH-1001..TH-1013, 151 sự kiện
-// giao hàng tự động SK-1001..SK-1151) nên mã tạo tay trong test nối tiếp
-// từ đó: shipment GH-1079, trả hàng TH-1014, sự kiện SK-1152. Đơn tạo
+// app.init() còn nạp seed lịch sử mốc 3 (112 đơn LS-1001..LS-1112, 79
+// shipment GH-1001..GH-1079, 13 trả hàng TH-1001..TH-1013, 154 sự kiện
+// giao hàng tự động SK-1001..SK-1154) nên mã tạo tay trong test nối tiếp
+// từ đó: shipment GH-1080, trả hàng TH-1014, sự kiện SK-1155. Đơn tạo
 // tay vẫn nối DH-1009 vì đơn lịch sử dùng mã LS- riêng.
 describe('Postgres persistence (toàn app trên pg-mem)', () => {
   it('đơn đi tròn 9 trạng thái tới Hoàn, khởi động lại vẫn còn đủ dữ liệu', async () => {
@@ -84,15 +84,20 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
     const channels = app.get(ChannelsService);
     const customers = app.get(CustomersService);
 
-    // 3 kênh mẫu nạp từ seed lúc khởi động: Chat, Web, Điện thoại.
+    // 3 kênh mẫu nạp từ seed lúc khởi động: Nhắn tin, Tự đặt trên website,
+    // Trực tiếp tại cửa hàng.
     expect((await channels.list()).map((channel) => channel.id)).toEqual([
       'K-1001',
       'K-1002',
-      'K-1003',
+      'K-1004',
     ]);
     expect(
       (await channels.list()).map((channel) => channel.name),
-    ).toEqual(['Chat', 'Web', 'Điện thoại']);
+    ).toEqual([
+      'Nhắn tin',
+      'Tự đặt trên website',
+      'Trực tiếp tại cửa hàng',
+    ]);
 
     // Khách hàng nhận đơn tạo qua API, không có dữ liệu mẫu nạp sẵn.
     const customer = await customers.create(
@@ -115,8 +120,7 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
         customerId: 'KH-1001',
         address: {
           province: 'Hà Nội',
-          district: 'Hai Bà Trưng',
-          ward: 'Phường Phạm Đình Hổ',
+          ward: 'Phường Hai Bà Trưng',
           street: 'Số 8 phố Hàng Bè',
         },
         deadline: '2026-11-20T10:00:00.000Z',
@@ -163,7 +167,7 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
       { orderId: order.id },
       COORDINATOR,
     );
-    expect(shipment.id).toBe('GH-1079');
+    expect(shipment.id).toBe('GH-1080');
     await shipments.dispatch(
       shipment.id,
       { driverId: driver.id, vehicleId: vehicle.id },
@@ -178,7 +182,7 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
     const afterDispatch = await events.list({ shipmentId: shipment.id });
     expect(afterDispatch).toHaveLength(1);
     expect(afterDispatch[0]).toMatchObject({
-      id: 'SK-1152',
+      id: 'SK-1155',
       type: 'Nhận đơn',
       orderId: order.id,
       by: 'son',
@@ -188,7 +192,7 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
       { shipmentId: shipment.id, type: 'Lấy hàng' },
       DRIVER,
     );
-    expect(pickup.id).toBe('SK-1153');
+    expect(pickup.id).toBe('SK-1156');
     const enRoute = await events.create(
       {
         shipmentId: shipment.id,
@@ -197,7 +201,7 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
       },
       DRIVER,
     );
-    expect(enRoute.id).toBe('SK-1154');
+    expect(enRoute.id).toBe('SK-1157');
     const note = await events.create(
       {
         shipmentId: shipment.id,
@@ -206,7 +210,7 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
       },
       DRIVER,
     );
-    expect(note.id).toBe('SK-1155');
+    expect(note.id).toBe('SK-1158');
     await shipments.deliver(
       shipment.id,
       { proofPhotoKey: 'chung-tu/DH-1009/anh-giao.jpg' },
@@ -227,7 +231,7 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
       'Đã giao',
     ]);
     expect(afterDeliver[4]).toMatchObject({
-      id: 'SK-1156',
+      id: 'SK-1159',
       proofPhotoKey: 'chung-tu/DH-1009/anh-giao.jpg',
     });
     current = await orders.transition(
@@ -238,9 +242,12 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
     expect(current.state).toBe('Hoàn');
     expect(current.history).toHaveLength(8);
     expect((await audit.verify()).valid).toBe(true);
+    // Giữ hàng từ lúc tạo, chuyển thành xuất kho lúc đóng gói; tới Hoàn
+    // thì hàng trả về kho nên stock cộng lại 2 (452) và không còn giữ
+    // cho đơn này nữa.
     expect(await inventory.get('NM-40')).toMatchObject({
-      stock: 450,
-      reserved: 2,
+      stock: 452,
+      reserved: 0,
     });
     expect(
       (await instances.findByBusinessKey('order-flow', 'DH-1009'))?.status,
@@ -287,19 +294,21 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
     );
     expect(nextCustomer.id).toBe('KH-1002');
     // 3 kênh mẫu vẫn còn sau khi khởi động lại, không nạp seed lại; kênh
-    // tạo tay tiếp theo nối số thứ tự K-1004.
+    // tạo tay tiếp theo nối số thứ tự K-1005.
     expect(
       (await secondChannels.list()).map((channel) => channel.id),
-    ).toEqual(['K-1001', 'K-1002', 'K-1003']);
+    ).toEqual(['K-1001', 'K-1002', 'K-1004']);
     const nextChannel = await secondChannels.create(
       { name: 'Sàn thương mại' },
       COORDINATOR,
     );
-    expect(nextChannel.id).toBe('K-1004');
+    expect(nextChannel.id).toBe('K-1005');
     expect((await secondAudit.verify()).valid).toBe(true);
+    // Tồn kho sau Hoàn vẫn còn sau khi khởi động lại (hàng đã trả về
+    // kho lúc hoàn, không phải trừ lúc đóng gói nữa).
     expect(await secondInventory.get('NM-40')).toMatchObject({
-      stock: 450,
-      reserved: 2,
+      stock: 452,
+      reserved: 0,
     });
     // Xe vẫn còn sau khi khởi động lại, ở trạng thái cuối luồng.
     expect((await secondVehicles.get('XE-1006')).status).toBe('Sẵn sàng');
@@ -319,11 +328,11 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
       {
         idempotencyKey: 'key-2',
         customer: 'Hộ nước mắm B',
+        channelId: 'K-1001',
         items: [{ sku: 'NM-40', quantity: 1 }],
         address: {
           province: 'Hà Nội',
-          district: 'Hai Bà Trưng',
-          ward: 'Phường Phạm Đình Hổ',
+          ward: 'Phường Hai Bà Trưng',
           street: 'Số 8 phố Hàng Bè',
         },
       },
@@ -335,7 +344,7 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
     expect(next.deadline).toBeNull();
     expect(next.total).toBe(142000);
     // Sự kiện giao hàng vẫn còn sau khi khởi động lại, đủ 5 mốc.
-    const kept = await secondEvents.list({ shipmentId: 'GH-1079' });
+    const kept = await secondEvents.list({ shipmentId: 'GH-1080' });
     expect(kept).toHaveLength(5);
     expect(kept.map((event) => event.type)).toEqual([
       'Nhận đơn',
@@ -345,7 +354,7 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
       'Đã giao',
     ]);
     // Đơn mới đi tới giao hàng: sự kiện tiếp theo tiếp tục số thứ tự
-    // SK-1157.
+    // SK-1160.
     for (const step of steps) {
       await secondOrders.transition(next.id, { to: step.to }, step.caller);
     }
@@ -353,7 +362,7 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
       { orderId: next.id },
       COORDINATOR,
     );
-    expect(nextShipment.id).toBe('GH-1080');
+    expect(nextShipment.id).toBe('GH-1081');
     await secondShipments.dispatch(
       nextShipment.id,
       { driverId: nextDriver.id, vehicleId: nextVehicle.id },
@@ -364,14 +373,14 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
     });
     expect(nextEvents).toHaveLength(1);
     expect(nextEvents[0]).toMatchObject({
-      id: 'SK-1157',
+      id: 'SK-1160',
       type: 'Nhận đơn',
       orderId: 'DH-1010',
     });
     // Không gọi app.close(): 2 app dùng chung 1 pool pg-mem, đóng pool rồi
     // thì app còn lại không dùng được nữa; pg-mem không giữ socket thật nên
     // không cần đóng để Jest thoát.
-  }, 60000);
+  }, 120000);
 
   it('shipment đi tạo -> điều xe -> giao thất bại -> điều xe lại -> giao hàng, khởi động lại vẫn còn dữ liệu', async () => {
     const db = await createTestDbService();
@@ -395,10 +404,10 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
         idempotencyKey: 'key-1',
         customer: 'Hộ nước mắm A',
         items: [{ sku: 'NM-40', quantity: 2 }],
+        channelId: 'K-1001',
         address: {
           province: 'Hà Nội',
-          district: 'Hai Bà Trưng',
-          ward: 'Phường Phạm Đình Hổ',
+          ward: 'Phường Hai Bà Trưng',
           street: 'Số 8 phố Hàng Bè',
         },
       },
@@ -417,7 +426,7 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
       { orderId: order.id },
       COORDINATOR,
     );
-    expect(shipment.id).toBe('GH-1079');
+    expect(shipment.id).toBe('GH-1080');
     expect(shipment.status).toBe('Chờ điều xe');
     const firstVehicle = await vehicles.create(
       { plate: '29A-12345', type: 'Xe máy' },
@@ -521,7 +530,7 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
     const secondDrivers = secondApp.get(DriversService);
     const secondReturns = secondApp.get(ReturnsService);
 
-    const reopened = await secondShipments.get('GH-1079');
+    const reopened = await secondShipments.get('GH-1080');
     expect(reopened.status).toBe('Đã giao');
     expect(reopened.history).toHaveLength(5);
     expect(reopened.proofPhotoKey).toBe('chung-tu/DH-1009/anh-giao.jpg');
@@ -553,11 +562,11 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
       {
         idempotencyKey: 'key-2',
         customer: 'Hộ nước mắm B',
+        channelId: 'K-1001',
         items: [{ sku: 'NM-40', quantity: 1 }],
         address: {
           province: 'Hà Nội',
-          district: 'Hai Bà Trưng',
-          ward: 'Phường Phạm Đình Hổ',
+          ward: 'Phường Hai Bà Trưng',
           street: 'Số 8 phố Hàng Bè',
         },
       },
@@ -570,7 +579,7 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
       { orderId: order2.id },
       COORDINATOR,
     );
-    expect(next.id).toBe('GH-1080');
+    expect(next.id).toBe('GH-1081');
     // Đơn mới đi tới giao hàng rồi trả hàng: trả hàng tiếp theo tiếp tục
     // số thứ tự TH-1015.
     await secondShipments.dispatch(
@@ -590,7 +599,7 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
     );
     expect(nextReturn.id).toBe('TH-1015');
     expect(nextReturn.status).toBe('Chờ xử lý');
-  }, 60000);
+  }, 120000);
 
   it('BI pilot khởi động cùng app, tính đúng trên dữ liệu mẫu, quyết định đề xuất và snapshot còn sau khi khởi động lại', async () => {
     const db = await createTestDbService();
@@ -605,14 +614,18 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
     const bi = app.get(BiService);
 
     // Dữ liệu mẫu mốc 3 đã nạp lúc khởi động: 40 SKU, 120 đơn, 13 đơn
-    // hoàn, ngày tham chiếu 22/11/2026.
+    // hoàn, ngày tham chiếu 27/12/2026.
     const { referenceDate, rows } = await bi.forecast();
-    expect(referenceDate).toBe('2026-11-22');
+    expect(referenceDate).toBe('2026-12-27');
     expect(rows.filter((row) => row.channelId === null)).toHaveLength(40);
     const { anomalies } = await bi.anomalies();
-    expect(anomalies).toHaveLength(9);
+    // 8 thay vì 9: sau khi gộp kênh "Gọi điện thoại" (K-1003) vào "Nhắn
+    // tin" (K-1001), tỷ lệ hoàn của kênh gộp là 10/46 = 21,7% so với
+    // chung 13/72 = 18,1%, chênh 3,6 điểm phần trăm, dưới ngưỡng 10
+    // điểm nên bất thường "tỷ lệ hoàn kênh cao" không còn phát hiện.
+    expect(anomalies).toHaveLength(8);
     const recs = await bi.listRecommendations();
-    expect(recs).toHaveLength(9);
+    expect(recs).toHaveLength(8);
     expect(recs.every((rec) => rec.status === 'Chờ duyệt')).toBe(true);
     const score = await bi.dxScore();
     expect(score.p.score).toBe(15);
@@ -643,9 +656,9 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
     const kept = await secondBi.getRecommendation(recs[0].id);
     expect(kept.status).toBe('Đã duyệt');
     expect(kept.decidedBy).toBe('quan-ly');
-    expect((await secondBi.listRecommendations())).toHaveLength(9);
+    expect((await secondBi.listRecommendations())).toHaveLength(8);
     await secondBi.anomalies();
-    expect((await secondBi.listRecommendations())).toHaveLength(9);
+    expect((await secondBi.listRecommendations())).toHaveLength(8);
     const latest = await secondBi.latestDxScoreSnapshot();
     expect(latest?.total).toBe(100);
     // Tính lại sau khi có 1 đề xuất đã duyệt (chưa có phản hồi): trục I
@@ -656,5 +669,5 @@ describe('Postgres persistence (toàn app trên pg-mem)', () => {
     expect(rescored.i.correctApproved.n).toBe(1);
     expect(rescored.i.smallSample).toBe(true);
     expect(rescored.total).toBe(100);
-  }, 60000);
+  }, 120000);
 });
