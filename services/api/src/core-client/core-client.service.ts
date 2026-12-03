@@ -435,7 +435,10 @@ export class CoreClientService implements OnModuleDestroy {
         'x-internal-token': this.token,
       },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(5000),
+      // 30 giay thay vi 5 giay: luc khoi dong lanh (seed 112 don lich su +
+      // Keycloak dang nap realm) core-api co the tra loi cham hon 5 giay;
+      // chuyen trang thai binh thuong chi mat duoi 1 giay.
+      signal: AbortSignal.timeout(30000),
     };
     const response = this.dispatcher
       ? await undiciFetch(`${this.baseUrl}${path}`, {
