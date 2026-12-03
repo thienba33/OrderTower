@@ -180,7 +180,9 @@ services:
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080'"]
       interval: 10s
       timeout: 5s
-      retries: 30
+      # Khoi dong lanh Keycloak mat ~9 phut (Quarkus + Liquibase + nap realm)
+      # nen 30 lan thu (300 giay) la khong du.
+      retries: 60
       start_period: 60s
     depends_on:
       postgres:
@@ -322,8 +324,11 @@ services:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3002/api/health"]
       interval: 10s
       timeout: 5s
-      retries: 12
-      start_period: 30s
+      # Seed lich su chay vai phut truoc khi NestJS mo cong /api/health
+      # (onApplicationBootstrap chay truoc khi listen) nen doi start_period
+      # + retries cho du: 300 giay + 30 lan thu.
+      retries: 30
+      start_period: 300s
     environment:
       <<: *api-environment
       PORT: "3002"
