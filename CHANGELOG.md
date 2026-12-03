@@ -11,8 +11,8 @@
 - MFA: script `scripts/keycloak-mfa-qr-reset.sh` reset OTP credential cũ về
   `CONFIGURE_TOTP`; realm JSON gán thêm `CONFIGURE_RECOVERY_AUTHN_CODES` để
   cấu hình recovery codes sau OTP.
-- SBOM CycloneDX 1.7 regenerate (API 572, web 363 thành phần); bổ sung
-  Leaflet (BSD-2-Clause) vào third-party notices/licenses.
+- SBOM CycloneDX 1.7 regenerate (API 572, web 362 thành phần) sau khi gỡ
+  Leaflet khỏi web app; dọn Leaflet khỏi bảng kê khai giấy phép và SBOM.
 - Hợp nhất các cải tiến từ `dev`: ticket approval queue, dispatch waves,
   call stats/CSKH agent status, giữ tồn kho khi tạo đơn và toạ độ giao hàng;
   migration OMS 051-056; sidebar Tier 3 thêm Hàng chờ duyệt ticket, Điều xe
