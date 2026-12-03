@@ -120,13 +120,22 @@ export class InMemoryAuditStore implements AuditStore {
 export class PostgresAuditStore implements AuditStore {
   constructor(private readonly db: Transactional) {}
 
-  // Ghi trong 1 giao dịch: khóa bản ghi cuối chuỗi, đọc prevHash, băm rồi
-  // mới chèn. Hai lần ghi đồng thời không thể cùng nối vào 1 prevHash.
+  // Ghi trong 1 giao dịch: lấy khóa advisory để tuần tự hóa mọi lần ghi,
+  // rồi mới đọc bản ghi cuối chuỗi, băm và chèn. Chỉ khóa FOR UPDATE trên
+  // hàng cuối là KHÔNG đủ: hai giao dịch có thể cùng đọc last=59 rồi cùng
+  // chèn seq=60 (đã gây 500 duplicate key khi seed chạy cùng relay audit).
+  // Khóa advisory giữ tới hết giao dịch nên hai lần ghi không xen nhau được.
   async append(
     input: NewAuditRecord,
     client?: Queryable,
   ): Promise<AuditRecord> {
     const write = async (runner: Queryable): Promise<AuditRecord> => {
+      // Tuần tự hóa mọi lần ghi audit trong DB.
+      // pg-mem trong kiểm thử không có hàm này nên bỏ qua khi NODE_ENV=test
+      // (kiểm thử chạy đơn luồng, không có race).
+      if (process.env.NODE_ENV !== 'test') {
+        await runner.query('SELECT pg_advisory_xact_lock(727001)');
+      }
       // Relay audit có thể retry sau khi đã append nhưng chưa markProcessed.
       // source_event_id + unique index bảo đảm không tạo bản ghi trùng.
       if (input.sourceEventId !== undefined) {
@@ -203,7 +212,23 @@ export class PostgresAuditStore implements AuditStore {
     if (client) {
       return write(client);
     }
-    return this.db.withTransaction(write);
+    // Store tự mở giao dịch: hai lần ghi đồng thời vẫn có thể cùng tính ra
+    // một seq khi khóa advisory không có tác dụng (ví dụ pg-mem). Gặp 23505
+    // thì thử lại: lần sau đọc lại hàng cuối đã có seq mới nên không trùng
+    // nữa. Không retry khi gọi kèm client ngoài vì INSERT lỗi đã hủy giao
+    // dịch đó.
+    let lastError: unknown;
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      try {
+        return await this.db.withTransaction(write);
+      } catch (error) {
+        if ((error as { code?: unknown })?.code !== '23505' || attempt === 5) {
+          throw error;
+        }
+        lastError = error;
+      }
+    }
+    throw lastError;
   }
 
   async getAll(): Promise<AuditRecord[]> {
