@@ -2360,6 +2360,100 @@ describe('OrdersService.applyTicketDecision', () => {
       }),
     ).rejects.toThrow('đã ở trạng thái đóng "Hủy"');
   });
+
+  // Đưa đơn tới Đang đóng gói: hàng đã trừ khỏi kệ lúc đóng gói.
+  async function driveToPacking(
+    services: Awaited<ReturnType<typeof buildServices>>,
+    key: string,
+  ): Promise<string> {
+    const orderId = await driveToWarehouse(services, key);
+    await services.orders.transition(
+      orderId,
+      { to: 'Đang đóng gói' },
+      WAREHOUSE,
+    );
+    return orderId;
+  }
+
+  it('hủy đơn chưa đóng gói qua ticket thì chỉ trả phần giữ, stock không đổi', async () => {
+    const services = await buildServices();
+    const orderId = await driveToWarehouse(services, 'key-ticket-stock-1');
+    expect(await services.inventory.get('NM-40')).toMatchObject({
+      stock: 452,
+      reserved: 2,
+    });
+    const cancelled = await services.orders.applyTicketDecision(
+      orderId,
+      'Hủy',
+      MANAGER,
+      { ticketId: 'YC-032', reason: 'Khách hủy' },
+    );
+    expect(cancelled.state).toBe('Hủy');
+    expect(await services.inventory.get('NM-40')).toMatchObject({
+      stock: 452,
+      reserved: 0,
+    });
+  });
+
+  it('hủy đơn đã đóng gói qua ticket thì cộng lại stock', async () => {
+    const services = await buildServices();
+    const orderId = await driveToPacking(services, 'key-ticket-stock-2');
+    expect(await services.inventory.get('NM-40')).toMatchObject({
+      stock: 450,
+      reserved: 0,
+    });
+    const cancelled = await services.orders.applyTicketDecision(
+      orderId,
+      'Hủy',
+      MANAGER,
+      { ticketId: 'YC-032', reason: 'Khách hủy' },
+    );
+    expect(cancelled.state).toBe('Hủy');
+    expect(await services.inventory.get('NM-40')).toMatchObject({
+      stock: 452,
+      reserved: 0,
+    });
+  });
+
+  it('hoàn đơn đã giao qua ticket thì cộng lại stock', async () => {
+    const services = await buildServices();
+    const orderId = await driveToDelivered(services, 'key-ticket-stock-3');
+    expect(await services.inventory.get('NM-40')).toMatchObject({
+      stock: 450,
+      reserved: 0,
+    });
+    const returned = await services.orders.applyTicketDecision(
+      orderId,
+      'Hoàn',
+      MANAGER,
+      { ticketId: 'YC-033', reason: 'Khách trả hàng' },
+    );
+    expect(returned.state).toBe('Hoàn');
+    expect(await services.inventory.get('NM-40')).toMatchObject({
+      stock: 452,
+      reserved: 0,
+    });
+  });
+
+  it('hủy đơn đã giao qua ticket không cộng lại stock', async () => {
+    const services = await buildServices();
+    const orderId = await driveToDelivered(services, 'key-ticket-stock-4');
+    expect(await services.inventory.get('NM-40')).toMatchObject({
+      stock: 450,
+      reserved: 0,
+    });
+    const cancelled = await services.orders.applyTicketDecision(
+      orderId,
+      'Hủy',
+      MANAGER,
+      { ticketId: 'YC-032', reason: 'Khách hủy' },
+    );
+    expect(cancelled.state).toBe('Hủy');
+    expect(await services.inventory.get('NM-40')).toMatchObject({
+      stock: 450,
+      reserved: 0,
+    });
+  });
 });
 
 describe('PostgresOrderStore', () => {
