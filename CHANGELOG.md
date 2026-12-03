@@ -1,8 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Changelog
 
-## [Unreleased]
-
 ## [0.2.0] - 2026-12-03
 
 ### Added
@@ -185,6 +183,25 @@
 - `LICENSES.md` bổ sung thành phần hạ tầng/observability còn thiếu;
   `THIRD_PARTY_NOTICES.md` cho license third-party.
 - Bộ test API tăng lên 91 suite / 822 test (thêm PII helper, catalog, audit outbox, notifications/approvals/storage/workflow HTTP, OmsClient, saga-lite, compensation queue, audit search, signed URL/retention, BPMN, contract snapshot, APP_MODE, forms/OCR, MQTT/PostGIS).
+- AI gợi ý và duyệt chuẩn hóa địa chỉ (PR #111, #115, #125, #128, #135, #136): gợi ý chuẩn hóa bằng LLM lai có kiểm chứng gazetteer, duyệt tay trên màn phân tách địa chỉ; địa chỉ thô chỉ tách khi người dùng bấm Tách; đơn chưa đủ tin cậy phải qua xác nhận tay.
+- Tách địa chỉ cũ sang mới trên cả nước (PR #141, #144, #197): bảng ánh xạ cũ sang mới 10.767 dòng cho 34 tỉnh; địa chỉ tách chưa đủ chuyển sang tab Lỗi phân tách, đường tính trọng số 40; khớp mờ giữ dấu, trùng tên thì báo mơ hồ thay vì đoán; địa chỉ đã tin cậy được tách thẳng thay vì từ chối.
+- Gợi ý cuộc gọi telesale tiếp theo theo quy tắc ưu tiên, tự chuyển sang cuộc gọi kế tiếp sau khi xong (PR #138).
+- AI đề xuất chia đơn kho theo đợt kèm modal duyệt và giao lại (PR #139).
+- Kết quả gọi CSKH điều chỉnh đơn (PR #160): 7 lựa chọn gồm xác nhận địa chỉ/nhận hàng/COD, đổi địa chỉ mới, hủy đơn qua yêu cầu chờ duyệt, hẹn giờ giao khác; đơn lỗi phân tách chuyển CSKH để gọi xác nhận.
+- Hàng đợi phê duyệt ticket Hủy đơn/Hoàn hàng (PR #205): CSKH tạo ticket, Quản lý/Quản trị viên duyệt, Điều phối viên thực thi; Hủy từ mọi trạng thái chưa đóng, Hoàn chỉ từ Đã giao; mỗi phê duyệt chỉ dùng một lần.
+- Giữ tồn kho khi tạo đơn và hoàn tồn khi hủy sau đóng gói hoặc trả hàng (PR #202, #204): khả dụng bằng tồn trừ phần giữ; hủy trước đóng gói chỉ trừ phần giữ, hủy sau đóng gói và Hoàn hàng cộng lại tồn.
+- API nhập kho kèm ghi audit trước/sau (PR #137).
+- Trung tâm cuộc gọi CSKH làm lại (PR #198, #201): trạng thái nhân viên, hàng đợi SLA, thống kê theo ngày và nhân viên, tự chia cuộc gọi cho nhân viên sẵn sàng, đơn lỗi phân tách vào hàng chờ gọi.
+- Màn CSKH cho nhân viên thuần chỉ thấy việc của mình và lịch sử cuộc gọi, kèm nút lấy cuộc gọi tiếp theo và tạm dừng nhận cuộc (PR #184).
+- Màn Việc của tôi cho nhân viên kho, phiếu đóng gói riêng từng đơn và in gộp theo lô (PR #186, #187, #190).
+- Thiết kế lại màn tài xế mobile thành một màn hình gọn, không khung web (PR #200).
+- Thêm sản phẩm mới vào kho (PR #178); sửa giá sản phẩm, kèm giá cho 7 SKU chưa có giá (PR #179).
+- Danh sách hạn chế làm lại theo số liệu thật từng khách: ngưỡng cảnh báo, chặn tạo đơn khi cực đoan, gỡ hạn chế có lý do, khách hạn chế đưa sang telesale (PR #180); seed 4 cờ hạn chế demo (PR #172).
+- Kênh nguồn đơn thành dữ liệu chính: tạo đơn bắt buộc chọn kênh, gộp cuộc gọi điện thoại vào nhắn tin (PR #174); chia kho trực tiếp trong bảng phân phối (PR #176).
+- Tài khoản demo kho và CSKH thêm (PR #147); 4 tài khoản tài xế khớp mã TX-1002 đến TX-1005 (PR #181).
+- Trợ lý AI thêm nhà cung cấp tương thích OpenAI và bản nháp ghi có cổng xác nhận (PR #153, #157, #158, #161).
+- Tự động hóa: scheduler, thử lại outbox, leo thang SLA, thông báo, phân trang nhật ký chạy (PR #124); lưu trữ lakehouse và retention theo lịch (PR #132); biên zero-trust và ứng dụng GitOps (PR #127).
+- Dữ liệu mẫu sinh theo phường sau sáp nhập (PR #145).
 
 ### Changed
 
@@ -194,6 +211,12 @@
 - Prometheus scrape cả `core-api:3001` và `oms-api:3002`; K8s tách target
   `ordertower-core-api`/`ordertower-oms-api`.
 - APISIX public `/api/openapi.json`; OpenAPI vẫn public ở API.
+- Thiết kế lại giao diện: token shadcn, sidebar gập được, bố cục bảng Stripe, tiêu đề trang và nút chính thống nhất (PR #140, #152).
+- Dọn text mô tả hệ thống trên màn BI, trợ lý chat kiểu ChatGPT, pill màu trạng thái đơn (PR #181, #182, #192).
+- Mốc ngày dữ liệu mẫu dời sang 27/12/2026 (PR #191).
+- Ô tìm kiếm trên header chuyển tới trang đơn hàng với bộ lọc (PR #195).
+- Chia đơn kho theo đợt vòng tròn, bỏ chia theo điểm (PR #188).
+- Tab Xác nhận chỉ hiện đơn chờ xác nhận địa chỉ (PR #182).
 
 ### Fixed
 
@@ -202,6 +225,21 @@
 - Audit đổi địa chỉ không lưu số nhà đầy đủ.
 - Tài liệu/CHANGELOG hết mô tả “2 tầng”, “14/22 migration”, “7 dịch vụ”,
   “AI/BI chưa có”.
+- Nút Xác nhận địa chỉ bấm không phản hồi: hiện banner lỗi, giải thích sai vai và lý do từng dòng, mở vai xác nhận cho Quản trị viên và Quản lý qua workflow v3 (PR #194).
+- Lịch sử liên hệ của CSKH thuần chỉ hiện cuộc gọi của chính mình (PR #189).
+- Nhãn tác nhân hệ thống hiển thị "Hệ thống" trong các màn audit (PR #193).
+- Bỏ link yêu cầu hỗ trợ cụt trên trang theo dõi công khai (PR #185).
+- Bỏ dòng Chuyến giao khỏi phiếu đóng gói của nhân viên kho (PR #203).
+- Bỏ huy hiệu chuyến giao khỏi ô tài xế trong màn giám sát đội xe (PR #199).
+- Thống kê danh sách hạn chế tính đúng theo từng khách, ngưỡng cảnh báo hoàn trên 70% hoặc không nhận từ 60% (PR #180).
+- Tách địa chỉ: sửa mã phường cũ cho khớp danh mục, giữ mã 00199 cho phường Láng; khớp phường giữ dấu, trùng tên báo mơ hồ (PR #197).
+- Sửa WAF chặn PATCH khi bấm Tách địa chỉ (PR #136).
+- Hiện mã QR đăng ký OTP lần đầu cho Quản trị viên và Quản lý (PR #134).
+
+### Removed
+
+- Bỏ bản đồ Leaflet khỏi màn tài xế, giữ danh sách đợt giao và link Chỉ đường (PR #207).
+- Bỏ nhiệt độ và pin khỏi màn giám sát đội xe (PR #173).
 
 ### Ghi nhận các thay đổi đã có trên `dev` sau `0.1.0`
 
