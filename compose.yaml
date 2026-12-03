@@ -91,8 +91,13 @@ services:
       # Khởi tạo database Keycloak và user ứng dụng khi volume còn trống.
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
 
+    # Healthcheck qua TCP + database ung dung: may chu tam trong luc init
+    # van tra loi pg_isready qua socket nen healthcheck cu bao healthy
+    # qua som, db-migrate chay khi chua co cong TCP roi chet ECONNREFUSED.
+    # May chu tam khong mo TCP (listen_addresses='') nen chi co may chu
+    # that sau khi init xong moi tra loi duoc.
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ordertower -d postgres"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ordertower -d ordertower_core"]
       interval: 5s
       timeout: 5s
       retries: 20
