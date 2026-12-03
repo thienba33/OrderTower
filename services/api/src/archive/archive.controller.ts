@@ -20,6 +20,7 @@ import type {
   ArchiveRunResult,
   ArchiveSummary,
   ColdAnalytics,
+  ColdDuckDbResult,
 } from './archive.types';
 
 @Controller('archive')
@@ -56,5 +57,16 @@ export class ArchiveController {
     @Query('limit') limit?: string,
   ): Promise<ColdAnalytics> {
     return this.archive.analytics({ from, to, channelId, limit });
+  }
+
+  @Get('orders/duckdb')
+  @Roles(...ARCHIVE_READ_ROLES)
+  duckdb(
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('channelId') channelId?: string,
+    @Query('limit') limit?: string,
+  ): Promise<ColdDuckDbResult> {
+    return this.archive.duckdbQuery({ from, to, channelId, limit });
   }
 }

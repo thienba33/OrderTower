@@ -106,7 +106,7 @@ export default function OverviewClient({ view }: { view: OverviewView }) {
           tasks.push({ count: lowTrustList.length, title: "Địa chỉ tin cậy thấp", detail: "Chờ xác nhận hoặc sửa tay", href: "/address-split", tone: "red" });
         }
         if (view.approvalRows !== null && view.pendingTotal > 0) {
-          tasks.push({ count: view.pendingTotal, title: "Đề xuất chờ duyệt", detail: "Con người quyết, hệ thống không tự quyết", href: "/approval-queue", tone: "amber" });
+          tasks.push({ count: view.pendingTotal, title: "Đề xuất chờ duyệt", detail: "Con người quyết, hệ thống không tự quyết", href: "/workspace/approvals", tone: "amber" });
         }
         if (view.lowStock !== null && view.lowStock.total > 0) {
           tasks.push({ count: view.lowStock.total, title: "SKU sắp hết hàng", detail: "Tồn kho dưới 7 ngày bán", href: "/warehouse", tone: "amber" });
@@ -209,7 +209,7 @@ export default function OverviewClient({ view }: { view: OverviewView }) {
                 <div key={item.label} className="flex items-center gap-2">
                   <p className="min-w-0 flex-1 text-[13px] text-gray-700">{item.label}</p>
                   <p className="text-sm font-semibold text-gray-900 tabular-nums">{item.count}</p>
-                  <Link href="/approval-queue" className="whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-primary">
+                  <Link href="/workspace/approvals" className="whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-primary">
                     Xem hàng đợi
                   </Link>
                 </div>
@@ -235,7 +235,7 @@ export default function OverviewClient({ view }: { view: OverviewView }) {
         <section aria-label="DX-Score" className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-gray-900">DX-Score (đo từ log) - {view.dxSummary.total}/100</h2>
-            <Link href="/bi-dx-score" className="whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-primary">
+            <Link href="/workspace/analytics" className="whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-primary">
               Xem BI và DX-Score
             </Link>
           </div>
@@ -259,7 +259,7 @@ export default function OverviewClient({ view }: { view: OverviewView }) {
         <section aria-label="Cảnh báo BI chưa xử lý" className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-slate-900">Cảnh báo BI chưa xử lý ({view.biWarnings.length})</h2>
-            <Link href="/bi-dx-score" className="whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-primary">
+            <Link href="/workspace/analytics" className="whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-primary">
               Xem màn BI
             </Link>
           </div>

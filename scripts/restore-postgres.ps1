@@ -16,13 +16,13 @@ if (-not (Test-Path -LiteralPath $File)) {
   throw "Không tìm thấy file backup: $File"
 }
 $dbUser = if ($env:POSTGRES_USER) { $env:POSTGRES_USER } else { 'ordertower' }
-$dbName = if ($env:POSTGRES_DB) { $env:POSTGRES_DB } else { 'ordertower' }
+$dbName = if ($env:POSTGRES_DB) { $env:POSTGRES_DB } else { 'ordertower_core' }
 $tmp = "/tmp/ordertower-restore-$([Guid]::NewGuid().ToString('N')).dump"
 $startedApi = $false
 
 if ($env:RESTORE_KEEP_API -ne '1') {
   Write-Output 'Dừng API để tránh kết nối đang mở...'
-  & docker compose stop api | Out-Null
+  & docker compose stop core-api oms-api | Out-Null
   $startedApi = $true
 }
 
@@ -38,6 +38,6 @@ finally {
   & docker compose exec -T postgres rm -f $tmp | Out-Null
   if ($startedApi) {
     Write-Output 'Bật lại API...'
-    & docker compose start api | Out-Null
+    & docker compose start core-api oms-api | Out-Null
   }
 }

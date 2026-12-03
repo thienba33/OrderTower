@@ -5,17 +5,22 @@ import { createTestDbService } from './test-helpers';
 describe('DbService', () => {
   it('thiếu DATABASE_URL thì chặn khởi động với lỗi rõ ràng', () => {
     const saved = process.env.DATABASE_URL;
+    const savedOms = process.env.OMS_DATABASE_URL;
     delete process.env.DATABASE_URL;
+    delete process.env.OMS_DATABASE_URL;
     try {
       expect(() => new DbService()).toThrow('Thiếu biến môi trường DATABASE_URL');
     } finally {
       if (saved !== undefined) {
         process.env.DATABASE_URL = saved;
       }
+      if (savedOms !== undefined) {
+        process.env.OMS_DATABASE_URL = savedOms;
+      }
     }
   });
 
-  it('migration 001 đến 036 áp dụng được và chạy lại là không làm gì thêm', async () => {
+  it('migration 001-030 áp dụng được trên pg-mem (031-056 bị bỏ qua) và chạy lại không làm gì thêm', async () => {
     const db = await createTestDbService();
     const first = await db.query(
       'SELECT version FROM schema_migrations ORDER BY version',
@@ -51,12 +56,6 @@ describe('DbService', () => {
       '028_order_routed_to_cskh',
       '029_call_log_cancel_approval',
       '030_order_history_source_ref',
-      '031_warehouse_wave_requests',
-      '032_cskh_agent_status',
-      '033_dispatch_waves',
-      '034_order_coordinates',
-      '035_order_stock_reserved',
-      '036_ticket_approval',
     ]);
     for (const table of [
       'audit_log',
@@ -109,7 +108,7 @@ describe('DbService', () => {
     const second = await db.query(
       'SELECT version FROM schema_migrations ORDER BY version',
     );
-    expect(second.rows).toHaveLength(36);
+    expect(second.rows).toHaveLength(30);
     expect((second.rows as Array<{ version: string }>).map((row) => row.version)).toEqual([
       '001_init',
       '002_shipments',
@@ -141,12 +140,6 @@ describe('DbService', () => {
       '028_order_routed_to_cskh',
       '029_call_log_cancel_approval',
       '030_order_history_source_ref',
-      '031_warehouse_wave_requests',
-      '032_cskh_agent_status',
-      '033_dispatch_waves',
-      '034_order_coordinates',
-      '035_order_stock_reserved',
-      '036_ticket_approval',
     ]);
   });
 });

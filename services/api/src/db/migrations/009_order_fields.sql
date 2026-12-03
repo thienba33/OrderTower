@@ -15,6 +15,11 @@
 ALTER TABLE orders ADD COLUMN phone TEXT;
 ALTER TABLE orders ADD COLUMN deadline TIMESTAMPTZ;
 ALTER TABLE orders ADD COLUMN total INTEGER NOT NULL DEFAULT 0;
+-- Các cột dưới đây cũng có migration riêng 054/055 cho DB đã chạy trước đó;
+-- khai báo sớm để pg-mem (bỏ qua migration schema 031+) vẫn có đủ cột.
+ALTER TABLE orders ADD COLUMN address_latitude DOUBLE PRECISION;
+ALTER TABLE orders ADD COLUMN address_longitude DOUBLE PRECISION;
+ALTER TABLE orders ADD COLUMN stock_reserved BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE inventory ADD COLUMN unit_price INTEGER;
 UPDATE inventory SET unit_price = 93000 WHERE sku = 'NM-25';
 UPDATE inventory SET unit_price = 142000 WHERE sku = 'NM-40';

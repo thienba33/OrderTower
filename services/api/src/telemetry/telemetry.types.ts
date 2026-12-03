@@ -105,10 +105,18 @@ export interface SimulateResult {
   readings: TelemetryReading[];
 }
 
+export interface TelemetryPoint {
+  vehicleId: string;
+  lat: number;
+  lng: number;
+  recordedAt: string;
+}
+
 // Kho reading. Ban bo nho chi dung test; runtime dung Postgres.
 export interface TelemetryStore {
   save(reading: TelemetryReading): Promise<void>;
   listByVehicle(vehicleId: string, limit: number): Promise<TelemetryReading[]>;
   latestByVehicle(vehicleId: string): Promise<TelemetryReading | null>;
   listRecent(limit: number): Promise<TelemetryReading[]>;
+  listLatestPoints(limit: number): Promise<TelemetryPoint[]>;
 }

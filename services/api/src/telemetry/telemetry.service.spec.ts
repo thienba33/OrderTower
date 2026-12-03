@@ -219,6 +219,28 @@ describe('TelemetryService', () => {
     expect(twins[2].driver).toBeNull();
   });
 
+  it('trả GeoJSON điểm telemetry mới nhất theo xe', async () => {
+    await service.ingest({
+      deviceId: 'IOT-XE-1001',
+      vehicleId: 'XE-1001',
+      lat: 21.0278,
+      lng: 105.8342,
+      recordedAt: '2026-01-01T00:00:00.000Z',
+    });
+    await service.ingest({
+      deviceId: 'IOT-XE-1001',
+      vehicleId: 'XE-1001',
+      lat: 21.1,
+      lng: 105.9,
+      recordedAt: '2026-01-01T00:00:01.000Z',
+    });
+    const map = await service.mapPoints();
+    expect(map.type).toBe('FeatureCollection');
+    expect(map.features).toHaveLength(1);
+    expect(map.features[0].geometry.coordinates).toEqual([105.9, 21.1]);
+    expect(map.features[0].properties.vehicleId).toBe('XE-1001');
+  });
+
   it('tài xế thuần listTwins chỉ thấy xe của mình (xe thường lái + xe trong chuyến đang giao)', async () => {
     vehicles.push(vehicle('XE-1002', '29H-22222'));
     vehicles.push(vehicle('XE-1003', '29H-33333'));

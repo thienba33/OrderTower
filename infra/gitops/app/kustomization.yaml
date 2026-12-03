@@ -5,8 +5,11 @@ namespace: ordertower
 resources:
   - namespace.yaml
   - api-configmap.yaml
-  - api-deployment.yaml
-  - api-service.yaml
+  - db-migrate-job.yaml
+  - core-api-deployment.yaml
+  - core-api-service.yaml
+  - oms-api-deployment.yaml
+  - oms-api-service.yaml
   - web-configmap.yaml
   - web-deployment.yaml
   - web-service.yaml

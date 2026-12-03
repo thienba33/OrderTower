@@ -5,7 +5,7 @@ import { ApiError, apiFetch } from "@/lib/api";
 import { getSession } from "@/lib/auth";
 import { canAccessScreen } from "@/lib/roles";
 import { AccessDenied } from "@/components/layout/AccessDenied";
-import type { ApiNotificationPage } from "../../notifications/notification-types";
+import type { ApiNotificationPage } from "../../workspace/notifications/notification-types";
 import AutomationClient from "./automation-client";
 import type {
   ApiAutomationRunPage,

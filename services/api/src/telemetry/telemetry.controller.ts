@@ -52,6 +52,12 @@ export class TelemetryController {
     return this.telemetry.list(vehicleId, limit);
   }
 
+  @Get('map')
+  @Roles(...TELEMETRY_READ_ROLES)
+  map() {
+    return this.telemetry.mapPoints();
+  }
+
   // Tao du lieu mo phong cho demo. Chi vai van hanh moi duoc goi.
   @Post('simulate')
   @Roles(...TELEMETRY_WRITE_ROLES)

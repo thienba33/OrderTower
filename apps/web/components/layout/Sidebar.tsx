@@ -6,9 +6,43 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, X } from "lucide-react";
-import { NAV_SECTIONS, NAV_TOP, type NavLeaf } from "./navigation";
+import {
+  visibleNavSections,
+  visibleNavTop,
+  type NavLeaf,
+  type NavSection,
+} from "./navigation";
 import { allowedScreens } from "@/lib/roles";
 import type { Session } from "@/lib/auth";
+
+function isActivePath(pathname: string, href: string): boolean {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function navItemStartsWith(
+  sections: NavSection[],
+  prefix: string,
+  pathname: string,
+): boolean {
+  for (const section of sections) {
+    for (const item of section.items) {
+      if (
+        item.href !== prefix &&
+        item.href.startsWith(`${prefix}/`) &&
+        (pathname === item.href || pathname.startsWith(`${item.href}/`))
+      ) {
+        return true;
+      }
+    }
+    if (
+      section.children &&
+      navItemStartsWith(section.children, prefix, pathname)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
 
 function isNavActive(pathname: string, href: string): boolean {
   if (href === "/") {
@@ -21,14 +55,71 @@ function isNavActive(pathname: string, href: string): boolean {
     return false;
   }
   // Tránh highlight nhầm mục cha (vd /admin) khi đang ở mục con riêng (/admin/automation).
-  return !NAV_SECTIONS.some((section) =>
-    section.items.some(
-      (other) =>
-        other.href !== href &&
-        other.href.startsWith(`${href}/`) &&
-        (pathname === other.href || pathname.startsWith(`${other.href}/`)),
-    ),
+  return !navItemStartsWith(visibleNavSections(), href, pathname);
+}
+
+function filterSection(
+  section: NavSection,
+  isVisible: (href: string) => boolean,
+): NavSection | null {
+  const items = section.items.filter((item) => isVisible(item.href));
+  const children = (section.children ?? [])
+    .map((child) => filterSection(child, isVisible))
+    .filter((child): child is NavSection => child !== null);
+  if (items.length === 0 && children.length === 0) {
+    return null;
+  }
+  return { ...section, items, children };
+}
+
+function sectionContainsPath(
+  section: NavSection,
+  pathname: string,
+): boolean {
+  return (
+    section.items.some((item) => isActivePath(pathname, item.href)) ||
+    (section.children ?? []).some((child) =>
+      sectionContainsPath(child, pathname),
+    )
   );
+}
+
+function findActivePath(
+  sections: NavSection[],
+  pathname: string,
+): string[] {
+  for (const section of sections) {
+    if (!sectionContainsPath(section, pathname)) {
+      continue;
+    }
+    const childPath = section.children
+      ? findActivePath(section.children, pathname)
+      : [];
+    return [section.label, ...childPath];
+  }
+  return [];
+}
+
+function defaultOpenState(
+  sections: NavSection[],
+  activePath: string[],
+  depth = 0,
+): Record<string, boolean> {
+  const state: Record<string, boolean> = {};
+  for (const section of sections) {
+    const isActive = activePath.includes(section.label);
+    // Folder Tier 2 mở sẵn để thấy H/P/D/I; Tier 3 và các nhóm khác đóng sẵn.
+    const openByDefault =
+      depth === 0 && section.label.startsWith("Tier 2");
+    state[section.label] = openByDefault || isActive;
+    if (section.children) {
+      Object.assign(
+        state,
+        defaultOpenState(section.children, activePath, depth + 1),
+      );
+    }
+  }
+  return state;
 }
 
 function NavRow({
@@ -97,14 +188,109 @@ function SidebarBody({
   const allowed = session ? allowedScreens(session.roles) : null;
   const isVisible = (href: string): boolean =>
     allowed === null || allowed.includes(href);
-  const visibleSections = NAV_SECTIONS.map((section) => ({
-    ...section,
-    items: section.items.filter((item) => isVisible(item.href)),
-  })).filter((section) => section.items.length > 0);
-  const showTop = isVisible(NAV_TOP.href);
-  const [openSections, setOpenSections] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(NAV_SECTIONS.map((section) => [section.label, true])),
+  const visibleSections = visibleNavSections()
+    .map((section) => filterSection(section, isVisible))
+    .filter((section): section is NavSection => section !== null);
+  const pathname = usePathname();
+  const topItem = visibleNavTop();
+  const showTop = isVisible(topItem.href);
+  const activePath = findActivePath(visibleSections, pathname);
+  const activePathKey = activePath.join("|");
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>(
+    () => defaultOpenState(visibleSections, activePath),
   );
+
+  // Điều hướng sang màn khác thì mở nhóm chứa màn đó; không đóng các nhóm
+  // người dùng đang mở.
+  useEffect(() => {
+    if (activePathKey === "") {
+      return;
+    }
+    const labels = activePathKey.split("|");
+    setOpenSections((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const label of labels) {
+        if (!next[label]) {
+          next[label] = true;
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [activePathKey]);
+
+  const toggleSection = (label: string): void => {
+    setOpenSections((prev) => ({
+      ...prev,
+      [label]: !(prev[label] ?? false),
+    }));
+  };
+
+  const renderSection = (section: NavSection, depth: number): ReactNode => {
+    const open = collapsed || (openSections[section.label] ?? false);
+    const Icon = section.icon;
+    const headerPadding = depth === 0 ? "px-3" : "pl-6 pr-3";
+    const itemsPadding =
+      depth === 0
+        ? section.children
+          ? "pl-6"
+          : "pl-3"
+        : "pl-9";
+
+    return (
+      <li key={section.label} className="space-y-1">
+        {collapsed ? null : (
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => toggleSection(section.label)}
+            className={`flex h-9 w-full items-center justify-between gap-2 rounded-md ${headerPadding} text-left text-[13px] font-medium transition-colors hover:bg-slate-100 ${
+              open ? "text-slate-900" : "text-slate-600"
+            }`}
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              {Icon ? (
+                <Icon
+                  size={15}
+                  className={`shrink-0 ${section.iconClass ?? "text-slate-500"}`}
+                />
+              ) : null}
+              <span className="truncate">{section.label}</span>
+            </span>
+            <ChevronDown
+              size={14}
+              className={`shrink-0 transition-transform ${open ? "" : "-rotate-90"}`}
+            />
+          </button>
+        )}
+        {open ? (
+          <>
+            {section.items.length > 0 ? (
+              <ul className={`space-y-1 ${collapsed ? "" : itemsPadding}`}>
+                {section.items.map((item) => (
+                  <li key={item.href}>
+                    <NavRow
+                      item={item}
+                      collapsed={collapsed}
+                      onNavigate={onNavigate}
+                    />
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {section.children && section.children.length > 0 ? (
+              <ul className="space-y-1">
+                {section.children.map((child) =>
+                  renderSection(child, depth + 1),
+                )}
+              </ul>
+            ) : null}
+          </>
+        ) : null}
+      </li>
+    );
+  };
 
   return (
     <>
@@ -141,41 +327,14 @@ function SidebarBody({
         <ul className="space-y-1">
           {showTop ? (
             <li>
-              <NavRow item={NAV_TOP} collapsed={collapsed} onNavigate={onNavigate} />
+              <NavRow
+                item={topItem}
+                collapsed={collapsed}
+                onNavigate={onNavigate}
+              />
             </li>
           ) : null}
-          {visibleSections.map((section) => {
-            const open = openSections[section.label] ?? true;
-            return (
-              <li key={section.label} className="space-y-1">
-                {collapsed ? null : (
-                  <button
-                    type="button"
-                    aria-expanded={open}
-                    onClick={() =>
-                      setOpenSections((prev) => ({ ...prev, [section.label]: !open }))
-                    }
-                    className="flex h-9 w-full items-center justify-between px-3 text-left text-xs font-medium text-slate-500"
-                  >
-                    {section.label}
-                    <ChevronDown
-                      size={14}
-                      className={`shrink-0 transition-transform ${open ? "" : "-rotate-90"}`}
-                    />
-                  </button>
-                )}
-                {open && (
-                  <ul className={`space-y-1 ${collapsed ? "" : "pl-3"}`}>
-                    {section.items.map((item) => (
-                      <li key={item.href}>
-                        <NavRow item={item} collapsed={collapsed} onNavigate={onNavigate} />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            );
-          })}
+          {visibleSections.map((section) => renderSection(section, 0))}
         </ul>
       </nav>
 
@@ -222,7 +381,7 @@ export function Sidebar({
     <>
       <aside
         className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r bg-white md:flex ${
-          collapsed ? "w-16" : "w-60"
+          collapsed ? "w-16" : "w-80"
         }`}
       >
         <SidebarBody collapsed={collapsed} session={session} />
@@ -235,7 +394,7 @@ export function Sidebar({
             onClick={onClose}
             className="absolute inset-0 h-full w-full bg-black/50"
           />
-          <aside className="absolute inset-y-0 left-0 flex h-full w-60 flex-col bg-white">
+          <aside className="absolute inset-y-0 left-0 flex h-full w-80 flex-col bg-white">
             <SidebarBody
               session={session}
               onNavigate={onClose}

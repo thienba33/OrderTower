@@ -271,3 +271,9 @@ export function isDriverOnly(callerRoles: readonly string[]): boolean {
 export function isDispatcherOrAbove(callerRoles: readonly string[]): boolean {
   return callerRoles.some((role) => PRIVILEGED_ROLES.includes(role));
 }
+
+// Form designer: quản lý tạo/sửa/publish; mọi vai nội bộ được xem và gửi.
+export const FORM_WRITE_ROLES: readonly string[] = [ADMIN, MANAGER];
+
+// OCR tài liệu/ảnh: vai vận hành được tải lên và đọc kết quả.
+export const OCR_ROLES: readonly string[] = [ADMIN, MANAGER, DISPATCHER, CUSTOMER_SERVICE];

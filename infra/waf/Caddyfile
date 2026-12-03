@@ -12,6 +12,23 @@
     respond "ok" 200
   }
 
+  # Tier 2 capability API (BI/catalog/archive/assistant/telemetry).
+  @insight path /api/bi* /api/catalog* /api/archive* /api/assistant* /api/telemetry* /api/twins* /api/ngsi-ld*
+  handle @insight {
+    reverse_proxy insight-api:3008
+  }
+
+  # Tier 1 - core platform routes.
+  @core path /api/health /api/openapi.json /api/audit* /api/approvals* /api/workflow* /api/files* /api/notifications* /api/metrics* /api/outbox*
+  handle @core {
+    reverse_proxy core-api:3001
+  }
+
+  # Tier 3 — OMS và các route còn lại (public tracking, telemetry, assistant...).
+  handle {
+    reverse_proxy oms-api:3002
+  }
+
   coraza_waf {
     load_owasp_crs
     directives `

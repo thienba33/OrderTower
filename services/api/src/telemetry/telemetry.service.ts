@@ -188,6 +188,31 @@ export class TelemetryService {
     return this.store.listRecent(limit);
   }
 
+  async mapPoints(): Promise<{
+    type: 'FeatureCollection';
+    features: Array<{
+      type: 'Feature';
+      geometry: { type: 'Point'; coordinates: [number, number] };
+      properties: { vehicleId: string; recordedAt: string };
+    }>;
+  }> {
+    const points = await this.store.listLatestPoints(MAX_LIMIT);
+    return {
+      type: 'FeatureCollection',
+      features: points.map((point) => ({
+        type: 'Feature',
+        geometry: {
+          type: 'Point',
+          coordinates: [point.lng, point.lat],
+        },
+        properties: {
+          vehicleId: point.vehicleId,
+          recordedAt: point.recordedAt,
+        },
+      })),
+    };
+  }
+
   // Twin của toàn bộ xe; tài xế thuần chỉ thấy twin của xe mình (xe
   // thường lái + xe đang giao trong chuyến của mình), tài khoản không
   // gắn tài xế nào thì thấy rỗng. Các vai khác thấy đầy đủ.

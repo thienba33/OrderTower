@@ -7,7 +7,7 @@ $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 $backupDir = if ($env:BACKUP_DIR) { $env:BACKUP_DIR } else { 'backups' }
 $dbUser = if ($env:POSTGRES_USER) { $env:POSTGRES_USER } else { 'ordertower' }
-$dbName = if ($env:POSTGRES_DB) { $env:POSTGRES_DB } else { 'ordertower' }
+$dbName = if ($env:POSTGRES_DB) { $env:POSTGRES_DB } else { 'ordertower_core' }
 $stamp = (Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssZ')
 $file = Join-Path $backupDir "$dbName-$stamp.dump"
 $tmp = "/tmp/ordertower-$stamp.dump"

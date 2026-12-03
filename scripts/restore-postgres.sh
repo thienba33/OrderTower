@@ -10,7 +10,7 @@ cd "$ROOT_DIR"
 
 FILE="${1:?Cách dùng: RESTORE_YES=1 ./scripts/restore-postgres.sh <file.dump>}"
 POSTGRES_USER="${POSTGRES_USER:-ordertower}"
-POSTGRES_DB="${POSTGRES_DB:-ordertower}"
+POSTGRES_DB="${POSTGRES_DB:-ordertower_core}"
 
 if [ "${RESTORE_YES:-}" != "1" ]; then
   echo "Từ chối restore vì chưa đặt RESTORE_YES=1." >&2
@@ -25,14 +25,14 @@ fi
 started_api=0
 if [ "${RESTORE_KEEP_API:-}" != "1" ]; then
   echo "Dừng API để tránh kết nối đang mở..."
-  docker compose stop api >/dev/null
+  docker compose stop core-api oms-api >/dev/null
   started_api=1
 fi
 
 cleanup() {
   if [ "$started_api" = "1" ]; then
     echo "Bật lại API..."
-    docker compose start api >/dev/null
+    docker compose start core-api oms-api >/dev/null
   fi
 }
 trap cleanup EXIT

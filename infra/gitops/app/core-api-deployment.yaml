@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ordertower-core-api
+  labels:
+    app.kubernetes.io/name: ordertower-core-api
+    app.kubernetes.io/part-of: ordertower
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/tier: core
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ordertower-core-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ordertower-core-api
+        app.kubernetes.io/part-of: ordertower
+        app.kubernetes.io/component: backend
+        app.kubernetes.io/tier: core
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: core-api
+          image: ordertower-api:0.1.0
+          imagePullPolicy: IfNotPresent
+          command: ["node", "dist/main.core.js"]
+          ports:
+            - name: http
+              containerPort: 3001
+          envFrom:
+            - configMapRef:
+                name: ordertower-api-config
+            - secretRef:
+                name: ordertower-secrets
+          env:
+            - name: PORT
+              value: "3001"
+            - name: DB_SEARCH_PATH
+              value: "core,public"
+            - name: DB_APP_ROLE
+              value: "core"
+            - name: DB_MIGRATION_SCOPE
+              value: "core"
+            - name: DB_RUN_MIGRATIONS
+              value: "false"
+            - name: AUDIT_MODE
+              value: "direct"
+            - name: NOTIFICATIONS_MODE
+              value: "direct"
+            - name: APPROVALS_MODE
+              value: "direct"
+            - name: STORAGE_MODE
+              value: "direct"
+            - name: WORKFLOW_MODE
+              value: "direct"
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

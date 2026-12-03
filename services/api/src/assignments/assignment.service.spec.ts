@@ -990,8 +990,12 @@ describe('CallLogsService', () => {
     const record = (await services.audit.getAll()).find(
       (item) => item.action === 'call-log.order-address-updated',
     );
-    expect(record).toMatchObject({ orderId: order.id, to: newRaw });
-    expect(record?.from).toContain('Số 8 phố Hàng Bè');
+    // Audit chỉ giữ địa chỉ đã ẩn số nhà, không lưu nguyên chuỗi thô.
+    expect(record).toMatchObject({ orderId: order.id });
+    expect(record?.to).toContain('[đã ẩn số nhà]');
+    expect(record?.to).not.toContain('Số 12');
+    expect(record?.from).toContain('[đã ẩn số nhà]');
+    expect(record?.from).not.toContain('Số 8');
   });
 
   it('update-address thiếu địa chỉ mới thì báo 400, không lưu log', async () => {

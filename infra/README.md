@@ -23,6 +23,8 @@ cp .env.example .env
 | `KEYCLOAK_ADMIN_USERNAME` | Tên đăng nhập quản trị Keycloak |
 | `KEYCLOAK_ADMIN_PASSWORD` | Mật khẩu quản trị Keycloak |
 | `ORDERTOWER_DEMO_PASSWORD` | Mật khẩu chung cho bảy tài khoản demo |
+| `ORDERTOWER_SERVICE_CLIENT_SECRET` | Secret client `ordertower-service` |
+| `ORDERTOWER_READ_DB_PASSWORD` | Mật khẩu role chỉ đọc cho PostgREST |
 
 Không commit `.env`. Bộ tài khoản demo chỉ dùng cho môi trường local.
 
@@ -72,6 +74,20 @@ Mỗi tài khoản có thêm quyền `account/view-profile` và `account/manage-
 `demo.admin` và `demo.manager` bắt buộc MFA TOTP; các vai khác login một bước.
 Secret demo, flow và recovery code ở [`keycloak/README.md`](keycloak/README.md).
 
+### Service account
+
+Client confidential `ordertower-service` dùng `client_credentials`, secret
+tạo client nhưng không tự gán client role; chạy một lần:
+
+```bash
+make keycloak-service-role
+```
+
+Script gán role `dispatcher` cho `service-account-ordertower-service` bằng
+`kcadm.sh` (idempotent), cấp realm-management và bật standard token exchange.
+Keycloak bật feature `token-exchange`; exchange V2 service→`ordertower-web`
+đã kiểm chứng.
+
 ## 4. Khi thay đổi cấu hình
 
 - **Realm JSON:** chỉ tự import khi realm chưa tồn tại. Nếu đã chạy rồi,
@@ -93,8 +109,8 @@ Người tự đăng ký không tự được gán role nghiệp vụ.
 docker compose down
 ```
 
-Không dùng `docker compose down -v` hoặc `make down` nếu muốn giữ dữ liệu;
-`make down` hiện có tùy chọn xóa volume.
+`make down` giữ volume; chỉ dùng `make reset` hoặc
+`docker compose down -v` khi muốn xóa dữ liệu và seed lại từ đầu.
 
 ## Các file cấu hình
 
@@ -103,13 +119,49 @@ Không dùng `docker compose down -v` hoặc `make down` nếu muốn giữ dữ
 PostgreSQL chỉ mở `127.0.0.1:5432` trên máy host. User `ordertower` giữ
 vai trò quản trị; backend dùng `ordertower_app`, không có quyền superuser,
 tạo database, tạo role hoặc vượt RLS. User ứng dụng được kết nối, tạo bảng
-trong schema `public` của database `ordertower` để chạy migration, nhưng
-không được kết nối database `keycloak`. Keycloak giữ user riêng `keycloak`.
-Schema và bảng nghiệp vụ vẫn do migration backend Tầng 2 quản lý.
+trong schema `core` của database `ordertower_core` và schema `oms` của
+database `ordertower_oms` để chạy migration, nhưng không được kết nối
+database `keycloak`. Keycloak giữ user riêng `keycloak`. Mỗi database chỉ
+còn `schema_migrations` ở `public`; `core-api` dùng
+`DB_SEARCH_PATH=core,public`, `oms-api` dùng `oms,public`.
+
+`oms-api` dùng role `ordertower_oms` chỉ có `SELECT/INSERT/UPDATE/DELETE`
+trên schema `oms`, không có DDL, không CONNECT vào `ordertower_core`, và chạy
+với `DB_RUN_MIGRATIONS=false`. `db-migrate` dùng role `ordertower_app` chạy
+migration/RLS một lần cho từng DB trước khi API khởi động. Đặt
+`ORDERTOWER_OMS_DB_PASSWORD`, `OMS_DATABASE_URL` và
+`OMS_MIGRATIONS_DATABASE_URL` trong `.env` để dùng role riêng. Với volume đã
+có dữ liệu, chạy `make db-roles` và `make db-split` để tạo/cập nhật role,
+database và grant.
+
+PostgREST dùng role `ordertower_read` chỉ SELECT trên schema `api` (view tổng
+hợp không PII) và không có quyền trên schema `core`/`oms`; đặt
+(`:3004`) và `postgrest-oms` (`:3005`) chỉ mở loopback để demo/kiểm thử.
+
+Audit của OMS ghi vào `oms.audit_outbox`; publisher gọi core-api
+`POST /api/audit/ingest` bằng `INTERNAL_API_TOKEN` (đặt trong `.env`, cùng
+giá trị cho core/OMS) và `CORE_API_URL` (mặc định `http://core-api:3001/api`
+trong compose). Notifications của OMS dùng `NOTIFICATIONS_MODE=http` và đi
+qua `/api/notifications/internal/*`; approvals dùng `APPROVALS_MODE=http` và
+`/api/approvals/internal/*`; storage dùng `STORAGE_MODE=http` và
+`/api/files/internal/*`; workflow instance dùng `WORKFLOW_MODE=http` và
+`/api/workflow/internal/instances/*`; OMS không đọc/ghi trực tiếp các bảng
+core tương ứng. `oms.id_counters` và `oms.outbox_events` đã tách khỏi core;
+audit read/workflow version cũng qua HTTP. OMS không còn đọc/ghi dữ liệu
+bảng core; core đọc OMS qua `OmsClient` HTTP cho workflow task/storage.
+Order + workflow có hàng đợi bù trừ bền vững
+`oms.workflow_compensations`; scheduler OMS retry terminate/revert qua
+restart. Baseline schema riêng nằm trong `infra/postgres/init/baseline/`.
 
 Volume mới tự chạy `01-keycloak.sh` rồi `02-ordertower.sh`. Với volume đã
 có dữ liệu, điền mật khẩu mới và cập nhật `DATABASE_URL` trong `.env`, sau
 đó áp dụng mà không xóa volume:
+
+> Volume cũ đang dùng database chung `ordertower`: chạy `make db-split`
+> trước (tạo `ordertower_core`/`ordertower_oms`, copy dữ liệu, cấp quyền),
+> cập nhật `.env` rồi `docker compose up -d --build`. `make db-roles` chỉ
+> dùng để đồng bộ role/grant sau khi đã tách; script bỏ qua baseline nếu
+> schema đã có bảng.
 
 ```bash
 docker compose up -d --no-deps --wait postgres
@@ -158,7 +210,7 @@ backend phải kiểm tra quyền và phạm vi dữ liệu.
 | --- | --- |
 | `/realms/*` | Chuyển tới Keycloak; không yêu cầu token; có `limit-req` và request ID |
 | `/resources/*` | CSS, JavaScript, ảnh của Keycloak; tách khỏi quota xác thực |
-| `/api/*` | Kiểm tra token trước khi chuyển tới backend `api:3001` (API chỉ loopback) |
+| `/api/*` | Kiểm tra token rồi chuyển tới WAF; WAF route core path → `core-api:3001`, còn lại → `oms-api:3002` |
 | `/admin/*`, `/metrics`, `/health` | Không có route public; trả `404` |
 
 Đăng nhập, đăng ký, quên mật khẩu, đổi code lấy token và logout đều dùng
@@ -252,7 +304,7 @@ Compose có thêm Prometheus và Grafana:
 
 | Dịch vụ | Cổng local | Ghi chú |
 | --- | --- | --- |
-| Prometheus | <http://localhost:9090> | scrape `api:3001/api/metrics` mỗi 15s |
+| Prometheus | <http://localhost:9090> | scrape `core-api:3001` và `oms-api:3002` (`/api/metrics`) mỗi 15s |
 | Grafana | <http://localhost:3002> | admin theo `GRAFANA_ADMIN_USER`/`GRAFANA_ADMIN_PASSWORD`; dashboard `OrderTower API` |
 
 API trả `GET /api/metrics` (Prometheus text) và ghi JSON access log kèm
@@ -279,10 +331,11 @@ nằm ở [`gitops/`](gitops/README.md). App dùng Ingress TLS + NetworkPolicy
 default-deny; API chỉ có ClusterIP, chi tiết ở
 [`gitops/app/README.md`](gitops/app/README.md).
 
-## OpenBao dev
+## OpenBao dev + profile TLS
 
 `openbao` + `openbao-init` seed KV v2 `secret/ordertower` (DB URL, S3 key,
 Keycloak admin, demo password). API entrypoint đọc secret khi
-`OPENBAO_ENABLED=1`; fallback env nếu tắt. Chi tiết rotate/token/HSM ở
-[`openbao/README.md`](openbao/README.md). Đây là dev server/root token, không
-dùng cho production. OpenBao (MPL 2.0) thay Vault (BUSL) để giữ lõi nguồn mở.
+`OPENBAO_ENABLED=1`; fallback env nếu tắt. Profile `compose.tls.yaml` chạy
+Raft + TLS + AppRole + audit file; chi tiết rotate/token/HSM ở
+[`openbao/README.md`](openbao/README.md). Dev server/root token không dùng cho
+production. OpenBao (MPL 2.0) thay Vault (BUSL) để giữ lõi nguồn mở.

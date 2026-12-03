@@ -2,6 +2,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Queryable } from '../db/db.types';
 import type {
+  TelemetryPoint,
   TelemetryReading,
   TelemetrySource,
   TelemetryStore,
@@ -94,6 +95,25 @@ export class InMemoryTelemetryStore implements TelemetryStore {
       .slice(0, limit)
       .map(copyReading);
   }
+
+  async listLatestPoints(limit: number): Promise<TelemetryPoint[]> {
+    const latest = new Map<string, TelemetryReading>();
+    for (const reading of this.readings) {
+      const current = latest.get(reading.vehicleId);
+      if (!current || current.recordedAt < reading.recordedAt) {
+        latest.set(reading.vehicleId, reading);
+      }
+    }
+    return [...latest.values()]
+      .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt))
+      .slice(0, limit)
+      .map((reading) => ({
+        vehicleId: reading.vehicleId,
+        lat: reading.lat,
+        lng: reading.lng,
+        recordedAt: reading.recordedAt,
+      }));
+  }
 }
 
 // Kho Postgres. readings la append-only; khong update/xoa de giu lich su.
@@ -161,5 +181,22 @@ export class PostgresTelemetryStore implements TelemetryStore {
       [limit],
     );
     return (found.rows as Array<Record<string, unknown>>).map(mapReadingRow);
+  }
+
+  async listLatestPoints(limit: number): Promise<TelemetryPoint[]> {
+    const found = await this.db.query(
+      `SELECT DISTINCT ON (vehicle_id)
+              vehicle_id, ST_Y(geom) AS lat, ST_X(geom) AS lng, recorded_at
+         FROM telemetry_readings
+        ORDER BY vehicle_id, recorded_at DESC
+        LIMIT $1`,
+      [limit],
+    );
+    return (found.rows as Array<Record<string, unknown>>).map((row) => ({
+      vehicleId: row.vehicle_id as string,
+      lat: Number(row.lat),
+      lng: Number(row.lng),
+      recordedAt: toIso(row.recorded_at),
+    }));
   }
 }

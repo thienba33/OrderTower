@@ -42,6 +42,11 @@ import type { Return } from '../returns/return.types';
 import { WorkflowInstanceService } from '../workflow/instance.service';
 import type { WorkflowInstance } from '../workflow/instance.types';
 import { WorkflowTransitionDeniedError } from '../workflow/instance.types';
+import { WorkflowCompensationService } from '../workflow/workflow-compensation.service';
+import type {
+  WorkflowCompensationAction,
+  WorkflowCompensationPayload,
+} from '../workflow/workflow-compensation.types';
 import { WorkflowService } from '../workflow/workflow.service';
 import { InMemoryOrderStore, ORDER_STORE } from './orders.store';
 import type { OrderStore } from './orders.types';
@@ -250,6 +255,10 @@ export class OrdersService implements OnModuleInit {
     // tay trong kiểm thử. Khi không có thì đơn không có tọa độ.
     @Optional()
     private readonly geocode?: GeocodeService,
+    // Hàng đợi bù trừ bền vững của OMS. Optional để test dựng service bằng
+    // tay vẫn chạy; khi có, lỗi transaction được ghi lại và retry qua restart.
+    @Optional()
+    private readonly compensations?: WorkflowCompensationService,
   ) {}
 
   // Nạp 8 đơn mẫu qua đường dịch vụ thật (create rồi transition hợp lệ
@@ -714,43 +723,49 @@ export class OrdersService implements OnModuleInit {
     // Tổng tiền do server tính từ giá từng SKU trong kho, client không gửi.
     const total = await this.computeTotal(input.items);
     // Order, instance, audit và outbox nằm trong 1 transaction: lỗi ở bất kỳ
-    // bước nào cũng không để lại đơn/instance/audit dở dang.
-    const created = await this.withTransaction(async (client) => {
-      // Giữ hàng ngay trong cùng transaction với tạo đơn: reserve chỉ
-      // tăng reserved (chưa trừ stock) nên số tồn cuối sau seed không
-      // đổi; tạo đơn lỗi (kể cả reserve lỗi vì kho tụt giữa lúc kiểm
-      // tra và lúc giữ) thì transaction lăn lại, không để lại hàng đã
-      // giữ dở dang. Đường seed bỏ qua bước này (skipReserve) vì đơn
-      // seed là dữ liệu cũ, giữ như đơn cũ lúc đóng gói.
-      if (opts?.skipReserve !== true) {
-        try {
-          await this.inventory.reserve(input.items, client);
-        } catch (error) {
-          const reason =
-            error instanceof Error
-              ? error.message.replace(/^Không giữ được hàng: /, '')
-              : '';
-          throw new BadRequestException(`Tồn kho không đủ: ${reason}`);
+    // bước nào cũng không để lại đơn/instance/audit dở dang. Với workflow
+    // HTTP, nếu transaction OMS rollback sau khi core đã tạo instance thì
+    // terminate instance để bù trừ (saga-lite).
+    let startedInstanceId: string | undefined;
+    let created: Order;
+    try {
+      created = await this.withTransaction(async (client) => {
+        // Giữ hàng ngay trong cùng transaction với tạo đơn: reserve chỉ
+        // tăng reserved (chưa trừ stock) nên số tồn cuối sau seed không
+        // đổi; tạo đơn lỗi (kể cả reserve lỗi vì kho tụt giữa lúc kiểm
+        // tra và lúc giữ) thì transaction lăn lại, không để lại hàng đã
+        // giữ dở dang. Đường seed bỏ qua bước này (skipReserve) vì đơn
+        // seed là dữ liệu cũ, giữ như đơn cũ lúc đóng gói.
+        if (opts?.skipReserve !== true) {
+          try {
+            await this.inventory.reserve(input.items, client);
+          } catch (error) {
+            const reason =
+              error instanceof Error
+                ? error.message.replace(/^Không giữ được hàng: /, '')
+                : '';
+            throw new BadRequestException(`Tồn kho không đủ: ${reason}`);
+          }
         }
-      }
-      const id = await this.nextOrderId(
-        opts?.idPrefix === 'LS' ? 'LS' : 'DH',
-        client,
-      );
-      // Mỗi đơn mở 1 workflow instance, trạng thái luồng sống ở instance,
-      // đơn chỉ giữ mã instance và đồng bộ trạng thái sau mỗi lần chuyển.
-      const instance = await this.instances.start(
-        {
-          definitionId: 'order-flow',
-          businessKey: id,
-          context: {
-            orderId: id,
-            ...(deadline !== null ? { deadline } : {}),
+        const id = await this.nextOrderId(
+          opts?.idPrefix === 'LS' ? 'LS' : 'DH',
+          client,
+        );
+        // Mỗi đơn mở 1 workflow instance, trạng thái luồng sống ở instance,
+        // đơn chỉ giữ mã instance và đồng bộ trạng thái sau mỗi lần chuyển.
+        const instance = await this.instances.start(
+          {
+            definitionId: 'order-flow',
+            businessKey: id,
+            context: {
+              orderId: id,
+              ...(deadline !== null ? { deadline } : {}),
+            },
           },
-        },
-        caller,
-        { at: opts?.at, client },
-      );
+          caller,
+          { at: opts?.at, client },
+        );
+        startedInstanceId = instance.id;
       const now = opts?.at ?? new Date().toISOString();
       const order: Order = {
         id,
@@ -825,8 +840,28 @@ export class OrdersService implements OnModuleInit {
         },
         client,
       );
-      return order;
-    });
+        return order;
+      });
+    } catch (error) {
+      if (startedInstanceId && process.env.WORKFLOW_MODE === 'http') {
+        const instanceId = startedInstanceId;
+        await this.compensateWorkflow(
+          'terminate',
+          {
+            instanceId,
+            caller,
+            reason: 'OMS order transaction failed; compensate workflow start',
+          },
+          () =>
+            this.instances.terminate(
+              instanceId,
+              caller,
+              'OMS order transaction failed; compensate workflow start',
+            ),
+        );
+      }
+      throw error;
+    }
     return copyOrder(created);
   }
 
@@ -1057,6 +1092,9 @@ export class OrdersService implements OnModuleInit {
       );
     }
     const now = opts?.at ?? new Date().toISOString();
+    let transitioned:
+      | { instanceId: string; from: string; to: string }
+      | undefined;
     try {
       return await this.withTransaction((client) =>
         this.applyTransitionInTransaction(
@@ -1066,10 +1104,33 @@ export class OrdersService implements OnModuleInit {
           checkRole,
           now,
           client,
+          (info) => {
+            transitioned = info;
+          },
           opts,
         ),
       );
     } catch (error) {
+      if (transitioned && process.env.WORKFLOW_MODE === 'http') {
+        const { instanceId, to } = transitioned;
+        await this.compensateWorkflow(
+          'revert',
+          {
+            instanceId,
+            expectedTo: to,
+            caller,
+            reason:
+              'OMS order transaction failed; compensate workflow transition',
+          },
+          () =>
+            this.instances.revertTransition(
+              instanceId,
+              to,
+              caller,
+              'OMS order transaction failed; compensate workflow transition',
+            ),
+        );
+      }
       if (error instanceof OrderTransitionDeniedError) {
         // Transaction đã rollback; ghi audit denial ở giao dịch riêng để
         // bằng chứng không bị mất và không giữ khóa hàng.
@@ -1089,6 +1150,35 @@ export class OrdersService implements OnModuleInit {
     }
   }
 
+  // Ghi compensation vào hàng đợi bền vững để scheduler retry qua restart.
+  // Nếu không ghi được (DB lỗi, chưa cấu hình store) thì gọi thẳng như trước
+  // để không mất cơ hội bù trừ; lỗi bù trừ chỉ log, không che lỗi gốc.
+  private async compensateWorkflow(
+    action: WorkflowCompensationAction,
+    payload: WorkflowCompensationPayload,
+    fallback: () => Promise<unknown>,
+  ): Promise<void> {
+    if (this.compensations) {
+      try {
+        await this.compensations.enqueue(action, payload);
+        return;
+      } catch (error) {
+        this.logger.error(
+          `Không ghi được compensation ${action} cho workflow ${payload.instanceId}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
+    }
+    await fallback().catch((error: unknown) => {
+      this.logger.error(
+        `Không bù trừ trực tiếp được workflow ${payload.instanceId}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    });
+  }
+
   private async applyTransitionInTransaction(
     id: string,
     input: TransitionOrderInput,
@@ -1096,6 +1186,11 @@ export class OrdersService implements OnModuleInit {
     checkRole: boolean,
     now: string,
     client?: Queryable,
+    onTransitioned?: (info: {
+      instanceId: string;
+      from: string;
+      to: string;
+    }) => void,
     opts?: { skipRestock?: boolean },
   ): Promise<Order> {
     const order = await this.store.findById(id, client, true);
@@ -1308,6 +1403,11 @@ export class OrdersService implements OnModuleInit {
       throw error;
     }
     const from = order.state;
+    onTransitioned?.({
+      instanceId: instance.id,
+      from,
+      to: input.to,
+    });
     order.state = updated.currentState;
     order.updatedAt = updated.updatedAt;
     // Khi chuyển theo sự kiện shipment (skipRoleCheck), role ghi lịch sử phải

@@ -2,8 +2,11 @@
 name: CI
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   reuse:
     runs-on: ubuntu-latest
@@ -13,6 +16,117 @@ jobs:
         run: |
           pip install reuse
           reuse lint
+
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: services/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: services/api/package-lock.json
+      - name: Cài dependency
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Dependency boundaries
+        run: npm run lint:deps
+      - name: Build
+        run: npm run build
+      - name: Test
+        run: npm test -- --runInBand
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Cài dependency
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Build
+        run: npm run build
+
+  workspace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/workspace
+    env:
+      WORKSPACE_ONLY: "1"
+      NEXT_PUBLIC_WORKSPACE_ONLY: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/workspace/package-lock.json
+      - name: Cài dependency
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Build
+        run: npm run build
+
+  oms-web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/oms
+    env:
+      OMS_ONLY: "1"
+      NEXT_PUBLIC_OMS_ONLY: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/oms/package-lock.json
+      - name: Cài dependency
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Build
+        run: npm run build
+
+  docker-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build API image
+        run: docker build -t ordertower-api:ci services/api
+      - name: Build web image
+        run: docker build -t ordertower-web:ci apps/web
+      - name: Build workspace image
+        run: docker build -f apps/workspace/Dockerfile -t ordertower-workspace:ci .
+      - name: Build OMS web image
+        run: docker build -f apps/oms/Dockerfile -t ordertower-oms-web:ci .
+
   compose:
     runs-on: ubuntu-latest
     # Các giá trị env dưới đây là giá trị dummy chỉ dùng cho CI (đều có

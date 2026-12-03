@@ -58,6 +58,13 @@ export interface ColdAnalytics {
   sample: ColdOrderRow[];
 }
 
+export interface ColdDuckDbResult {
+  source: 'duckdb';
+  runId: string;
+  objectKey: string;
+  rows: ColdGroup[];
+}
+
 export interface ArchiveSummary {
   ordersInOltp: number;
   archivedOrders: number;

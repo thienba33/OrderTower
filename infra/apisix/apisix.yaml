@@ -62,7 +62,7 @@ routes:
     upstream:
       type: roundrobin
       nodes:
-        "api:3001": 1
+        "waf:8080": 1
   # Tra cứu đơn công khai: khách chỉ có mã đơn + SĐT, không có token.
   # Rate limit riêng để hạn chế dò mã đơn/SĐT.
   - id: ordertower-public-tracking
@@ -124,7 +124,138 @@ routes:
       nodes:
         "waf:8080": 1
 
+  # Spec OpenAPI công khai để giám khảo/đội khác khám phá API mà không cần
+  # token. Chỉ trả contract, không trả dữ liệu nghiệp vụ.
+  - id: ordertower-openapi
+    uri: /api/openapi.json
+    methods: ["GET"]
+    priority: 100
+    plugins:
+      request-id:
+        include_in_response: true
+      response-rewrite:
+        headers:
+          set:
+            X-Content-Type-Options: nosniff
+            X-Frame-Options: DENY
+            Referrer-Policy: no-referrer
+            Permissions-Policy: "geolocation=(), camera=(), microphone=()"
+            Cross-Origin-Resource-Policy: same-origin
+            Content-Security-Policy: "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+            Strict-Transport-Security: "max-age=31536000; includeSubDomains"
+    upstream:
+      type: roundrobin
+      nodes:
+        "waf:8080": 1
+
+  # Spec OpenAPI của Tier 3 (OMS), cũng public để tiện đối chiếu contract.
+  - id: ordertower-oms-openapi
+    uri: /api/oms/openapi.json
+    methods: ["GET"]
+    priority: 100
+    plugins:
+      request-id:
+        include_in_response: true
+      response-rewrite:
+        headers:
+          set:
+            X-Content-Type-Options: nosniff
+            X-Frame-Options: DENY
+            Referrer-Policy: no-referrer
+            Permissions-Policy: "geolocation=(), camera=(), microphone=()"
+            Cross-Origin-Resource-Policy: same-origin
+            Content-Security-Policy: "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+            Strict-Transport-Security: "max-age=31536000; includeSubDomains"
+    upstream:
+      type: roundrobin
+      nodes:
+        "waf:8080": 1
+
   # API nghiệp vụ yêu cầu access token.
+  # Auto API read-only qua PostgREST: APISIX xác thực JWT, chuyển userinfo
+  # (tenant_id) cho pre-request function set app.tenant_id.
+  - id: ordertower-auto-core
+    uri: /api/auto/core/*
+    priority: 100
+    plugins:
+      openid-connect:
+        client_id: ordertower-web
+        discovery: http://keycloak:8080/realms/ordertower/.well-known/openid-configuration
+        bearer_only: true
+        use_jwks: true
+        set_access_token_header: false
+        set_userinfo_header: true
+        set_id_token_header: false
+        token_signing_alg_values_expected: RS256
+        claim_validator:
+          issuer:
+            valid_issuers:
+              - http://localhost:9080/realms/ordertower
+          audience:
+            required: true
+            match_with_client_id: true
+      proxy-rewrite:
+        regex_uri:
+          - "^/api/auto/core/(.*)"
+          - "/$1"
+        headers:
+          remove:
+            - Authorization
+      request-id:
+        include_in_response: true
+      response-rewrite:
+        headers:
+          set:
+            X-Content-Type-Options: nosniff
+            X-Frame-Options: DENY
+            Referrer-Policy: no-referrer
+            Permissions-Policy: "geolocation=(), camera=(), microphone=()"
+            Cross-Origin-Resource-Policy: same-origin
+            Content-Security-Policy: "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+            Strict-Transport-Security: "max-age=31536000; includeSubDomains"
+    upstream_id: postgrest-core
+
+  - id: ordertower-auto-oms
+    uri: /api/auto/oms/*
+    priority: 100
+    plugins:
+      openid-connect:
+        client_id: ordertower-web
+        discovery: http://keycloak:8080/realms/ordertower/.well-known/openid-configuration
+        bearer_only: true
+        use_jwks: true
+        set_access_token_header: false
+        set_userinfo_header: true
+        set_id_token_header: false
+        token_signing_alg_values_expected: RS256
+        claim_validator:
+          issuer:
+            valid_issuers:
+              - http://localhost:9080/realms/ordertower
+          audience:
+            required: true
+            match_with_client_id: true
+      proxy-rewrite:
+        regex_uri:
+          - "^/api/auto/oms/(.*)"
+          - "/$1"
+        headers:
+          remove:
+            - Authorization
+      request-id:
+        include_in_response: true
+      response-rewrite:
+        headers:
+          set:
+            X-Content-Type-Options: nosniff
+            X-Frame-Options: DENY
+            Referrer-Policy: no-referrer
+            Permissions-Policy: "geolocation=(), camera=(), microphone=()"
+            Cross-Origin-Resource-Policy: same-origin
+            Content-Security-Policy: "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+            Strict-Transport-Security: "max-age=31536000; includeSubDomains"
+    upstream_id: postgrest-oms
+
   - id: ordertower-api
     uri: /api/*
     plugins:
@@ -176,4 +307,12 @@ upstreams:
     type: roundrobin
     nodes:
       "keycloak:8080": 1
+  - id: postgrest-core
+    type: roundrobin
+    nodes:
+      "postgrest-core:3000": 1
+  - id: postgrest-oms
+    type: roundrobin
+    nodes:
+      "postgrest-oms:3000": 1
 #END

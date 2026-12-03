@@ -1,0 +1,62 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+# Third-party notices
+
+OrderTower phân phối mã nguồn của mình theo Apache-2.0. Các thành phần dưới
+đây được dùng như dependency, container image hoặc công cụ phát triển; mỗi
+thành phần giữ giấy phép gốc của nó.
+
+> Đây là bảng notice. Bản toàn văn của từng giấy phép được đối chiếu từ
+> nguồn upstream tương ứng; `LICENSES/Apache-2.0.txt` là bản toàn văn của
+> giấy phép dự án. Khi phát hành chính thức, bổ sung bản toàn văn vào
+> `LICENSES/` hoặc `THIRD_PARTY_LICENSES/` theo Phase 6 của workplan.
+
+## Runtime services
+
+| Thành phần | Giấy phép | Upstream |
+|---|---|---|
+| Keycloak 26.8.1 | Apache-2.0 | https://github.com/keycloak/keycloak |
+| Apache APISIX 3.19.0 | Apache-2.0 | https://github.com/apache/apisix |
+| PostgreSQL 16 | PostgreSQL License | https://www.postgresql.org/about/licence/ |
+| SeaweedFS 4.51 | Apache-2.0 | https://github.com/seaweedfs/seaweedfs |
+| ClamAV stable | GPL-2.0 | https://github.com/Cisco-Talos/clamav |
+| OpenBao 2.7.3 | MPL-2.0 | https://github.com/openbao/openbao |
+| Caddy 2.11.4 | Apache-2.0 | https://github.com/caddyserver/caddy |
+| Coraza / OWASP CRS | Apache-2.0 | https://github.com/corazawaf/coraza · https://github.com/coreruleset/coreruleset |
+| Prometheus v3.1.0 | Apache-2.0 | https://github.com/prometheus/prometheus |
+| Grafana 11.4.0 | AGPL-3.0 | https://github.com/grafana/grafana |
+
+## Application dependencies
+
+| Thành phần | Giấy phép | Upstream |
+|---|---|---|
+| NestJS 12.4.2 | MIT | https://github.com/nestjs/nest |
+| Next.js 14.2.35 | MIT | https://github.com/vercel/next.js |
+| React 18.3.1 | MIT | https://github.com/facebook/react |
+| Tailwind CSS 3.4.17 | MIT | https://github.com/tailwindlabs/tailwindcss |
+| lucide-react 0.454.0 | ISC | https://github.com/lucide-icons/lucide |
+| jose 6.2.17 | MIT | https://github.com/panva/jose |
+| pg 8.23.1 | MIT | https://github.com/brianc/node-postgres |
+| @aws-sdk/client-s3 3.1177.0 | Apache-2.0 | https://github.com/aws/aws-sdk-js-v3 |
+| parquetjs-lite 0.8.7 | MIT | https://github.com/LibertyDSNP/parquetjs |
+| @fontsource/be-vietnam-pro 5.3.0 | OFL-1.1 | https://github.com/google/fonts/tree/main/ofl/bevietnampro |
+| server-only 0.0.1 | MIT | https://github.com/vercel/server-only |
+
+## Dev tools / build
+
+| Thành phần | Giấy phép | Upstream |
+|---|---|---|
+| TypeScript | Apache-2.0 | https://github.com/microsoft/TypeScript |
+| Jest | MIT | https://github.com/jestjs/jest |
+| ts-jest | MIT | https://github.com/kulshekhar/ts-jest |
+| pg-mem | MIT | https://github.com/oguimbal/pg-mem |
+| @cyclonedx/cyclonedx-npm | Apache-2.0 | https://github.com/CycloneDX/cyclonedx-node-npm |
+| REUSE | GPL-3.0-or-later | https://github.com/fsfe/reuse-tool |
+
+## Ghi chú license
+
+- **GPL-2.0 (ClamAV)** và **AGPL-3.0 (Grafana)** là giấy phép OSI-approved
+  nhưng copyleft. Các thành phần này chạy như service riêng, giao tiếp qua
+  TCP/HTTP, không được link vào mã Apache-2.0 của OrderTower.
+- Không dùng **Vault (BUSL)**, **Redpanda (BSL)** hoặc **Redis 7.4+ (RSAL/SSPL)**
+  trong sản phẩm phát hành; dùng OpenBao, NATS/Kafka, Valkey.
+- Nếu thêm dependency/image mới, cập nhật bảng này và SBOM trước khi merge.

@@ -22,6 +22,8 @@ export interface WorkflowTask {
   slaState: WorkflowTaskSlaState;
   ageMinutes: number;
   updatedAt: string;
+  // Người uỷ quyền nếu task được uỷ quyền cho caller hiện tại.
+  delegatedFrom: string | null;
 }
 
 export interface WorkflowTaskFilters {

@@ -4,12 +4,15 @@ import {
   ConflictException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { ApprovalService } from '../approvals/approval.service';
 import type { Approval } from '../approvals/approval.types';
 import { AuditService } from '../audit/audit.service';
 import type { Caller } from '../auth/auth.types';
+import { OmsClientService } from '../oms-client/oms-client.service';
 import type {
   WorkflowActivationResult,
   WorkflowVersionInfo,
@@ -27,12 +30,16 @@ function subjectId(definitionId: string, version: string): string {
 
 @Injectable()
 export class WorkflowDeploymentService {
+  private readonly logger = new Logger(WorkflowDeploymentService.name);
+
   constructor(
     private readonly workflow: WorkflowService,
     private readonly approvals: ApprovalService,
     private readonly audit: AuditService,
     @Inject(WORKFLOW_VERSION_STORE)
     private readonly versionStore: WorkflowVersionStore,
+    @Optional()
+    private readonly oms?: OmsClientService,
   ) {}
 
   listVersions(definitionId: string): WorkflowVersionInfo {
@@ -120,6 +127,21 @@ export class WorkflowDeploymentService {
       caller.username,
     );
     this.workflow.setActiveVersion(definitionId, version);
+    if (this.oms && process.env.DB_APP_ROLE !== 'oms') {
+      try {
+        await this.oms.setWorkflowActiveVersion(
+          definitionId,
+          version,
+          caller,
+        );
+      } catch (error) {
+        this.logger.error(
+          `Không đồng bộ được version active ${definitionId} v${version} sang OMS: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
+    }
     await this.approvals.markApplied(approvalId, caller);
     const activatedAt = new Date().toISOString();
     await this.audit.append({

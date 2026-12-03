@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import type { AuditService } from '../audit/audit.service';
 import { InMemoryOutboxStore } from './outbox.store';
 import { OutboxService } from './outbox.service';
 
@@ -65,5 +66,83 @@ describe('OutboxService', () => {
       } as unknown as Parameters<OutboxService['append']>[0]),
     ).rejects.toThrow('payload');
     await expect(service.list({ limit: 0 })).rejects.toThrow('limit');
+  });
+
+  it('core relay consume audit.record và ghi sourceEventId', async () => {
+    const saved = process.env.DB_APP_ROLE;
+    process.env.DB_APP_ROLE = 'core';
+    try {
+      const store = new InMemoryOutboxStore();
+      const audit = { append: jest.fn(async () => ({})) };
+      const service = new OutboxService(
+        store,
+        audit as unknown as AuditService,
+      );
+      await service.append({
+        type: 'audit.record',
+        aggregateType: 'audit',
+        aggregateId: 'DH-3001',
+        payload: {
+          actor: 'seed',
+          role: 'Quản trị viên',
+          action: 'order.created',
+          orderId: 'DH-3001',
+          from: null,
+          to: 'Mới tạo',
+          detail: '',
+          at: '2026-12-02T00:00:00.000Z',
+        },
+      });
+      const result = await service.relay();
+      expect(result.processed).toBe(1);
+      expect(audit.append).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderId: 'DH-3001',
+          sourceEventId: 1,
+          action: 'order.created',
+        }),
+      );
+      expect(await service.list({ status: 'pending' })).toHaveLength(0);
+    } finally {
+      if (saved === undefined) {
+        delete process.env.DB_APP_ROLE;
+      } else {
+        process.env.DB_APP_ROLE = saved;
+      }
+    }
+  });
+
+  it('OMS relay để audit.record chờ core xử lý', async () => {
+    const saved = process.env.DB_APP_ROLE;
+    process.env.DB_APP_ROLE = 'oms';
+    try {
+      const store = new InMemoryOutboxStore();
+      const audit = { append: jest.fn(async () => ({})) };
+      const service = new OutboxService(
+        store,
+        audit as unknown as AuditService,
+      );
+      await service.append({
+        type: 'audit.record',
+        aggregateType: 'audit',
+        aggregateId: 'DH-3002',
+        payload: {
+          actor: 'seed',
+          role: 'Quản trị viên',
+          action: 'order.created',
+          orderId: 'DH-3002',
+        },
+      });
+      const result = await service.relay();
+      expect(result.processed).toBe(0);
+      expect(audit.append).not.toHaveBeenCalled();
+      expect(await service.list({ status: 'pending' })).toHaveLength(1);
+    } finally {
+      if (saved === undefined) {
+        delete process.env.DB_APP_ROLE;
+      } else {
+        process.env.DB_APP_ROLE = saved;
+      }
+    }
   });
 });

@@ -12,6 +12,7 @@ import {
   TwinController,
 } from './telemetry.controller';
 import { TelemetryService } from './telemetry.service';
+import { TelemetryMqttService } from './telemetry-mqtt.service';
 import {
   PostgresTelemetryStore,
   TELEMETRY_STORE,
@@ -28,6 +29,7 @@ import {
   controllers: [TelemetryController, TwinController, NgsiLdController],
   providers: [
     TelemetryService,
+    TelemetryMqttService,
     {
       provide: TELEMETRY_STORE,
       useFactory: (db: DbService) => new PostgresTelemetryStore(db),

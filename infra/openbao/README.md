@@ -1,9 +1,10 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-# OpenBao dev
+# OpenBao dev + production-like profile
 
 OpenBao dev server lưu secret local tại KV v2 path `secret/ordertower`. Chỉ dùng
-cho dev/demo; production cần TLS, AppRole/token ngắn hạn, audit device và
-storage bền vững.
+cho dev/demo; profile `compose.tls.yaml` chạy Raft + TLS + AppRole + audit file
+để kiểm chứng luồng production-like. Production thật vẫn cần CA/HSM, unseal key
+tách người giữ, secret mount (CSI/External Secrets) và root token bị thu hồi.
 
 OpenBao là fork cộng đồng của Vault, giấy phép MPL 2.0. API KV v2 và CLI `bao`
 tương thích với Vault; dự án dùng OpenBao thay Vault để giữ lõi nguồn mở.
@@ -26,19 +27,37 @@ openbao-init (seed secret) -> api entrypoint (đọc secret) -> node dist/main.j
 - Keycloak vẫn bootstrap bằng biến môi trường của container; secret admin trong
   OpenBao dùng cho thao tác/rotation, không được Keycloak tự đọc.
 
+## Profile TLS + AppRole (`compose.tls.yaml`)
+
+```bash
+make tls-up
+make tls-smoke
+```
+
+- `openbao` chạy `server -config=/bao/config/config.hcl`: Raft storage, TLS,
+  audit file declarative (`/bao/data/audit.log`).
+- `openbao-init` (chạy một lần) operator init/unseal, bật KV v2, policy
+  `ordertower-api`, AppRole `ordertower-api`, seed `secret/ordertower`; ghi
+  role-id/secret-id vào volume `bao-approle`.
+- `core-api`/`oms-api` đọc role-id/secret-id, login AppRole lấy token ngắn hạn
+  (1h) rồi đọc secret; không dùng root token. Cert CA/client lấy từ
+  `infra/tls/certs`.
+- Unseal key/root token lưu `/bao/data/init.txt` trong volume `bao-data` — chỉ
+  chấp nhận cho demo local.
+
 ## Kiểm tra
 
 ```bash
-docker compose up -d openbao openbao-init api
+docker compose up -d openbao openbao-init core-api oms-api
 docker compose exec -T openbao sh -lc \
   'BAO_ADDR=http://127.0.0.1:8200 BAO_TOKEN="$BAO_TOKEN" bao kv get secret/ordertower'
-docker compose logs api | grep openbao.secrets.loaded
+docker compose logs core-api | grep openbao.secrets.loaded
 ```
 
 Tắt OpenBao cho API (fallback env):
 
 ```bash
-OPENBAO_ENABLED=0 docker compose up -d api
+OPENBAO_ENABLED=0 docker compose up -d core-api oms-api
 ```
 
 ## Rotate

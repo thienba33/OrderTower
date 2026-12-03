@@ -3,6 +3,205 @@
 
 ## [Unreleased]
 
+### Added
+
+- Hợp nhất các cải tiến từ `dev`: ticket approval queue, dispatch waves,
+  call stats/CSKH agent status, giữ tồn kho khi tạo đơn và toạ độ giao hàng;
+  migration OMS 051-056; sidebar Tier 3 thêm Hàng chờ duyệt ticket, Điều xe
+  theo đợt và Việc của tôi (kho).
+- UI Tier 2 dùng một web app `:3000`: sidebar có folder
+  `Tier 2 — Không gian số H-P-D-I` bọc H/P/D/I; mỗi folder mở độc lập,
+  không đóng folder khác; bỏ thanh 19 tab dàn ngang.
+  `apps/workspace`/`apps/oms` là app tách rời tùy chọn, không chạy mặc định.
+- Sidebar dùng icon cho Tier 2/Tier 3 và từng nhóm H/P/D/I; chuyển
+  `Hệ thống` và `Di động và mô phỏng` vào trong folder Tier 3.
+- Compose còn 18 service (bỏ `workspace`/`oms-web` khỏi stack mặc định);
+  Tier 2 và Tier 3 cùng chạy trong `web` `:3000`.
+- Workspace Tier 2 `/workspace` gom 4 không gian H-P-D-I, menu sidebar tách
+  `Tier 2 · H-P-D-I` và `Tier 3 · Nghiệp vụ OMS`; các màn Tier 2 chuyển vào
+  `/workspace/notifications`, `/workspace/approvals`, `/workspace/analytics`,
+  `/workspace/cold-data`, `/workspace/assistant`; thêm `/workspace/my-work`
+  (H), `/workspace/documents` (e-Office: upload → ClamAV → approval) và
+  `/workspace/catalog` (catalog bảng + quality checks).
+- Tách backend thành `core-api` (Tier 1, `main.core.ts`, port 3001) và
+  `oms-api` (Tier 3, `main.oms.ts`, port 3002 trong container/3003 host);
+  WAF route core/OMS theo path; Core OpenAPI chỉ còn path lõi.
+- Migration `031_schema_split.sql` chuyển bảng lõi (workflow, approval,
+  audit, files, notification, outbox, id_counters) sang schema `core`.
+  Migration `032_oms_schema.sql` chuyển bảng OMS sang schema `oms`;
+  `033_oms_grants.sql` cấp quyền DML cho role OMS trên schema mới.
+  `public` chỉ còn `schema_migrations`. `core-api` dùng
+  `DB_SEARCH_PATH=core,oms,public`, `oms-api` dùng `oms,core,public`;
+  migration luôn chạy với `public`.
+  Đây là Phase 2a/2b.2; shared kernel in-process và database riêng còn ở
+  Phase 2b.
+- Tách role DB: `core-api` dùng `ordertower_app` (owner/migration/RLS),
+  `oms-api` dùng `ordertower_oms` (DML-only). OMS đặt
+  `DB_RUN_MIGRATIONS=false`, chờ schema/RLS sẵn sàng; `make db-roles` tạo
+  role trên volume cũ.
+- Audit outbox: `AUDIT_MODE=outbox` cho OMS ghi audit vào
+  `oms.audit_outbox` trong cùng transaction nghiệp vụ; publisher 5s đẩy
+  qua HTTP `POST /api/audit/ingest` sang core, core append `audit_log` với
+  `source_event_id` chống trùng. Migration 034–036; internal token
+  `INTERNAL_API_TOKEN`.
+- CoreClient HTTP tối thiểu (`core-client/`) cho audit ingest, sẵn sàng
+  mở rộng workflow/approval/notification/storage.
+- Notifications qua CoreClient: OMS đặt `NOTIFICATIONS_MODE=http`, dùng
+  `HttpNotificationsService` gọi `/api/notifications/internal/*`; không
+  đọc/ghi trực tiếp `core.notifications`.
+- Approvals qua CoreClient: OMS đặt `APPROVALS_MODE=http`, dùng
+  `HttpApprovalsService` gọi `/api/approvals/internal/*`; không đọc/ghi
+  trực tiếp `core.approvals`.
+- Storage qua CoreClient: OMS đặt `STORAGE_MODE=http`, dùng
+  `HttpStorageService` gọi `/api/files/internal/*`; S3/ClamAV/metadata do
+  core xử lý, OMS không đọc/ghi trực tiếp `core.files`.
+- Workflow instance qua CoreClient: OMS đặt `WORKFLOW_MODE=http`, dùng
+  `HttpWorkflowInstanceService` gọi `/api/workflow/internal/instances/*`;
+  OMS bỏ import `CoreModule` tổng.
+- ID counters + order outbox của OMS: migration 037 tạo `oms.id_counters`
+  (seed DH/LS/archive), 038 tạo `oms.outbox_events`; OMS không ghi
+  `core.id_counters`/`core.outbox_events` cho nghiệp vụ mới.
+- Audit read + workflow version + SLA: OMS dùng
+  `/api/audit/internal/{list,verify}`, `HttpWorkflowVersionStore` và
+  `WorkflowInstanceService` HTTP; không đọc trực tiếp `core.audit_log`,
+  `core.workflow_active_versions`, `core.workflow_instances` nữa.
+- OmsClient ngược: core dùng `OmsClientService` gọi
+  `/api/internal/orders/*` cho workflow task/storage; core không query chéo
+  schema `oms`, OMS không query chéo schema `core`.
+- Saga-lite order + workflow: thêm `revertTransition` nội bộ; OrdersService
+  terminate instance nếu tạo order rollback và revert transition nếu lưu
+  order lỗi (chỉ khi `WORKFLOW_MODE=http`).
+- Hàng đợi bù trừ bền vững: migration 039 tạo `oms.workflow_compensations`;
+  `WorkflowCompensationService` + scheduler 5s retry terminate/revert qua
+  restart với backoff, dead-letter sau 5 lần; OrdersService ghi hàng đợi
+  trước, fallback gọi trực tiếp nếu enqueue lỗi.
+- Audit WORM + tra cứu: migration 040 chặn UPDATE/DELETE/TRUNCATE trên
+  `core.audit_log`, thêm index thời gian/actor/action/order; `GET
+  /api/audit/search` hỗ trợ q/actor/action/orderId/from/to/limit/offset;
+  OMS gọi qua `CoreClient.searchAudit` → `/api/audit/internal/search`.
+- Storage signed URL + retention: `ObjectStorage.presignGet` dùng
+  `@aws-sdk/s3-request-presigner` và `S3_PUBLIC_ENDPOINT`; API
+  `GET /api/files/:id/download-url?expires=...` (30–3600s), OMS qua
+  CoreClient. `StorageRetentionScheduler` quét `FILE_RETENTION_DAYS`, xóa mềm
+  metadata + xóa object, audit `file.retention_deleted`.
+- BPMN 2.0 export/preview + designer view: `BpmnService` chuyển definition
+  JSON ↔ BPMN XML; endpoint tải `.bpmn` và preview cho admin/manager; web
+  `/workspace/processes` xem luồng active, bảng chuyển và tải BPMN.
+- BPMN import persist: migration 041 tạo `core.workflow_definitions` +
+  `oms.workflow_definitions`; import BPMN tự chọn version kế tiếp, lưu DB,
+  đăng ký runtime, audit; core đồng bộ definition và version active sang OMS
+  qua internal token. Engine vẫn chạy state machine JSON.
+- PostgREST read-only: migration 042 tạo schema `api` + view tổng hợp ở core
+  (`workflow_summary`, `audit_recent`, `approval_summary`, `file_summary`) và
+  OMS (`order_summary`, `inventory_status`, `shipment_summary`); role
+  `ordertower_read` chỉ SELECT; compose thêm `postgrest-core`/`postgrest-oms`
+  ở loopback `:3004`/`:3005`; smoke kiểm tra hai view.
+- PostgREST qua APISIX + tenant RLS: route `/api/auto/{core,oms}/*` xác thực
+  JWT, chuyển `X-Userinfo`; migration 043 thêm `api.set_tenant()` pre-request
+  và view lọc `tenant_id`; bỏ Authorization trước PostgREST.
+- Audit checkpoint WORM off-site lite: migration 044 tạo
+  `core.audit_checkpoints` append-only; scheduler core ghi JSON
+  `{seq,hash,checked}` lên S3, API list/create/verify.
+- Uỷ quyền task workflow: migration 045 tạo
+  `core.workflow_task_delegations`; API delegate/list/revoke, kiểm tra vai
+  target qua Keycloak Admin, task inbox trả `delegatedFrom`.
+- BPMN runtime thật: thêm `bpmn-engine`; migration 046 tạo
+  `core.bpmn_runtime_instances`; API start/get/complete task, serialize state
+  qua restart cho definition BPMN.
+- Storage versioning: migration 047 thêm `document_id`, `version`,
+  `is_current`; upload có `documentId` tạo version mới, list hỗ trợ
+  `latestOnly`; metadata trả version hiện tại.
+- Audit checkpoint replica + SHA-256: migration 048 thêm `sha256` và
+  `replica_key`; sink ghi primary + replica bucket/endpoint cấu hình qua
+  `AUDIT_REPLICA_S3_*`, verify so hash cả hai; `AUDIT_WORM_OBJECT_LOCK=true`
+  gửi Object Lock COMPLIANCE với `AUDIT_WORM_RETENTION_DAYS` nếu bucket hỗ trợ.
+- TLS/mTLS nội bộ: `compose.tls.yaml` bật APISIX HTTPS `:9443`, core-api/
+  oms-api HTTPS bắt buộc client cert, Caddy WAF + OMS→core (undici Agent)
+  trình client cert, Prometheus scrape mTLS; `scripts/gen-dev-certs.sh` và
+  `gen-apisix-tls-config.sh` sinh CA/cert dev (gitignore).
+- OpenBao production-like: Raft storage, TLS, AppRole `ordertower-api`,
+  audit file declarative, init/unseal script; API entrypoint hỗ trợ AppRole +
+  CA/client cert, vẫn fallback env khi tắt OpenBao.
+- Bộ test bảo mật/PII: thêm `auth.guard.spec` (public/thiếu token/token sai)
+  và `internal-token.guard.spec` (503/401/header mảng); gộp nhóm auth, roles,
+  PII, public tracking, assistant redaction/guard, tenant RLS, TLS helper.
+- Keycloak service account: client confidential `ordertower-service`
+  (client_credentials, audience `ordertower-web`), secret
+  `ORDERTOWER_SERVICE_CLIENT_SECRET`; bật standard token exchange V2;
+  `make keycloak-service-role` gán role `dispatcher` + realm-management cho
+  service account.
+- Keycloak user admin API: service account được cấp `view-users`/
+  `query-users`/`manage-users`; core-api thêm `/api/admin/users` (list,
+  roles, gán/gỡ client role) chỉ cho vai Quản trị viên.
+- Tách database vật lý: `ordertower_core` (Tier 1) và `ordertower_oms`
+  (Tier 3); baseline schema riêng trong `infra/postgres/init/baseline/`.
+  `db-migrate` chạy migration/RLS một lần cho từng DB; core-api/oms-api đặt
+  `DB_RUN_MIGRATIONS=false` và chỉ chờ schema. `DB_MIGRATION_SCOPE` lọc
+  migration core/oms; role `ordertower_oms` không còn CONNECT vào DB core.
+  `make db-split` tách volume cũ, giữ database `ordertower` làm backup.
+- Catalog/quality API (`/api/catalog/tables`, `/api/catalog/quality`) và
+  UI `/workspace/catalog`; 3 test catalog.
+- Bộ tài liệu OLP 2026: `docs/olp-2026-target-architecture.md`,
+  `docs/olp-2026-workplan.md`, `docs/olp-2026-mapping.md`,
+  `docs/demo-final-runbook.md`; viết lại `docs/architecture.md` theo hiện trạng.
+- Phase 1 modular/contract: `packages/contracts` snapshot OpenAPI Tier 1/3 +
+  JSON Schema audit/order/workflow/file; `libs/core`/`libs/oms` boundary;
+  `dependency-cruiser` rule `core-no-oms`; `APP_MODE=all|core|oms` qua
+  `main.ts`/`bootstrap.ts`, dùng chung TLS.
+- Phase 4 workspace: `apps/workspace` Next.js riêng cổng 3006, SSO Keycloak,
+  ẩn OMS; thêm drive/wiki/calendar/search/map/agents/forms/kanban/OCR;
+  migration 049 `core.form_definitions`/`core.form_submissions`; OCR
+  tesseract trong API image; compose 20 service; web/workspace
+  typecheck/lint/build pass.
+- Tách UI Tier 2/Tier 3: `apps/workspace` (3006) chỉ H-P-D-I, `apps/oms`
+  (3007) chỉ menu OMS; `apps/web` giữ vai trò all-in-one legacy.
+- Tách backend D/I: `InsightModule` + `insight-api` (3008) cho BI/catalog/
+  archive/assistant/telemetry; `oms-api` chỉ còn nghiệp vụ OMS; WAF route
+  D/I sang insight; compose 20 service.
+- Bốn nguyên lý: `scripts/principle-check.sh` + `docs/olp-2026-principles.md`
+  kiểm tra archive/DuckDB, MQTT/PostGIS, lineage/audit, service zero-trust.
+- Phase 5a: Mosquitto MQTT + subscriber telemetry; Postgres PostGIS
+  (`geom Point(4326)`, GIST) + GeoJSON `/api/telemetry/map`; DuckDB CLI +
+  `/api/archive/orders/duckdb`; PKI 2 tầng, manifest Velero/pgBackRest/
+  cert-manager; `scripts/restore-drill.sh` + workflow `dr-drill.yml`.
+- `scripts/smoke-test.sh` + `make smoke` kiểm tra health, gateway, OpenAPI,
+  public tracking và protected 401.
+- CI jobs: reuse, API typecheck/build/test, web typecheck/lint/build,
+  docker build, compose config.
+- Healthcheck cho API, Keycloak, web, ClamAV; Makefile `up-build`, `reset`,
+  `build`, `logs`, `smoke`.
+- PII helper `services/api/src/common/pii.ts`: mask địa chỉ public tracking
+  và audit đổi địa chỉ.
+- `LICENSES.md` bổ sung thành phần hạ tầng/observability còn thiếu;
+  `THIRD_PARTY_NOTICES.md` cho license third-party.
+- Bộ test API tăng lên 91 suite / 822 test (thêm PII helper, catalog, audit outbox, notifications/approvals/storage/workflow HTTP, OmsClient, saga-lite, compensation queue, audit search, signed URL/retention, BPMN, contract snapshot, APP_MODE, forms/OCR, MQTT/PostGIS).
+
+### Changed
+
+- README định vị **3 tầng** (Tier 1 core, Tier 2 workspace H-P-D-I, Tier 3
+  OMS), cập nhật 53 migration/822 test/20 service.
+- `make down` không còn xóa volume; dùng `make reset` khi muốn seed lại.
+- Prometheus scrape cả `core-api:3001` và `oms-api:3002`; K8s tách target
+  `ordertower-core-api`/`ordertower-oms-api`.
+- APISIX public `/api/openapi.json`; OpenAPI vẫn public ở API.
+
+### Fixed
+
+- Cookie refresh dùng `COOKIE_SECURE` thay vì hardcode `secure: false`.
+- Public tracking không trả số nhà/tên đường/chuỗi địa chỉ thô.
+- Audit đổi địa chỉ không lưu số nhà đầy đủ.
+- Tài liệu/CHANGELOG hết mô tả “2 tầng”, “14/22 migration”, “7 dịch vụ”,
+  “AI/BI chưa có”.
+
+### Ghi nhận các thay đổi đã có trên `dev` sau `0.1.0`
+
+- Keycloak MFA TOTP cho admin/manager; OpenBao dev; APISIX/WAF/rate limit;
+  RLS tenant; outbox/automation.
+- Telemetry IT/OT + twin + NGSI-LD; lakehouse-lite Parquet; lineage DX-Score;
+  BI/DX-Score/cold data.
+- Trợ lý AI tool-calling + citation + guardrail + draft confirmation gate;
+  AI phân công; assistant widget.
+
 ## [0.1.0] - 2026-11-26
 
 ### Added

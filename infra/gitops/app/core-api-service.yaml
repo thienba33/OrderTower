@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0
+# Tier 1 chỉ nhận traffic từ APISIX/WAF trong namespace, không có Ingress riêng.
+apiVersion: v1
+kind: Service
+metadata:
+  name: ordertower-core-api
+  labels:
+    app.kubernetes.io/name: ordertower-core-api
+    app.kubernetes.io/part-of: ordertower
+    app.kubernetes.io/tier: core
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: ordertower-core-api
+  ports:
+    - name: http
+      port: 3001
+      targetPort: http

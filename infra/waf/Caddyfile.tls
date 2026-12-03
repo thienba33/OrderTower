@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: Apache-2.0
+# WAF cho profile TLS: Caddy xác thực CA và trình client cert tới core-api/
+# oms-api (mTLS nội bộ). APISIX vẫn xử lý auth/rate-limit ở biên.
+{
+  admin off
+  auto_https off
+  order coraza_waf first
+}
+
+:8080 {
+  handle /healthz {
+    respond "ok" 200
+  }
+
+  # Tier 2 capability API (BI/catalog/archive/assistant/telemetry).
+  @insight path /api/bi* /api/catalog* /api/archive* /api/assistant* /api/telemetry* /api/twins* /api/ngsi-ld*
+  handle @insight {
+    reverse_proxy insight-api:3008
+  }
+
+  # Tier 1 - core platform routes.
+  @core path /api/health /api/openapi.json /api/audit* /api/approvals* /api/workflow* /api/files* /api/notifications* /api/metrics* /api/outbox*
+  handle @core {
+    reverse_proxy https://core-api:3001 {
+      transport http {
+        tls_trusted_ca_certs /certs/ca.crt
+        tls_client_auth /certs/client.crt /certs/client.key
+      }
+    }
+  }
+
+  # Tier 3 - OMS và các route còn lại.
+  handle {
+    reverse_proxy https://oms-api:3002 {
+      transport http {
+        tls_trusted_ca_certs /certs/ca.crt
+        tls_client_auth /certs/client.crt /certs/client.key
+      }
+    }
+  }
+
+  coraza_waf {
+    load_owasp_crs
+    directives `
+      Include @coraza.conf-recommended
+      Include @crs-setup.conf.example
+      SecAction "id:100000, phase:1, pass, nolog, setvar:'tx.allowed_methods=GET HEAD POST OPTIONS PATCH DELETE'"
+      Include @owasp_crs/*.conf
+      SecRuleEngine On
+    `
+  }
+
+  # Không bật access log của Caddy: URI public tracking có thể chứa SĐT.
+  handle_errors {
+    @waf expression `{http.error.message}.startsWith("interruption triggered")`
+    respond @waf "Blocked by WAF: {http.error.message}" 403
+    respond "{http.error.status_code} {http.error.status_text}" {http.error.status_code}
+  }
+}

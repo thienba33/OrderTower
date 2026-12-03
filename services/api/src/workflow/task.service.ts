@@ -3,8 +3,10 @@ import { BadRequestException, Injectable, Logger, Optional } from '@nestjs/commo
 import { isDriverOnly } from '../auth/permissions';
 import type { Caller } from '../auth/auth.types';
 import { DbService } from '../db/db.service';
+import { OmsClientService } from '../oms-client/oms-client.service';
 import type { WorkflowInstance } from './instance.types';
 import { WorkflowInstanceService } from './instance.service';
+import { WorkflowDelegationService } from './task-delegation.service';
 import type {
   WorkflowTask,
   WorkflowTaskFilters,
@@ -59,6 +61,10 @@ export class WorkflowTaskService {
     private readonly instances: WorkflowInstanceService,
     @Optional()
     private readonly db?: DbService,
+    @Optional()
+    private readonly oms?: OmsClientService,
+    @Optional()
+    private readonly delegations?: WorkflowDelegationService,
   ) {}
 
   async list(
@@ -87,6 +93,15 @@ export class WorkflowTaskService {
     }
 
     const deadlines = await this.orderDeadlines();
+    const delegated = this.delegations
+      ? await this.delegations.listMine(caller)
+      : [];
+    const delegationByTask = new Map(
+      delegated.map((item) => [
+        `${item.instanceId}@${item.state}`,
+        item.delegatedBy,
+      ]),
+    );
     const nowMs = at.getTime();
     const tasks: WorkflowTask[] = [];
 
@@ -134,6 +149,10 @@ export class WorkflowTaskService {
           ? Math.max(0, Math.floor((nowMs - updatedMs) / 60000))
           : 0,
         updatedAt: instance.updatedAt,
+        delegatedFrom:
+          delegationByTask.get(
+            `${instance.id}@${instance.currentState}`,
+          ) ?? null,
       });
     }
 
@@ -158,6 +177,14 @@ export class WorkflowTaskService {
   }
 
   private async orderDeadlines(): Promise<Map<string, string>> {
+    if (this.oms && process.env.DB_APP_ROLE !== 'oms') {
+      try {
+        const items = await this.oms.orderDeadlines();
+        return new Map(items.map((row) => [row.id, row.deadline]));
+      } catch {
+        return new Map();
+      }
+    }
     if (!this.db) {
       return new Map();
     }
@@ -184,6 +211,13 @@ export class WorkflowTaskService {
   }
 
   private async driverOrderIds(username: string): Promise<Set<string>> {
+    if (this.oms && process.env.DB_APP_ROLE !== 'oms') {
+      try {
+        return new Set(await this.oms.driverOrderIds(username));
+      } catch {
+        return new Set();
+      }
+    }
     if (!this.db) {
       return new Set();
     }
