@@ -278,9 +278,23 @@ describe('MyWorkService', () => {
     expect(result.counts.byType.ticket).toBe(1);
   });
 
-  it('điều phối viên không thấy phê duyệt trong việc của tôi', async () => {
+  it('điều phối viên thấy 1 dòng gộp đơn chờ điều xe, không thấy phê duyệt', async () => {
     const { service, tasks, approvals, assignments, tickets } = build();
-    tasks.list.mockResolvedValue([]);
+    tasks.list.mockResolvedValue([
+      task({ currentState: 'Chờ điều xe', slaState: 'due-soon' }),
+      task({
+        id: 'task-2',
+        instanceId: 'instance-2',
+        businessKey: 'DH-1002',
+        currentState: 'Chờ điều xe',
+      }),
+      task({
+        id: 'task-3',
+        instanceId: 'instance-3',
+        businessKey: 'DH-1003',
+        currentState: 'Chờ kho',
+      }),
+    ]);
     approvals.list.mockResolvedValue([
       {
         id: 'ap-1',
@@ -295,6 +309,26 @@ describe('MyWorkService', () => {
     const result = await service.list(DISPATCHER);
 
     expect(result.counts.byType.approval).toBe(0);
+    expect(result.counts.byType['workflow-task']).toBe(1);
+    expect(result.counts.total).toBe(1);
+    const grouped = result.items[0];
+    expect(grouped.title).toBe('Cần điều phối - 2 đơn chờ điều xe');
+    expect(grouped.actionHref).toBe('/dispatch-waves');
+    expect(grouped.priority).toBe('due-soon');
+    expect(JSON.stringify(result)).not.toContain('DH-1003');
+  });
+
+  it('điều phối viên không có đơn chờ điều xe thì việc của tôi trống', async () => {
+    const { service, tasks, approvals, assignments, tickets } = build();
+    tasks.list.mockResolvedValue([
+      task({ currentState: 'Chờ kho' }),
+    ]);
+    approvals.list.mockResolvedValue([]);
+    assignments.list.mockResolvedValue([]);
+    tickets.list.mockResolvedValue([]);
+
+    const result = await service.list(DISPATCHER);
+
     expect(result.counts.total).toBe(0);
   });
 

@@ -139,6 +139,38 @@ export class MyWorkService {
       items.push(taskItem(task, driverOnly));
     }
 
+    // Điều phối viên: gộp đơn chờ điều xe thành 1 dòng, bấm sang màn Điều
+    // xe thay vì liệt kê từng đơn (điều phối viên không có phân công theo
+    // đơn nên workflow-task riêng lẻ vốn đã trống).
+    if (hasAnyRole(caller.roles, ['Điều phối viên'])) {
+      const awaitingDispatch = tasks.filter(
+        (task) => task.currentState === 'Chờ điều xe',
+      );
+      if (awaitingDispatch.length > 0) {
+        const priority: MyWorkItem['priority'] = awaitingDispatch.some(
+          (task) => task.slaState === 'overdue',
+        )
+          ? 'overdue'
+          : awaitingDispatch.some((task) => task.slaState === 'due-soon')
+            ? 'due-soon'
+            : 'normal';
+        const dueDates = awaitingDispatch
+          .map((task) => task.dueAt)
+          .filter((dueAt): dueAt is string => dueAt !== null)
+          .sort();
+        items.push({
+          type: 'workflow-task',
+          title: `Cần điều phối - ${awaitingDispatch.length} đơn chờ điều xe`,
+          entityId: 'dispatch-queue',
+          status: 'Chờ điều xe',
+          priority,
+          dueAt: dueDates[0] ?? null,
+          actionLabel: 'Điều xe',
+          actionHref: '/dispatch-waves',
+        });
+      }
+    }
+
     for (const approval of approvals) {
       // Phê duyệt chỉ hiện với người có quyền quyết (Quản lý/Quản trị
       // viên); người khác xem hàng chờ ở màn Phê duyệt.
