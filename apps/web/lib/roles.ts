@@ -62,9 +62,10 @@ export const SCREEN_ORDER: readonly string[] = [
 ];
 
 export const ROLE_SCREENS: Record<string, readonly string[]> = {
-  // Quản trị viên xem tất cả màn trừ Việc của tôi của nhân viên kho.
+  // Quản trị viên xem tất cả màn trừ Việc của tôi của nhân viên kho và
+  // màn Tài xế (chỉ tài xế thấy, kể cả quản trị viên cũng không).
   "Quản trị viên": SCREEN_ORDER.filter(
-    (screen) => screen !== "/warehouse/my-work",
+    (screen) => screen !== "/warehouse/my-work" && screen !== "/driver",
   ),
   "Quản lý": [
     "/",

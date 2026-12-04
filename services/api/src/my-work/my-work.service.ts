@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Injectable } from '@nestjs/common';
-import { ApprovalService } from '../approvals/approval.service';
+import {
+  ApprovalService,
+  APPROVER_ROLES,
+} from '../approvals/approval.service';
 import { AssignmentsService } from '../assignments/assignment.service';
 import {
   APPROVAL_READ_ROLES,
@@ -95,7 +98,7 @@ export class MyWorkService {
     const [tasks, approvals, assignments, tickets, recommendations, shipments] =
       await Promise.all([
         can(WORKFLOW_READ_ROLES)
-          ? this.tasks.list(caller, { limit: 100 })
+          ? this.tasks.list(caller, { limit: 500 })
           : Promise.resolve([]),
         can(APPROVAL_READ_ROLES)
           ? this.approvals.list({ status: 'pending' })
@@ -114,13 +117,66 @@ export class MyWorkService {
           : Promise.resolve([]),
       ]);
 
+    const isApprover = hasAnyRole(caller.roles, APPROVER_ROLES);
+    // Phương án B: workflow-task chỉ hiện đơn đã giao cho mình (phân công
+    // đang mở). Tài xế giữ luật riêng trong task.service (lọc theo đơn
+    // mình phụ trách) nên không lọc thêm ở đây. Lấy limit 500 để lọc theo
+    // phân công không bị cắt mất đơn đã giao cho mình.
+    const assignedOrderIds = new Set(
+      assignments
+        .filter((assignment) =>
+          OPEN_ASSIGNMENT_STATUSES.has(assignment.status),
+        )
+        .map((assignment) => assignment.orderId),
+    );
+    const myTasks = driverOnly
+      ? tasks
+      : tasks.filter((task) => assignedOrderIds.has(task.businessKey));
+
     const items: MyWorkItem[] = [];
 
-    for (const task of tasks) {
+    for (const task of myTasks) {
       items.push(taskItem(task, driverOnly));
     }
 
+    // Điều phối viên: gộp đơn chờ điều xe thành 1 dòng, bấm sang màn Điều
+    // xe thay vì liệt kê từng đơn (điều phối viên không có phân công theo
+    // đơn nên workflow-task riêng lẻ vốn đã trống).
+    if (hasAnyRole(caller.roles, ['Điều phối viên'])) {
+      const awaitingDispatch = tasks.filter(
+        (task) => task.currentState === 'Chờ điều xe',
+      );
+      if (awaitingDispatch.length > 0) {
+        const priority: MyWorkItem['priority'] = awaitingDispatch.some(
+          (task) => task.slaState === 'overdue',
+        )
+          ? 'overdue'
+          : awaitingDispatch.some((task) => task.slaState === 'due-soon')
+            ? 'due-soon'
+            : 'normal';
+        const dueDates = awaitingDispatch
+          .map((task) => task.dueAt)
+          .filter((dueAt): dueAt is string => dueAt !== null)
+          .sort();
+        items.push({
+          type: 'workflow-task',
+          title: `Cần điều phối - ${awaitingDispatch.length} đơn chờ điều xe`,
+          entityId: 'dispatch-queue',
+          status: 'Chờ điều xe',
+          priority,
+          dueAt: dueDates[0] ?? null,
+          actionLabel: 'Điều xe',
+          actionHref: '/dispatch-waves',
+        });
+      }
+    }
+
     for (const approval of approvals) {
+      // Phê duyệt chỉ hiện với người có quyền quyết (Quản lý/Quản trị
+      // viên); người khác xem hàng chờ ở màn Phê duyệt.
+      if (!isApprover) {
+        continue;
+      }
       items.push({
         type: 'approval',
         title: `${approval.type} - ${approval.subjectId}`,
@@ -156,6 +212,17 @@ export class MyWorkService {
 
     for (const ticket of tickets) {
       if (CLOSED_TICKET_STATUSES.has(ticket.status)) {
+        continue;
+      }
+      // Ticket chỉ hiện khi mình là người xử lý (handler), mình tạo, hoặc
+      // ticket đang chờ duyệt và mình có quyền duyệt (Quản lý/Quản trị
+      // viên). Ticket chưa gán thì xem ở màn CSKH, không vào Việc của tôi.
+      const myTicket =
+        ticket.handler === caller.username ||
+        ticket.createdBy === caller.username;
+      const awaitingMyDecision =
+        ticket.status === 'Chờ duyệt' && isApprover;
+      if (!myTicket && !awaitingMyDecision) {
         continue;
       }
       items.push({
