@@ -65,10 +65,15 @@ hay xe; giao hàng hoặc giao thất bại trả cặp đó về sẵn sàng, 4
 
 `inventory.seed.json` ghi tồn kho ĐẦU KỲ (trước khi nạp đơn mẫu). Tồn
 kho khả dụng sau khi nạp seed = stock - tổng lượng đã giữ cho đơn mẫu
-(112 đơn lịch sử + 8 đơn demo, chỉ đơn qua đóng gói trở đi mới giữ
-hàng). 11 SKU gốc giữ nguyên tồn kho khả dụng như dữ liệu đóng băng
+(112 đơn lịch sử + 8 đơn demo): mọi đơn chưa hủy đều giữ hàng từ lúc
+tạo (đơn qua đóng gói trở đi đã chuyển giữ thành xuất kho nên chỉ còn
+trừ stock, đơn chưa qua đóng gói vẫn giữ trong reserved). Số tồn cuối
+(stock sau seed) của 11 SKU gốc giữ nguyên như dữ liệu đóng băng
 02/11/2026: NM-25 486, NM-40 452, HS-KHO 304, NM-15 398, MT-08 87,
-CK-03 324, NM-30 251, NM-45 91, MT-12 93, HS-MUC 89, CK-07 106.
+CK-03 324, NM-30 251, NM-45 91, MT-12 93, HS-MUC 89, CK-07 106; tồn
+kho khả dụng sau seed (đã trừ phần giữ của đơn chưa đóng gói) là NM-25
+478, NM-40 452, HS-KHO 299, NM-15 393, MT-08 84, CK-03 324, NM-30
+249, NM-45 91, MT-12 91, HS-MUC 88, CK-07 104.
 NM-40 không xuất hiện trong bất kỳ đơn nào nên tồn kho giữ nguyên 452.
 
 29 SKU mới đều có giá tham khảo thị trường (đồng) để lớp BI tính được

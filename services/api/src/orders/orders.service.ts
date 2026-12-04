@@ -295,9 +295,6 @@ export class OrdersService implements OnModuleInit {
               : {}),
           },
           SEED_CALLER,
-          // Đơn demo là dữ liệu cũ (xem chú thích skipReserve ở
-          // create()): giữ như đơn cũ lúc đóng gói, không giữ lúc tạo.
-          { skipReserve: true },
         );
         for (const to of SEED_TARGET_TRANSITIONS[item.targetState]) {
           await this.transition(created.id, { to }, SEED_CALLER);
@@ -617,13 +614,8 @@ export class OrdersService implements OnModuleInit {
     // Thời điểm ghi cho bản ghi: chỉ đường seed lịch sử dùng để lùi
     // thời gian, vắng thì lấy thời điểm hiện tại. idPrefix LS- cũng chỉ
     // đường seed lịch sử dùng, để đơn lịch sử mang mã LS-1001 trở đi mà
-    // không làm lệch dãy DH- của đơn tạo tay và đơn demo. skipReserve
-    // chỉ 2 đường seed dùng: đơn seed là dữ liệu cũ đã có từ trước khi
-    // có giữ lúc tạo (tổng lượng đặt của 3 SKU NM-35/NM-RUOC/NM-20 vượt
-    // tồn đầu kỳ vì chỉ đơn tới bước đóng gói mới trừ kho), nên chúng
-    // giữ như đơn cũ (giữ lúc đóng gói) để số tồn cuối sau seed không
-    // đổi; đơn tạo mới sau này luôn giữ lúc tạo.
-    opts?: { at?: string; idPrefix?: 'LS'; skipReserve?: boolean },
+    // không làm lệch dãy DH- của đơn tạo tay và đơn demo.
+    opts?: { at?: string; idPrefix?: 'LS' },
   ): Promise<Order> {
     if (
       typeof input.idempotencyKey !== 'string' ||
@@ -734,18 +726,17 @@ export class OrdersService implements OnModuleInit {
         // tăng reserved (chưa trừ stock) nên số tồn cuối sau seed không
         // đổi; tạo đơn lỗi (kể cả reserve lỗi vì kho tụt giữa lúc kiểm
         // tra và lúc giữ) thì transaction lăn lại, không để lại hàng đã
-        // giữ dở dang. Đường seed bỏ qua bước này (skipReserve) vì đơn
-        // seed là dữ liệu cũ, giữ như đơn cũ lúc đóng gói.
-        if (opts?.skipReserve !== true) {
-          try {
-            await this.inventory.reserve(input.items, client);
-          } catch (error) {
-            const reason =
-              error instanceof Error
-                ? error.message.replace(/^Không giữ được hàng: /, '')
-                : '';
-            throw new BadRequestException(`Tồn kho không đủ: ${reason}`);
-          }
+        // giữ dở dang. Đơn mẫu cũng giữ lúc tạo như đơn thường (dữ liệu
+        // mẫu đã cắt lượng chưa đóng gói cho vừa tồn kho) nên lúc đóng
+        // gói chỉ chuyển giữ thành xuất kho, không còn lỗi thiếu tồn.
+        try {
+          await this.inventory.reserve(input.items, client);
+        } catch (error) {
+          const reason =
+            error instanceof Error
+              ? error.message.replace(/^Không giữ được hàng: /, '')
+              : '';
+          throw new BadRequestException(`Tồn kho không đủ: ${reason}`);
         }
         const id = await this.nextOrderId(
           opts?.idPrefix === 'LS' ? 'LS' : 'DH',
@@ -791,10 +782,8 @@ export class OrdersService implements OnModuleInit {
         // Đơn mới chưa chuyển sang hàng chờ CSKH.
         routedToCskhAt: null,
         // Hàng của đơn đã giữ từ lúc tạo (reserve trong transaction ở
-        // trên): lúc đóng gói chỉ chuyển giữ thành xuất kho. Đơn seed
-        // (skipReserve) không giữ lúc tạo nên cờ false, đóng gói giữ
-        // như đơn cũ.
-        stockReserved: opts?.skipReserve !== true,
+        // trên): lúc đóng gói chỉ chuyển giữ thành xuất kho.
+        stockReserved: true,
         workflowInstanceId: instance.id,
         state: 'Mới tạo',
         history: [

@@ -728,6 +728,75 @@ function generate() {
     };
   });
 
+  // Đơn mẫu phải giữ được hàng lúc tạo (reserve lúc tạo đơn): tổng lượng
+  // đơn chưa hủy theo SKU không được vượt tồn kho đầu kỳ, tức lượng đơn
+  // chưa qua đóng gói không được vượt tồn kho cuối kỳ (stock - lượng đã
+  // qua đóng gói). Giảm lượng dòng đơn chưa qua đóng gói cho tới khi vừa
+  // (giữ nguyên đơn đã qua đóng gói để số tồn cuối và số BI đóng băng
+  // không đổi); dòng qty 1 chỉ bỏ khi đơn còn dòng khác, không bao giờ
+  // làm rỗng đơn.
+  for (const inv of inventory) {
+    const sku = inv.sku;
+    const held = (reserved.get(sku) ?? 0) + (DEMO_RESERVED[sku] ?? 0);
+    const finalStock = inv.stock - held;
+    let unpacked = 0;
+    for (const order of orders) {
+      if (
+        order.targetState === 'Hủy' ||
+        RESERVED_STATES.has(order.targetState)
+      ) {
+        continue;
+      }
+      for (const line of order.items) {
+        if (line.sku === sku) unpacked += line.quantity;
+      }
+    }
+    let excess = unpacked - finalStock;
+    if (excess <= 0) {
+      continue;
+    }
+    const lines = [];
+    orders.forEach((order, orderIndex) => {
+      if (
+        order.targetState === 'Hủy' ||
+        RESERVED_STATES.has(order.targetState)
+      ) {
+        return;
+      }
+      order.items.forEach((line, lineIndex) => {
+        if (line.sku === sku) {
+          lines.push({ order, line, orderIndex, lineIndex });
+        }
+      });
+    });
+    lines.sort(
+      (a, b) =>
+        b.line.quantity - a.line.quantity ||
+        a.orderIndex - b.orderIndex ||
+        a.lineIndex - b.lineIndex,
+    );
+    for (const { line } of lines) {
+      if (excess <= 0) break;
+      if (line.quantity > 1) {
+        const cut = Math.min(excess, line.quantity - 1);
+        line.quantity -= cut;
+        excess -= cut;
+      }
+    }
+    for (const { order, line } of lines) {
+      if (excess <= 0) break;
+      if (line.quantity === 1 && order.items.length > 1) {
+        order.items.splice(order.items.indexOf(line), 1);
+        excess -= 1;
+      }
+    }
+    if (excess > 0) {
+      throw new Error(
+        `không giảm được lượng chưa đóng gói cho ${sku}: còn thừa ${excess}`,
+      );
+    }
+  }
+
   // Gán khách lạm dụng cho cờ hạn chế mẫu (xem
   // src/seed/data/restricted-flags.seed.json): chỉ đổi tên khách và SĐT
   // của đơn có sẵn, không đổi trạng thái, mặt hàng hay trả hàng nên không
