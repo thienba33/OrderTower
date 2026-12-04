@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+-- SPDX-License-Identifier: Apache-2.0
 -- Migration 057 (core): mặc định workflow order-flow chạy v3 trên DB mới.
 -- v3 mở quyền xác nhận địa chỉ cho Quản trị viên và Quản lý (PR #194) nên DB
 -- mới tạo xong đã chạy v3, không cần kích hoạt tay sau reset. Chỉ ghi khi
