@@ -41,9 +41,7 @@ export default async function DocumentsPage() {
           Tài liệu e-Office
         </h1>
         <p className="mt-1 max-w-3xl text-sm leading-6 text-gray-600">
-          Năng lực Tier 2 dùng chung: upload tài liệu → ClamAV → lưu SeaweedFS →
-          trình duyệt qua core approval → theo dõi trạng thái. Đây là luồng
-          mẫu để bất kỳ ứng dụng Tier 3 nào cắm vào.
+          Upload tài liệu, quét mã độc, trình duyệt và theo dõi.
         </p>
       </header>
 

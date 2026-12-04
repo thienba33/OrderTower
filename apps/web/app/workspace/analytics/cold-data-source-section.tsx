@@ -1,14 +1,13 @@
 "use client";
 
 // SPDX-License-Identifier: Apache-2.0
-import Link from "next/link";
 import { Database } from "lucide-react";
 import { formatMoney } from "@/data/orders";
 import type {
   ApiArchiveSummary,
   ApiColdAnalytics,
   ApiColdGroup,
-} from "../cold-data/cold-data-types";
+} from "./cold-data-types";
 
 function formatVnd(value: number): string {
   return formatMoney(value);
@@ -117,28 +116,15 @@ export default function ColdDataSourceSection({
             Nguồn dữ liệu lịch sử
           </h2>
         </div>
-        <Link
-          href="/workspace/cold-data"
-          className="rounded-md px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-primary"
-        >
-          Quản lý kho dữ liệu lạnh
-        </Link>
       </div>
 
       {error !== null ? (
         <p className="px-4 py-4 text-sm text-gray-700">
-          Không tải được cold data.{" "}
-          <Link href="/workspace/cold-data" className="font-medium text-primary hover:underline">
-            Mở kho dữ liệu lạnh
-          </Link>
+          Không tải được cold data.
         </p>
       ) : summary === null || analytics === null || summary.runCount === 0 ? (
         <p className="px-4 py-4 text-sm text-gray-700">
-          Chưa có dữ liệu lịch sử.{" "}
-          <Link href="/workspace/cold-data" className="font-medium text-primary hover:underline">
-            Chạy lưu trữ
-          </Link>{" "}
-          để tạo bản lưu đầu tiên.
+          Chưa có dữ liệu lịch sử.
         </p>
       ) : (
         <div className="flex flex-col gap-4 p-4">

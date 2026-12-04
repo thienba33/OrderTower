@@ -95,7 +95,7 @@ function findActivePath(
     const childPath = section.children
       ? findActivePath(section.children, pathname)
       : [];
-    return [section.label, ...childPath];
+    return [section.id, ...childPath];
   }
   return [];
 }
@@ -107,11 +107,12 @@ function defaultOpenState(
 ): Record<string, boolean> {
   const state: Record<string, boolean> = {};
   for (const section of sections) {
-    const isActive = activePath.includes(section.label);
-    // Folder Tier 2 mở sẵn để thấy H/P/D/I; Tier 3 và các nhóm khác đóng sẵn.
+    const isActive = activePath.includes(section.id);
+    // Mục không gian số mở sẵn để thấy các nhóm chức năng; mục nghiệp vụ
+    // và các nhóm khác đóng sẵn.
     const openByDefault =
-      depth === 0 && section.label.startsWith("Tier 2");
-    state[section.label] = openByDefault || isActive;
+      depth === 0 && section.id === "workspace";
+    state[section.id] = openByDefault || isActive;
     if (section.children) {
       Object.assign(
         state,
@@ -140,7 +141,7 @@ function NavRow({
       href={item.href}
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
-      title={collapsed ? item.label : undefined}
+      title={collapsed ? item.label : item.description}
       className={
         collapsed
           ? active
@@ -206,13 +207,13 @@ function SidebarBody({
     if (activePathKey === "") {
       return;
     }
-    const labels = activePathKey.split("|");
+    const ids = activePathKey.split("|");
     setOpenSections((prev) => {
       let changed = false;
       const next = { ...prev };
-      for (const label of labels) {
-        if (!next[label]) {
-          next[label] = true;
+      for (const id of ids) {
+        if (!next[id]) {
+          next[id] = true;
           changed = true;
         }
       }
@@ -220,15 +221,15 @@ function SidebarBody({
     });
   }, [activePathKey]);
 
-  const toggleSection = (label: string): void => {
+  const toggleSection = (id: string): void => {
     setOpenSections((prev) => ({
       ...prev,
-      [label]: !(prev[label] ?? false),
+      [id]: !(prev[id] ?? false),
     }));
   };
 
   const renderSection = (section: NavSection, depth: number): ReactNode => {
-    const open = collapsed || (openSections[section.label] ?? false);
+    const open = collapsed || (openSections[section.id] ?? false);
     const Icon = section.icon;
     const headerPadding = depth === 0 ? "px-3" : "pl-6 pr-3";
     const itemsPadding =
@@ -239,12 +240,12 @@ function SidebarBody({
         : "pl-9";
 
     return (
-      <li key={section.label} className="space-y-1">
+      <li key={section.id} className="space-y-1">
         {collapsed ? null : (
           <button
             type="button"
             aria-expanded={open}
-            onClick={() => toggleSection(section.label)}
+            onClick={() => toggleSection(section.id)}
             className={`flex h-9 w-full items-center justify-between gap-2 rounded-md ${headerPadding} text-left text-[13px] font-medium transition-colors hover:bg-slate-100 ${
               open ? "text-slate-900" : "text-slate-600"
             }`}

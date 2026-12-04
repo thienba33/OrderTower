@@ -108,9 +108,7 @@ export default async function MapPage() {
           Bản đồ phủ địa lý
         </h1>
         <p className="mt-1 text-sm text-gray-600">
-          Tổng hợp đơn theo tỉnh/phường từ dữ liệu vận hành. Bản đồ nền tảng
-          WebGIS/PostGIS là hạng mục mở rộng; trang này là góc nhìn phủ dịch vụ
-          theo địa bàn.
+          Tổng hợp đơn theo tỉnh/phường và vị trí đội xe.
         </p>
         <p className="text-xs text-gray-500">
           {orders.length} đơn · {provinces.size} tỉnh/thành · {unknown} đơn chưa

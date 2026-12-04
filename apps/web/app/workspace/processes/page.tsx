@@ -70,10 +70,7 @@ export default async function ProcessesPage() {
           Quy trình BPMN
         </h1>
         <p className="mt-1 max-w-3xl text-sm leading-6 text-gray-600">
-          Xem luồng đang active dưới dạng BPMN 2.0, tải tệp .bpmn để mở bằng
-          công cụ thiết kế, và đối chiếu trạng thái/chuyển của engine JSON hiện
-          tại. Bản preview BPMN nhận XML qua API nội bộ trước khi tạo version
-          mới.
+          Xem luồng active, tải BPMN 2.0 và đối chiếu trạng thái.
         </p>
       </header>
 

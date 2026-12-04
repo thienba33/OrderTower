@@ -23,8 +23,7 @@ export default async function OcrPage() {
           OCR tài liệu
         </h1>
         <p className="mt-1 text-sm text-gray-600">
-          Tải ảnh/PDF scan để trích xuất chữ bằng tesseract (vie+eng). Kết quả
-          chỉ hiển thị trong phiên hiện tại; không lưu nội dung vào DB.
+          Tải ảnh/PDF scan để trích xuất chữ; kết quả chỉ trong phiên hiện tại.
         </p>
       </header>
       <OcrUpload />
