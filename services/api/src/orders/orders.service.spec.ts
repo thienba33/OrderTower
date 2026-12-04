@@ -2877,7 +2877,7 @@ describe('OrdersService seed mẫu', () => {
       186000, 64000, 210000, 157000, 192000, 105000, 186000, 210000,
     ]);
     // 2 đơn đã qua đóng gói giữ hàng: NM-25 giữ 2, HS-KHO giữ 2. Tồn kho
-    // trong tệp seed là tồn kho đầu kỳ nên số khả dụng sau 8 đơn demo
+    // trong tệp seed là tồn kho đầu kỳ nên số tồn cuối sau 8 đơn demo
     // bằng stock trong tệp trừ 2; đủ 112 đơn lịch sử thì còn 486 và 304
     // (kiểm ở historical-seed.service.spec.ts).
     const seedStock = (
@@ -2892,16 +2892,18 @@ describe('OrdersService seed mẫu', () => {
     ).items;
     const initialStock = (sku: string): number =>
       seedStock.find((item) => item.sku === sku)?.stock ?? 0;
-    // Đơn demo là dữ liệu cũ (seed bỏ qua giữ lúc tạo) nên sau seed
-    // reserved về 0: đơn Đang đóng gói đã trừ kho lúc đóng gói mà
-    // không tăng reserved, đơn chưa đóng gói chưa từng giữ.
+    // Đơn demo giữ hàng từ lúc tạo như đơn thường: đơn đã qua đóng gói
+    // (DH-1007 NM-25 2, DH-1008 HS-KHO 2) đã chuyển giữ thành xuất kho
+    // nên stock trừ 2 và reserved về 0 phần đó; đơn chưa đóng gói vẫn
+    // giữ (NM-25: DH-1001 2 + DH-1004 1 = 3; HS-KHO: DH-1003 2 +
+    // DH-1006 1 = 3).
     expect(await inventory.get('NM-25')).toMatchObject({
       stock: initialStock('NM-25') - 2,
-      reserved: 0,
+      reserved: 3,
     });
     expect(await inventory.get('HS-KHO')).toMatchObject({
       stock: initialStock('HS-KHO') - 2,
-      reserved: 0,
+      reserved: 3,
     });
     // Audit ghi đúng người thực hiện là hệ thống seed, 8 lần tạo đơn.
     const created = (await audit.getAll()).filter(
