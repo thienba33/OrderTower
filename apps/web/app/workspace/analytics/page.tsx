@@ -18,7 +18,7 @@ import type {
 import type {
   ApiArchiveSummary,
   ApiColdAnalytics,
-} from "../cold-data/cold-data-types";
+} from "./cold-data-types";
 import type { ApiBiLineage } from "./bi-lineage-types";
 import type { ApiChannel } from "../../orders/orders-types";
 

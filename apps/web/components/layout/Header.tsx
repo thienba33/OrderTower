@@ -88,7 +88,7 @@ export function Header({
       {session ? (
         <div className="flex shrink-0 items-center gap-2">
           <Link
-            href="/workspace/notifications"
+            href="/workspace/my-work"
             aria-label={
               unreadCount > 0
                 ? `Thông báo, ${unreadCount} chưa đọc`

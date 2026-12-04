@@ -17,6 +17,8 @@ import { AccessDenied } from "@/components/layout/AccessDenied";
 import { apiFetch } from "@/lib/api";
 import { getSession } from "@/lib/auth";
 import { canAccessScreen } from "@/lib/roles";
+import NotificationsSection from "./notifications-section";
+import type { ApiNotificationList } from "../notifications/notification-types";
 
 type MyWorkItemType =
   | "workflow-task"
@@ -110,6 +112,18 @@ async function fetchMyWork(): Promise<ApiMyWorkResponse | null> {
   }
 }
 
+async function fetchUnreadNotifications(): Promise<ApiNotificationList | null> {
+  try {
+    const response = await apiFetch("/notifications?limit=100");
+    if (!response.ok) {
+      return null;
+    }
+    return (await response.json()) as ApiNotificationList;
+  } catch {
+    return null;
+  }
+}
+
 export default async function MyWorkPage({
   searchParams,
 }: {
@@ -131,6 +145,10 @@ export default async function MyWorkPage({
       </section>
     );
   }
+
+  const notifications = await fetchUnreadNotifications();
+  const unreadNotifications =
+    notifications?.items.filter((item) => item.readAt === null) ?? [];
 
   const requestedType =
     typeof searchParams?.type === "string" ? searchParams.type : undefined;
@@ -155,10 +173,6 @@ export default async function MyWorkPage({
           <ListChecks size={22} className="text-primary" />
           Việc của tôi
         </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Inbox hợp nhất theo vai: quy trình, phê duyệt, ticket, phân công, BI và
-          chuyến giao.
-        </p>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -191,6 +205,17 @@ export default async function MyWorkPage({
           </p>
         </div>
       </div>
+
+      {notifications === null ? (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          Không tải được thông báo.
+        </p>
+      ) : unreadNotifications.length > 0 ? (
+        <NotificationsSection
+          initialItems={unreadNotifications}
+          roles={session.roles}
+        />
+      ) : null}
 
       <div className="flex flex-wrap gap-2">
         {filterTypes.map((filter) => {

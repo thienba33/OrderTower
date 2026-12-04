@@ -248,6 +248,7 @@ services:
       start_period: 120s
 
   openbao:
+    profiles: ["secrets"]
     image: openbao/openbao:2.7.3
     command: server -dev -dev-root-token-id=${OPENBAO_ROOT_TOKEN:-dev-root-token} -dev-listen-address=0.0.0.0:8200
     environment:
@@ -264,6 +265,7 @@ services:
       retries: 12
 
   openbao-init:
+    profiles: ["secrets"]
     image: openbao/openbao:2.7.3
     depends_on:
       openbao:
@@ -315,8 +317,6 @@ services:
         condition: service_healthy
       clamav:
         condition: service_started
-      openbao-init:
-        condition: service_completed_successfully
 
   oms-api:
     build: ./services/api
@@ -362,8 +362,6 @@ services:
         condition: service_healthy
       clamav:
         condition: service_started
-      openbao-init:
-        condition: service_completed_successfully
 
   waf:
     build: ./infra/waf
@@ -376,6 +374,7 @@ services:
         condition: service_healthy
 
   prometheus:
+    profiles: ["observability"]
     image: prom/prometheus:v3.1.0
     command:
       - --config.file=/etc/prometheus/prometheus.yml
@@ -392,6 +391,7 @@ services:
       - oms-api
 
   grafana:
+    profiles: ["observability"]
     image: grafana/grafana:11.4.0
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}

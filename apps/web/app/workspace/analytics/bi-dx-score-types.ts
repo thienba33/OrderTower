@@ -3,7 +3,7 @@
 import type {
   ApiArchiveSummary,
   ApiColdAnalytics,
-} from "../cold-data/cold-data-types";
+} from "./cold-data-types";
 import type { ApiBiLineage } from "./bi-lineage-types";
 
 // Kiểu dữ liệu API BI (so khớp services/api/src/bi/bi.types.ts) và prop
