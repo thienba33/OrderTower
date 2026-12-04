@@ -105,11 +105,6 @@ const SPACES: WorkspaceSpace[] = [
         label: "Trợ lý AI",
         description: "Hỏi đáp dữ liệu vận hành, tool catalog và citation.",
       },
-      {
-        href: "/workspace/ocr",
-        label: "OCR",
-        description: "Tải ảnh/PDF scan để trích xuất chữ.",
-      },
     ],
   },
 ];
