@@ -56,13 +56,9 @@ export const SCREEN_ORDER: readonly string[] = [
   "/tracking",
   "/workspace",
   "/workspace/my-work",
-  "/workspace/notifications",
   "/workspace/approvals",
   "/workspace/analytics",
-  "/workspace/map",
   "/workspace/assistant",
-  "/workspace/documents",
-  "/workspace/processes",
 ];
 
 export const ROLE_SCREENS: Record<string, readonly string[]> = {
@@ -74,14 +70,10 @@ export const ROLE_SCREENS: Record<string, readonly string[]> = {
     "/",
     "/workspace",
     "/workspace/my-work",
-    "/workspace/notifications",
-    "/workspace/documents",
-    "/workspace/processes",
-    "/workspace/assistant",
+          "/workspace/assistant",
     "/workspace/approvals",
     "/workspace/analytics",
-    "/workspace/map",
-    "/orders",
+      "/orders",
     "/ticket-queue",
     "/warehouse",
     "/fleet-twin",
@@ -93,13 +85,9 @@ export const ROLE_SCREENS: Record<string, readonly string[]> = {
     "/",
     "/workspace",
     "/workspace/my-work",
-    "/workspace/notifications",
-    "/workspace/documents",
-    "/workspace/processes",
-    "/workspace/assistant",
+          "/workspace/assistant",
     "/workspace/approvals",
-    "/workspace/map",
-    "/orders",
+      "/orders",
     "/warehouse",
     "/fleet-twin",
     "/dispatch-waves",
@@ -112,10 +100,7 @@ export const ROLE_SCREENS: Record<string, readonly string[]> = {
     "/",
     "/workspace",
     "/workspace/my-work",
-    "/workspace/notifications",
-    "/workspace/documents",
-    "/workspace/processes",
-    "/workspace/assistant",
+          "/workspace/assistant",
     "/orders",
     "/warehouse/my-work",
     "/tracking",
@@ -124,18 +109,14 @@ export const ROLE_SCREENS: Record<string, readonly string[]> = {
     "/",
     "/workspace",
     "/workspace/my-work",
-    "/workspace/notifications",
-    "/workspace/documents",
-    "/workspace/processes",
-    "/workspace/assistant",
-    "/workspace/map",
-    "/orders",
+          "/workspace/assistant",
+      "/orders",
     "/customer-care",
     "/address-split",
     "/restricted-list",
     "/tracking",
   ],
-  "Tài xế": ["/workspace/notifications", "/driver", "/tracking"],
+  "Tài xế": ["/driver", "/tracking"],
   "Khách hàng mô phỏng": ["/tracking"],
 };
 
@@ -171,12 +152,6 @@ export function canAccessScreen(pathname: string, roles: readonly string[]): boo
 }
 
 // Màn đầu tiên được phép của vai, dùng để chuyển trang chủ về đúng màn.
-// Ưu tiên màn nghiệp vụ chính thay vì thông báo.
 export function firstAllowedScreen(roles: readonly string[]): string {
-  const screens = allowedScreens(roles);
-  return (
-    screens.find(
-      (screen) => screen !== "/workspace/notifications",
-    ) ?? screens[0]
-  );
+  return allowedScreens(roles)[0];
 }

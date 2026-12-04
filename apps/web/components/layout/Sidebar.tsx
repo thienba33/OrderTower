@@ -141,7 +141,7 @@ function NavRow({
       href={item.href}
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
-      title={collapsed ? item.label : item.description}
+      title={item.label}
       className={
         collapsed
           ? active

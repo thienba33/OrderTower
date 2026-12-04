@@ -3,7 +3,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
   ArrowRight,
-  BarChart3,
   ClipboardList,
   Layers,
 } from "lucide-react";
@@ -15,34 +14,28 @@ import { WORKSPACE_GROUPS } from "@/components/layout/workspace-spaces";
 type WorkspaceLink = {
   href: string;
   label: string;
-  description: string;
 };
 
 const OMS_LINKS: WorkspaceLink[] = [
   {
     href: "/orders",
     label: "Đơn hàng",
-    description: "Luồng 9 trạng thái, rào chắn và audit.",
   },
   {
     href: "/warehouse",
     label: "Kho và tồn kho",
-    description: "Tồn khả dụng, giữ chỗ và việc đóng gói.",
   },
   {
     href: "/distribution",
     label: "Phân phối đơn",
-    description: "Chia đơn telesale/kho và theo dõi tải.",
   },
   {
     href: "/customer-care",
     label: "Chăm sóc khách hàng",
-    description: "Ticket, cuộc gọi, hoàn hàng và hạn chế.",
   },
   {
     href: "/fleet-twin",
     label: "Giám sát đội xe",
-    description: "Telemetry IT/OT của nghiệp vụ vận tải (Tier 3).",
   },
 ];
 
@@ -74,9 +67,6 @@ export default async function WorkspacePage() {
         <h1 className="text-2xl font-semibold text-gray-900">
           Không gian làm việc
         </h1>
-        <p className="max-w-3xl text-sm leading-6 text-gray-600">
-          Việc, duyệt, số liệu và AI của cả công ty, gom ở một chỗ.
-        </p>
       </header>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -109,7 +99,6 @@ export default async function WorkspacePage() {
                   <li key={link.href}>
                     <Link
                       href={link.href}
-                      title={link.description}
                       className="group flex items-start justify-between gap-3 py-3"
                     >
                       <span className="min-w-0">
@@ -136,7 +125,7 @@ export default async function WorkspacePage() {
           <div className="flex items-center gap-2">
             <ClipboardList size={16} className="text-slate-700" aria-hidden="true" />
             <h2 className="text-base font-semibold text-gray-900">
-              Tier 3 · Ứng dụng nghiệp vụ OrderTower OMS
+              Ứng dụng nghiệp vụ
             </h2>
           </div>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -144,7 +133,6 @@ export default async function WorkspacePage() {
               <Link
                 key={link.href}
                 href={link.href}
-                title={link.description}
                 className="group rounded-lg border border-slate-200 bg-white p-4"
               >
                 <span className="flex items-center justify-between gap-2 text-sm font-medium text-gray-900 group-hover:text-red-700">
@@ -156,35 +144,6 @@ export default async function WorkspacePage() {
           </div>
         </section>
       ) : null}
-
-      <section className="rounded-xl border border-slate-200 bg-white p-5">
-        <h2 className="flex items-center gap-2 text-base font-semibold text-gray-900">
-          <BarChart3 size={16} className="text-slate-700" aria-hidden="true" />
-          Cách đọc kiến trúc
-        </h2>
-        <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
-          <div>
-            <dt className="font-medium text-gray-900">Tier 1 — Open-Core</dt>
-            <dd className="mt-1 text-gray-600">
-              Headless PaaS: Keycloak, APISIX/WAF, Postgres, SeaweedFS/ClamAV,
-              workflow, audit, approvals, storage.
-            </dd>
-          </div>
-          <div>
-            <dt className="font-medium text-gray-900">Tier 2 — Workspace</dt>
-            <dd className="mt-1 text-gray-600">
-              Lớp đệm H-P-D-I: con người, quy trình, dữ liệu và trí tuệ số. Đây
-              là ứng dụng minh họa của đề.
-            </dd>
-          </div>
-          <div>
-            <dt className="font-medium text-gray-900">Tier 3 — OMS</dt>
-            <dd className="mt-1 text-gray-600">
-              Ứng dụng nghiệp vụ đơn hàng/logistics cắm vào nền tảng lõi.
-            </dd>
-          </div>
-        </dl>
-      </section>
     </div>
   );
 }

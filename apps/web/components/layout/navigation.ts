@@ -26,8 +26,6 @@ export type NavLeaf = {
   href: string;
   icon: LucideIcon;
   label: string;
-  /** Mô tả ngắn, chỉ hiện ở tooltip (title) trên sidebar. */
-  description?: string;
 };
 
 export type NavSection = {
@@ -48,7 +46,6 @@ export const NAV_TOP: NavLeaf = {
   href: "/",
   icon: LayoutGrid,
   label: "Tổng quan",
-  description: "Trang chủ theo vai.",
 };
 
 // Nhóm chức năng của Tầng 2, lấy từ workspace-spaces.
@@ -61,7 +58,6 @@ const WORKSPACE_SECTIONS: NavSection[] = WORKSPACE_GROUPS.map((group) => ({
     href: item.href,
     icon: item.icon,
     label: item.label,
-    description: item.description,
   })),
 }));
 
@@ -82,31 +78,26 @@ const OMS_SECTION: NavSection = {
           href: "/orders",
           icon: ClipboardList,
           label: "Đơn hàng",
-          description: "Luồng 9 trạng thái, rào chắn và audit.",
         },
         {
           href: "/address-split",
           icon: MapPin,
           label: "Phân tích địa chỉ",
-          description: "Tách địa chỉ và xử lý đơn lỗi phân tách.",
         },
         {
           href: "/distribution",
           icon: Package,
           label: "Phân phối đơn",
-          description: "Chia đơn telesale/kho và theo dõi tải.",
         },
         {
           href: "/ticket-queue",
           icon: Clock,
           label: "Hàng chờ duyệt ticket",
-          description: "Yêu cầu hủy đơn và hoàn hàng đang chờ quyết định.",
         },
         {
           href: "/restricted-list",
           icon: Ban,
           label: "Danh sách hạn chế",
-          description: "Danh sách khách hàng hạn chế và cảnh báo.",
         },
       ],
     },
@@ -119,25 +110,21 @@ const OMS_SECTION: NavSection = {
           href: "/warehouse",
           icon: Archive,
           label: "Kho và tồn kho",
-          description: "Tồn khả dụng, giữ chỗ và việc đóng gói.",
         },
         {
           href: "/warehouse/my-work",
           icon: PackageCheck,
           label: "Việc của tôi (kho)",
-          description: "Việc đóng gói của nhân viên kho.",
         },
         {
           href: "/fleet-twin",
           icon: Activity,
           label: "Giám sát đội xe",
-          description: "Telemetry IT/OT của nghiệp vụ vận tải.",
         },
         {
           href: "/dispatch-waves",
           icon: Truck,
           label: "Điều xe theo đợt",
-          description: "Điều xe theo đợt.",
         },
       ],
     },
@@ -150,7 +137,6 @@ const OMS_SECTION: NavSection = {
           href: "/customer-care",
           icon: Headset,
           label: "Chăm sóc khách hàng",
-          description: "Ticket, cuộc gọi, hoàn hàng và hạn chế.",
         },
       ],
     },
@@ -163,25 +149,21 @@ const OMS_SECTION: NavSection = {
           href: "/admin",
           icon: Settings,
           label: "Quản trị hệ thống",
-          description: "Quản trị hệ thống.",
         },
         {
           href: "/admin/automation",
           icon: Zap,
           label: "Tự động hóa",
-          description: "Tự động hóa quy trình.",
         },
         {
           href: "/driver",
           icon: User,
           label: "Tài xế",
-          description: "Màn hình tài xế.",
         },
         {
           href: "/tracking",
           icon: LocateFixed,
           label: "Theo dõi đơn hàng",
-          description: "Tra cứu công khai bằng mã đơn và SĐT.",
         },
       ],
     },
@@ -199,7 +181,6 @@ const WORKSPACE_SECTION: NavSection = {
       href: "/workspace",
       icon: LayoutGrid,
       label: "Không gian làm việc",
-      description: "Không gian làm việc chung: việc, duyệt, số liệu và AI.",
     },
   ],
   children: WORKSPACE_SECTIONS,
@@ -229,7 +210,6 @@ export function visibleNavTop(): NavLeaf {
       href: "/workspace",
       icon: LayoutGrid,
       label: "Tổng quan",
-      description: "Không gian làm việc chung: việc, duyệt, số liệu và AI.",
     };
   }
   return NAV_TOP;
