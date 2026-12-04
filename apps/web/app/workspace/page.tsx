@@ -5,109 +5,18 @@ import {
   ArrowRight,
   BarChart3,
   ClipboardList,
-  Database,
   Layers,
-  Sparkles,
-  Users,
-  Workflow,
 } from "lucide-react";
 import { AccessDenied } from "@/components/layout/AccessDenied";
 import { getSession } from "@/lib/auth";
 import { canAccessScreen } from "@/lib/roles";
+import { WORKSPACE_GROUPS } from "@/components/layout/workspace-spaces";
 
 type WorkspaceLink = {
   href: string;
   label: string;
   description: string;
 };
-
-type WorkspaceSpace = {
-  code: "H" | "P" | "D" | "I";
-  title: string;
-  icon: typeof Users;
-  links: WorkspaceLink[];
-};
-
-const SPACES: WorkspaceSpace[] = [
-  {
-    code: "H",
-    title: "Con người số",
-    icon: Users,
-    links: [
-      {
-        href: "/workspace/my-work",
-        label: "Việc của tôi",
-        description: "Hợp nhất việc được giao, duyệt, ticket, thông báo.",
-      },
-      {
-        href: "/workspace/notifications",
-        label: "Thông báo",
-        description: "Hộp thư theo vai, đánh dấu đã đọc.",
-      },
-      {
-        href: "/",
-        label: "Tổng quan theo vai",
-        description: "KPI, việc của tôi và dữ liệu vận hành theo vai.",
-      },
-      {
-        href: "/tracking",
-        label: "Theo dõi đơn",
-        description: "Tra cứu công khai bằng mã đơn và SĐT.",
-      },
-    ],
-  },
-  {
-    code: "P",
-    title: "Quy trình số",
-    icon: Workflow,
-    links: [
-      {
-        href: "/workspace/documents",
-        label: "Tài liệu e-Office",
-        description: "Upload, quét mã độc, trình duyệt và theo dõi tài liệu.",
-      },
-      {
-        href: "/workspace/approvals",
-        label: "Hàng đợi duyệt",
-        description: "Duyệt/từ chối các điểm nhạy cảm trong luồng đơn.",
-      },
-      {
-        href: "/workspace/processes",
-        label: "Quy trình BPMN",
-        description: "Xem luồng active, tải BPMN 2.0 và đối chiếu trạng thái.",
-      },
-    ],
-  },
-  {
-    code: "D",
-    title: "Dữ liệu số",
-    icon: Database,
-    links: [
-      {
-        href: "/workspace/analytics",
-        label: "BI và DX-Score",
-        description: "Dự báo, bất thường, đề xuất và điểm H-P-D-I.",
-      },
-      {
-        href: "/workspace/map",
-        label: "Bản đồ phủ địa lý",
-        description: "Tổng hợp đơn theo tỉnh/phường và vị trí đội xe.",
-      },
-    ],
-  },
-  {
-    code: "I",
-    title: "Trí tuệ số",
-    icon: Sparkles,
-    links: [
-      {
-        href: "/workspace/assistant",
-        label: "Trợ lý AI",
-        description: "Hỏi đáp dữ liệu vận hành, tool catalog và citation.",
-      },
-    ],
-  },
-];
 
 const OMS_LINKS: WorkspaceLink[] = [
   {
@@ -138,7 +47,7 @@ const OMS_LINKS: WorkspaceLink[] = [
 ];
 
 function visibleLinks(
-  links: WorkspaceLink[],
+  links: readonly WorkspaceLink[],
   roles: readonly string[],
 ): WorkspaceLink[] {
   return links.filter((link) => canAccessScreen(link.href, roles));
@@ -171,55 +80,51 @@ export default async function WorkspacePage() {
       </header>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        {SPACES.map((space) => {
-          const Icon = space.icon;
-          const links = visibleLinks(space.links, session.roles);
+        {WORKSPACE_GROUPS.map((group) => {
+          const Icon = group.icon;
+          const links = visibleLinks(group.items, session.roles);
+          if (links.length === 0) {
+            return null;
+          }
           return (
             <section
-              key={space.code}
+              key={group.id}
               className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
             >
               <div className="flex items-start gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-sm font-bold text-white">
-                  {space.code}
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-100">
+                  <Icon size={20} className={group.iconClass} aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <Icon size={16} className="text-red-700" aria-hidden="true" />
                     <h2 className="text-base font-semibold text-gray-900">
-                      {space.title}
+                      {group.label}
                     </h2>
                   </div>
                 </div>
               </div>
 
               <ul className="mt-4 divide-y divide-slate-100">
-                {links.length === 0 ? (
-                  <li className="py-3 text-sm text-gray-500">
-                    Vai hiện tại chưa có màn con trong không gian này.
-                  </li>
-                ) : (
-                  links.map((link) => (
-                    <li key={link.href}>
-                      <Link
-                        href={link.href}
-                        title={link.description}
-                        className="group flex items-start justify-between gap-3 py-3"
-                      >
-                        <span className="min-w-0">
-                          <span className="block text-sm font-medium text-gray-900 group-hover:text-red-700">
-                            {link.label}
-                          </span>
+                {links.map((link) => (
+                  <li key={link.href}>
+                    <Link
+                      href={link.href}
+                      title={link.description}
+                      className="group flex items-start justify-between gap-3 py-3"
+                    >
+                      <span className="min-w-0">
+                        <span className="block text-sm font-medium text-gray-900 group-hover:text-red-700">
+                          {link.label}
                         </span>
-                        <ArrowRight
-                          size={16}
-                          className="mt-1 shrink-0 text-slate-400 group-hover:text-red-700"
-                          aria-hidden="true"
-                        />
-                      </Link>
-                    </li>
-                  ))
-                )}
+                      </span>
+                      <ArrowRight
+                        size={16}
+                        className="mt-1 shrink-0 text-slate-400 group-hover:text-red-700"
+                        aria-hidden="true"
+                      />
+                    </Link>
+                  </li>
+                ))}
               </ul>
             </section>
           );

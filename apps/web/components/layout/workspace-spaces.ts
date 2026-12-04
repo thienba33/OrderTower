@@ -33,9 +33,9 @@ export type WorkspaceGroup = {
   items: readonly WorkspaceGroupItem[];
 };
 
-// Nhóm chức năng của Tầng 2 (không gian số H-P-D-I). Sidebar gom theo việc
-// cần làm, không chia nhóm H/P/D/I nữa; 4 không gian vẫn đọc được ở trang
-// tổng quan /workspace.
+// Nhóm chức năng của Tầng 2. Sidebar và trang tổng quan đều gom theo việc
+// cần làm, không chia nhóm H/P/D/I; 4 không gian H-P-D-I chỉ còn trong deck,
+// kịch bản và tài liệu mapping.
 export const WORKSPACE_GROUPS: readonly WorkspaceGroup[] = [
   {
     id: "ws-work",
@@ -47,7 +47,7 @@ export const WORKSPACE_GROUPS: readonly WorkspaceGroup[] = [
         href: "/workspace/my-work",
         icon: ListChecks,
         label: "Việc của tôi",
-        description: "Hợp nhất việc được giao, duyệt, ticket, thông báo.",
+        description: "Hợp nhất việc được giao, duyệt, ticket và đề xuất.",
       },
       {
         href: "/workspace/notifications",
