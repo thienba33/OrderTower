@@ -13,7 +13,7 @@
   }
 
   # Tier 2 capability API (BI/catalog/archive/assistant/telemetry).
-  @insight path /api/bi* /api/catalog* /api/archive* /api/assistant* /api/telemetry* /api/twins* /api/ngsi-ld*
+  @insight path /api/bi* /api/catalog* /api/archive* /api/assistant* /api/automation* /api/telemetry* /api/twins* /api/ngsi-ld*
   handle @insight {
     reverse_proxy insight-api:3008
   }
