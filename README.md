@@ -73,9 +73,9 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 
 **OrderTower** được thiết kế cho cuộc thi **Olympic Tin học Sinh viên Việt Nam 2026 — Khối Phần mềm nguồn mở** (chủ đề **DX-OS Open-Core**), định vị theo **3 tầng** của đề:
 
-- **Tầng 1 — DX-OS Open-Core (Platform Layer):** Lõi nền tảng chạy ngầm, không UI, cung cấp định danh/SSO/RBAC (Keycloak + `AuthGuard`/`RolesGuard`), API Gateway (Apache APISIX + WAF), cơ sở dữ liệu quan hệ (PostgreSQL 16), Workflow engine đọc định nghĩa JSON có phiên bản, Audit log nối chuỗi SHA-256, Phê duyệt dùng chung và Dịch vụ dữ liệu phi cấu trúc (SeaweedFS S3 + ClamAV). Tầng 1 không chứa nghiệp vụ logistics.
-- **Tầng 2 — DX-OS Workspace (H-P-D-I):** Lớp đệm năng lực số với 4 không gian **H → P → D → I** (*Human – Process – Data – Intelligence*), là ứng dụng minh họa của đề. Điểm vào `/workspace`; H (`/workspace/my-work`, `/workspace/notifications`), P (`/workspace/documents` e-Office, `/workspace/approvals`), D (`/workspace/analytics`, `/workspace/catalog`, `/workspace/cold-data`), I (`/workspace/assistant`) dùng API thật của Tầng 1. `fleet-twin` là nghiệp vụ vận tải thuộc Tier 3.
-- **Tầng 3 — OrderTower OMS:** Ứng dụng nghiệp vụ đơn hàng/logistics cắm-rút: đơn 9 trạng thái, tồn kho, giao nhận, hoàn hàng, CSKH. Đây là ứng dụng Tier 3 tiêu thụ dịch vụ lõi, không phải nền tảng.
+- **Tầng 1 - DX-OS Open-Core (Platform Layer):** Lõi nền tảng chạy ngầm, không UI, cung cấp định danh/SSO/RBAC (Keycloak + `AuthGuard`/`RolesGuard`), API Gateway (Apache APISIX + WAF), cơ sở dữ liệu quan hệ (PostgreSQL 16), Workflow engine đọc định nghĩa JSON có phiên bản, Audit log nối chuỗi SHA-256, Phê duyệt dùng chung và Dịch vụ dữ liệu phi cấu trúc (SeaweedFS S3 + ClamAV). Tầng 1 không tách rời khỏi nghiệp vụ logistics: RBAC lõi chỉ nhận 7 vai logistics (`services/api/src/auth/roles.ts`); lõi gọi ngược OMS qua `/internal/orders` (`services/api/src/oms-client/oms-client.service.ts`); lõi đẩy định nghĩa BPMN đã import và version active sang OMS qua `/internal/workflow` (`services/api/src/workflow/workflow-definition.internal.controller.ts`).
+- **Tầng 2 - DX-OS Workspace:** Không gian làm việc trong cùng web app `:3000`, điểm vào `/workspace`. Sidebar gom theo chức năng, không chia nhóm H/P/D/I: 5 mục gồm trang Tổng quan (`/workspace`) và 4 trang con là Việc của tôi (`/workspace/my-work`), Phê duyệt (`/workspace/approvals`), Phân tích (`/workspace/analytics`) và Trợ lý AI (`/workspace/assistant`), dùng API thật của Tầng 1. `fleet-twin` là nghiệp vụ vận tải thuộc Tier 3.
+- **Tầng 3 - OrderTower OMS:** Ứng dụng nghiệp vụ đơn hàng/logistics: đơn 9 trạng thái, tồn kho, giao nhận, hoàn hàng, CSKH. Đây là ứng dụng Tier 3 tiêu thụ dịch vụ lõi, không phải nền tảng.
 
 > **Trạng thái OLP 2026:** xem `docs/olp-2026-mapping.md` (đối chiếu đề),
 > `docs/olp-2026-workplan.md` (kế hoạch) và
@@ -97,9 +97,9 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (vận hành 
 
 | Đặc điểm | Mô tả |
 |----------|-------|
-| **Workspace H-P-D-I** | Một web app `:3000`: sidebar có folder `Tier 2 — Không gian số H-P-D-I` bọc H/P/D/I; mỗi folder mở độc lập, không đóng folder khác; H: my-work, notifications, drive, wiki, calendar; P: documents, approvals, BPMN, forms, Kanban; D: analytics, catalog, cold-data, map; I: assistant, search, agents, OCR; Tier 3 bọc nghiệp vụ OMS + Hệ thống + Di động |
+| **Workspace (Tier 2)** | Một web app `:3000`: sidebar có 20 mục, gom thành 2 mục lớn là Nghiệp vụ (Tier 3) và Không gian làm việc (Tier 2); Không gian làm việc có 5 mục gồm trang Tổng quan và 4 trang con là Việc của tôi, Phê duyệt, Phân tích, Trợ lý AI |
 | **Tách Tier 1 / Tier 3** | `core-api` (Tier 1) chỉ nạp CoreModule; `oms-api` (Tier 3) chỉ nghiệp vụ; `insight-api` (Tier 2) cho BI/catalog/archive/assistant/telemetry; cùng image chạy `APP_MODE=all\|core\|oms\|insight`; `libs/core`/`libs/oms`/`libs/insight` + `dependency-cruiser`; WAF route theo path; schema `core`/`oms` + role DB DML-only cho OMS |
-| **Workflow định nghĩa bằng tệp** | Engine riêng trong `services/api/src/workflow/` đọc `order-flow.v1.json` (9 trạng thái, 10 chuyển trạng thái), tách khỏi code nghiệp vụ; BPMN 2.0 export/import persist, designer view `/workspace/processes`, BPMN runtime `bpmn-engine`, đồng bộ definition/active sang OMS, uỷ quyền task |
+| **Workflow định nghĩa bằng tệp** | Engine riêng trong `services/api/src/workflow/` đọc `order-flow.v3.json` (9 trạng thái, 10 chuyển trạng thái), tách khỏi code nghiệp vụ; BPMN 2.0 export/import persist, BPMN runtime `bpmn-engine`, đồng bộ definition/active sang OMS, uỷ quyền task |
 | **PostgREST read-only** | Hai PostgREST `:3004`/`:3005` expose view tổng hợp schema `api`; role `ordertower_read` chỉ SELECT, không PII; APISIX `/api/auto/{core,oms}/*` xác thực JWT và lọc tenant qua `api.set_tenant()` |
 | **5 rào chắn & 5 điểm duyệt** | Rào chắn backend kiểm tra trùng mã, tồn kho, độ tin cậy địa chỉ, hướng đóng đơn, phê duyệt sửa đơn đã đóng |
 | **Audit log bất biến** | Mọi thao tác quan trọng ghi vào `audit_log` nối chuỗi hash SHA-256; trigger DB chặn UPDATE/DELETE/TRUNCATE (WORM); `/api/audit/verify` kiểm chứng chuỗi, `/api/audit/search` tra cứu; checkpoint định kỳ ra S3 primary + replica kèm SHA-256, Object Lock tùy chọn (`AUDIT_WORM_OBJECT_LOCK`) để đối chiếu off-site |
@@ -132,10 +132,9 @@ Tier 3  Ứng dụng nghiệp vụ OMS
              ├──▶ SeaweedFS S3 (:8333)
              └──▶ ClamAV (:3310, INSTREAM)
 
-Tier 2  Không gian năng lực số
-        apps/web (/workspace, /workspace/my-work, /workspace/notifications,
-                  /workspace/documents, /workspace/approvals, /workspace/analytics,
-                  /workspace/cold-data, /workspace/assistant)
+Tier 2  Không gian làm việc
+        apps/web (/workspace, /workspace/my-work, /workspace/approvals,
+                  /workspace/analytics, /workspace/assistant)
              │
              ▼
         dùng API Tier 1 (core-api) và API đọc của OMS
@@ -178,27 +177,15 @@ Xem phân tích chi tiết các mô-đun, migration và giới hạn đã biết
 
 ## Tính năng chính
 
-### Workspace H-P-D-I (Tier 2)
+### Không gian làm việc (Tier 2)
 
-- **H — Việc của tôi:** `/workspace/my-work` hợp nhất việc được giao, phê
-  duyệt, ticket, thông báo và tài liệu; `/workspace/notifications` là hộp thư
-  theo vai; `/workspace/drive` quản lý tệp/phiên bản; `/workspace/wiki` là
-  knowledge base; `/workspace/calendar` xem task theo hạn SLA.
-- **P — e-Office:** `/workspace/documents` upload tài liệu → ClamAV →
-  SeaweedFS → tạo approval `document.publish`; người duyệt xử lý ở
-  `/workspace/approvals`; `/workspace/processes` xem BPMN;
-  `/workspace/forms` thiết kế form động + submission; `/workspace/kanban`
-  chuyển task theo trạng thái.
-- **D — Phân tích và quản trị:** `/workspace/analytics` (BI/DX-Score),
-  `/workspace/catalog` (catalog bảng + quality checks),
-  `/workspace/cold-data` (Parquet/S3, cold query, DuckDB) và `/workspace/map` (phủ
-  đơn theo tỉnh/phường + bản đồ telemetry đội xe).
-- **I — Trợ lý AI:** `/workspace/assistant` hoặc widget nổi, có citation,
-  guardrail và fallback luật; `/workspace/search` tìm đơn/tài liệu/audit;
-  `/workspace/agents` xem registry tool/agent; `/workspace/ocr` OCR ảnh/PDF
-  bằng tesseract.
-- **Menu Tier 2:** sidebar có folder `Tier 2 — Không gian số H-P-D-I`; bên
-  trong là H/P/D/I, mỗi folder mở độc lập. Demo dùng một web app `:3000`.
+Không gian làm việc có 5 mục trong cùng web app `:3000`:
+
+- **Tổng quan:** `/workspace` là trang tổng quan của không gian.
+- **Việc của tôi:** `/workspace/my-work` hợp nhất việc được giao, phê duyệt, ticket, thông báo và tài liệu.
+- **Phê duyệt:** `/workspace/approvals` duyệt/từ chối các yêu cầu, người xin không tự duyệt.
+- **Phân tích:** `/workspace/analytics` (BI/DX-Score, dự báo, phát hiện bất thường, đề xuất hành động, phả hệ dữ liệu).
+- **Trợ lý AI:** `/workspace/assistant` hoặc widget nổi, có citation, guardrail và fallback luật.
 
 ### Luồng đơn hàng và kho
 
@@ -271,7 +258,7 @@ OrderTower/
 │           ├── assistant/         # Trợ lý AI RAG nhẹ, citation, fallback luật
 │           ├── notifications/     # Hộp thư theo vai + đánh dấu đã đọc
 │           ├── seed/              # Nạp dữ liệu lịch sử 112 đơn
-│           └── db/                # Kết nối Postgres + 53 SQL migrations (001..050)
+│           └── db/                # Kết nối Postgres + 60 file migration SQL
 ├── packages/
 │   └── shared/                    # Khung kiểu dùng chung (chưa tách ở bản 0.1.0)
 ├── infra/                         # Keycloak realm, APISIX standalone, Postgres init, GitOps
@@ -279,7 +266,7 @@ OrderTower/
 ├── seeds/                         # Dữ liệu mẫu minh họa cũ (API tự seed từ src/**/data/)
 ├── docs/                          # architecture, ADR, OLP 2026 mapping/workplan, demo runbook
 ├── scripts/                       # generate-sample-data, make-release, smoke-test, backup/restore
-├── compose.yaml                   # Hạ tầng 18 dịch vụ Docker Compose (core-api + oms-api + insight-api + web + db-migrate)
+├── compose.yaml                   # 14 dịch vụ chạy mặc định (core-api + oms-api + insight-api + web + db-migrate); thêm 4 dịch vụ theo profile: secrets (openbao, openbao-init), observability (prometheus, grafana)
 ├── Makefile                       # up/up-build/down/reset/build/smoke/lint/release
 ├── CHANGELOG.md                   # Lịch sử phiên bản
 ├── CONTRIBUTING.md                # Hướng dẫn đóng góp và chuẩn PoF
@@ -317,50 +304,141 @@ OrderTower/
 
 ## Cài đặt và chạy thử
 
+OrderTower chạy trọn bộ bằng Docker Compose: 14 dịch vụ mặc định, không cần cài thêm gì ngoài Docker, Git và (chỉ khi chạy riêng từng app) Node.js.
+
 ### Yêu cầu hệ thống
 
-- **Docker** và **Docker Compose**
-- **Node.js `>= 22`** và **npm** (khi chạy/kiểm tra riêng không qua Docker)
+- **Docker** và **Docker Compose** (Docker Desktop trên Windows/macOS, Docker Engine trên Linux)
+- **RAM:** cấp ít nhất 6GB cho Docker. Trên Windows dùng WSL2 thì đặt trong file `.wslconfig` (xem mục Xử lý sự cố)
 - **Git**
+- **Node.js `>= 22`** và **npm** (chỉ khi chạy hoặc kiểm tra riêng từng app không qua Docker)
+- Các cổng sau phải trống trên máy: 3000 (web), 9080 (APISIX), 8081 (Keycloak Admin Console), 55432 (PostgreSQL), 8333 (SeaweedFS S3), 1883 (Mosquitto), 3310 (ClamAV), 8090 (WAF), 3004/3005 (PostgREST, chỉ loopback), 3008 (insight-api, chỉ loopback), 3001 (core-api, chỉ loopback), 3003 (oms-api, chỉ loopback). Prometheus 9090, Grafana 3002 và OpenBao 8200 chỉ chạy khi bật profile tương ứng
 
-### 1. Chạy trọn bộ bằng Docker Compose (khuyến nghị)
+### 1. Clone repo
 
 ```bash
 git clone https://github.com/thienba33/OrderTower.git
 cd OrderTower
+```
+
+### 2. Lập file `.env`
+
+```bash
 cp .env.example .env
 ```
 
-Mở `.env` và điền các biến bắt buộc trước khi khởi động:
+Mở `.env` và điền các biến sau trước khi khởi động. File `.env` đã nằm trong `.gitignore`, không commit file này.
+
+Bắt buộc phải điền (đang để trống trong `.env.example`, stack không chạy được nếu thiếu):
+
 - `POSTGRES_ADMIN_PASSWORD`, `ORDERTOWER_DB_PASSWORD`, `KEYCLOAK_DB_PASSWORD`
 - `KEYCLOAK_ADMIN_USERNAME`, `KEYCLOAK_ADMIN_PASSWORD`
-- `ORDERTOWER_DEMO_PASSWORD` (mật khẩu cho 18 tài khoản demo `demo.*` và `driver.*`)
-- `ORDERTOWER_SERVICE_CLIENT_SECRET` cho client confidential `ordertower-service`
-- `ORDERTOWER_READ_DB_PASSWORD` cho role PostgREST chỉ đọc
-- Cập nhật mật khẩu tương ứng trong `DATABASE_URL` (core) và
-  `OMS_DATABASE_URL`/`OMS_MIGRATIONS_DATABASE_URL` (OMS)
-- `DB_SEARCH_PATH` chỉ cần khi chạy API ngoài compose (`core,public` cho
-  core-api, `oms,public` cho oms-api)
-- `INTERNAL_API_TOKEN` cho audit ingest OMS → core; đặt chuỗi ngẫu nhiên dài
-- `ORDERTOWER_OMS_DB_PASSWORD`/`OMS_DATABASE_URL`: role OMS chỉ DML, không
-  CONNECT database core. `OMS_MIGRATIONS_DATABASE_URL` dùng role app cho
-  `db-migrate`. Volume cũ chạy `make db-roles` + `make db-split` sau khi đổi
-  mật khẩu.
+- `ORDERTOWER_DEMO_PASSWORD` (mật khẩu chung cho 18 tài khoản demo)
 
-Khởi động toàn bộ 18 dịch vụ (`postgres`, `keycloak`, `apisix`, `seaweedfs`, `clamav`, `openbao`, `openbao-init`, `mosquitto`, `db-migrate`, `core-api`, `oms-api`, `insight-api`, `postgrest-core`, `postgrest-oms`, `waf`, `prometheus`, `grafana`, `web`):
+Có sẵn giá trị mẫu nhưng phải thay trước khi chạy:
+
+- `INTERNAL_API_TOKEN` (đặt chuỗi ngẫu nhiên dài; core-api và oms-api dùng cùng giá trị)
+- `ORDERTOWER_SERVICE_CLIENT_SECRET`
+- `ORDERTOWER_READ_DB_PASSWORD`
+- Mật khẩu trong `DATABASE_URL`, `OMS_DATABASE_URL` và `OMS_MIGRATIONS_DATABASE_URL` phải khớp với `ORDERTOWER_DB_PASSWORD` (ghi dạng URL-encoded)
+
+Có giá trị mặc định dùng được ngay cho demo local, không cần sửa:
+
+- `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET`
+- `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD` (`admin`)
+- `OPENBAO_ROOT_TOKEN` (`dev-root-token`, chỉ dùng cho dev/demo)
+- `CLAMAV_ENABLED=true`, `AUTOMATION_ENABLED=1`, `ASSISTANT_AI_PROVIDER=cloudflare` và các biến AI/telemetry còn lại (để trống thì dùng fallback luật hoặc giá trị mặc định)
+
+### 3. Build toàn bộ image
+
+```bash
+make build
+```
+
+Lệnh này chạy `docker compose build` cho mọi image (web, core-api, oms-api, insight-api, db-migrate, waf, postgres).
+
+### 4. Khởi động stack
 
 ```bash
 make up-build
-# hoặc: docker compose up -d --build
+```
+
+Lệnh này chạy `docker compose up -d --build`: build lại image rồi khởi động toàn bộ stack ở chế độ nền.
+
+Mặc định chạy 14 dịch vụ: `postgres`, `db-migrate`, `postgrest-core`, `postgrest-oms`, `keycloak`, `apisix`, `mosquitto`, `seaweedfs`, `clamav`, `core-api`, `oms-api`, `waf`, `web`, `insight-api`. Trong đó `db-migrate` chỉ chạy migration một lần rồi dừng (trạng thái exited là bình thường).
+
+4 dịch vụ còn lại chỉ chạy khi bật profile (xem `compose.yaml`):
+
+- Profile `secrets`: `openbao`, `openbao-init`
+- Profile `observability`: `prometheus`, `grafana`
+
+Ví dụ chạy kèm profile observability:
+
+```bash
+COMPOSE_PROFILES=observability docker compose up -d
+```
+
+### 5. Chờ stack lên
+
+Lần đầu chạy mất vài phút. Keycloak khởi động lạnh khoảng 9 phút (Quarkus + Liquibase + nạp realm), đừng restart giữa chừng; `clamav` cũng cần thời gian tải cơ sở dữ liệu chữ ký. Kiểm tra trạng thái bằng:
+
+```bash
+docker compose ps
+docker compose logs -f web
+```
+
+Dừng xem log bằng Ctrl+C. Khi `web`, `core-api`, `oms-api` và `keycloak` đều healthy thì chuyển sang bước tiếp theo.
+
+### 6. Kiểm tra smoke
+
+```bash
 make smoke
 ```
 
-> **Lưu ý khi khởi động lần đầu:**
-> - `keycloak` cần khoảng 60–90 giây để import realm `ordertower`.
-> - `clamav` cần thời gian tải cơ sở dữ liệu chữ ký mã độc. Nếu máy có tài nguyên hạn chế và không muốn chạy ClamAV, có thể đặt `CLAMAV_ENABLED=false` trong `.env`.
-> - Dự án build và chạy từ mã nguồn sạch mà không cần sửa thủ công header giấy phép.
+Lệnh này chạy `bash ./scripts/smoke-test.sh`, kiểm tra không cần token: health của core-api, oms-api, insight-api, gateway APISIX, web, PostgREST, tra cứu công khai và route protected trả 401 khi không có token. Script chờ tối đa 90 giây cho mỗi endpoint (`WAIT_SECONDS`, mặc định 90).
 
-### 2b. Profile TLS/mTLS + OpenBao production-like
+### 7. Đăng nhập demo
+
+Mở http://localhost:3000, trình duyệt chuyển sang trang đăng nhập Keycloak. Đăng nhập bằng một trong 18 tài khoản demo; mật khẩu chung nằm trong `.env` ở biến `ORDERTOWER_DEMO_PASSWORD`.
+
+| Tài khoản | Vai | Ghi chú |
+|---|---|---|
+| `demo.dispatcher` | Điều phối viên | Dùng cho luồng chính: tạo đơn, điều xe |
+| `demo.warehouse-staff` | Nhân viên kho | Đóng gói, tồn kho |
+| `demo.customer-service` | CSKH | Ticket, cuộc gọi, hoàn hàng |
+| `demo.driver` | Tài xế | Chỉ thấy chuyến của mình |
+| `demo.customer` | Khách hàng mô phỏng | Tra cứu đơn |
+| `demo.manager` | Quản lý | Duyệt, BI/DX-Score; yêu cầu TOTP |
+| `demo.admin` | Quản trị viên | Audit, workflow; yêu cầu TOTP |
+
+`demo.manager` và `demo.admin` yêu cầu xác thực TOTP (MFA); muốn đi luồng chính nhanh thì dùng tài khoản không MFA như `demo.dispatcher`.
+
+Không cần đăng nhập: tra cứu đơn công khai ở http://localhost:3000/tracking (ví dụ mã `DH-1001`, SĐT `0901234501`).
+
+### 8. Kiểm chứng nhanh
+
+| Địa chỉ | Thấy gì |
+|---------|---------|
+| http://localhost:3000 | Trang Tổng quan sau khi đăng nhập; sidebar có 20 mục, gom thành 2 mục lớn là Nghiệp vụ và Không gian làm việc |
+| http://localhost:3000/workspace | Không gian làm việc: trang Tổng quan + 4 trang Việc của tôi, Phê duyệt, Phân tích, Trợ lý AI |
+| http://localhost:3000/orders | Danh sách đơn hàng (OMS), 120 đơn mẫu |
+| http://localhost:3000/tracking | Tra cứu công khai, không cần đăng nhập |
+| http://localhost:9080/api/health | Health qua gateway APISIX |
+| http://localhost:9080/api/openapi.json | OpenAPI của core, không cần token |
+| http://localhost:8081/admin/ | Keycloak Admin Console (chỉ mở trên 127.0.0.1) |
+
+### 9. Xử lý sự cố thường gặp
+
+- **WSL2 thiếu RAM:** Docker Desktop trên WSL2 mặc định có thể bị kẹp RAM ở mức thấp (đã gặp 3,66GB), khiến Keycloak và API khởi động rất chậm hoặc chết giữa chừng. Tạo file `%UserProfile%\.wslconfig` với nội dung `[wsl2]` và `memory=6GB`, rồi chạy `wsl --shutdown` và mở lại Docker Desktop.
+- **Keycloak khởi động lâu:** khởi động lạnh khoảng 9 phút là bình thường; đừng restart container giữa chừng. Đợi `docker compose ps` báo keycloak healthy rồi đăng nhập lại.
+- **Cổng bị chiếm:** lỗi thường là `port is already allocated`. Tìm tiến trình đang giữ cổng rồi dừng nó (Linux: `ss -ltnp | grep <cổng>`; Windows PowerShell: `netstat -ano | findstr :<cổng>`), rồi chạy lại `make up-build`.
+- **`make down` và `make reset` khác nhau:** `make down` chỉ dừng service, giữ nguyên dữ liệu trong volume. `make reset` xóa toàn bộ volume (Postgres, SeaweedFS, ClamAV, Prometheus, Grafana) rồi seed lại từ đầu; chỉ chạy khi muốn làm sạch dữ liệu demo, và phải chắc chắn vì không khôi phục được.
+- **ClamAV chưa sẵn sàng:** lần đầu tải chữ ký mất vài phút; nếu máy không chạy được ClamAV thì đặt `CLAMAV_ENABLED=false` trong `.env` rồi chạy lại `make up-build`.
+- **Lỗi 401 khi gọi API:** token đã hết hạn; đăng xuất rồi đăng nhập lại.
+- **Web trắng hoặc 500:** xem log bằng `make logs` (tương đương `docker compose logs -f --tail=100`), kiểm tra web và API đã healthy chưa rồi restart riêng web bằng `docker compose restart web`.
+- **Seed trống hoặc sai:** chạy `make reset && make up-build` trước khi demo, không làm giữa demo.
+
+### 10. Profile TLS/mTLS + OpenBao production-like
 
 Overlay `compose.tls.yaml` bật HTTPS/mTLS nội bộ mà không đổi stack dev mặc định:
 
@@ -381,23 +459,7 @@ make tls-reset    # xóa volume Raft/AppRole khi muốn init lại từ đầu
 - Web/Keycloak local vẫn HTTP; production đặt sau ingress TLS và cập nhật
   `KC_HOSTNAME`/issuer tương ứng.
 
-### 2. Kiểm tra dịch vụ sau khi khởi động
-
-| Dịch vụ | Địa chỉ | Ghi chú |
-|---------|---------|---------|
-| **Web điều hành** | http://localhost:3000 | Chuyển hướng đăng nhập Keycloak |
-| **Workspace H-P-D-I** | http://localhost:3000/workspace | Tier 2 trong web; folder Tier 2 bọc H/P/D/I; cần đăng nhập |
-| **OMS UI** | http://localhost:3000/orders | Tier 3 trong cùng web app; cần đăng nhập |
-| **Insight API (Tier 2)** | http://localhost:3008/api/health | BI/catalog/archive/assistant/telemetry; chỉ loopback |
-| **Tra cứu đơn công khai** | http://localhost:3000/tracking | Không cần đăng nhập (ví dụ `DH-1001` / `0901234501`) |
-| **Core API Health (trực tiếp)** | http://localhost:3001/api/health | Tier 1; chỉ loopback để debug |
-| **OMS API Health (trực tiếp)** | http://localhost:3003/api/health | Tier 3; chỉ loopback để debug |
-| **API Health (qua APISIX)** | http://localhost:9080/api/health | Kiểm tra routing qua Gateway/WAF |
-| **Core OpenAPI công khai** | http://localhost:9080/api/openapi.json | Không cần token |
-| **OMS OpenAPI (qua APISIX)** | http://localhost:9080/api/oms/openapi.json | Contract Tier 3, không cần token |
-| **Keycloak Admin Console** | http://localhost:8081/admin/ | Chỉ mở trên `127.0.0.1` |
-
-### 3. Chạy phát triển và kiểm thử cục bộ
+### 11. Chạy phát triển và kiểm thử cục bộ
 
 **Backend (`services/api`):**
 ```bash
@@ -427,8 +489,6 @@ docker compose config -q
 make smoke   # health, gateway, OpenAPI, public tracking, protected 401
 make lint    # yêu cầu đã cài reuse CLI
 ```
-
----
 
 ## Tài liệu
 
