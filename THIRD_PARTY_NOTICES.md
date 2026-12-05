@@ -19,7 +19,7 @@ thành phần giữ giấy phép gốc của nó.
 | Apache APISIX 3.19.0 | Apache-2.0 | https://github.com/apache/apisix |
 | PostgreSQL 16 | PostgreSQL License | https://www.postgresql.org/about/licence/ |
 | SeaweedFS 4.51 | Apache-2.0 | https://github.com/seaweedfs/seaweedfs |
-| ClamAV stable | GPL-2.0 | https://github.com/Cisco-Talos/clamav |
+| ClamAV 1.5.5 | GPL-2.0 | https://github.com/Cisco-Talos/clamav |
 | OpenBao 2.7.3 | MPL-2.0 | https://github.com/openbao/openbao |
 | Mosquitto 2.0.20 | EPL-2.0 | https://github.com/eclipse-mosquitto/mosquitto |
 | PostgREST v12.2.12 | MIT | https://github.com/PostgREST/postgrest |

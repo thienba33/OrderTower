@@ -7,3 +7,14 @@ path = "**"
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 BeyondDreams"
 SPDX-License-Identifier = "Apache-2.0"
+
+# Dữ liệu địa giới trong address-legacy-map.json không phải mã nguồn
+# gốc: dữ kiện hành chính công (nguồn nhà nước, xem Điều 15 Luật Sở
+# hữu trí tuệ) + đối chiếu Wikipedia (CC BY-SA 4.0). Ghi đè annotation
+# chung cho đúng 1 tệp này; văn bản đầy đủ xem
+# LICENSES/LicenseRef-Bando-Wikipedia-Data.txt.
+[[annotations]]
+path = "services/api/src/address/data/address-legacy-map.json"
+precedence = "override"
+SPDX-FileCopyrightText = "2025 sapnhap.bando.com.vn (Bộ Nông nghiệp và Môi trường / Nhà xuất bản Tài nguyên Môi trường và Bản đồ Việt Nam), Wikipedia contributors"
+SPDX-License-Identifier = "LicenseRef-Bando-Wikipedia-Data"

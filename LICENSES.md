@@ -7,7 +7,7 @@
 | Apache APISIX | 3.19.0-debian | Apache 2.0 | API Gateway |
 | PostgreSQL | 16 | PostgreSQL License | Cơ sở dữ liệu giao dịch |
 | SeaweedFS | 4.51 | Apache 2.0 | Kho đối tượng, chế độ mini |
-| ClamAV | stable | GPL-2.0 | Kiểm dịch file upload, chạy container độc lập qua giao thức TCP INSTREAM |
+| ClamAV | 1.5.5 | GPL-2.0 | Kiểm dịch file upload, chạy container độc lập qua giao thức TCP INSTREAM |
 | OpenBao | 2.7.3 | MPL-2.0 | Quản lý secret dev (KV v2), thay Vault BUSL |
 | Mosquitto | 2.0.20 | EPL-2.0 | MQTT broker, cảm biến và vị trí xe |
 | PostgREST | v12.2.12 | MIT | API tự sinh từ PostgreSQL (core và OMS) |
@@ -38,7 +38,7 @@
 | Keycloak | 26.8.1 | Apache-2.0 | Identity/SSO |
 | Apache APISIX | 3.19.0-debian | Apache-2.0 | API Gateway |
 | SeaweedFS | 4.51 | Apache-2.0 | Object storage |
-| ClamAV | stable | GPL-2.0 | Antivirus, chạy service riêng |
+| ClamAV | 1.5.5 | GPL-2.0 | Antivirus, chạy service riêng |
 | OpenBao | 2.7.3 | MPL-2.0 | Secret management |
 | Mosquitto | 2.0.20 | EPL-2.0 | MQTT broker |
 | PostgREST | v12.2.12 | MIT | API tự sinh từ PostgreSQL |
