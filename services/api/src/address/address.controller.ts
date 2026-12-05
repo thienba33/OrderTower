@@ -36,7 +36,10 @@ export class AddressController {
     private readonly proposals: AddressProposalService,
   ) {}
 
+  // Đánh giá địa chỉ (chuẩn hóa/tách địa chỉ): chỉ vai mở được màn phân
+  // tách địa chỉ mới gọi được, giống suggest/decision bên dưới.
   @Post('evaluate')
+  @Roles(...ADDRESS_SPLIT_ROLES)
   evaluate(@Body() body: AddressInput): AddressEvaluation {
     if (typeof body !== 'object' || body === null) {
       throw new BadRequestException('body phải là 1 object địa chỉ.');
@@ -76,9 +79,10 @@ export class AddressController {
     return this.proposals.suggest(req.user, body);
   }
 
-  // Xem 1 đề xuất: mọi người dùng đã đăng nhập đều xem được (không gắn
-  // @Roles), giống các endpoint đọc nội bộ cũ.
+  // Xem 1 đề xuất: chỉ vai mở được màn phân tách địa chỉ mới xem được,
+  // giống suggest/decision (đề xuất thuộc luồng phân tách địa chỉ).
   @Get('proposals/:id')
+  @Roles(...ADDRESS_SPLIT_ROLES)
   getProposal(@Param('id') id: string): Promise<AddressProposal> {
     return this.proposals.getProposal(id);
   }
