@@ -18,3 +18,21 @@ path = "services/api/src/address/data/address-legacy-map.json"
 precedence = "override"
 SPDX-FileCopyrightText = "2025 sapnhap.bando.com.vn (Bộ Nông nghiệp và Môi trường / Nhà xuất bản Tài nguyên Môi trường và Bản đồ Việt Nam), Wikipedia contributors"
 SPDX-License-Identifier = "LicenseRef-Bando-Wikipedia-Data"
+
+# Danh mục hành chính chính thức sau sáp nhập 2025 (34 tỉnh/thành,
+# 3.321 xã/phường), nguồn duy nhất là Quyết định 19/2025/QĐ-TTg do Cục
+# Thống kê (GSO) quản lý mã số. Dữ kiện hành chính nhà nước không phải
+# đối tượng bảo hộ quyền tác giả (Điều 15 Luật Sở hữu trí tuệ); ghi đè
+# annotation chung cho đúng 2 tệp dữ liệu này. Văn bản đầy đủ xem
+# LICENSES/LicenseRef-GSO-QD19-2025.txt.
+[[annotations]]
+path = "services/api/src/address/data/address-gazetteer.json"
+precedence = "override"
+SPDX-FileCopyrightText = "2025 Cục Thống kê (GSO), Quyết định 19/2025/QĐ-TTg"
+SPDX-License-Identifier = "LicenseRef-GSO-QD19-2025"
+
+[[annotations]]
+path = "apps/web/data/address-gazetteer-2025.ts"
+precedence = "override"
+SPDX-FileCopyrightText = "2025 Cục Thống kê (GSO), Quyết định 19/2025/QĐ-TTg"
+SPDX-License-Identifier = "LicenseRef-GSO-QD19-2025"

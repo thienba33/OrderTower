@@ -25,7 +25,7 @@ import { Pool } from 'pg';
 
 const DEFAULT_BASE_URL = 'https://nominatim.openstreetmap.org';
 const DEFAULT_USER_AGENT =
-  'OrderTower/0.2.0 (https://github.com/thienba33/OrderTower)';
+  'OrderTower/1.0.0 (https://github.com/thienba33/OrderTower)';
 const MIN_INTERVAL_MS = 1100;
 const TIMEOUT_MS = 10_000;
 

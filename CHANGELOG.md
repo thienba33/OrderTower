@@ -20,7 +20,7 @@
 - Audit và tồn kho (PR #212, #213): serialize audit append tránh trùng seq khi ghi đồng thời; áp ticket đã duyệt thì trả lại tồn kho đúng (hủy trước đóng gói chỉ trả phần giữ, hủy sau đóng gói và hoàn hàng cộng lại stock).
 - Seed giữ hàng lúc tạo đơn (PR #219): đơn mẫu giữ hàng từ lúc tạo, hết lỗi thiếu tồn kho lúc đóng gói; giảm số lượng một số dòng đơn lịch sử chưa đóng gói cho khớp tồn kho.
 - Bảo mật (PR #221): tắt tự đăng ký Keycloak; gắn `@Roles` cho các endpoint còn thiếu; WAF đưa `/api/forms`, `/api/ocr`, `/api/admin` về core-api và chặn `/api/internal/*` từ ngoài.
-- Giấy phép: khai riêng `address-legacy-map.json` trong `REUSE.toml` (dữ liệu địa giới nhà nước + Wikipedia, xem `LICENSES/LicenseRef-Bando-Wikipedia-Data.txt`); ghim image ClamAV `1.5.5` thay cho tag `stable`.
+- Giấy phép: khai riêng `address-legacy-map.json` trong `REUSE.toml` (dữ liệu địa giới nhà nước + Wikipedia, xem `LICENSES/LicenseRef-Bando-Wikipedia-Data.txt`); khai riêng 2 tệp danh mục hành chính `address-gazetteer.json` và `address-gazetteer-2025.ts` theo Quyết định 19/2025/QĐ-TTg của Cục Thống kê (xem `LICENSES/LicenseRef-GSO-QD19-2025.txt`); bổ sung khai báo PostGIS, bpmn-engine, DuckDB CLI, Poppler, Tesseract, pgBackRest, caniuse-lite, axe-core, argparse và mục dịch vụ bên ngoài; ghim image ClamAV `1.5.5` thay cho tag `stable`, ghi đúng `GPL-2.0-only` (đã xác minh từ header nguồn ClamAV); ghi công "© OpenStreetMap contributors" trên màn tài xế và fleet-twin.
 
 ## [0.2.0] - 2026-12-03
 
