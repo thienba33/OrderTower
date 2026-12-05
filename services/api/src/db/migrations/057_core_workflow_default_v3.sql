@@ -6,5 +6,5 @@
 -- Version sau (v4...) vẫn phải qua luồng phê duyệt deployment-request, vì đã
 -- có dòng active trong bảng thì fallback không tự nhảy lên version mới.
 INSERT INTO core.workflow_active_versions (definition_id, version, updated_by)
-VALUES ('order-flow', 'v3', 'seed')
+VALUES ('order-flow', '3', 'seed')
 ON CONFLICT (definition_id) DO NOTHING;
