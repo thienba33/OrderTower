@@ -19,9 +19,17 @@
   }
 
   # Tier 1 - core platform routes.
-  @core path /api/health /api/openapi.json /api/audit* /api/approvals* /api/workflow* /api/files* /api/notifications* /api/metrics* /api/outbox*
+  @core path /api/health /api/openapi.json /api/audit* /api/approvals* /api/workflow* /api/files* /api/notifications* /api/metrics* /api/outbox* /api/forms* /api/ocr* /api/admin*
   handle @core {
     reverse_proxy core-api:3001
+  }
+
+  # Chặn gọi nội bộ từ ngoài: OMS và core-api gọi nhau thẳng qua DNS
+  # service (X-Internal-Token), không qua WAF; mọi /api/internal/* tới
+  # được WAF đều là gọi trái phép. Đặt trước catch-all về oms-api.
+  @internal path /api/internal/*
+  handle @internal {
+    respond "Forbidden" 403
   }
 
   # Tier 3 — OMS và các route còn lại (public tracking, telemetry, assistant...).

@@ -2,7 +2,7 @@
   "realm": "ordertower",
   "enabled": true,
   "displayName": "OrderTower",
-  "registrationAllowed": true,
+  "registrationAllowed": false,
   "resetPasswordAllowed": true,
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
