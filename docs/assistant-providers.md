@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-# Trợ lý AI — cấu hình provider
+# Trợ lý AI - cấu hình provider
 
 Trợ lý AI mặc định dùng **Cloudflare Workers AI**. Có thể chuyển sang bất kỳ API
 **OpenAI-compatible** nào (DeepSeek, OpenAI, OpenRouter, vLLM, Ollama, LM Studio…)
@@ -71,8 +71,8 @@ ASSISTANT_AI_FALLBACK_PROVIDER=none
 ## Fallback và circuit breaker
 
 - Provider chính được thử trước nếu `available`.
-- Provider chính trả lỗi/không available → thử provider dự phòng.
-- Cả hai lỗi → Trợ lý dùng câu trả lời bằng luật, không làm gián đoạn UI.
+- Provider chính trả lỗi/không available -> thử provider dự phòng.
+- Cả hai lỗi -> Trợ lý dùng câu trả lời bằng luật, không làm gián đoạn UI.
 - Mỗi provider có circuit breaker riêng:
   - `401/403`: tạm ngắt 5 phút.
   - `429` quota: tạm ngắt 5 phút.
@@ -87,7 +87,7 @@ ASSISTANT_AI_FALLBACK_PROVIDER=none
 - Key không được trả về client và không ghi log.
 - Mặc định chặn HTTP và private host để tránh SSRF/metadata endpoint.
 - Dữ liệu gửi sang provider ngoài đã bỏ PII theo pipeline hiện tại, nhưng câu hỏi
-  của người dùng vẫn được gửi tới provider — cần thông báo rõ cho người dùng.
+  của người dùng vẫn được gửi tới provider - cần thông báo rõ cho người dùng.
 - Giới hạn egress firewall tới đúng domain provider nếu triển khai production.
 
 ## Kiểm thử

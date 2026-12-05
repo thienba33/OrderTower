@@ -28,3 +28,9 @@ luồng dạng tệp JSON có phiên bản, engine đọc tệp để quyết đ
 ## Phương án khác đã xem
 
 Flowable (engine mở, Apache 2.0, Java, BPMN 2.0).
+
+## Cập nhật 05/12/2026
+
+Engine đã đạt bài kiểm tra bắt buộc; đã có thêm BPMN 2.0 export/import và
+runtime `bpmn-engine` chạy song song với state machine JSON. Không chuyển
+sang Flowable.
