@@ -247,6 +247,9 @@ export default function FleetTwinClient({
                         >
                           Mở bản đồ
                         </a>
+                        <span className="text-[11px] text-gray-400">
+                          © OpenStreetMap contributors
+                        </span>
                       </div>
                     ) : (
                       <span className="text-gray-400">Chưa có telemetry</span>

@@ -6,10 +6,20 @@ hiện bất thường, đề xuất hành động kèm đầu vào rõ ràng, d
 DX-Score v1 từ log thật. Theo mục 2, 3, 4 của bản dự thảo
 `du-thao-bi-pilot-va-dx-score-moc3.md` (phương án A, mốc 3).
 
-## Phạm vi pilot: chỉ có lớp BI, chưa có AI 1 và AI 2
+## Phạm vi: lớp BI + AI 1 đã có, AI 2 không làm
 
-- AI 1 (chuẩn hóa địa chỉ) và AI 2 (cảnh báo trễ) **vẫn chưa làm**. Chỉ có
-  lớp BI ở dạng pilot.
+- AI 1 (chuẩn hóa địa chỉ) **đã làm xong** ở mô-đun riêng (`src/address`):
+  gazetteer 34 tỉnh, chấm tin cậy 30/30/40, ngưỡng 70, LLM chỉ gợi ý khi
+  luật dưới 95, duyệt tay.
+- AI 2 (cảnh báo nguy cơ trễ) **không làm**. Đội trình bày "2 tính năng AI
+  + lớp BI": chuẩn hóa địa chỉ và lớp BI dưới đây. Việc xử lý trễ hiện tại
+  chỉ là luật xác định: quét SLA quá hạn (job `sla-scan` trong
+  `automation`: đơn đã quá `deadline` thì tạo thông báo `sla.overdue`) và
+  xếp ưu tiên gọi telesale theo mốc giao
+  (`ai-assignments/telesale-priority.ts`: "ETA" ở đây là giờ hẹn giao trừ
+  giờ hiện tại, tức đếm ngược tới mốc hẹn, không phải xác suất trễ dự
+  báo). Không có hàm tính xác suất trễ, không có đề xuất đổi xe hay tách
+  đơn.
 - Lớp BI chỉ dùng **quy tắc xác định**, không mô hình học máy, không gọi
   LLM bên ngoài. BI chỉ cảnh báo và đề xuất, **không tự đặt hàng**, không
   tự dùng nhân đơn.
@@ -51,7 +61,7 @@ bổ sung ngoài 3 endpoint trong đặc tả gốc, để đề xuất xem đư
   tạo đơn mới nhất, trừ 8 đơn demo DH-1001..DH-1008 vì `createdAt` của
   chúng là thời điểm khởi động API, không phải thời gian nghiệp vụ), không
   neo vào ngày hiện tại và không hardcode 22/11/2026. Trên dữ liệu mẫu
-  đóng băng, ngày tham chiếu là 22/11/2026; khi đơn thật (DH-1009 trở đi)
+  đóng băng, ngày tham chiếu là 27/12/2026; khi đơn thật (DH-1009 trở đi)
   vào, cửa sổ tự dịch theo.
 - Đơn bán trong cửa sổ = đơn ĐÃ GIAO (trạng thái `Đã giao` hoặc `Hoàn`)
   có `createdAt` trong cửa sổ. Đơn chưa giao (Mới tạo, Đã kiểm tra, Chờ

@@ -1,9 +1,10 @@
-// SPDX-License-Identifier: Apache-2.0
 // Danh muc hanh chinh sau sap nhap 2025 (Quyet dinh 19/2025/QD-TTg,
 // hieu luc 01/07/2025): 34 tinh/thanh, 3.321 xa/phuong, khong con cap
 // quan/huyen. Ten tinh dang ngan ("Ha Noi"), khop ten API tra ve; ten
 // phuong day du nhu danh muc ("Phuong Cua Nam"). Nguon: Cuc Thong ke
-// (GSO) qua goi vietnam-provinces 2025.10.1 (phien ban du lieu 2025-08-02).
+// (GSO) theo Quyet dinh 19/2025/QD-TTg; van ban hanh chinh nha nuoc
+// khong thuoc doi tuong bao ho quyen tac gia (Luat So huu tri tue,
+// Dieu 15). Xem LICENSES/LicenseRef-GSO-QD19-2025.txt.
 // File nay chi dung cho man Phan tach dia chi; data/address-split.ts giu
 // nguyen vi man Danh sach don van dung cac hang cua no.
 

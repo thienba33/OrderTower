@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-# Workplan OLP PMNM 2026 — OrderTower DX-OS Open-Core
+# Workplan OLP PMNM 2026 - OrderTower DX-OS Open-Core
 
 > Kế hoạch triển khai để đạt yêu cầu đề OLP PMNM 2026. Không giới hạn thời
 > gian; thứ tự ưu tiên theo rủi ro và giá trị chấm điểm.
@@ -8,19 +8,31 @@
 > Bản demo hiện tại dùng **một web app `:3000`** cho cả Tier 2 và Tier 3;
 > các app tách rời `apps/workspace`/`apps/oms` chỉ là tùy chọn.
 
+## Mục lục
+
+- [1. Phân loại công việc](#1-phân-loại-công-việc)
+- [2. Phases](#2-phases)
+- [3. Parallel workstreams](#3-parallel-workstreams)
+- [4. Test strategy](#4-test-strategy)
+- [5. CI/CD](#5-cicd)
+- [6. PoF checklist](#6-pof-checklist)
+- [7. Demo checklist](#7-demo-checklist)
+- [8. Rủi ro và giảm thiểu](#8-rủi-ro-và-giảm-thiểu)
+- [9. Definition of Done toàn dự án](#9-definition-of-done-toàn-dự-án)
+
 ## 1. Phân loại công việc
 
 ### Bắt buộc để đạt (Must)
 
 | ID | Work package | Đầu ra | Điều kiện đạt |
 |---|---|---|---|
-| M1 | Tách 3 tầng | `services/core-api`, `services/oms-api`, `apps/web` (route Tier 2/3) | Core chạy độc lập, không UI; UI chỉ gọi API |
+| M1 | Tách 3 tầng | `services/api` (`main.core.ts`/`main.oms.ts`), `apps/web` (route Tier 2/3) | Core chạy độc lập, không UI; UI chỉ gọi API |
 | M2 | Identity/SSO | Keycloak realm/client, PKCE, MFA, RBAC, tenant | Login SSO; MFA admin/manager; 403 đúng vai |
 | M3 | API Gateway/WAF | APISIX route theo tầng, OIDC, rate limit, WAF, TLS | Public/protected route đúng; WAF chặn injection |
 | M4 | Dữ liệu cấu trúc | Postgres schema core/oms, migration, RLS, audit, outbox | RLS 2 tenant; audit verify; transaction |
 | M5 | Dữ liệu phi cấu trúc | SeaweedFS + ClamAV + metadata/version | File sạch tải được; EICAR bị chặn |
 | M6 | Workflow | BPMN 2.0 engine + task/SLA/approval | Deploy process, claim task, complete, audit |
-| M7 | Tier 2 H-P-D-I | `apps/web` `/workspace` 4 không gian + luồng flagship | Upload → duyệt → notify → audit → AI → lineage |
+| M7 | Tier 2 H-P-D-I | `apps/web` `/workspace` 4 không gian + luồng flagship | Upload -> duyệt -> notify -> audit -> AI -> lineage |
 | M8 | Bốn nguyên lý | Archive/purge; telemetry/twin; catalog/quality; zero-trust/GitOps/DR | Mỗi nguyên lý có demo + test |
 | M9 | PoF | License/SPDX/SBOM, public repo, CI build, docs, bug tracker | Hồ sơ PoF đầy đủ; `reuse lint` pass |
 | M10 | Demo | Runbook 15 phút, slide, video, public URL, fallback | Dry run 3 lần không lỗi |
@@ -30,7 +42,7 @@
 | ID | Work package | Giá trị |
 |---|---|---|
 | S1 | BPMN designer (`bpmn-js`) + form designer | Trình diễn workflow trực quan |
-| S2 | PostgREST auto API | Đúng năng lực “API từ DB + RLS” |
+| S2 | PostgREST auto API | Đúng năng lực "API từ DB + RLS" |
 | S3 | Full-text + vector search | H/I space mạnh |
 | S4 | RAG + OCR + agent portal | I space thực chất |
 | S5 | NATS/WebSocket realtime | Thông báo/twin thời gian thực |
@@ -38,20 +50,20 @@
 | S7 | Data catalog/quality dashboard | (iii) governance |
 | S8 | Velero/pgBackRest + restore drill | (iv) recovery |
 | S9 | e-Office/e-signature | P space flagship |
-| S10 | PWA tài xế | H space mobile |
+| S10 | Tài xế trong web app (không tách PWA/app riêng) | H space mobile; app native làm sau nộp |
 
 ### Không cần làm (Out of scope)
 
 - Full POS/WMS/TMS, LMS/EMR/CRM/BMS/SCADA.
 - Phủ hết 7 lớp công nghệ.
 - Blockchain, HSM phần cứng thật, multi-cloud.
-- Native mobile (PWA đủ).
+- Native mobile (màn Tài xế trong web app đủ cho demo; app native làm sau nộp).
 - Microservice hóa mọi module (3 deployable là đủ).
 
 ## 2. Phases
 
 > **Trạng thái nhánh `feat/dx-os-3tier-foundation`:** Phase 0 đã làm phần
-> lớn (trừ merge `dev` → `main` và release); Phase 1/2a/2b.1/2b.2 đã tách
+> lớn (trừ merge `dev` -> `main` và release); Phase 1/2a/2b.1/2b.2 đã tách
 > được `core-api`/`oms-api` + UI `/workspace/*` + schema `core`/`oms` +
 > role DB DML-only cho OMS; Phase 2b.3 đã có audit outbox OMS + HTTP ingest;
 > Phase 2b.4 đã có notifications qua CoreClient;
@@ -84,10 +96,14 @@
 > Phase 3o đã có bộ test bảo mật/PII; Phase 3 đạt exit criteria.
 > Phase 4 đã có workspace độc lập + H/P/D/I mở rộng;
 > Phase 5 đã có MQTT/PostGIS/DuckDB + PKI/restore drill; Phase 6-7 còn tiếp.
+> Cập nhật 05/12/2026 (trên `dev`): Tier 2 rút gọn còn Tổng quan + 4 trang
+> theo PR #216; Phase 6 đang làm (sửa giấy phép, CHANGELOG `[1.0.0]`,
+> release v1.0.0 chờ merge `dev` -> `main`); Phase 7 đã có runbook final
+> (`docs/demo-final-runbook.md`), còn slide/video/public URL.
 
-### Phase 0 — Baseline và phát hành (1–2 ngày)
+### Phase 0 - Baseline và phát hành (1-2 ngày)
 
-- Merge `dev` → `main`; tag/release mới.
+- Merge `dev` -> `main`; tag/release mới.
 - Sửa README/architecture/CHANGELOG/LICENSES theo số liệu thực tế.
 - CI chạy typecheck/build/test/compose.
 - Fix cookie Secure, public OpenAPI, PII public tracking/audit.
@@ -95,7 +111,7 @@
 - Thêm smoke test, healthcheck, Makefile an toàn.
 - **Exit:** clone `main` thấy bản mới; CI xanh; `make smoke` pass.
 
-### Phase 1 — Modular hóa và contract (đã xong)
+### Phase 1 - Modular hóa và contract (đã xong)
 
 - `packages/contracts`: snapshot OpenAPI Tier 1/Tier 3 + 4 JSON Schema
   (audit, order event, workflow transition, file metadata); test so snapshot
@@ -109,10 +125,11 @@
 - Schema `core`/`oms` đã tách từ Phase 2; role DB riêng đã xong (2b.1).
 - **Đã kiểm:** `APP_MODE=core` và `APP_MODE=oms` health 200 từ cùng image;
   contract snapshot khớp; `depcruise` 302 module/0 vi phạm; full test
-  87 suite/810 test pass.
+  87 suite/810 test pass (số liệu lúc hoàn thành phase; hiện tại
+  102 suite/1108 test).
 - **Exit:** cùng codebase chạy được core không OMS và OMS; test cũ pass.
 
-### Phase 2a — Tách schema dữ liệu (đã xong)
+### Phase 2a - Tách schema dữ liệu (đã xong)
 
 - Migration 031 chuyển bảng lõi sang schema `core`.
 - `core-api` chạy `DB_SEARCH_PATH=core,oms,public`; `oms-api` chạy
@@ -120,7 +137,7 @@
 - **Exit:** tạo đơn thật ghi `public.orders` + `core.audit_log` +
   `core.workflow_instances`; smoke/API test pass.
 
-### Phase 2b.1 — Tách quyền DB và chủ sở hữu migration (đã xong)
+### Phase 2b.1 - Tách quyền DB và chủ sở hữu migration (đã xong)
 
 - `ordertower_app` (core-api) sở hữu schema/migration + RLS.
 - `ordertower_oms` (oms-api) chỉ DML trên `core`+`oms`+`public`, không DDL.
@@ -130,7 +147,7 @@
 - **Exit:** OMS không thể `CREATE TABLE`; tạo đơn thật vẫn ghi orders +
   `core.audit_log`/`core.workflow_instances`.
 
-### Phase 2b.2 — Tách schema OMS khỏi `public` (đã xong)
+### Phase 2b.2 - Tách schema OMS khỏi `public` (đã xong)
 
 - Migration 032 chuyển bảng OMS sang schema `oms`; 033 cấp quyền DML cho
   role `ordertower_oms` trên schema mới.
@@ -140,7 +157,7 @@
 - **Exit:** OMS đọc/ghi `oms.orders`; core ghi `core.audit_log`; đơn thật
   vẫn tạo được; `CREATE TABLE` bằng role OMS bị từ chối.
 
-### Phase 2b.3 — Audit outbox + CoreClient (đã xong)
+### Phase 2b.3 - Audit outbox + CoreClient (đã xong)
 
 - OMS ghi audit vào `oms.audit_outbox` trong transaction nghiệp vụ
   (`AUDIT_MODE=outbox`); publisher 5s gọi HTTP `POST /api/audit/ingest`
@@ -151,7 +168,7 @@
 - **Đã xong:** audit outbox OMS, CoreClient audit ingest, internal token,
   idempotency, retry/dead-letter.
 
-### Phase 2b.4 — Notifications qua CoreClient (đã xong)
+### Phase 2b.4 - Notifications qua CoreClient (đã xong)
 
 - OMS dùng `HttpNotificationsService` khi `NOTIFICATIONS_MODE=http`.
 - Core mở `/api/notifications/internal/*` (ingest/list/all/read/read-all)
@@ -161,7 +178,7 @@
 - **Còn lại:** CoreClient cho workflow; tách database core/oms;
   core không chạy migration OMS.
 
-### Phase 2b.6 — Approvals qua CoreClient (đã xong)
+### Phase 2b.6 - Approvals qua CoreClient (đã xong)
 
 - OMS dùng `HttpApprovalsService` khi `APPROVALS_MODE=http`.
 - Core mở `/api/approvals/internal/*` (request/get/list/approve/reject/
@@ -172,7 +189,7 @@
 - **Còn lại:** CoreClient cho workflow; tách database core/oms;
   core không chạy migration OMS.
 
-### Phase 2b.7 — Storage qua CoreClient (đã xong)
+### Phase 2b.7 - Storage qua CoreClient (đã xong)
 
 - OMS dùng `HttpStorageService` khi `STORAGE_MODE=http`.
 - Core mở `/api/files/internal/*` (upload/list/get/content/delete/
@@ -183,7 +200,7 @@
 - **Còn lại:** CoreClient cho workflow; tách database core/oms; core không
   chạy migration OMS.
 
-### Phase 2b.8 — Workflow instance qua CoreClient (đã xong một phần)
+### Phase 2b.8 - Workflow instance qua CoreClient (đã xong một phần)
 
 - OMS dùng `HttpWorkflowInstanceService` khi `WORKFLOW_MODE=http`.
 - Core mở `/api/workflow/internal/instances/*` (start/transition/get/find/
@@ -195,7 +212,7 @@
 - **Còn lại:** workflow deployment/version store, audit read; saga/outbox
   cho order + workflow; tách database và migration per schema.
 
-### Phase 2b.9 — ID counters + order outbox sang OMS (đã xong)
+### Phase 2b.9 - ID counters + order outbox sang OMS (đã xong)
 
 - Migration 037 tạo `oms.id_counters` và seed DH/LS/archive từ dữ liệu hiện
   có; OMS không ghi `core.id_counters`.
@@ -206,7 +223,7 @@
 - **Còn lại:** workflow deployment/version store, audit read; saga
   order + workflow; tách database + migration per schema.
 
-### Phase 2b.10 — Audit read + workflow version + SLA qua CoreClient (đã xong)
+### Phase 2b.10 - Audit read + workflow version + SLA qua CoreClient (đã xong)
 
 - Audit read của OMS dùng `/api/audit/internal/{list,verify}`; không đọc
   trực tiếp `core.audit_log`.
@@ -219,7 +236,7 @@
 - **Còn lại:** core vẫn đọc `oms.orders`/`oms.shipments` cho workflow task/
   storage; tách database + migration per schema; saga order + workflow.
 
-### Phase 2b.11 — OmsClient ngược cho core → OMS (đã xong)
+### Phase 2b.11 - OmsClient ngược cho core -> OMS (đã xong)
 
 - OMS mở `/api/internal/orders/{exists,deadlines,driver-ids,driver-owns}`
   bằng internal token.
@@ -230,25 +247,25 @@
 - **Còn lại:** (đã xử lý ở Phase 2b.13) tách database vật lý + migration per
   schema; compensation bền vững.
 
-### Phase 2b.12 — Saga-lite bù trừ order + workflow (đã xong một phần)
+### Phase 2b.12 - Saga-lite bù trừ order + workflow (đã xong một phần)
 
 - `WorkflowInstanceService.revertTransition` + endpoint `/revert` để lùi
   đúng một bước khi OMS không lưu được order.
 - OrdersService bù trừ:
-  - transaction tạo order lỗi sau khi core đã tạo instance → terminate
+  - transaction tạo order lỗi sau khi core đã tạo instance -> terminate
     instance;
-  - transaction transition lỗi sau khi core đã chuyển → revert transition.
+  - transaction transition lỗi sau khi core đã chuyển -> revert transition.
 - Chỉ bật khi `WORKFLOW_MODE=http`; lỗi bù trừ được log, không che lỗi gốc.
 - **Đã xong:** đơn `DH-1030` tạo/transition bình thường; revert endpoint
   sẵn sàng.
 - **Còn lại:** outbox/saga bền vững (retry qua restart), tách database vật
   lý + migration per schema.
 
-### Phase 2b.13 — Compensation bền vững + tách database vật lý (đã xong)
+### Phase 2b.13 - Compensation bền vững + tách database vật lý (đã xong)
 
 - Migration 039 tạo `oms.workflow_compensations`; `WorkflowCompensationService`
   ghi hành động terminate/revert trong cùng catch của OrdersService, scheduler
-  5s xử lý, backoff 10s→300s, dead sau 5 lần. Enqueue lỗi thì fallback gọi
+  5s xử lý, backoff 10s->300s, dead sau 5 lần. Enqueue lỗi thì fallback gọi
   trực tiếp.
 - Tách database: `ordertower_core` (Tier 1) và `ordertower_oms` (Tier 3);
   baseline schema riêng trong `infra/postgres/init/baseline/`.
@@ -261,9 +278,9 @@
   còn schema `core`.
 - **Còn lại:** app workspace riêng (Phase 4).
 
-### Phase 2b — Tách deployable và dữ liệu hoàn toàn
+### Phase 2b - Tách deployable và dữ liệu hoàn toàn
 
-- `services/core-api`, `services/oms-api`; Dockerfile/compose riêng.
+- `services/api` (`main.core.ts`/`main.oms.ts`); Dockerfile/compose riêng.
 - APISIX route `/api/core/*`, `/api/oms/*`.
 - OMS gọi core qua HTTP/outbox; idempotency; retry/dead-letter.
 - Contract test; OpenAPI core public/OMS protected.
@@ -271,7 +288,7 @@
 - **Exit:** dừng OMS, core vẫn chạy; workspace vẫn đọc core; OMS không truy
   cập DB core.
 
-### Phase 3 — Hoàn thiện Tier 1 (2–3 tuần)
+### Phase 3 - Hoàn thiện Tier 1 (2-3 tuần)
 
 - Keycloak client/service account/MFA/tenant.
 - APISIX/WAF/TLS/mTLS/rate limit/health.
@@ -281,24 +298,24 @@
 - Audit/WORM, notification, outbox, search, metrics, OpenBao.
 - **Exit:** 4 dịch vụ lõi demo được; test bảo mật/PII pass.
 
-### Phase 3a — Audit WORM + tra cứu audit (đã xong)
+### Phase 3a - Audit WORM + tra cứu audit (đã xong)
 
 - Migration 040 thêm trigger chặn UPDATE/DELETE/TRUNCATE trên
   `core.audit_log` (append-only) và index theo thời gian/actor/action/order.
 - `AuditService.search` + `GET /api/audit/search` hỗ trợ q, actor, action,
-  orderId, from/to, limit/offset; OMS gọi qua `CoreClient.searchAudit` →
+  orderId, from/to, limit/offset; OMS gọi qua `CoreClient.searchAudit` ->
   `/api/audit/internal/search`, không đọc bảng core.
 - **Đã xong:** sửa/xóa audit trực tiếp bị DB từ chối; tìm `DH-1031` trả
   đúng total/items; from sai trả 400.
 - **Còn lại:** BPMN designer, PostgREST, storage signed URL/retention,
   Keycloak service account/token exchange, WORM off-site.
 
-### Phase 3b — Storage signed URL + retention (đã xong)
+### Phase 3b - Storage signed URL + retention (đã xong)
 
 - `ObjectStorage.presignGet` + `S3_PUBLIC_ENDPOINT`: API ký URL tải ngắn hạn
-  (30–3600s) để trình duyệt tải trực tiếp từ SeaweedFS/S3.
+  (30-3600s) để trình duyệt tải trực tiếp từ SeaweedFS/S3.
 - `GET /api/files/:id/download-url?expires=...`; OMS gọi qua
-  `CoreClient.fileDownloadUrl` → `/api/files/internal/download-url`.
+  `CoreClient.fileDownloadUrl` -> `/api/files/internal/download-url`.
 - `StorageRetentionScheduler` (chỉ core, tắt khi `FILE_RETENTION_DAYS=0`):
   quét file cũ, xóa mềm metadata + xóa object, ghi audit
   `file.retention_deleted`.
@@ -307,9 +324,9 @@
 - **Còn lại:** BPMN designer, PostgREST, Keycloak service account/token
   exchange, WORM off-site.
 
-### Phase 3c — BPMN 2.0 export + designer view (MVP, đã xong)
+### Phase 3c - BPMN 2.0 export + designer view (MVP, đã xong)
 
-- `BpmnService` chuyển definition JSON ↔ BPMN 2.0 XML (startEvent/userTask/
+- `BpmnService` chuyển definition JSON <-> BPMN 2.0 XML (startEvent/userTask/
   endEvent + sequenceFlow; role/guard trong documentation).
 - `GET /api/workflow/definitions/:id/versions/:version/bpmn` trả XML;
   `POST /api/workflow/definitions/bpmn/preview` (admin/manager) parse BPMN
@@ -320,7 +337,7 @@
 - **Còn lại:** persist BPMN import thành version mới + engine chạy BPMN;
   PostgREST; Keycloak service account/token exchange; WORM off-site.
 
-### Phase 3d — BPMN import persist + đồng bộ OMS (đã xong)
+### Phase 3d - BPMN import persist + đồng bộ OMS (đã xong)
 
 - Migration 041 tạo `core.workflow_definitions` và
   `oms.workflow_definitions`; `WorkflowService` nạp definition DB khi
@@ -328,13 +345,13 @@
 - `POST /api/workflow/definitions/bpmn/import` (admin/manager) parse BPMN,
   tự chọn version số kế tiếp nếu `draft`, lưu DB, đăng ký runtime và audit.
 - Core đồng bộ definition mới + version active sang OMS qua
-  `OmsClient` → `/api/internal/workflow/definitions/{import,active}`.
+  `OmsClient` -> `/api/internal/workflow/definitions/{import,active}`.
 - **Đã xong:** OMS import `order-flow` v3 qua internal token, active v3 trả
   definition v3, export BPMN v3 200; đã dọn dữ liệu test.
 - **Còn lại:** BPMN runtime thật (thay state machine JSON), PostgREST,
   Keycloak service account/token exchange, WORM off-site.
 
-### Phase 3e — PostgREST read-only views (đã xong)
+### Phase 3e - PostgREST read-only views (đã xong)
 
 - Migration 042 tạo schema `api` + view tổng hợp không PII:
   core `workflow_summary`, `audit_recent`, `approval_summary`, `file_summary`;
@@ -346,7 +363,7 @@
 - **Còn lại:** JWT/RLS theo tenant cho PostgREST, route qua APISIX, BPMN
   runtime thật, Keycloak service account/token exchange, WORM off-site.
 
-### Phase 3f — Keycloak service account + token exchange (đã xong một phần)
+### Phase 3f - Keycloak service account + token exchange (đã xong một phần)
 
 - Thêm client confidential `ordertower-service`:
   - `serviceAccountsEnabled=true`, không bật browser/direct grant;
@@ -363,7 +380,7 @@
   bằng token exchange trả 200.
 - **Còn lại:** PostgREST JWT/RLS, BPMN runtime thật, WORM off-site.
 
-### Phase 3g — Keycloak user admin API (đã xong)
+### Phase 3g - Keycloak user admin API (đã xong)
 
 - Service account được cấp role `realm-management` `view-users`,
   `query-users`, `manage-users` qua `make keycloak-service-role`.
@@ -378,7 +395,7 @@
   `dispatcher`.
 - **Còn lại:** PostgREST JWT/RLS, BPMN runtime thật, WORM off-site.
 
-### Phase 3h — PostgREST qua APISIX + tenant RLS (đã xong)
+### Phase 3h - PostgREST qua APISIX + tenant RLS (đã xong)
 
 - APISIX thêm route `/api/auto/core/*` và `/api/auto/oms/*`:
   xác thực JWT bằng `openid-connect`, chuyển userinfo (base64 JSON) qua
@@ -389,7 +406,7 @@
   `X-Userinfo tenant-z` trả rỗng, không header trả tenant default.
 - **Còn lại:** BPMN runtime thật, WORM off-site.
 
-### Phase 3i — Audit checkpoint WORM off-site lite (đã xong)
+### Phase 3i - Audit checkpoint WORM off-site lite (đã xong)
 
 - Migration 044 tạo `core.audit_checkpoints` append-only (trigger chặn
   UPDATE/DELETE).
@@ -404,7 +421,7 @@
 - **Còn lại:** BPMN runtime thật, sink WORM thật (object lock/ImmuDB),
   PostgREST write API.
 
-### Phase 3j — Uỷ quyền task workflow (đã xong)
+### Phase 3j - Uỷ quyền task workflow (đã xong)
 
 - Migration 045 tạo `core.workflow_task_delegations` (lịch sử, revoke mềm).
 - API: `GET /api/workflow/tasks/delegations`,
@@ -419,7 +436,7 @@
 - **Còn lại:** BPMN runtime thật (thay state machine JSON), storage
   versioning, WORM thật, TLS/mTLS, test bảo mật/PII.
 
-### Phase 3k — BPMN runtime thật (đã xong)
+### Phase 3k - BPMN runtime thật (đã xong)
 
 - Thêm dependency `bpmn-engine`; runtime song song với state machine JSON.
 - Migration 046 tạo `core.bpmn_runtime_instances` (state JSONB + tasks).
@@ -432,7 +449,7 @@
   test.
 - **Còn lại:** WORM replica/object lock, TLS/mTLS, test bảo mật/PII.
 
-### Phase 3l — Storage versioning (đã xong)
+### Phase 3l - Storage versioning (đã xong)
 
 - Migration 047 thêm `document_id`, `version`, `is_current` vào `core.files`;
   backfill file cũ thành document riêng version 1.
@@ -445,7 +462,7 @@
 - **Còn lại:** object lock thật/replication vùng độc lập, TLS production
   (cert-manager/CA thật), test bảo mật/PII.
 
-### Phase 3m — WORM replica + object lock (đã xong một phần)
+### Phase 3m - WORM replica + object lock (đã xong một phần)
 
 - Migration 048 thêm `sha256` + `replica_key` cho `core.audit_checkpoints`.
 - `AuditCheckpointSink` ghi primary + replica bucket/endpoint cấu hình qua
@@ -458,10 +475,10 @@
 - **Còn lại:** object lock thật trên storage hỗ trợ (SeaweedFS local chưa
   bật), replication sang vùng/account độc lập.
 
-### Phase 3n — TLS/mTLS nội bộ + OpenBao production-like (đã xong một phần)
+### Phase 3n - TLS/mTLS nội bộ + OpenBao production-like (đã xong một phần)
 
 - Overlay `compose.tls.yaml`: APISIX HTTPS `:9443`; core-api/oms-api HTTPS
-  bắt buộc client cert; Caddy WAF và OMS→core (undici Agent) trình client
+  bắt buộc client cert; Caddy WAF và OMS->core (undici Agent) trình client
   cert; Prometheus scrape HTTPS + mTLS.
 - `scripts/gen-dev-certs.sh` sinh CA/cert; `gen-apisix-tls-config.sh` ghép
   `ssls` cho APISIX; cert/private key đã gitignore.
@@ -470,25 +487,25 @@
   cert, fallback env khi tắt.
 - **Đã kiểm:** `make tls-smoke` 8/8 đạt (APISIX 9443, core/oms mTLS, từ chối
   client không cert, OpenBao health + AppRole, 401); smoke HTTP đạt với
-  `SMOKE_SKIP_DIRECT=1`; OMS→core internal notifications trả 201 qua mTLS.
+  `SMOKE_SKIP_DIRECT=1`; OMS->core internal notifications trả 201 qua mTLS.
 - **Còn lại:** cert-manager/CA thật, Keycloak/web sau TLS ingress, Postgres
   TLS verify client, secret mount thay volume demo.
 
-### Phase 3o — Bộ test bảo mật/PII (đã xong)
+### Phase 3o - Bộ test bảo mật/PII (đã xong)
 
 - Thêm `auth.guard.spec.ts` (endpoint public, thiếu token/Bearer rỗng, token
   sai, token hợp lệ gắn user) và `internal-token.guard.spec.ts` (503 thiếu
   env, 401 thiếu/sai/khác độ dài, header dạng mảng).
 - Nhóm test bảo mật/PII gồm: auth guard, internal token, roles guard, PII
   address, public tracking, assistant redaction/guard, tenant RLS, TLS helper.
-- **Đã kiểm:** 7 test mới pass; full suite 85/804 test pass; smoke và TLS
-  smoke đạt.
+- **Đã kiểm:** 7 test mới pass; full suite 85/804 test pass (số liệu lúc
+  hoàn thành phase; hiện tại 102 suite/1108 test); smoke và TLS smoke đạt.
 - **Còn lại:** DAST/pen-test độc lập, test tải/rate limit, audit định kỳ.
 
-### Phase 4 — Tier 2 Workspace (đã xong)
+### Phase 4 - Tier 2 Workspace (đã xong)
 
 - UI Tier 2 nằm trong `apps/web` (`:3000`, route `/workspace/*`); sidebar
-  accordion `Tier 2 · H/P/D/I`, mỗi nhóm mở ra tab con.
+  accordion `Tier 2 - H/P/D/I`, mỗi nhóm mở ra tab con.
 - `apps/workspace`/`apps/oms` là app tách rời tùy chọn, tái dùng
   page/component `apps/web` qua `experimental.externalDir`; không chạy mặc
   định trong compose.
@@ -506,8 +523,14 @@
   smoke workspace 307; web/workspace build pass.
 - **Exit:** web `:3000` chạy cả Tier 2 H-P-D-I và Tier 3 OMS; flagship pass.
   Còn PostGIS/WebGIS backend thật.
+- **Rút gọn 04/12/2026 (PR #216):** Tier 2 chỉ còn Tổng quan + 4 trang (Việc
+  của tôi, Phê duyệt, Phân tích, Trợ lý AI); sidebar 20 mục, 2 nhóm chức
+  năng, không ghi nhãn Tier/H-P-D-I. Các trang drive/wiki/calendar/
+  notifications/forms/kanban/search/agents/ocr/map/catalog/cold-data đã cắt
+  khỏi workspace; mô tả H/P/D/I chi tiết ở trên là phạm vi trước khi rút
+  gọn, xem `docs/architecture.md` mục 6 để biết trạng thái hiện tại.
 
-### Phase 5 — Bốn nguyên lý (đã xong phần lớn)
+### Phase 5 - Bốn nguyên lý (đã xong phần lớn)
 
 - (i) Archive/purge/retention + Parquet cold query + lineage; DuckDB CLI
   trong API image + `/api/archive/orders/duckdb`.
@@ -518,18 +541,19 @@
 - (iv) TLS profile, PKI 2 tầng (`scripts/gen-pki.sh`), OpenBao
   production-like, NetworkPolicy, PII, ArgoCD; manifest Velero/pgBackRest/
   cert-manager; `restore-drill.sh` pass + workflow `dr-drill.yml`.
-- **Exit:** (i)–(iii) có demo/test; (iv) có manifest + drill local. Còn áp
+- **Exit:** (i)-(iii) có demo/test; (iv) có manifest + drill local. Còn áp
   dụng CA/Velero/pgBackRest trên cluster thật và DR drill định kỳ.
 - **Exit:** mỗi nguyên lý có demo script + test + số liệu.
 
-### Phase 6 — PoF và release (1 tuần)
+### Phase 6 - PoF và release (1 tuần)
 
 - License/SPDX/third-party notices/full texts; SBOM npm+container+platform.
 - CI build/test/scan; release SemVer, tag, artifact, checksum, image digest.
 - README/architecture/ADR/CHANGELOG/API docs/runbook/bug tracker.
-- **Exit:** `docs/pof.md` map từng tiêu chí → bằng chứng; release `v1.0.0`.
+- **Exit:** đối chiếu PoF từng tiêu chí với bằng chứng (checklist mục 6 +
+  `docs/olp-2026-mapping.md` mục 6); release `v1.0.0`.
 
-### Phase 7 — Demo và hardening (1 tuần)
+### Phase 7 - Demo và hardening (1 tuần)
 
 - Runbook 15 phút; slide; video; public URL; fallback.
 - E2E, security, performance, accessibility; dry run 3 lần.
@@ -597,8 +621,8 @@
 | BPMN migration phá luồng | Cao | Chạy song song; adapter; feature flag |
 | Thiếu license third-party | Trung bình | SBOM/scan; danh sách image; review trước khi thêm |
 | Demo quá tải | Trung bình | Reset/pre-warm/video; fallback luật |
-| Scope creep | Cao | Bám M1–M10; S1–S10 chỉ sau Must |
-| Overclaim | Trung bình | Ghi rõ “lite”; slide có mục Giới hạn |
+| Scope creep | Cao | Bám M1-M10; S1-S10 chỉ sau Must |
+| Overclaim | Trung bình | Ghi rõ "lite"; slide có mục Giới hạn |
 
 ## 9. Definition of Done toàn dự án
 
@@ -607,4 +631,4 @@
 - PoF đầy đủ; release `v1.0.0`.
 - Demo 15 phút + slide + video + public URL.
 - `docker compose up -d --build` từ clone sạch; `make smoke` pass.
-- Không còn tài liệu nói “2 tầng”, “14 migration”, “7 dịch vụ”, “AI chưa có”.
+- Không còn tài liệu nói "2 tầng", "14 migration", "7 dịch vụ", "AI chưa có".

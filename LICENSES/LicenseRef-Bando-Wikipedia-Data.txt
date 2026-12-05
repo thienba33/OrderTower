@@ -1,0 +1,25 @@
+Bảng ánh xạ phường/xã CŨ -> MỚI sau sáp nhập 01/07/2025
+(services/api/src/address/data/address-legacy-map.json)
+
+Dữ liệu trong tệp này là tập hợp dữ kiện hành chính công, không phải
+mã nguồn gốc của dự án, nên không áp dụng giấy phép Apache-2.0:
+
+1. Nguồn chính: Bản đồ số sapnhap.bando.com.vn, ấn phẩm của Bộ Nông
+   nghiệp và Môi trường / Nhà xuất bản Tài nguyên Môi trường và Bản đồ
+   Việt Nam, theo Nghị quyết 202/2025/QH15 và các nghị quyết sắp xếp
+   đơn vị hành chính cấp xã. Tên và mã đơn vị hành chính lấy từ văn
+   bản của cơ quan nhà nước; theo Điều 15 Luật Sở hữu trí tuệ Việt
+   Nam, văn bản quy phạm pháp luật và văn bản hành chính không phải
+   đối tượng được bảo hộ quyền tác giả. Dữ kiện (tên, mã, quan hệ
+   sáp nhập) được dùng tự do, phải ghi rõ nguồn.
+
+2. Nguồn đối chiếu: Wikipedia, "Danh sách đơn vị hành chính Việt Nam
+   được thành lập trong đợt cải cách thể chế 2024-2025", dùng để lấy
+   quận/huyện cũ và dấu hiệu tách. Nội dung Wikipedia chịu giấy phép
+   Creative Commons Attribution-ShareAlike 4.0 International
+   (CC BY-SA 4.0); khi phân phối lại tệp này phải ghi công Wikipedia
+   và các tác giả, và phần dẫn xuất từ Wikipedia vẫn chịu CC BY-SA 4.0.
+
+Tệp được sinh tự động bằng scripts/generate-legacy-map.mjs (mã nguồn
+của script chịu Apache-2.0); chỉ dữ liệu trong tệp JSON này chịu
+LicenseRef này. Khi phân phối lại tệp, giữ nguyên thông báo này.

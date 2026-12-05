@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-# Kiến trúc đích OLP PMNM 2026 — DX-OS Open-Core 3 tầng
+# Kiến trúc đích OLP PMNM 2026 - DX-OS Open-Core 3 tầng
 
 > Tài liệu này mô tả **kiến trúc đích** để đáp ứng đề OLP PMNM 2026.
 > Trạng thái hiện tại và khoảng trống xem `docs/olp-2026-mapping.md`.
@@ -7,16 +7,34 @@
 > Bản demo hiện tại gộp Tier 2 và Tier 3 vào một web app `:3000`; các app
 > tách rời `apps/workspace`/`apps/oms` chỉ là tùy chọn.
 
+## Mục lục
+
+- [1. Mục tiêu](#1-mục-tiêu)
+- [2. Nguyên tắc thiết kế](#2-nguyên-tắc-thiết-kế)
+- [3. Sơ đồ kiến trúc](#3-sơ-đồ-kiến-trúc)
+- [4. Tier 1 - Thành phần và trách nhiệm](#4-tier-1---thành-phần-và-trách-nhiệm)
+- [5. Tier 2 - Workspace H-P-D-I](#5-tier-2---workspace-h-p-d-i)
+- [6. Tier 3 - OMS](#6-tier-3---oms)
+- [7. Quyền sở hữu dữ liệu](#7-quyền-sở-hữu-dữ-liệu)
+- [8. API và routing](#8-api-và-routing)
+- [9. Triển khai](#9-triển-khai)
+- [10. Bốn nguyên lý - cách hiện thực](#10-bốn-nguyên-lý---cách-hiện-thực)
+- [11. Bảo mật và PII](#11-bảo-mật-và-pii)
+- [12. Lộ trình chuyển đổi từ hiện trạng](#12-lộ-trình-chuyển-đổi-từ-hiện-trạng)
+- [13. Quyết định công nghệ](#13-quyết-định-công-nghệ)
+- [14. Definition of Done](#14-definition-of-done)
+- [15. Rủi ro chính](#15-rủi-ro-chính)
+
 ## 1. Mục tiêu
 
 OrderTower phải trở thành một mô hình DX-OS Open-Core thực hành gồm:
 
-1. **Tier 1 — Nền tảng dịch vụ lõi headless**: PaaS không UI, cung cấp
+1. **Tier 1 - Nền tảng dịch vụ lõi headless**: PaaS không UI, cung cấp
    Identity/SSO, API Gateway, quản trị dữ liệu cấu trúc/phi cấu trúc,
    Workflow và các dịch vụ dùng chung.
-2. **Tier 2 — Không gian năng lực số H-P-D-I**: ứng dụng minh họa giao diện
+2. **Tier 2 - Không gian năng lực số H-P-D-I**: ứng dụng minh họa giao diện
    cho Human, Process, Data, Intelligence; tiêu thụ API Tier 1.
-3. **Tier 3 — Nền tảng kinh doanh số**: ứng dụng OMS/WMS/TMS cắm-rút, tiêu
+3. **Tier 3 - Nền tảng kinh doanh số**: ứng dụng OMS/WMS/TMS cắm-rút, tiêu
    thụ dịch vụ lõi, không kéo nghiệp vụ vào Tier 1.
 
 Đề chỉ yêu cầu **ít nhất một ứng dụng Tier 2**, nhưng mục tiêu của dự án là
@@ -39,47 +57,47 @@ chỉ gắn nhãn OMS thành Tier 2.
 6. **Open-source-first và OSI-approved.** Không dùng BSL/SSPL/RSAL cho thành
    phần phát hành; ngoại lệ copyleft (GPL/AGPL/MPL) phải chạy như service
    riêng và được khai báo trong `LICENSES.md` / `THIRD_PARTY_NOTICES.md`.
-7. **Không overclaim.** Tính năng “lite” phải ghi rõ là lite trong README,
+7. **Không overclaim.** Tính năng "lite" phải ghi rõ là lite trong README,
    slide và demo.
 
 ## 3. Sơ đồ kiến trúc
 
 ```text
-┌──────────────────────────────────────────────────────────────────┐
-│ Tier 3 — Nền tảng Kinh doanh số                                  │
-│  apps/oms (Next.js)          services/oms-api (NestJS)           │
-│  apps/driver (PWA)           schema oms                          │
-│  Orders · Inventory · Shipment · Return · Ticket · CRM           │
-└───────────────────────────────┬──────────────────────────────────┘
-                                │ REST + event
-┌───────────────────────────────▼──────────────────────────────────┐
-│ Tier 2 — Không gian Năng lực số H-P-D-I                          │
-│  apps/workspace (Next.js)                                        │
-│  H: My Work · Notification · Drive · Wiki · Calendar/Kanban      │
-│  P: Approval Center · BPMN Task · e-Office · Form Designer       │
-│  D: BI · DX-Score · Cold Data · Lineage · Quality · WebGIS       │
-│  I: Assistant · RAG Search · OCR · Agent Portal                  │
-└───────────────────────────────┬──────────────────────────────────┘
-                                │ REST + WebSocket
-┌───────────────────────────────▼──────────────────────────────────┐
-│ Tier 1 — DX-OS Open-Core (headless PaaS)                         │
-│  APISIX + Coraza WAF + TLS                                        │
-│  core-api (NestJS)                                               │
-│   Identity adapter (Keycloak) · Tenant · Workflow (BPMN)         │
-│   Approvals · Audit hash chain/WORM · Storage · Notification     │
-│   Search · Outbox · Event bus · Metrics · Secret                 │
-│  Postgres core schema · SeaweedFS S3 · ClamAV · OpenBao          │
-│  NATS JetStream · Meilisearch/Qdrant · Prometheus/Grafana        │
-│  ArgoCD · Velero/pgBackRest                                       │
-└──────────────────────────────────────────────────────────────────┘
++------------------------------------------------------------------+
+| Tier 3 - Nền tảng Kinh doanh số                                  |
+|  apps/oms (Next.js)          services/oms-api (NestJS)           |
+|  apps/driver (PWA)           schema oms                          |
+|  Orders - Inventory - Shipment - Return - Ticket - CRM           |
++-------------------------------+----------------------------------+
+                                | REST + event
++-------------------------------v----------------------------------+
+| Tier 2 - Không gian Năng lực số H-P-D-I                          |
+|  apps/workspace (Next.js)                                        |
+|  H: My Work - Notification - Drive - Wiki - Calendar/Kanban      |
+|  P: Approval Center - BPMN Task - e-Office - Form Designer       |
+|  D: BI - DX-Score - Cold Data - Lineage - Quality - WebGIS       |
+|  I: Assistant - RAG Search - OCR - Agent Portal                  |
++-------------------------------+----------------------------------+
+                                | REST + WebSocket
++-------------------------------v----------------------------------+
+| Tier 1 - DX-OS Open-Core (headless PaaS)                         |
+|  APISIX + Coraza WAF + TLS                                        |
+|  core-api (NestJS)                                               |
+|   Identity adapter (Keycloak) - Tenant - Workflow (BPMN)         |
+|   Approvals - Audit hash chain/WORM - Storage - Notification     |
+|   Search - Outbox - Event bus - Metrics - Secret                 |
+|  Postgres core schema - SeaweedFS S3 - ClamAV - OpenBao          |
+|  NATS JetStream - Meilisearch/Qdrant - Prometheus/Grafana        |
+|  ArgoCD - Velero/pgBackRest                                       |
++------------------------------------------------------------------+
 ```
 
-## 4. Tier 1 — Thành phần và trách nhiệm
+## 4. Tier 1 - Thành phần và trách nhiệm
 
-### 4.1. Identity/SSO — Keycloak
+### 4.1. Identity/SSO - Keycloak
 
-- Realm `ordertower`; client `ordertower-workspace`, `ordertower-oms`,
-  `ordertower-cli` (service account).
+- Realm `ordertower`; client `ordertower-web` (PKCE public),
+  `ordertower-portal` (chưa dùng UI), `ordertower-service` (service account).
 - Authorization Code + PKCE S256; access token ngắn hạn; refresh rotation.
 - MFA TOTP bắt buộc cho admin/manager; WebAuthn là tùy chọn nâng cao.
 - RBAC theo client role; claim `tenant_id`; ánh xạ role nghiệp vụ ở core.
@@ -89,24 +107,24 @@ chỉ gắn nhãn OMS thành Tier 2.
 - Service-to-service: client credentials + audience hẹp; không dùng token
   người dùng cho job hệ thống.
 
-### 4.2. API Gateway — APISIX + WAF
+### 4.2. API Gateway - APISIX + WAF
 
 - Route group:
-  - `/realms`, `/resources` → Keycloak.
-  - `/api/core/*` → core-api (OIDC bắt buộc, trừ public spec/health).
-  - `/api/oms/*` → oms-api (OIDC bắt buộc, trừ public tracking).
-  - `/ws` → realtime gateway.
-  - `/api/public/*` → public route, rate limit riêng.
+  - `/realms`, `/resources` -> Keycloak.
+  - `/api/core/*` -> core-api (OIDC bắt buộc, trừ public spec/health).
+  - `/api/oms/*` -> oms-api (OIDC bắt buộc, trừ public tracking).
+  - `/ws` -> realtime gateway.
+  - `/api/public/*` -> public route, rate limit riêng.
 - Plugin: `openid-connect`, `limit-req`, `request-id`, `response-rewrite`
   security headers, `proxy-rewrite`, health check upstream.
 - WAF Coraza + OWASP CRS chạy trước API; chặn SQLi/XSS/RCE, không chặn
   PATCH/DELETE hợp lệ.
-- TLS ở ingress; mTLS nội bộ giữa APISIX → core/oms; HSTS.
+- TLS ở ingress; mTLS nội bộ giữa APISIX -> core/oms; HSTS.
 - OpenAPI public: `/api/core/openapi.json` (không token); OMS spec cần token.
 - Không publish cổng API trực tiếp ra host trong production; chỉ loopback
   cho debug local.
 
-### 4.3. Dữ liệu có cấu trúc — PostgreSQL + PostgREST
+### 4.3. Dữ liệu có cấu trúc - PostgreSQL + PostgREST
 
 - Schema `core` và `oms` tách biệt; role DB riêng; RLS theo `tenant_id`.
 - Migration có version, chạy một lần; không đổi tên migration đã phát hành.
@@ -121,11 +139,11 @@ chỉ gắn nhãn OMS thành Tier 2.
 - **Bulk ingest**: endpoint/CLI nạp lô có idempotency key; validation và
   audit.
 
-### 4.4. Dữ liệu phi cấu trúc — SeaweedFS + ClamAV
+### 4.4. Dữ liệu phi cấu trúc - SeaweedFS + ClamAV
 
 - Bucket theo tenant; object key có prefix; metadata trong `core.files`.
-- Upload: giới hạn size/type → ClamAV `INSTREAM` → lưu S3 → hash SHA-256 →
-  metadata → audit → index.
+- Upload: giới hạn size/type -> ClamAV `INSTREAM` -> lưu S3 -> hash SHA-256 ->
+  metadata -> audit -> index.
 - File nhiễm bị chặn, đưa vào quarantine; fail-closed khi `CLAMAV_REQUIRED=1`.
 - Signed URL ngắn hạn; quyền đọc theo tenant/role; soft delete + retention.
 - Versioning tài liệu; e-Office approval; full-text extraction (PDF/DOCX)
@@ -133,11 +151,11 @@ chỉ gắn nhãn OMS thành Tier 2.
 - Form/report động: JSON Schema + `form-js`; render PDF/CSV; template có
   version.
 
-### 4.5. Workflow — BPMN 2.0
+### 4.5. Workflow - BPMN 2.0
 
-- Engine: **Flowable 7** (Apache-2.0) hoặc **`bpmn-engine`** (MIT) + `bpmn-js`.
-  Khuyến nghị Flowable nếu chấp nhận Java; `bpmn-engine` nếu muốn một runtime
-  TypeScript.
+- Engine: **`bpmn-engine`** (MIT) + `bpmn-js` (đội đã chọn, chạy song song với
+  state machine JSON); Flowable 7 (Apache-2.0) chỉ là phương án đã xem,
+  không dùng.
 - Definition versioned; deploy qua API/CLI; instance pin version.
 - Human task: claim/unclaim, complete, delegate, escalate, SLA timer.
 - Service task: gọi core API/HTTP connector có allowlist.
@@ -173,9 +191,14 @@ chỉ gắn nhãn OMS thành Tier 2.
 - Contract test: workspace/OMS chỉ gọi endpoint có trong OpenAPI core.
 - `dependency-cruiser`/ESLint rule chặn import từ core sang OMS.
 
-## 5. Tier 2 — Workspace H-P-D-I
+## 5. Tier 2 - Workspace H-P-D-I
 
-### 5.1. H — Human
+> Phạm vi Tier 2 hiện tại đã rút gọn theo PR #216 (04/12/2026): chỉ còn
+> Tổng quan + 4 trang (Việc của tôi, Phê duyệt, Phân tích, Trợ lý AI).
+> Các trang drive/wiki/calendar/forms/search/agents/ocr/map/catalog/cold-data
+> trong mục này là đích dài hạn, chưa có trong bản nộp.
+
+### 5.1. H - Human
 
 - `/workspace/my-work`: hợp nhất task workflow, approval, ticket, tài liệu.
 - `/workspace/notifications`: inbox realtime, đánh dấu đã đọc.
@@ -183,31 +206,32 @@ chỉ gắn nhãn OMS thành Tier 2.
   virus scan, version, chia sẻ.
 - `/workspace/wiki`: knowledge base Markdown, tìm kiếm full-text.
 - `/workspace/calendar`: lịch task/hạn giao; Kanban task.
-- PWA tài xế: việc được giao, chụp ảnh bằng chứng, offline queue.
+- Tài xế: việc được giao, chụp ảnh bằng chứng; màn Tài xế nằm trong web app
+  `:3000`, không tách PWA/app riêng (app native làm sau nộp).
 
-### 5.2. P — Process
+### 5.2. P - Process
 
 - `/workspace/approvals`: approval center dùng core approval.
 - `/workspace/processes`: BPMN definitions, instances, task inbox, SLA.
-- `/workspace/documents`: e-Office upload → scan → approval → ký số →
-  publish → notification → audit.
+- `/workspace/documents`: e-Office upload -> scan -> approval -> ký số ->
+  publish -> notification -> audit.
 - `/workspace/forms`: form designer + submission + report.
 - `/workspace/admin/process`: deploy version, xem diff, rollback.
 
-### 5.3. D — Data
+### 5.3. D - Data
 
 - `/workspace/analytics`: BI forecast, anomaly, recommendation, DX-Score.
 - `/workspace/cold-data`: archive runs, Parquet, cold query, retention.
-- `/workspace/lineage`: phả hệ report → metric → source → audit/archive.
+- `/workspace/lineage`: phả hệ report -> metric -> source -> audit/archive.
 - `/workspace/quality`: rule completeness/uniqueness/validity/timeliness.
 - `/workspace/catalog`: data catalog, owner, description, tags.
 - `/workspace/map`: WebGIS/PostGIS, twin đội xe, NGSI-LD.
 
-### 5.4. I — Intelligence
+### 5.4. I - Intelligence
 
 - `/workspace/assistant`: chat có citation, guardrail, fallback luật.
 - `/workspace/search`: full-text + semantic search (Qdrant).
-- `/workspace/ocr`: upload ảnh/PDF scan → OCR → index.
+- `/workspace/ocr`: upload ảnh/PDF scan -> OCR -> index.
 - `/workspace/agents`: agent registry, tool permission, run history, cost,
   success rate, human-in-the-loop approval.
 - Evaluation set + regression test cho câu trả lời AI.
@@ -217,20 +241,20 @@ chỉ gắn nhãn OMS thành Tier 2.
 Đề chỉ cần **ít nhất một ứng dụng H-P-D-I**. Tối thiểu phải có:
 
 - Một workspace shell với 4 không gian H/P/D/I.
-- Một luồng flagship: **upload tài liệu → ClamAV → BPMN duyệt → thông báo →
-  audit → full-text index → AI tóm tắt/citation → lineage**.
+- Một luồng flagship: **upload tài liệu -> ClamAV -> BPMN duyệt -> thông báo ->
+  audit -> full-text index -> AI tóm tắt/citation -> lineage**.
 - Một dashboard D: BI + DX-Score + cold data + lineage.
 - Một assistant I: tool read-only + citation + fallback luật.
 
-## 6. Tier 3 — OMS
+## 6. Tier 3 - OMS
 
-- `apps/oms` + `services/oms-api`; schema `oms`.
+- `apps/oms` + `services/api` (`main.oms.ts`, deployable `oms-api`); schema `oms`.
 - Giữ nghiệp vụ hiện có: orders 9 trạng thái, inventory 40 SKU, shipments,
   vehicles, drivers, returns, tickets, customers, channels, restricted flags.
 - Dùng core API cho audit, file, approval, notification; không tự viết lại.
 - Domain state machine cho order; workflow core chỉ cho approval/task.
 - OpenAPI riêng; UI menu riêng; không lẫn với workspace.
-- Có thể giữ `services/api` hiện tại làm facade trong giai đoạn chuyển tiếp.
+- Deployable `oms-api` chạy từ cùng image `services/api` qua `APP_MODE=oms`.
 
 ## 7. Quyền sở hữu dữ liệu
 
@@ -252,23 +276,23 @@ Báo cáo cross-domain dùng event/ETL vào `analytics`, không query OLTP chéo
 
 ### 8.1. Contract
 
-- `packages/contracts/openapi/core.yaml` — public.
-- `packages/contracts/openapi/oms.yaml` — cần token.
-- `packages/contracts/schemas/*.json` — JSON Schema dùng chung.
+- `packages/contracts/openapi/core.openapi.json` - public.
+- `packages/contracts/openapi/oms.openapi.json` - cần token.
+- `packages/contracts/schemas/*.json` - JSON Schema dùng chung.
 - CI chạy `oasdiff`/contract test để chặn breaking change.
 
 ### 8.2. Gateway
 
 ```text
-/realms, /resources              → Keycloak
-/api/core/openapi.json           → public, không token
-/api/core/health                 → public
-/api/core/*                      → core-api, OIDC
-/api/oms/openapi.json            → OIDC
-/api/oms/*                       → oms-api, OIDC
-/api/public/tracking             → public, rate limit
-/api/telemetry/readings          → device key + rate limit
-/ws                              → realtime gateway (Centrifugo/Socket.IO)
+/realms, /resources              -> Keycloak
+/api/core/openapi.json           -> public, không token
+/api/core/health                 -> public
+/api/core/*                      -> core-api, OIDC
+/api/oms/openapi.json            -> OIDC
+/api/oms/*                       -> oms-api, OIDC
+/api/public/tracking             -> public, rate limit
+/api/telemetry/readings          -> device key + rate limit
+/ws                              -> realtime gateway (Centrifugo/Socket.IO)
 ```
 
 ### 8.3. Event
@@ -284,9 +308,11 @@ Báo cáo cross-domain dùng event/ETL vào `analytics`, không query OLTP chéo
 
 ### 9.1. Local/dev
 
-- Docker Compose: postgres, keycloak, apisix, waf, seaweedfs, clamav,
-  openbao, openbao-init, core-api, oms-api, workspace, oms, prometheus,
-  grafana, optional nats, qdrant, meilisearch, flowable.
+- Docker Compose: 14 service mặc định (postgres, keycloak, apisix, waf,
+  seaweedfs, clamav, mosquitto, core-api, oms-api, insight-api, db-migrate,
+  postgrest-core, postgrest-oms, web); OpenBao + openbao-init ở profile
+  `secrets`, Prometheus + Grafana ở profile `observability`. Các app
+  `apps/workspace`/`apps/oms` là tùy chọn, không chạy mặc định.
 - `make up` = `docker compose up -d`; `make up-build` rebuild.
 - `make smoke` kiểm tra health/public/protected.
 - `make reset` xóa volume và seed lại; không dùng trong vận hành thường.
@@ -301,13 +327,13 @@ Báo cáo cross-domain dùng event/ETL vào `analytics`, không query OLTP chéo
 - Velero + pgBackRest + S3 versioning; restore drill định kỳ.
 - Prometheus/Grafana/OpenTelemetry; alert SLO; log tập trung.
 
-## 10. Bốn nguyên lý — cách hiện thực
+## 10. Bốn nguyên lý - cách hiện thực
 
 | Nguyên lý | Hiện thực | Bằng chứng |
 |---|---|---|
 | (i) Hot/cold + lakehouse | Archive đơn đóng ra Parquet/S3, manifest, DuckDB query, retention/purge, scheduler | Run archive, cold query, OLTP giảm, audit |
 | (ii) IT/OT + twin | MQTT/HTTP telemetry, device registry, twin state, NGSI-LD, PostGIS/WebGIS | 5 xe, twin online/stale/offline, bản đồ |
-| (iii) Governance + lineage | Catalog, quality rules, lineage report→source, data contract | Click lineage, quality dashboard |
+| (iii) Governance + lineage | Catalog, quality rules, lineage report->source, data contract | Click lineage, quality dashboard |
 | (iv) Zero-Trust + GitOps + recovery | TLS/mTLS, WAF, ClamAV, OpenBao, NetworkPolicy, PII, MFA, ArgoCD, Velero/pgBackRest | WAF block, EICAR, RLS, restore drill |
 
 ## 11. Bảo mật và PII
@@ -341,16 +367,16 @@ Chi tiết công việc và thứ tự xem `docs/olp-2026-workplan.md`.
 
 | Quyết định | Khuyến nghị | Lý do |
 |---|---|---|
-| BPMN engine | Flowable 7 (Apache-2.0) hoặc `bpmn-engine` (MIT) | Đúng BPMN 2.0, có designer |
+| BPMN engine | `bpmn-engine` (MIT) + state machine JSON | Đã chọn; Flowable chỉ là phương án đã xem |
 | Auto API | PostgREST (MIT) | Sinh API từ DB + RLS, đúng yêu cầu |
 | Event bus | NATS JetStream (Apache-2.0) | Nhẹ, OSI, đủ outbox/streaming |
 | Search | Postgres FTS + Meilisearch (MIT) | Full-text; Qdrant cho vector |
 | Vector DB | Qdrant (Apache-2.0) | RAG, semantic search |
-| LLM | Ollama (MIT) + Qwen2.5 (Apache-2.0) | Self-host, OSI; Cloudflare là fallback |
+| LLM | Cloudflare Workers AI (mặc định, dịch vụ bên thứ 3, key trong env) hoặc Ollama/vLLM tự host | Đúng phán BTC cho dùng API bên thứ 3; Ollama là lựa chọn tự host |
 | OCR | Tesseract (Apache-2.0) | Self-host, đủ dùng |
 | Cold query | DuckDB (MIT) + Parquet | Không cần Trino/Iceberg cho demo |
 | BI | Giữ BI hiện tại; Superset (Apache-2.0) nếu cần dashboard ngoài | Không phá code đang tốt |
-| Mobile | PWA tài xế | Đủ “mobile”, ít công |
+| Mobile | Màn Tài xế trong web app `:3000`; app native (React Native + Expo) làm sau nộp | Đủ "mobile" cho demo; không tách PWA/app riêng |
 | Secrets | OpenBao (MPL-2.0) | Thay Vault BUSL |
 | Cache | Valkey (BSD-3) nếu cần | Tránh Redis RSAL/SSPL |
 

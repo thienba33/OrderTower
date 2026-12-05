@@ -1,7 +1,27 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Changelog
 
-## [Unreleased]
+## [1.0.0] - 2026-12-06
+
+### Added
+
+- Việc của tôi theo từng account (PR #218): workflow task chỉ hiện đơn đã giao cho mình; ticket chỉ hiện khi mình xử lý/mình tạo/chờ mình duyệt; phê duyệt chỉ hiện với Quản lý/Quản trị viên; Điều phối viên gộp thành 1 dòng "Cần điều phối - N đơn chờ điều xe"; màn Tài xế ẩn với mọi vai trừ tài xế; phân trang 6/trang.
+- Workflow mặc định v3 trên DB mới (PR #217): migration 057 ghi version active cho `order-flow`; WAF route `/api/automation*` về insight-api.
+
+### Changed
+
+- Rút gọn Tier 2 (PR #216): workspace còn trang Tổng quan + 4 trang (Việc của tôi, Phê duyệt, Phân tích, Trợ lý AI); sidebar 20 mục gom theo chức năng; Docker tách profile `secrets` (OpenBao) và `observability` (Prometheus, Grafana), mặc định 14 service; thông báo gộp vào Việc của tôi; bỏ trang OCR khỏi workspace và bỏ nhãn Tier/H-P-D-I.
+- README viết lại thành hướng dẫn cài đặt từng bước cho người mới (PR #223): phân loại biến `.env`, `make build`/`make up-build`/`make smoke`, xử lý sự cố thường gặp; runbook demo đồng bộ với workspace hiện tại; `.env.example` sửa endpoint replica audit thành `seaweedfs:8333`.
+- README viết gọn từ 553 xuống 484 dòng (PR #225), giữ nguyên toàn bộ lệnh và thứ tự bước cài đặt.
+
+### Fixed
+
+- Migration 057 (PR #220, #222): header comment `//` thành `--` cho Postgres; giá trị version `'v3'` thành `'3'` khớp key definition trong `order-flow.v3.json`, DB mới chạy đúng v3 thay vì lùi về v1.
+- Docker và khởi động (PR #211, #214, #215): Postgres/PostGIS đồng minor version; healthcheck Postgres qua TCP; tăng timeout khởi động lạnh cho Keycloak và oms-api.
+- Audit và tồn kho (PR #212, #213): serialize audit append tránh trùng seq khi ghi đồng thời; áp ticket đã duyệt thì trả lại tồn kho đúng (hủy trước đóng gói chỉ trả phần giữ, hủy sau đóng gói và hoàn hàng cộng lại stock).
+- Seed giữ hàng lúc tạo đơn (PR #219): đơn mẫu giữ hàng từ lúc tạo, hết lỗi thiếu tồn kho lúc đóng gói; giảm số lượng một số dòng đơn lịch sử chưa đóng gói cho khớp tồn kho.
+- Bảo mật (PR #221): tắt tự đăng ký Keycloak; gắn `@Roles` cho các endpoint còn thiếu; WAF đưa `/api/forms`, `/api/ocr`, `/api/admin` về core-api và chặn `/api/internal/*` từ ngoài.
+- Giấy phép: khai riêng `address-legacy-map.json` trong `REUSE.toml` (dữ liệu địa giới nhà nước + Wikipedia, xem `LICENSES/LicenseRef-Bando-Wikipedia-Data.txt`); khai riêng 2 tệp danh mục hành chính `address-gazetteer.json` và `address-gazetteer-2025.ts` theo Quyết định 19/2025/QĐ-TTg của Cục Thống kê (xem `LICENSES/LicenseRef-GSO-QD19-2025.txt`); bổ sung khai báo PostGIS, bpmn-engine, DuckDB CLI, Poppler, Tesseract, pgBackRest, caniuse-lite, axe-core, argparse và mục dịch vụ bên ngoài; ghim image ClamAV `1.5.5` thay cho tag `stable`, ghi đúng `GPL-2.0-only` (đã xác minh từ header nguồn ClamAV); ghi công "© OpenStreetMap contributors" trên màn tài xế và fleet-twin.
 
 ## [0.2.0] - 2026-12-03
 
@@ -13,8 +33,8 @@
 - MFA: script `scripts/keycloak-mfa-qr-reset.sh` reset OTP credential cũ về
   `CONFIGURE_TOTP`; realm JSON gán thêm `CONFIGURE_RECOVERY_AUTHN_CODES` để
   cấu hình recovery codes sau OTP.
-- SBOM CycloneDX 1.7 regenerate (API 572, web 363 thành phần); bổ sung
-  Leaflet (BSD-2-Clause) vào third-party notices/licenses.
+- SBOM CycloneDX 1.7 regenerate (API 572, web 362 thành phần) sau khi gỡ
+  Leaflet khỏi web app; dọn Leaflet khỏi bảng kê khai giấy phép và SBOM.
 - Hợp nhất các cải tiến từ `dev`: ticket approval queue, dispatch waves,
   call stats/CSKH agent status, giữ tồn kho khi tạo đơn và toạ độ giao hàng;
   migration OMS 051-056; sidebar Tier 3 thêm Hàng chờ duyệt ticket, Điều xe
@@ -185,6 +205,25 @@
 - `LICENSES.md` bổ sung thành phần hạ tầng/observability còn thiếu;
   `THIRD_PARTY_NOTICES.md` cho license third-party.
 - Bộ test API tăng lên 91 suite / 822 test (thêm PII helper, catalog, audit outbox, notifications/approvals/storage/workflow HTTP, OmsClient, saga-lite, compensation queue, audit search, signed URL/retention, BPMN, contract snapshot, APP_MODE, forms/OCR, MQTT/PostGIS).
+- AI gợi ý và duyệt chuẩn hóa địa chỉ (PR #111, #115, #125, #128, #135, #136): gợi ý chuẩn hóa bằng LLM lai có kiểm chứng gazetteer, duyệt tay trên màn phân tách địa chỉ; địa chỉ thô chỉ tách khi người dùng bấm Tách; đơn chưa đủ tin cậy phải qua xác nhận tay.
+- Tách địa chỉ cũ sang mới trên cả nước (PR #141, #144, #197): bảng ánh xạ cũ sang mới 10.767 dòng cho 34 tỉnh; địa chỉ tách chưa đủ chuyển sang tab Lỗi phân tách, đường tính trọng số 40; khớp mờ giữ dấu, trùng tên thì báo mơ hồ thay vì đoán; địa chỉ đã tin cậy được tách thẳng thay vì từ chối.
+- Gợi ý cuộc gọi telesale tiếp theo theo quy tắc ưu tiên, tự chuyển sang cuộc gọi kế tiếp sau khi xong (PR #138).
+- AI đề xuất chia đơn kho theo đợt kèm modal duyệt và giao lại (PR #139).
+- Kết quả gọi CSKH điều chỉnh đơn (PR #160): 7 lựa chọn gồm xác nhận địa chỉ/nhận hàng/COD, đổi địa chỉ mới, hủy đơn qua yêu cầu chờ duyệt, hẹn giờ giao khác; đơn lỗi phân tách chuyển CSKH để gọi xác nhận.
+- Hàng đợi phê duyệt ticket Hủy đơn/Hoàn hàng (PR #205): CSKH tạo ticket, Quản lý/Quản trị viên duyệt, Điều phối viên thực thi; Hủy từ mọi trạng thái chưa đóng, Hoàn chỉ từ Đã giao; mỗi phê duyệt chỉ dùng một lần.
+- Giữ tồn kho khi tạo đơn và hoàn tồn khi hủy sau đóng gói hoặc trả hàng (PR #202, #204): khả dụng bằng tồn trừ phần giữ; hủy trước đóng gói chỉ trừ phần giữ, hủy sau đóng gói và Hoàn hàng cộng lại tồn.
+- API nhập kho kèm ghi audit trước/sau (PR #137).
+- Trung tâm cuộc gọi CSKH làm lại (PR #198, #201): trạng thái nhân viên, hàng đợi SLA, thống kê theo ngày và nhân viên, tự chia cuộc gọi cho nhân viên sẵn sàng, đơn lỗi phân tách vào hàng chờ gọi.
+- Màn CSKH cho nhân viên thuần chỉ thấy việc của mình và lịch sử cuộc gọi, kèm nút lấy cuộc gọi tiếp theo và tạm dừng nhận cuộc (PR #184).
+- Màn Việc của tôi cho nhân viên kho, phiếu đóng gói riêng từng đơn và in gộp theo lô (PR #186, #187, #190).
+- Thiết kế lại màn tài xế mobile thành một màn hình gọn, không khung web (PR #200).
+- Thêm sản phẩm mới vào kho (PR #178); sửa giá sản phẩm, kèm giá cho 7 SKU chưa có giá (PR #179).
+- Danh sách hạn chế làm lại theo số liệu thật từng khách: ngưỡng cảnh báo, chặn tạo đơn khi cực đoan, gỡ hạn chế có lý do, khách hạn chế đưa sang telesale (PR #180); seed 4 cờ hạn chế demo (PR #172).
+- Kênh nguồn đơn thành dữ liệu chính: tạo đơn bắt buộc chọn kênh, gộp cuộc gọi điện thoại vào nhắn tin (PR #174); chia kho trực tiếp trong bảng phân phối (PR #176).
+- Tài khoản demo kho và CSKH thêm (PR #147); 4 tài khoản tài xế khớp mã TX-1002 đến TX-1005 (PR #181).
+- Trợ lý AI thêm nhà cung cấp tương thích OpenAI và bản nháp ghi có cổng xác nhận (PR #153, #157, #158, #161).
+- Tự động hóa: scheduler, thử lại outbox, leo thang SLA, thông báo, phân trang nhật ký chạy (PR #124); lưu trữ lakehouse và retention theo lịch (PR #132); biên zero-trust và ứng dụng GitOps (PR #127).
+- Dữ liệu mẫu sinh theo phường sau sáp nhập (PR #145).
 
 ### Changed
 
@@ -194,6 +233,12 @@
 - Prometheus scrape cả `core-api:3001` và `oms-api:3002`; K8s tách target
   `ordertower-core-api`/`ordertower-oms-api`.
 - APISIX public `/api/openapi.json`; OpenAPI vẫn public ở API.
+- Thiết kế lại giao diện: token shadcn, sidebar gập được, bố cục bảng Stripe, tiêu đề trang và nút chính thống nhất (PR #140, #152).
+- Dọn text mô tả hệ thống trên màn BI, trợ lý chat kiểu ChatGPT, pill màu trạng thái đơn (PR #181, #182, #192).
+- Mốc ngày dữ liệu mẫu dời sang 27/12/2026 (PR #191).
+- Ô tìm kiếm trên header chuyển tới trang đơn hàng với bộ lọc (PR #195).
+- Chia đơn kho theo đợt vòng tròn, bỏ chia theo điểm (PR #188).
+- Tab Xác nhận chỉ hiện đơn chờ xác nhận địa chỉ (PR #182).
 
 ### Fixed
 
@@ -202,6 +247,21 @@
 - Audit đổi địa chỉ không lưu số nhà đầy đủ.
 - Tài liệu/CHANGELOG hết mô tả “2 tầng”, “14/22 migration”, “7 dịch vụ”,
   “AI/BI chưa có”.
+- Nút Xác nhận địa chỉ bấm không phản hồi: hiện banner lỗi, giải thích sai vai và lý do từng dòng, mở vai xác nhận cho Quản trị viên và Quản lý qua workflow v3 (PR #194).
+- Lịch sử liên hệ của CSKH thuần chỉ hiện cuộc gọi của chính mình (PR #189).
+- Nhãn tác nhân hệ thống hiển thị "Hệ thống" trong các màn audit (PR #193).
+- Bỏ link yêu cầu hỗ trợ cụt trên trang theo dõi công khai (PR #185).
+- Bỏ dòng Chuyến giao khỏi phiếu đóng gói của nhân viên kho (PR #203).
+- Bỏ huy hiệu chuyến giao khỏi ô tài xế trong màn giám sát đội xe (PR #199).
+- Thống kê danh sách hạn chế tính đúng theo từng khách, ngưỡng cảnh báo hoàn trên 70% hoặc không nhận từ 60% (PR #180).
+- Tách địa chỉ: sửa mã phường cũ cho khớp danh mục, giữ mã 00199 cho phường Láng; khớp phường giữ dấu, trùng tên báo mơ hồ (PR #197).
+- Sửa WAF chặn PATCH khi bấm Tách địa chỉ (PR #136).
+- Hiện mã QR đăng ký OTP lần đầu cho Quản trị viên và Quản lý (PR #134).
+
+### Removed
+
+- Bỏ bản đồ Leaflet khỏi màn tài xế, giữ danh sách đợt giao và link Chỉ đường (PR #207).
+- Bỏ nhiệt độ và pin khỏi màn giám sát đội xe (PR #173).
 
 ### Ghi nhận các thay đổi đã có trên `dev` sau `0.1.0`
 

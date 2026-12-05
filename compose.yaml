@@ -91,8 +91,13 @@ services:
       # Khởi tạo database Keycloak và user ứng dụng khi volume còn trống.
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
 
+    # Healthcheck qua TCP + database ung dung: may chu tam trong luc init
+    # van tra loi pg_isready qua socket nen healthcheck cu bao healthy
+    # qua som, db-migrate chay khi chua co cong TCP roi chet ECONNREFUSED.
+    # May chu tam khong mo TCP (listen_addresses='') nen chi co may chu
+    # that sau khi init xong moi tra loi duoc.
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ordertower -d postgres"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ordertower -d ordertower_core"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -180,7 +185,9 @@ services:
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080'"]
       interval: 10s
       timeout: 5s
-      retries: 30
+      # Khoi dong lanh Keycloak mat ~9 phut (Quarkus + Liquibase + nap realm)
+      # nen 30 lan thu (300 giay) la khong du.
+      retries: 60
       start_period: 60s
     depends_on:
       postgres:
@@ -226,7 +233,7 @@ services:
 
   clamav:
     # Kiểm dịch file upload. Lần đầu tải signature có thể mất vài phút.
-    image: clamav/clamav:stable
+    image: clamav/clamav:1.5.5
     environment:
       CLAMAV_NO_MILTERD: "true"
     ports:
@@ -241,6 +248,7 @@ services:
       start_period: 120s
 
   openbao:
+    profiles: ["secrets"]
     image: openbao/openbao:2.7.3
     command: server -dev -dev-root-token-id=${OPENBAO_ROOT_TOKEN:-dev-root-token} -dev-listen-address=0.0.0.0:8200
     environment:
@@ -257,6 +265,7 @@ services:
       retries: 12
 
   openbao-init:
+    profiles: ["secrets"]
     image: openbao/openbao:2.7.3
     depends_on:
       openbao:
@@ -308,8 +317,6 @@ services:
         condition: service_healthy
       clamav:
         condition: service_started
-      openbao-init:
-        condition: service_completed_successfully
 
   oms-api:
     build: ./services/api
@@ -322,8 +329,11 @@ services:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3002/api/health"]
       interval: 10s
       timeout: 5s
-      retries: 12
-      start_period: 30s
+      # Seed lich su chay vai phut truoc khi NestJS mo cong /api/health
+      # (onApplicationBootstrap chay truoc khi listen) nen doi start_period
+      # + retries cho du: 300 giay + 30 lan thu.
+      retries: 30
+      start_period: 300s
     environment:
       <<: *api-environment
       PORT: "3002"
@@ -352,8 +362,6 @@ services:
         condition: service_healthy
       clamav:
         condition: service_started
-      openbao-init:
-        condition: service_completed_successfully
 
   waf:
     build: ./infra/waf
@@ -366,6 +374,7 @@ services:
         condition: service_healthy
 
   prometheus:
+    profiles: ["observability"]
     image: prom/prometheus:v3.1.0
     command:
       - --config.file=/etc/prometheus/prometheus.yml
@@ -382,6 +391,7 @@ services:
       - oms-api
 
   grafana:
+    profiles: ["observability"]
     image: grafana/grafana:11.4.0
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}

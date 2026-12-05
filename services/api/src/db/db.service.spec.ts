@@ -20,7 +20,7 @@ describe('DbService', () => {
     }
   });
 
-  it('migration 001-030 áp dụng được trên pg-mem (031-056 bị bỏ qua) và chạy lại không làm gì thêm', async () => {
+  it('migration 001-030 áp dụng được trên pg-mem (031-057 bị bỏ qua) và chạy lại không làm gì thêm', async () => {
     const db = await createTestDbService();
     const first = await db.query(
       'SELECT version FROM schema_migrations ORDER BY version',

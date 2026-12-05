@@ -91,11 +91,10 @@ còn trống); DB đã có 14 dòng cũ thì khởi động lại không nạp t
 
 ## Hạn chế đã biết
 
-- Hủy đơn theo ticket từ trạng thái đã đóng gói trở đi chưa trả hàng đã
-  giữ: `InventoryService` chưa có hàm release nên `applyTicketDecision`
-  có TODO ở chỗ này. Nhánh giữ hàng lúc tạo đơn đang bổ sung vòng đời
-  giữ/trả/xuất; khi có hàm release thì gọi release trong cùng transaction
-  áp ticket trước khi lưu đơn.
+- Áp ticket hủy/hoàn trả kho giống đường chuyển thường
+  (`stockEffectForClose`): hủy trước đóng gói chỉ trả phần giữ, hủy sau
+  đóng gói và hoàn hàng thì cộng lại stock, hủy đơn đã giao không cộng
+  lại.
 - Lịch sử liên hệ 4 dòng ở màn CSKH vẫn là dữ liệu mẫu đóng băng, chưa
   nối sang API CallLog trong đợt này (theo bản dự thảo mốc 3, mục 6):
   CallLog bắt đầu trống, nối sang thì màn sẽ hiện trống cho đến khi CSKH

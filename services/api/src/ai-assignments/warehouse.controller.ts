@@ -58,14 +58,25 @@ export class WarehouseAssignmentController {
     return this.warehouse.reassign(input, req.user);
   }
 
-  // Danh sách đề xuất gần đây nhất trước.
+  // Danh sách đề xuất gần đây nhất trước. Chỉ vai xem được màn Phân phối
+  // (Điều phối viên, Quản trị viên) và Quản lý (xem đề xuất vượt tải).
   @Get('proposals')
+  @Roles(
+    BUSINESS_ROLE.ADMIN,
+    BUSINESS_ROLE.MANAGER,
+    BUSINESS_ROLE.DISPATCHER,
+  )
   list(): Promise<AiAssignmentProposal[]> {
     return this.warehouse.list();
   }
 
   // Xem lại 1 đề xuất (mở lại modal hoặc Quản lý xem đề xuất vượt tải).
   @Get(':id')
+  @Roles(
+    BUSINESS_ROLE.ADMIN,
+    BUSINESS_ROLE.MANAGER,
+    BUSINESS_ROLE.DISPATCHER,
+  )
   get(@Param('id') id: string): Promise<AiAssignmentProposal> {
     return this.warehouse.get(id);
   }
