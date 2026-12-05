@@ -12,7 +12,7 @@
 
 - Rút gọn Tier 2 (PR #216): workspace còn trang Tổng quan + 4 trang (Việc của tôi, Phê duyệt, Phân tích, Trợ lý AI); sidebar 20 mục gom theo chức năng; Docker tách profile `secrets` (OpenBao) và `observability` (Prometheus, Grafana), mặc định 14 service; thông báo gộp vào Việc của tôi; bỏ trang OCR khỏi workspace và bỏ nhãn Tier/H-P-D-I.
 - README viết lại thành hướng dẫn cài đặt từng bước cho người mới (PR #223): phân loại biến `.env`, `make build`/`make up-build`/`make smoke`, xử lý sự cố thường gặp; runbook demo đồng bộ với workspace hiện tại; `.env.example` sửa endpoint replica audit thành `seaweedfs:8333`.
-- README viết gọn từ 553 xuống 483 dòng (PR #225), giữ nguyên toàn bộ lệnh và thứ tự bước cài đặt.
+- README viết gọn từ 553 xuống 484 dòng (PR #225), giữ nguyên toàn bộ lệnh và thứ tự bước cài đặt.
 
 ### Fixed
 
