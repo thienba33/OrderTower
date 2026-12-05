@@ -8,8 +8,9 @@
 
 ## 1. Trước khi demo (checklist)
 
-- [ ] Docker Desktop chạy; `docker compose ps` đủ 18 service (openbao-init/
-      db-migrate exited là bình thường).
+- [ ] Docker Desktop chạy; `docker compose ps` đủ 14 service mặc định
+      (db-migrate exited là bình thường; thêm 4 service khi bật profile
+      secrets/observability).
 - [ ] Web `:3000/workspace` mở được; sidebar accordion H/P/D/I hoạt động;
       `/orders` mở được trong cùng app.
 - [ ] `make smoke` pass.
@@ -68,16 +69,13 @@ nghiệp vụ OMS + Hệ thống + Di động, cùng một web app `:3000`.
 5. Nếu có thời gian: thử `curl http://localhost:9080/api/orders` không token
    → 401; `http://localhost:9080/api/openapi.json` → 200.
 
-### 5:00–9:00 — Tier 2: H-P-D-I workspace
+### 5:00–9:00 — Tier 2: Không gian làm việc
 
-1. **H:** `/workspace/my-work` — việc được giao, duyệt, ticket, thông báo;
-   `/workspace/notifications` — hộp thư theo vai.
-2. **P:** `/workspace/documents` — tải tài liệu, ClamAV quét, gửi duyệt;
-   `/workspace/approvals` — duyệt/từ chối, người xin không tự duyệt.
-3. **D:** `/workspace/analytics` — dự báo, bất thường, đề xuất, DX-Score;
-   mở panel “Phả hệ dữ liệu”; `/workspace/catalog` — catalog bảng + quality
-   checks; `/workspace/cold-data` — Parquet/S3, manifest, cold query.
-4. **I:** mở widget Trợ lý AI (góc phải) hoặc `/workspace/assistant` — hỏi:
+1. **Việc của tôi:** `/workspace/my-work` — việc được giao, duyệt, ticket, thông báo.
+2. **Phê duyệt:** `/workspace/approvals` — duyệt/từ chối, người xin không tự duyệt.
+3. **Phân tích:** `/workspace/analytics` — dự báo, bất thường, đề xuất, DX-Score;
+   mở panel “Phả hệ dữ liệu”.
+4. **Trợ lý AI:** mở widget Trợ lý AI (góc phải) hoặc `/workspace/assistant` — hỏi:
    - “Có đơn nào quá hạn không?”
    - “Tồn kho nào sắp hết?”
    - “Đơn DH-1001 đang ở trạng thái nào?”
