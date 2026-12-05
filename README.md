@@ -245,7 +245,8 @@ OrderTower chạy trọn bộ bằng Docker Compose: 14 dịch vụ mặc địn
 
 ### Yêu cầu hệ thống
 
-- **Docker** và **Docker Compose** (Docker Desktop trên Windows/macOS, Docker Engine trên Linux)
+- **Docker** và **Docker Compose v2** (Docker Desktop 4.x trở lên trên Windows/macOS, Docker Engine kèm plugin Compose v2 trên Linux)
+- **Make** (chỉ để chạy lệnh tắt trong Makefile): có sẵn trên Linux/macOS. Trên Windows PowerShell chưa có, cài bằng `choco install make` hoặc `winget install GnuWin32.Make`, hoặc chạy trong WSL/Git Bash. Không có make vẫn chạy được bằng lệnh `docker compose` tương đương (xem bước 3-4). Lưu ý `make smoke` gọi script bash nên phải chạy trong WSL hoặc Git Bash, không chạy được trong PowerShell.
 - **RAM:** cấp ít nhất 6GB cho Docker. Trên Windows dùng WSL2 thì đặt trong file `.wslconfig` (xem mục Xử lý sự cố)
 - **Git**
 - **Node.js `>= 22`** và **npm** (chỉ khi chạy hoặc kiểm tra riêng từng app không qua Docker)
