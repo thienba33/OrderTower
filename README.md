@@ -288,7 +288,7 @@ OrderTower/
 | **Identity / SSO** | Keycloak + `jose` (JWKS) | 26.8.1 / `6.2.17` |
 | **API Gateway** | Apache APISIX (standalone) | 3.19.0-debian |
 | **Object Storage** | SeaweedFS (`weed mini`) + `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner` | 4.51 / `3.1177.0` / `3.1183.0` |
-| **Antivirus Scan** | ClamAV (`INSTREAM` TCP :3310) | `stable` |
+| **Antivirus Scan** | ClamAV (`INSTREAM` TCP :3310) | `1.5.5` |
 | **Testing** | Jest (`--experimental-vm-modules`) + `pg-mem` | 30.5.2 |
 
 ### Frontend Web (Tầng 2 Workspace + Tầng 3 OMS)

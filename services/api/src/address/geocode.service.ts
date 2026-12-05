@@ -36,7 +36,7 @@ export const DEFAULT_NOMINATIM_BASE_URL =
 // email giả: lần thử với contact demo@example.invalid đã bị Nominatim
 // trả "Access denied", đổi sang User-Agent này thì gọi được ngay).
 export const DEFAULT_GEOCODE_USER_AGENT =
-  'OrderTower/0.2.0 (https://github.com/thienba33/OrderTower)';
+  'OrderTower/1.0.0 (https://github.com/thienba33/OrderTower)';
 
 // Khoảng chờ tối thiểu giữa 2 request Nominatim (chính sách: tối đa
 // 1 request/giây).

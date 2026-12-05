@@ -233,7 +233,7 @@ services:
 
   clamav:
     # Kiểm dịch file upload. Lần đầu tải signature có thể mất vài phút.
-    image: clamav/clamav:stable
+    image: clamav/clamav:1.5.5
     environment:
       CLAMAV_NO_MILTERD: "true"
     ports:

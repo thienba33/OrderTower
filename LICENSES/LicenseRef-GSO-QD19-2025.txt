@@ -1,0 +1,21 @@
+Danh mục hành chính sau sáp nhập 2025
+(services/api/src/address/data/address-gazetteer.json,
+apps/web/data/address-gazetteer-2025.ts)
+
+Dữ liệu trong 2 tệp này là danh mục hành chính chính thức của Nhà nước,
+không phải mã nguồn gốc của dự án, nên không áp dụng giấy phép Apache-2.0:
+
+1. Nguồn: Quyết định 19/2025/QĐ-TTg của Thủ tướng Chính phủ (hiệu lực
+   01/07/2025), do Cục Thống kê (GSO), Bộ Tài chính quản lý mã số. Cả
+   nước còn 34 tỉnh/thành và 3.321 xã/phường, không còn cấp quận/huyện.
+   Tên và mã đơn vị hành chính lấy từ văn bản của cơ quan nhà nước; theo
+   Điều 15 Luật Sở hữu trí tuệ Việt Nam, văn bản quy phạm pháp luật và
+   văn bản hành chính không phải đối tượng được bảo hộ quyền tác giả.
+   Dữ kiện (tên, mã, quan hệ hành chính) được dùng tự do, phải ghi rõ
+   nguồn.
+
+2. Phạm vi: chỉ dữ liệu trong 2 tệp JSON/TS này chịu LicenseRef này.
+   Mã nguồn đọc và so khớp danh mục (services/api/src/address/,
+   apps/web/app/address-split/) vẫn chịu Apache-2.0. Khi phân phối lại
+   2 tệp dữ liệu, giữ nguyên thông báo này và ghi rõ nguồn theo
+   Quyết định 19/2025/QĐ-TTg.

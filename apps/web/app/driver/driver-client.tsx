@@ -803,6 +803,9 @@ function DriverListOk({ view }: { view: Extract<DriverListView, { kind: "ok" }> 
                   Giao thất bại
                 </button>
               </div>
+              <p className="pt-1 text-center text-[11px] text-slate-400">
+                © OpenStreetMap contributors
+              </p>
             </div>
           )}
 

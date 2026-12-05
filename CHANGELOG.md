@@ -1,6 +1,27 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Changelog
 
+## [1.0.0] - 2026-12-06
+
+### Added
+
+- Việc của tôi theo từng account (PR #218): workflow task chỉ hiện đơn đã giao cho mình; ticket chỉ hiện khi mình xử lý/mình tạo/chờ mình duyệt; phê duyệt chỉ hiện với Quản lý/Quản trị viên; Điều phối viên gộp thành 1 dòng "Cần điều phối - N đơn chờ điều xe"; màn Tài xế ẩn với mọi vai trừ tài xế; phân trang 6/trang.
+- Workflow mặc định v3 trên DB mới (PR #217): migration 057 ghi version active cho `order-flow`; WAF route `/api/automation*` về insight-api.
+
+### Changed
+
+- Rút gọn Tier 2 (PR #216): workspace còn trang Tổng quan + 4 trang (Việc của tôi, Phê duyệt, Phân tích, Trợ lý AI); sidebar 20 mục gom theo chức năng; Docker tách profile `secrets` (OpenBao) và `observability` (Prometheus, Grafana), mặc định 14 service; thông báo gộp vào Việc của tôi; bỏ trang OCR khỏi workspace và bỏ nhãn Tier/H-P-D-I.
+- README viết lại thành hướng dẫn cài đặt từng bước cho người mới (PR #223): phân loại biến `.env`, `make build`/`make up-build`/`make smoke`, xử lý sự cố thường gặp; runbook demo đồng bộ với workspace hiện tại; `.env.example` sửa endpoint replica audit thành `seaweedfs:8333`.
+
+### Fixed
+
+- Migration 057 (PR #220, #222): header comment `//` thành `--` cho Postgres; giá trị version `'v3'` thành `'3'` khớp key definition trong `order-flow.v3.json`, DB mới chạy đúng v3 thay vì lùi về v1.
+- Docker và khởi động (PR #211, #214, #215): Postgres/PostGIS đồng minor version; healthcheck Postgres qua TCP; tăng timeout khởi động lạnh cho Keycloak và oms-api.
+- Audit và tồn kho (PR #212, #213): serialize audit append tránh trùng seq khi ghi đồng thời; áp ticket đã duyệt thì trả lại tồn kho đúng (hủy trước đóng gói chỉ trả phần giữ, hủy sau đóng gói và hoàn hàng cộng lại stock).
+- Seed giữ hàng lúc tạo đơn (PR #219): đơn mẫu giữ hàng từ lúc tạo, hết lỗi thiếu tồn kho lúc đóng gói; giảm số lượng một số dòng đơn lịch sử chưa đóng gói cho khớp tồn kho.
+- Bảo mật (PR #221): tắt tự đăng ký Keycloak; gắn `@Roles` cho các endpoint còn thiếu; WAF đưa `/api/forms`, `/api/ocr`, `/api/admin` về core-api và chặn `/api/internal/*` từ ngoài.
+- Giấy phép: khai riêng `address-legacy-map.json` trong `REUSE.toml` (dữ liệu địa giới nhà nước + Wikipedia, xem `LICENSES/LicenseRef-Bando-Wikipedia-Data.txt`); khai riêng 2 tệp danh mục hành chính `address-gazetteer.json` và `address-gazetteer-2025.ts` theo Quyết định 19/2025/QĐ-TTg của Cục Thống kê (xem `LICENSES/LicenseRef-GSO-QD19-2025.txt`); bổ sung khai báo PostGIS, bpmn-engine, DuckDB CLI, Poppler, Tesseract, pgBackRest, caniuse-lite, axe-core, argparse và mục dịch vụ bên ngoài; ghim image ClamAV `1.5.5` thay cho tag `stable`, ghi đúng `GPL-2.0-only` (đã xác minh từ header nguồn ClamAV); ghi công "© OpenStreetMap contributors" trên màn tài xế và fleet-twin.
+
 ## [0.2.0] - 2026-12-03
 
 ### Added
