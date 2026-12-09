@@ -93,7 +93,7 @@ export default function ApprovalQueueClient({
         },
       );
       if (!res.ok) {
-        let message = `API trả về ${res.status}.`;
+        let message = "Không thực hiện được, vui lòng thử lại sau.";
         try {
           const data: unknown = await res.json();
           const text = (data as Record<string, unknown> | null)?.message;
@@ -246,7 +246,7 @@ export default function ApprovalQueueClient({
         return;
       }
       if (!response.ok) {
-        let message = `API trả về ${response.status}.`;
+        let message = "Không thực hiện được, vui lòng thử lại sau.";
         try {
           const data: unknown = await response.json();
           const text = (data as Record<string, unknown> | null)?.message;

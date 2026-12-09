@@ -92,7 +92,7 @@ export default function NotificationsSection({
         method: "POST",
       });
       if (!response.ok) {
-        throw new Error(`API trả về ${response.status}.`);
+        throw new Error("Không thực hiện được, vui lòng thử lại sau.");
       }
       const updated = (await response.json()) as ApiNotification;
       if (updated.readAt !== null) {
@@ -116,7 +116,7 @@ export default function NotificationsSection({
         method: "POST",
       });
       if (!response.ok) {
-        throw new Error(`API trả về ${response.status}.`);
+        throw new Error("Không thực hiện được, vui lòng thử lại sau.");
       }
       setItems([]);
       router.refresh();

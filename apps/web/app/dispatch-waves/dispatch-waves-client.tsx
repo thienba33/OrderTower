@@ -417,7 +417,7 @@ export default function DispatchWavesClient({
         <div className="min-w-0 flex-1">
           <h1 className="text-lg font-semibold text-slate-900">Điều xe theo đợt</h1>
           <p className="text-sm text-slate-500">
-            Gom tối đa {MAX_WAVE_ORDERS} đơn chờ điều xe thành 1 đợt, giao cho 1 tài xế và 1 xe.
+            Gom tối đa {MAX_WAVE_ORDERS} đơn chờ điều xe thành 1 đợt cho 1 tài xế.
           </p>
         </div>
         <button

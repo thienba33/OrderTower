@@ -32,14 +32,14 @@ import {
 const JOB_LABEL: Record<ApiAutomationJobName, string> = {
   "outbox-relay": "Chuyển tiếp sự kiện",
   "sla-scan": "Quét hạn giao (SLA)",
-  "lakehouse-archive": "Lưu trữ dữ liệu lạnh",
+  "lakehouse-archive": "Lưu trữ dữ liệu cũ",
 };
 
 const JOB_DESCRIPTION: Record<ApiAutomationJobName, string> = {
-  "outbox-relay": "Phát sự kiện chờ xử lý, thử lại theo chu kỳ và ghi nhận lỗi vượt ngưỡng.",
-  "sla-scan": "Quét đơn quá hạn giao để tạo thông báo và nhắc vượt cấp.",
+  "outbox-relay": "Phát sự kiện chờ xử lý và thử lại khi lỗi.",
+  "sla-scan": "Quét đơn quá hạn giao và nhắc vượt cấp.",
   "lakehouse-archive":
-    "Xuất đơn đã đóng quá thời gian lưu giữ sang Parquet và ghi chỉ mục.",
+    "Xuất đơn đã đóng quá thời gian lưu giữ sang kho lưu trữ và ghi chỉ mục.",
 };
 
 const SUMMARY_KEY_LABEL: Record<string, string> = {
@@ -119,7 +119,7 @@ function apiMessage(
 ): string {
   return typeof data?.message === "string"
     ? data.message
-    : `API trả về ${status}.`;
+    : "Không thực hiện được, vui lòng thử lại sau.";
 }
 
 async function getJson<T>(url: string): Promise<T> {

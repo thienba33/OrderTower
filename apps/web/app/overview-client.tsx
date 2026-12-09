@@ -46,7 +46,7 @@ const MY_WORK_COLUMNS: TableColumn<MyWorkRow>[] = [
 ];
 
 const LOW_STOCK_COLUMNS: TableColumn<LowStockRow>[] = [
-  { key: "sku", header: "SKU", render: (row) => row.sku, cellClassName: "text-xs font-medium text-gray-900" },
+  { key: "sku", header: "Mã hàng", render: (row) => row.sku, cellClassName: "text-xs font-medium text-gray-900" },
   { key: "name", header: "Tên hàng", render: (row) => row.name, cellClassName: "text-xs text-gray-700" },
   { key: "stock", header: "Tồn kho", render: (row) => `${row.stock} ${row.unit}`, cellClassName: "text-xs font-medium text-red-700" },
   { key: "status", header: "Trạng thái", render: (row) => row.status, cellClassName: "text-xs text-gray-700" },
@@ -109,7 +109,7 @@ export default function OverviewClient({ view }: { view: OverviewView }) {
           tasks.push({ count: view.pendingTotal, title: "Đề xuất chờ duyệt", detail: "Con người quyết, hệ thống không tự quyết", href: "/workspace/approvals", tone: "amber" });
         }
         if (view.lowStock !== null && view.lowStock.total > 0) {
-          tasks.push({ count: view.lowStock.total, title: "SKU sắp hết hàng", detail: "Tồn kho dưới 7 ngày bán", href: "/warehouse", tone: "amber" });
+          tasks.push({ count: view.lowStock.total, title: "Mặt hàng sắp hết", detail: "Tồn kho dưới 7 ngày bán", href: "/warehouse", tone: "amber" });
         }
         if (view.myWork !== null && view.myWork.waiting > 0) {
           tasks.push({ count: view.myWork.waiting, title: "Việc của tôi đang chờ", detail: "Đơn được giao cho bạn, chưa đóng gói", href: "/warehouse/my-work", tone: "dark" });
@@ -389,17 +389,17 @@ export default function OverviewClient({ view }: { view: OverviewView }) {
       )}
 
       {view.lowStock !== null && (
-        <section aria-label="SKU sắp hết hàng" className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-4">
+        <section aria-label="Mặt hàng sắp hết" className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-gray-900">SKU sắp hết hàng ({view.lowStock.total})</h2>
+            <h2 className="text-sm font-semibold text-gray-900">Mặt hàng sắp hết ({view.lowStock.total})</h2>
             <Link href="/warehouse" className="whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-primary">
               Xem tồn kho
             </Link>
           </div>
-          <Table bare columns={LOW_STOCK_COLUMNS} rows={view.lowStock.rows} rowKey={(row) => row.sku} emptyText="Không có SKU sắp hết hàng." />
+          <Table bare columns={LOW_STOCK_COLUMNS} rows={view.lowStock.rows} rowKey={(row) => row.sku} emptyText="Không có mặt hàng sắp hết." />
           {view.lowStock.total > view.lowStock.rows.length && (
             <p className="text-xs text-gray-700">
-              Hiện 5 SKU tồn thấp nhất, còn {view.lowStock.total - view.lowStock.rows.length} SKU sắp hết nữa.
+              Hiện 5 mặt hàng tồn thấp nhất, còn {view.lowStock.total - view.lowStock.rows.length} mặt hàng sắp hết nữa.
             </p>
           )}
         </section>

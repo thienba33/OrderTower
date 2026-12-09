@@ -83,7 +83,7 @@ export default async function DriverDetailPage({ params }: { params: { id: strin
       <DriverDetailClient
         view={{
           kind: "error",
-          message: orderRes ? `API trả về ${orderRes.status}.` : "Không gọi được API.",
+          message: orderRes ? "Không thực hiện được, vui lòng thử lại sau." : "Không gọi được API.",
         }}
       />
     );
@@ -92,7 +92,7 @@ export default async function DriverDetailPage({ params }: { params: { id: strin
   if (orderRaw === null || typeof orderRaw !== "object") {
     return (
       <DriverDetailClient
-        view={{ kind: "error", message: "API trả về dữ liệu không đúng dạng." }}
+        view={{ kind: "error", message: "Không tải được dữ liệu, vui lòng thử lại sau." }}
       />
     );
   }

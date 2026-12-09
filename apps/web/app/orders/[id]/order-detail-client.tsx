@@ -146,7 +146,7 @@ export default function OrderDetailClient({
 
   const creator =
     order.history.length > 0
-      ? `${order.history[0].by} (${order.history[0].role})`
+      ? `${displayActor(order.history[0].by)} (${order.history[0].role})`
       : "-";
 
   // Các chuyển đi ra từ trạng thái hiện tại mà vai của người gọi được làm.

@@ -597,7 +597,7 @@ export function computeDxScore(input: {
       : measuredRatio(
           manual.length / audit.length,
           audit.length,
-          `${manual.length}/${audit.length} bước trong log do con người thực hiện (actor khác 'seed' và 'system').`,
+          `${manual.length}/${audit.length} bước trong log do con người thực hiện (không tính tác vụ hệ thống).`,
         );
   const decided = approvals.filter(
     (approval) => approval.decidedAt !== null,

@@ -107,7 +107,7 @@ export default function FleetTwinClient({
         const message =
           data && typeof data === "object" && "message" in data
             ? String((data as { message?: unknown }).message)
-            : `API trả về ${response.status}.`;
+            : "Không thực hiện được, vui lòng thử lại sau.";
         setError(message);
         return;
       }

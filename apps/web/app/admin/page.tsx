@@ -43,7 +43,7 @@ async function fetchJson(path: string): Promise<unknown> {
   const res = await safeFetch(path);
   if (res === null || !res.ok) {
     const status = res === null ? 0 : res.status;
-    throw new ApiError(status, `API trả về ${status === 0 ? "lỗi mạng" : status}.`);
+    throw new ApiError(status, "Không thực hiện được, vui lòng thử lại sau.");
   }
   return res.json().catch(() => null);
 }
@@ -84,10 +84,10 @@ export default async function QuanTriPage() {
       fetchVerify(),
     ]);
     if (!Array.isArray(auditRaw)) {
-      throw new ApiError(0, "API trả về danh sách audit không đúng dạng.");
+      throw new ApiError(0, "Không tải được dữ liệu, vui lòng thử lại sau.");
     }
     if (!Array.isArray(definitionsRaw)) {
-      throw new ApiError(0, "API trả về danh sách định nghĩa không đúng dạng.");
+      throw new ApiError(0, "Không tải được dữ liệu, vui lòng thử lại sau.");
     }
     audit = auditRaw as ApiAuditRecord[];
     definitions = definitionsRaw as ApiWorkflowDefinition[];

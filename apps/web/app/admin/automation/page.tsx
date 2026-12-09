@@ -19,7 +19,7 @@ import {
 async function fetchJson(path: string): Promise<unknown> {
   const response = await apiFetch(path);
   if (!response.ok) {
-    throw new ApiError(response.status, `API trả về ${response.status}.`);
+    throw new ApiError(response.status, "Không thực hiện được, vui lòng thử lại sau.");
   }
   return response.json().catch(() => null);
 }
@@ -51,10 +51,10 @@ export default async function AutomationPage() {
       typeof statusRaw !== "object" ||
       !Array.isArray((statusRaw as { jobs?: unknown }).jobs)
     ) {
-      throw new ApiError(0, "API trả về trạng thái automation không đúng dạng.");
+      throw new ApiError(0, "Không tải được dữ liệu, vui lòng thử lại sau.");
     }
     if (!isPage(runsRaw) || !isPage(notificationsRaw)) {
-      throw new ApiError(0, "API trả về run log không đúng dạng phân trang.");
+      throw new ApiError(0, "Không tải được dữ liệu, vui lòng thử lại sau.");
     }
     status = statusRaw as ApiAutomationStatus;
     runs = runsRaw as ApiAutomationRunPage;

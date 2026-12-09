@@ -84,19 +84,19 @@ export default async function PackingSlipPage({ params }: { params: { id: string
       return loginView("Phiên đăng nhập đã hết hạn.");
     }
     return errorView(
-      orderRes ? `API trả về ${orderRes.status}.` : "Không gọi được API.",
+      orderRes ? "Không thực hiện được, vui lòng thử lại sau." : "Không gọi được API.",
     );
   }
   // Tên và đơn giá từng dòng tra từ kho theo SKU; kho tải lỗi thì báo
   // lỗi cả trang giống trang chi tiết đơn.
   if (inventoryRes === null || !inventoryRes.ok) {
-    return errorView("API trả về lỗi khi tải dữ liệu kho cho phiếu đóng gói.");
+    return errorView("Không tải được dữ liệu, vui lòng thử lại sau.");
   }
 
   const order: unknown = await orderRes.json().catch(() => null);
   const products: unknown = await inventoryRes.json().catch(() => null);
   if (order === null || typeof order !== "object" || !Array.isArray(products)) {
-    return errorView("API trả về dữ liệu không đúng dạng.");
+    return errorView("Không tải được dữ liệu, vui lòng thử lại sau.");
   }
 
   return (

@@ -76,7 +76,7 @@ export default async function BatchPrintPage({
       <div className="flex flex-col gap-4">
         <h1 className="text-xl font-semibold text-gray-900">In phiếu đóng gói</h1>
         <p className="rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700">
-          Không tải được phiếu đóng gói: API trả về lỗi khi tải dữ liệu kho.
+          Không tải được phiếu đóng gói: Không tải được dữ liệu, vui lòng thử lại sau.
         </p>
       </div>
     );
@@ -87,7 +87,7 @@ export default async function BatchPrintPage({
       <div className="flex flex-col gap-4">
         <h1 className="text-xl font-semibold text-gray-900">In phiếu đóng gói</h1>
         <p className="rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700">
-          Không tải được phiếu đóng gói: API trả về dữ liệu không đúng dạng.
+          Không tải được phiếu đóng gói: Không tải được dữ liệu, vui lòng thử lại sau.
         </p>
       </div>
     );

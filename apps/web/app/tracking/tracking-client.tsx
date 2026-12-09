@@ -130,7 +130,7 @@ export default function TrackingClient() {
         setError(
           typeof message === "string" && message.length > 0
             ? message
-            : `API trả về ${response.status}.`,
+            : "Không thực hiện được, vui lòng thử lại sau.",
         );
         setResult(null);
         return;
