@@ -26,7 +26,6 @@ describe('core OpenAPI spec', () => {
     for (const path of [
       '/openapi.json',
       '/health',
-      '/public/tracking',
       '/orders',
       '/orders/{id}/transitions',
       '/inventory/{sku}/restock',

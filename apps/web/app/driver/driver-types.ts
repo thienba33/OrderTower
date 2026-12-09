@@ -4,10 +4,8 @@
 // của tài xế, đơn của từng shipment. Kiểu DriverOrder trong data/driver.ts
 // là dữ liệu mẫu đóng băng nên không dùng lại ở đây; 2 màn này đọc API
 // thật. ApiOrderDetail, ApiShipment, ApiDriver, ApiVehicle dùng lại từ màn
-// chi tiết đơn, ApiDeliveryEvent dùng lại từ màn theo dõi, ApiInventoryItem
-// dùng lại từ màn danh sách đơn.
+// chi tiết đơn, ApiInventoryItem dùng lại từ màn danh sách đơn.
 import type { ApiInventoryItem } from "../orders/orders-types";
-import type { ApiDeliveryEvent } from "../tracking/tracking-types";
 import type {
   ApiDriver,
   ApiOrderDetail,
@@ -16,7 +14,21 @@ import type {
   ApiVehicle,
 } from "../orders/[id]/order-detail-types";
 
-export type { ApiDeliveryEvent, ApiDriver, ApiInventoryItem, ApiOrderDetail, ApiShipment, ApiShipmentStatus, ApiVehicle };
+export type { ApiDriver, ApiInventoryItem, ApiOrderDetail, ApiShipment, ApiShipmentStatus, ApiVehicle };
+
+// Su kien giao hang cua mot shipment (ghi boi tai xe hoac he thong).
+export interface ApiDeliveryEvent {
+  id: string;
+  shipmentId: string;
+  orderId: string;
+  type: string;
+  note: string | null;
+  proofPhotoKey: string | null;
+  by: string;
+  role: string;
+  at: string;
+  createdAt: string;
+}
 
 // Nhãn hiển thị cho trạng thái shipment trên màn tài xế. "Giao thất bại"
 // hiện là "Giao không thành công" như khung mẫu.

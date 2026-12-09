@@ -53,7 +53,6 @@ const KEYCLOAK_ROLE_TO_BUSINESS_ROLE: Record<string, string> = {
   'customer-service': 'Nhân viên chăm sóc khách hàng',
   driver: 'Tài xế',
   manager: 'Quản lý',
-  customer: 'Khách hàng mô phỏng',
 };
 
 function mapRoles(keycloakRoles: unknown): string[] {

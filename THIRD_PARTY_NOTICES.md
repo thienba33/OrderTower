@@ -22,7 +22,6 @@ thành phần giữ giấy phép gốc của nó.
 | PostGIS 3.x (postgresql-16-postgis-3, Debian bookworm) | GPL-2.0 | https://postgis.net/ |
 | SeaweedFS 4.51 | Apache-2.0 | https://github.com/seaweedfs/seaweedfs |
 | ClamAV 1.5.5 | GPL-2.0-only | https://github.com/Cisco-Talos/clamav |
-| OpenBao 2.7.3 | MPL-2.0 | https://github.com/openbao/openbao |
 | Mosquitto 2.0.20 | EPL-2.0 | https://github.com/eclipse-mosquitto/mosquitto |
 | PostgREST v12.2.12 | MIT | https://github.com/PostgREST/postgrest |
 | DuckDB CLI v1.1.3 | MIT | https://github.com/duckdb/duckdb |
@@ -30,8 +29,6 @@ thành phần giữ giấy phép gốc của nó.
 | Tesseract (tesseract-ocr, theo Debian bookworm) | Apache-2.0 | https://github.com/tesseract-ocr/tesseract |
 | Caddy 2.11.4 | Apache-2.0 | https://github.com/caddyserver/caddy |
 | Coraza / OWASP CRS | Apache-2.0 | https://github.com/corazawaf/coraza · https://github.com/coreruleset/coreruleset |
-| Prometheus v3.1.0 | Apache-2.0 | https://github.com/prometheus/prometheus |
-| Grafana 11.4.0 | AGPL-3.0 | https://github.com/grafana/grafana |
 
 ## Application dependencies
 
@@ -72,11 +69,11 @@ thành phần giữ giấy phép gốc của nó.
 
 ## Ghi chú license
 
-- **GPL-2.0-only (ClamAV)** và **AGPL-3.0 (Grafana)** là giấy phép OSI-approved
-  nhưng copyleft. Các thành phần này chạy như service riêng, giao tiếp qua
+- **GPL-2.0-only (ClamAV)** là giấy phép OSI-approved
+  nhưng copyleft. Thành phần này chạy như service riêng, giao tiếp qua
   TCP/HTTP, không được link vào mã Apache-2.0 của OrderTower. ClamAV ghi
   "GPL-2.0-only" vì header nguồn của nó chỉ ghi "GNU General Public License
   version 2", không có điều khoản "or any later version".
 - Không dùng **Vault (BUSL)**, **Redpanda (BSL)** hoặc **Redis 7.4+ (RSAL/SSPL)**
-  trong sản phẩm phát hành; dùng OpenBao, NATS/Kafka, Valkey.
+  trong sản phẩm phát hành; dùng NATS/Kafka, Valkey.
 - Nếu thêm dependency/image mới, cập nhật bảng này và SBOM trước khi merge.

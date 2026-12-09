@@ -9,7 +9,6 @@ export const BUSINESS_ROLE = {
   WAREHOUSE: 'Nhân viên kho',
   CUSTOMER_SERVICE: 'Nhân viên chăm sóc khách hàng',
   DRIVER: 'Tài xế',
-  CUSTOMER: 'Khách hàng mô phỏng',
 } as const;
 
 export type BusinessRole = (typeof BUSINESS_ROLE)[keyof typeof BUSINESS_ROLE];
@@ -21,7 +20,6 @@ const {
   WAREHOUSE,
   CUSTOMER_SERVICE,
   DRIVER,
-  CUSTOMER,
 } = BUSINESS_ROLE;
 
 // Toàn bộ vai nội bộ (không gồm khách hàng mô phỏng). Dùng cho các endpoint
@@ -203,13 +201,11 @@ export const APPROVAL_READ_ROLES: readonly string[] = [
 
 export const WORKFLOW_READ_ROLES: readonly string[] = INTERNAL_ROLES;
 
-// Trợ lý AI đọc dữ liệu vận hành; tài xế/khách hàng không có màn này.
+// Trợ lý AI chỉ dành cho quản trị viên, quản lý và điều phối viên.
 export const ASSISTANT_ROLES: readonly string[] = [
   ADMIN,
   MANAGER,
   DISPATCHER,
-  WAREHOUSE,
-  CUSTOMER_SERVICE,
 ];
 
 export const WORKFLOW_INSTANCE_ROLES: readonly string[] = [ADMIN, MANAGER];

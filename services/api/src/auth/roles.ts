@@ -11,7 +11,6 @@ export const KEYCLOAK_ROLE_TO_DEFINITION_ROLE: Record<string, string> = {
   'customer-service': 'Nhân viên chăm sóc khách hàng',
   driver: 'Tài xế',
   manager: 'Quản lý',
-  customer: 'Khách hàng mô phỏng',
 };
 
 export function mapKeycloakRolesToDefinitionRoles(

@@ -33,8 +33,7 @@ status_in() {
 
 printf 'OrderTower TLS/mTLS smoke\n'
 printf '  Gateway TLS: https://apisix:9443 (từ core-api)\n'
-printf '  Core mTLS:   https://127.0.0.1:3001\n'
-printf '  OpenBao TLS: https://openbao:8200\n\n'
+printf '  Core mTLS:   https://127.0.0.1:3001\n\n'
 
 if [ ! -f "$CA" ] || [ ! -f "$CLIENT_CERT" ] || [ ! -f "$CLIENT_KEY" ]; then
   printf 'Thiếu cert trong %s; chạy make tls-certs trước.\n' "$CERT_DIR" >&2
@@ -59,26 +58,6 @@ code="$(status_in core-api "--cacert /certs/ca.crt https://127.0.0.1:3001/api/he
 
 code="$(status_in oms-api "--cacert /certs/ca.crt --cert /certs/client.crt --key /certs/client.key https://127.0.0.1:3002/api/health")"
 [ "$code" = "200" ] && pass "oms-api HTTPS + client cert" || fail "oms-api HTTPS + client cert: $code"
-
-health="$(exec_in core-api sh -c \
-  'curl -fsS --max-time 10 --cacert /certs/ca.crt https://openbao:8200/v1/sys/health' \
-  2>/dev/null || true)"
-if printf '%s' "$health" | grep -q '"initialized":true' &&
-  printf '%s' "$health" | grep -q '"sealed":false'; then
-  pass "OpenBao HTTPS initialized + unsealed"
-else
-  fail "OpenBao HTTPS health: $health"
-fi
-
-login="$(exec_in core-api sh -c '
-  role="$(cat /bao/approle/role-id)"
-  secret="$(cat /bao/approle/secret-id)"
-  curl -fsS --max-time 10 --cacert /certs/ca.crt -X POST \
-    -d "{\"role_id\":\"${role}\",\"secret_id\":\"${secret}\"}" \
-    https://openbao:8200/v1/auth/approle/login
-' 2>/dev/null || true)"
-printf '%s' "$login" | grep -q '"client_token"' \
-  && pass "OpenBao AppRole login" || fail "OpenBao AppRole login"
 
 code="$(status_in core-api "--cacert /certs/ca.crt https://apisix:9443/api/orders")"
 [ "$code" = "401" ] && pass "API qua APISIX HTTPS trả 401 khi thiếu token" \

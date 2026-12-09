@@ -23,4 +23,4 @@ Biến môi trường:
 - `NEXT_PUBLIC_OMS_ONLY=1`
 
 Menu chỉ hiển thị Tier 3 (đơn hàng, kho, phân phối, CSKH, đội xe, hạn chế,
-địa chỉ, telesale) và màn di động/tracking; không hiển thị H-P-D-I.
+địa chỉ, telesale) và màn di động; không hiển thị H-P-D-I.

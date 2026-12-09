@@ -73,7 +73,6 @@ wait_for_status "PostgREST core qua APISIX thi?u token" "$GATEWAY/api/auto/core/
 wait_for_status "PostgREST OMS qua APISIX thi?u token" "$GATEWAY/api/auto/oms/order_summary" 401 || true
 wait_for_status "API bảo vệ trả 401 khi thiếu token" "$GATEWAY/api/orders" 401 || true
 wait_for_status "Keycloak OIDC discovery" "$GATEWAY/realms/ordertower/.well-known/openid-configuration" 200 || true
-wait_for_status "Web tracking" "$WEB/tracking" 200 || true
 wait_for_status "Web workspace chuyển login khi chưa đăng nhập" "$WEB/workspace" 307 || true
 wait_for_status "Web workspace my-work" "$WEB/workspace/my-work" 307 || true
 wait_for_status "Web workspace documents" "$WEB/workspace/documents" 307 || true
@@ -81,27 +80,6 @@ wait_for_status "Web workspace catalog" "$WEB/workspace/catalog" 307 || true
 wait_for_status "Web workspace notifications" "$WEB/workspace/notifications" 307 || true
 wait_for_status "Web OMS orders" "$WEB/orders" 307 || true
 wait_for_status "Insight API health trực tiếp" "$INSIGHT_DIRECT/api/health" 200 || true
-
-tracking_body="$(
-  curl -sS --max-time 10 \
-    "$GATEWAY/api/public/tracking?orderId=${SMOKE_ORDER_ID}&phone=${SMOKE_PHONE}" \
-    2>/dev/null || true
-)"
-if printf '%s' "$tracking_body" | grep -q '"order"'; then
-  pass "Public tracking trả đơn mẫu ${SMOKE_ORDER_ID}"
-else
-  fail "Public tracking không trả đơn mẫu ${SMOKE_ORDER_ID}"
-fi
-if printf '%s' "$tracking_body" | grep -q '"street"'; then
-  fail "Public tracking còn trả street (PII)"
-else
-  pass "Public tracking không trả street"
-fi
-if printf '%s' "$tracking_body" | grep -q '"raw"'; then
-  fail "Public tracking còn trả raw (PII)"
-else
-  pass "Public tracking không trả raw"
-fi
 
 openapi_body="$(
   curl -sS --max-time 10 "$GATEWAY/api/openapi.json" 2>/dev/null || true

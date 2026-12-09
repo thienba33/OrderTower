@@ -107,23 +107,6 @@ describe('StorageService', () => {
     ).rejects.toThrow(BadRequestException);
   });
 
-  it('customer không được upload', async () => {
-    const { service } = buildServices();
-    await expect(
-      service.upload(
-        {
-          buffer: IMAGE,
-          originalName: 'anh.jpg',
-          mime: 'image/jpeg',
-          size: IMAGE.length,
-          kind: 'proof_photo',
-          orderId: 'DH-1001',
-        },
-        caller('khach', ['Khách hàng mô phỏng']),
-      ),
-    ).rejects.toThrow(ForbiddenException);
-  });
-
   it('tài xế chỉ upload được proof_photo', async () => {
     const { service } = buildServices();
     await expect(
