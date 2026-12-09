@@ -2243,30 +2243,6 @@
           "version"
         ],
         "additionalProperties": true
-      },
-      "PublicTracking": {
-        "type": "object",
-        "properties": {
-          "orderId": {
-            "type": "string"
-          },
-          "state": {
-            "type": "string"
-          },
-          "timeline": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {},
-              "additionalProperties": true
-            }
-          }
-        },
-        "required": [
-          "orderId",
-          "state"
-        ],
-        "additionalProperties": true
       }
     }
   }
