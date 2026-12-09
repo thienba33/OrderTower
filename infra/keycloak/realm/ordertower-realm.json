@@ -33,9 +33,6 @@
         },
         {
           "name": "manager"
-        },
-        {
-          "name": "customer"
         }
       ],
       "ordertower-portal": [
@@ -56,9 +53,6 @@
         },
         {
           "name": "manager"
-        },
-        {
-          "name": "customer"
         }
       ]
     }
@@ -656,32 +650,6 @@
         "CONFIGURE_TOTP",
         "CONFIGURE_RECOVERY_AUTHN_CODES"
       ]
-    },
-    {
-      "username": "demo.customer",
-      "enabled": true,
-      "email": "demo.customer@example.test",
-      "firstName": "Demo",
-      "lastName": "customer",
-      "credentials": [
-        {
-          "type": "password",
-          "value": "${ORDERTOWER_DEMO_PASSWORD}",
-          "temporary": false
-        }
-      ],
-      "clientRoles": {
-        "ordertower-web": [
-          "customer"
-        ],
-        "account": [
-          "view-profile",
-          "manage-account"
-        ],
-        "ordertower-portal": [
-          "customer"
-        ]
-      }
     }
   ]
 }

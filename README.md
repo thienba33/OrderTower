@@ -63,7 +63,6 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (1 kho, 1 đ�
 | **Tài xế** | Chỉ xem chuyến của mình, giao/báo thất bại kèm ảnh bằng chứng |
 | **Quản lý** | Duyệt điểm nhạy cảm, theo dõi DX-Score |
 | **Quản trị viên** | Giám sát audit log, định nghĩa workflow, phân quyền |
-| **Khách hàng mô phỏng** | Tra cứu đơn công khai bằng mã đơn và SĐT |
 
 ---
 
@@ -86,9 +85,9 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (1 kho, 1 đ�
 | **Workspace (Tier 2)** | Web app `:3000`, sidebar 20 mục, 2 mục lớn Nghiệp vụ (Tier 3) và Không gian làm việc (Tier 2, 5 mục: Tổng quan + Việc của tôi, Phê duyệt, Phân tích, Trợ lý AI) |
 | **Tách Tier 1 / Tier 3** | `core-api` chỉ nạp CoreModule, `oms-api` chỉ nghiệp vụ, `insight-api` cho BI/catalog/archive/assistant/telemetry; cùng image chạy `APP_MODE=all\|core\|oms\|insight`; WAF route theo path; schema `core`/`oms` + role DB DML-only cho OMS |
 | **Workflow theo tệp + BPMN** | Engine riêng đọc `order-flow.v3.json` (9 trạng thái, 10 chuyển); BPMN 2.0 export/import, runtime `bpmn-engine`, đồng bộ definition/active sang OMS |
-| **Bảo mật + audit** | PKCE S256 qua Keycloak, MFA TOTP cho admin/manager, service account `client_credentials`, `@Roles` ở API, tenant/RLS; audit SHA-256 + trigger WORM, `/api/audit/verify`; OpenBao KV v2 cho dev, profile TLS có Raft + AppRole |
+| **Bảo mật + audit** | PKCE S256 qua Keycloak, MFA TOTP cho admin/manager, service account `client_credentials`, `@Roles` ở API, tenant/RLS; audit SHA-256 + trigger WORM, `/api/audit/verify` |
 | **Dữ liệu + file + hợp đồng API** | PostgREST `:3004`/`:3005` read-only (role chỉ SELECT, không PII); SeaweedFS S3 + ClamAV quét `INSTREAM`, signed URL ngắn hạn; snapshot OpenAPI + JSON Schema trong `packages/contracts`; checkpoint audit ra S3 kèm SHA-256 |
-| **Observability + automation** | JSON access log, `/api/metrics`, Prometheus + Grafana; scheduler 15s/60s/24h: outbox relay, SLA scan, lakehouse archive |
+| **Observability + automation** | JSON access log, `/api/metrics`; scheduler 15s/60s/24h: outbox relay, SLA scan, lakehouse archive |
 | **Trợ lý AI + telemetry** | Agent hội thoại có citation, redaction PII, draft nhập kho + confirmation gate, fallback luật; HTTP ingest + MQTT, twin/NGSI-LD, PostGIS, bản đồ đội xe |
 | **PoF + kiểm thử** | Apache 2.0, REUSE/SPDX trong CI, SBOM CycloneDX 1.7 (API 572, web 362); **102 suite / 1108 test API**; CI chạy reuse, API, web, docker build và compose |
 
@@ -154,7 +153,6 @@ Xem phân tích chi tiết các mô-đun, migration và giới hạn đã biết
 
 - Quản lý **Xe**, **Tài xế** và **Shipment** (5 trạng thái); tài xế chỉ xem và thao tác trên đơn/chuyến của chính mình; tải ảnh bằng chứng giao hàng (`proofPhotoFileId`).
 - Quản lý **Hoàn hàng**, **Phân công telesale/kho**, **Nhật ký cuộc gọi**, **Cờ hạn chế** và **Ticket CSKH** (kèm 4 KPI thời gian thực).
-- Trang **Theo dõi đơn hàng** công khai (`/tracking` qua `GET /api/public/tracking`): tra cứu bằng mã đơn và SĐT, không lộ dữ liệu nội bộ.
 
 ### Lớp BI pilot và DX-Score v1
 
@@ -250,7 +248,7 @@ OrderTower chạy trọn bộ bằng Docker Compose: 14 dịch vụ mặc địn
 - **RAM:** cấp ít nhất 6GB cho Docker. Trên Windows dùng WSL2 thì đặt trong file `.wslconfig` (xem mục Xử lý sự cố)
 - **Git**
 - **Node.js `>= 22`** và **npm** (chỉ khi chạy hoặc kiểm tra riêng từng app không qua Docker)
-- Các cổng sau phải trống trên máy: 3000 (web), 9080 (APISIX), 8081 (Keycloak Admin Console), 55432 (PostgreSQL), 8333 (SeaweedFS S3), 1883 (Mosquitto), 3310 (ClamAV), 8090 (WAF), 3004/3005 (PostgREST, chỉ loopback), 3008 (insight-api, chỉ loopback), 3001 (core-api, chỉ loopback), 3003 (oms-api, chỉ loopback). Prometheus 9090, Grafana 3002 và OpenBao 8200 chỉ chạy khi bật profile tương ứng
+- Các cổng sau phải trống trên máy: 3000 (web), 9080 (APISIX), 8081 (Keycloak Admin Console), 55432 (PostgreSQL), 8333 (SeaweedFS S3), 1883 (Mosquitto), 3310 (ClamAV), 8090 (WAF), 3004/3005 (PostgREST, chỉ loopback), 3008 (insight-api, chỉ loopback), 3001 (core-api, chỉ loopback), 3003 (oms-api, chỉ loopback)
 
 ### 1. Clone repo
 
@@ -283,8 +281,6 @@ Có sẵn giá trị mẫu nhưng phải thay trước khi chạy:
 Có giá trị mặc định dùng được ngay cho demo local, không cần sửa:
 
 - `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET`
-- `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD` (`admin`)
-- `OPENBAO_ROOT_TOKEN` (`dev-root-token`, chỉ dùng cho dev/demo)
 - `CLAMAV_ENABLED=true`, `AUTOMATION_ENABLED=1`, `ASSISTANT_AI_PROVIDER=cloudflare` và các biến AI/telemetry còn lại (để trống thì dùng fallback luật hoặc giá trị mặc định)
 
 ### 3. Build toàn bộ image
@@ -307,8 +303,6 @@ Mặc định chạy 14 dịch vụ: `postgres`, `db-migrate`, `postgrest-core`,
 
 4 dịch vụ còn lại chỉ chạy khi bật profile (xem `compose.yaml`):
 
-- Profile `secrets`: `openbao`, `openbao-init`
-- Profile `observability`: `prometheus`, `grafana`
 
 Ví dụ chạy kèm profile observability:
 
@@ -345,13 +339,10 @@ Mở http://localhost:3000, trình duyệt chuyển sang trang đăng nhập Key
 | `demo.warehouse-staff` | Nhân viên kho | Đóng gói, tồn kho |
 | `demo.customer-service` | CSKH | Ticket, cuộc gọi, hoàn hàng |
 | `demo.driver` | Tài xế | Chỉ thấy chuyến của mình |
-| `demo.customer` | Khách hàng mô phỏng | Tra cứu đơn |
 | `demo.manager` | Quản lý | Duyệt, BI/DX-Score; yêu cầu TOTP |
 | `demo.admin` | Quản trị viên | Audit, workflow; yêu cầu TOTP |
 
 `demo.manager` và `demo.admin` yêu cầu xác thực TOTP (MFA); muốn đi luồng chính nhanh thì dùng tài khoản không MFA như `demo.dispatcher`.
-
-Không cần đăng nhập: tra cứu đơn công khai ở http://localhost:3000/tracking (ví dụ mã `DH-1001`, SĐT `0901234501`).
 
 ### 8. Kiểm chứng nhanh
 
@@ -360,7 +351,6 @@ Không cần đăng nhập: tra cứu đơn công khai ở http://localhost:3000
 | http://localhost:3000 | Trang Tổng quan sau khi đăng nhập; sidebar có 20 mục, gom thành 2 mục lớn là Nghiệp vụ và Không gian làm việc |
 | http://localhost:3000/workspace | Không gian làm việc: trang Tổng quan + 4 trang Việc của tôi, Phê duyệt, Phân tích, Trợ lý AI |
 | http://localhost:3000/orders | Danh sách đơn hàng (OMS), 120 đơn mẫu |
-| http://localhost:3000/tracking | Tra cứu công khai, không cần đăng nhập |
 | http://localhost:9080/api/health | Health qua gateway APISIX |
 | http://localhost:9080/api/openapi.json | OpenAPI của core, không cần token |
 | http://localhost:8081/admin/ | Keycloak Admin Console (chỉ mở trên 127.0.0.1) |
@@ -370,26 +360,25 @@ Không cần đăng nhập: tra cứu đơn công khai ở http://localhost:3000
 - **WSL2 thiếu RAM:** Docker Desktop trên WSL2 mặc định có thể bị kẹp RAM ở mức thấp (đã gặp 3,66GB), khiến Keycloak và API khởi động rất chậm hoặc chết giữa chừng. Tạo file `%UserProfile%\.wslconfig` với nội dung `[wsl2]` và `memory=6GB`, rồi chạy `wsl --shutdown` và mở lại Docker Desktop.
 - **Keycloak khởi động lâu:** khởi động lạnh khoảng 9 phút là bình thường; đừng restart container giữa chừng. Đợi `docker compose ps` báo keycloak healthy rồi đăng nhập lại.
 - **Cổng bị chiếm:** lỗi thường là `port is already allocated`. Tìm tiến trình đang giữ cổng rồi dừng nó (Linux: `ss -ltnp | grep <cổng>`; Windows PowerShell: `netstat -ano | findstr :<cổng>`), rồi chạy lại `make up-build`.
-- **`make down` và `make reset` khác nhau:** `make down` chỉ dừng service, giữ nguyên dữ liệu trong volume. `make reset` xóa toàn bộ volume (Postgres, SeaweedFS, ClamAV, Prometheus, Grafana) rồi seed lại từ đầu; chỉ chạy khi muốn làm sạch dữ liệu demo, và phải chắc chắn vì không khôi phục được.
+- **`make down` và `make reset` khác nhau:** `make down` chỉ dừng service, giữ nguyên dữ liệu trong volume. `make reset` xóa toàn bộ volume (Postgres, SeaweedFS, ClamAV) rồi seed lại từ đầu; chỉ chạy khi muốn làm sạch dữ liệu demo, và phải chắc chắn vì không khôi phục được.
 - **ClamAV chưa sẵn sàng:** lần đầu tải chữ ký mất vài phút; nếu máy không chạy được ClamAV thì đặt `CLAMAV_ENABLED=false` trong `.env` rồi chạy lại `make up-build`.
 - **Lỗi 401 khi gọi API:** token đã hết hạn; đăng xuất rồi đăng nhập lại.
 - **Web trắng hoặc 500:** xem log bằng `make logs` (tương đương `docker compose logs -f --tail=100`), kiểm tra web và API đã healthy chưa rồi restart riêng web bằng `docker compose restart web`.
 - **Seed trống hoặc sai:** chạy `make reset && make up-build` trước khi demo, không làm giữa demo.
 
-### 10. Profile TLS/mTLS + OpenBao production-like
+### 10. Profile TLS/mTLS
 
 Overlay `compose.tls.yaml` bật HTTPS/mTLS nội bộ mà không đổi stack dev mặc định:
 
 ```bash
 make tls-up       # sinh CA/cert dev + chạy overlay
 SMOKE_SKIP_DIRECT=1 make smoke
-make tls-smoke    # APISIX 9443, core/oms mTLS, OpenBao TLS + AppRole
-make tls-reset    # xóa volume Raft/AppRole khi muốn init lại từ đầu
+make tls-smoke    # APISIX 9443, core/oms mTLS
+make tls-reset    # xóa volume khi muốn init lại từ đầu
 ```
 
 - APISIX thêm HTTPS `https://localhost:9443`; HTTP `:9080` vẫn giữ cho web local.
 - `core-api`/`oms-api` chỉ nhận HTTPS + client cert; Caddy WAF và OMS->core trình client cert.
-- OpenBao chạy Raft + TLS + AppRole + audit file; unseal/root token nằm trong volume `bao-data` (chỉ dùng demo).
 - Cert nằm ở `infra/tls/certs/` (đã gitignore); cần `openssl` để sinh cert dev; production dùng cert-manager/CA thật.
 
 ### 11. Chạy phát triển và kiểm thử cục bộ

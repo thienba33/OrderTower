@@ -9,7 +9,6 @@ export const BUSINESS_ROLE = {
   WAREHOUSE: 'Nhân viên kho',
   CUSTOMER_SERVICE: 'Nhân viên chăm sóc khách hàng',
   DRIVER: 'Tài xế',
-  CUSTOMER: 'Khách hàng mô phỏng',
 } as const;
 
 export type BusinessRole = (typeof BUSINESS_ROLE)[keyof typeof BUSINESS_ROLE];
@@ -21,7 +20,6 @@ const {
   WAREHOUSE,
   CUSTOMER_SERVICE,
   DRIVER,
-  CUSTOMER,
 } = BUSINESS_ROLE;
 
 // Toàn bộ vai nội bộ (không gồm khách hàng mô phỏng). Dùng cho các endpoint

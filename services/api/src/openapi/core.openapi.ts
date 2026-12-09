@@ -500,14 +500,6 @@ const schemas: Record<string, Schema> = {
     { version: { type: 'integer', minimum: 1 } },
     ['version'],
   ),
-  PublicTracking: object(
-    {
-      orderId: { type: 'string' },
-      state: { type: 'string' },
-      timeline: arrayOf(object()),
-    },
-    ['orderId', 'state'],
-  ),
 };
 
 const paths: Record<string, Record<string, Operation>> = {
@@ -520,21 +512,6 @@ const paths: Record<string, Record<string, Operation>> = {
     get: op('System', 'getHealth', 'Health check công khai', ok(object()), {
       security: [],
     }),
-  },
-  '/public/tracking': {
-    get: op(
-      'Public',
-      'getPublicTracking',
-      'Tra cứu đơn công khai bằng mã đơn + số điện thoại',
-      ok(ref('PublicTracking')),
-      {
-        security: [],
-        parameters: [
-          queryParam('orderId', { type: 'string' }),
-          queryParam('phone', { type: 'string' }),
-        ],
-      },
-    ),
   },
 
   '/orders': {

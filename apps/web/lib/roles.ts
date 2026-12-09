@@ -9,8 +9,8 @@
 // - Tổng quan là trang chủ của từng role, hiển thị nội dung hợp lý
 //   theo role (quyết 25/11): Nhân viên kho và CSKH cũng có Tổng quan
 //   nhưng chỉ thấy mục việc của mình, không thấy KPI chung, hàng đợi
-//   duyệt hay bảng SLA. Tài xế và Khách hàng mô phỏng vẫn không có
-//   Tổng quan (màn của họ đã là danh sách việc / theo dõi đơn).
+//   duyệt hay bảng SLA. Tài xế vẫn không có Tổng quan
+//   (màn của họ đã là danh sách việc).
 // - Hàng đợi duyệt: Quản lý/Quản trị viên được duyệt; Điều phối viên chỉ
 //   xem để theo dõi, không có nút duyệt (API approval vẫn chặn quyết định).
 // - Phân tách địa chỉ là việc xác nhận địa chỉ với khách nên chỉ CSKH +
@@ -29,10 +29,9 @@
 // - Quản trị viên xem tất cả màn trừ Việc của tôi của nhân viên kho
 //   (/warehouse/my-work): màn đó chỉ nhân viên kho thấy, để hàng đợi
 //   đóng gói của từng người không lộ sang tài khoản quản trị.
-// - Màn Theo dõi (/tracking) cho mọi vai đã đăng nhập.
 // - Tài khoản có nhiều vai thì hợp nhất các màn được phép.
 // - Vai nào không có trong bảng (không ánh xạ được từ Keycloak) thì chỉ
-//   xem được Theo dõi, để không bị khóa hẳn khỏi hệ thống.
+//   xem được trang chủ, để không bị khóa hẳn khỏi hệ thống.
 // Key là vai nghiệp vụ tiếng Việt, giống hệt Session.roles trong lib/auth.ts.
 // File này chỉ có hằng số và hàm thuần túy nên dùng được cả phía server
 // lẫn phía client (Sidebar); không import 'server-only'.
@@ -53,7 +52,6 @@ export const SCREEN_ORDER: readonly string[] = [
   "/admin",
   "/admin/automation",
   "/driver",
-  "/tracking",
   "/workspace",
   "/workspace/my-work",
   "/workspace/approvals",
@@ -80,7 +78,6 @@ export const ROLE_SCREENS: Record<string, readonly string[]> = {
     "/fleet-twin",
     "/dispatch-waves",
     "/restricted-list",
-    "/tracking",
   ],
   "Điều phối viên": [
     "/",
@@ -95,7 +92,6 @@ export const ROLE_SCREENS: Record<string, readonly string[]> = {
     "/address-split",
     "/distribution",
     "/customer-care",
-    "/tracking",
   ],
   "Nhân viên kho": [
     "/",
@@ -103,7 +99,6 @@ export const ROLE_SCREENS: Record<string, readonly string[]> = {
     "/workspace/my-work",
     "/orders",
     "/warehouse/my-work",
-    "/tracking",
   ],
   "Nhân viên chăm sóc khách hàng": [
     "/",
@@ -113,10 +108,8 @@ export const ROLE_SCREENS: Record<string, readonly string[]> = {
     "/customer-care",
     "/address-split",
     "/restricted-list",
-    "/tracking",
   ],
-  "Tài xế": ["/driver", "/tracking"],
-  "Khách hàng mô phỏng": ["/tracking"],
+  "Tài xế": ["/driver"],
 };
 
 // Các màn được phép của (các) vai, theo đúng thứ tự menu chuẩn.
@@ -131,7 +124,7 @@ export function allowedScreens(roles: readonly string[]): string[] {
     }
   }
   const ordered = SCREEN_ORDER.filter((screen) => allowed.has(screen));
-  return ordered.length > 0 ? ordered : ["/tracking"];
+  return ordered.length > 0 ? ordered : ["/"];
 }
 
 // Đưa đường dẫn thật về màn chứa nó: trang chi tiết đơn thuộc màn Đơn

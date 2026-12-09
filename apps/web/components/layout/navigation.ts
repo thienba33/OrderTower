@@ -13,7 +13,6 @@ import {
   Layers,
   LayoutGrid,
   ListChecks,
-  LocateFixed,
   MapPin,
   Package,
   PackageCheck,
@@ -61,7 +60,6 @@ const OPS_ITEMS: NavLeaf[] = [
   { href: "/dispatch-waves", icon: Truck, label: "Điều xe theo đợt" },
   { href: "/customer-care", icon: Headset, label: "Chăm sóc khách hàng" },
   { href: "/driver", icon: User, label: "Tài xế" },
-  { href: "/tracking", icon: LocateFixed, label: "Theo dõi đơn hàng" },
 ];
 
 const ANALYTICS_ITEMS: NavLeaf[] = [
@@ -93,7 +91,6 @@ const OMS_HREFS = new Set([
   "/dispatch-waves",
   "/customer-care",
   "/driver",
-  "/tracking",
 ]);
 
 const WORKSPACE_HREFS = new Set([

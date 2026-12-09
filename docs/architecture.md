@@ -56,11 +56,9 @@ tách rời tùy chọn, không chạy mặc định:
   `ordertower_oms` không có CONNECT vào `ordertower_core`.
 - `db-migrate` chạy migration/RLS một lần cho từng DB trước khi API khởi
   động; `DB_MIGRATION_SCOPE=core|oms` lọc migration theo tên (`_oms_`).
-- Hạ tầng Docker Compose 14 service mặc định (18 khi bật đủ profile
-  `secrets` và `observability`): PostgreSQL + PostGIS, Keycloak, APISIX,
-  WAF, SeaweedFS, ClamAV, Mosquitto, core-api, oms-api, insight-api,
-  db-migrate, postgrest-core, postgrest-oms, web; OpenBao + openbao-init ở
-  profile `secrets`, Prometheus + Grafana ở profile `observability`.
+- Hạ tầng Docker Compose 14 service mặc định: PostgreSQL + PostGIS,
+  Keycloak, APISIX, WAF, SeaweedFS, ClamAV, Mosquitto, core-api,
+  oms-api, insight-api, db-migrate, postgrest-core, postgrest-oms, web.
 - 60 migration SQL (001-057); 102 suite / 1108 test API; web typecheck/lint/
   build pass.
 
@@ -93,7 +91,7 @@ Browser
 - Web gọi API qua APISIX/WAF (`API_BASE_URL=http://apisix:9080/api`).
 - `/api/audit`, `/api/approvals`, `/api/workflow`, `/api/files`,
   `/api/notifications`, `/api/metrics`, `/api/health` -> `core-api`.
-- Các route còn lại (`/api/orders`, `/api/public/tracking`,
+- Các route còn lại (`/api/orders`,
   `/api/telemetry`, ...) -> `oms-api`.
 - OMS gọi nội bộ core-api `POST /api/audit/ingest` bằng
   `X-Internal-Token` (`INTERNAL_API_TOKEN`); NetworkPolicy chỉ mở
@@ -114,7 +112,7 @@ Browser
   traffic thật qua APISIX/WAF.
 - Keycloak admin chỉ loopback `127.0.0.1:8081`.
 - Public routes: `/api/health`, `/api/openapi.json`,
-  `/api/oms/openapi.json`, `/api/public/tracking`, `/api/telemetry/readings`
+  `/api/oms/openapi.json`, `/api/telemetry/readings`
   (device key).
 
 ## 3. Module API
@@ -131,7 +129,7 @@ Browser
 | `storage` | SeaweedFS S3, ClamAV `INSTREAM`, metadata/file, versioning `documentId/version`, signed URL ngắn hạn, retention scheduler; OMS dùng CoreClient |
 | `notifications` | Hộp thư theo vai/user, read/unread; OMS dùng CoreClient |
 | `outbox` | Event ghi cùng transaction, relay retry/dead-letter; OMS audit publisher |
-| `observability` | JSON log, request-id, metrics Prometheus |
+| `observability` | JSON log, request-id, metrics |
 | `openapi` | OpenAPI 3.1 cho API |
 | `db` | Pool, migration, RLS/tenant trigger |
 
@@ -246,8 +244,7 @@ Browser
   dần bằng service account/mTLS.
 - Profile TLS/mTLS (`compose.tls.yaml`): APISIX HTTPS `:9443`; core-api/
   oms-api HTTPS bắt buộc client cert (`TLS_REQUEST_CERT`); Caddy WAF và
-  OMS->core (undici Agent) dùng client cert; Prometheus scrape HTTPS + mTLS.
-  OpenBao production-like: Raft, TLS, AppRole, audit file declarative.
+  OMS->core (undici Agent) dùng client cert.
   Script `scripts/gen-dev-certs.sh` chỉ dùng local; production dùng
   cert-manager/CA thật. Web/Keycloak local vẫn HTTP sau TLS ingress ở K8s.
 - RLS tenant; audit hash chain + trigger append-only (WORM) chặn
@@ -284,13 +281,13 @@ gian H/P/D/I chỉ còn trong deck, kịch bản và tài liệu đối chiếu.
   Keycloak ánh xạ sang tên nghiệp vụ: admin -> Quản trị viên,
   dispatcher -> Điều phối viên, warehouse-staff -> Nhân viên kho,
   customer-service -> Nhân viên chăm sóc khách hàng, driver -> Tài xế,
-  manager -> Quản lý, customer -> Khách hàng mô phỏng. Vai trò không
+  manager -> Quản lý. Vai trò không
   có trong bảng ánh xạ bị bỏ. Người thực hiện và vai trò không bao giờ
   lấy từ body request.
 - Tài khoản demo trong realm `ordertower`: `demo.admin`,
   `demo.dispatcher`, `demo.warehouse-staff` (+`-2`..`-5`),
   `demo.customer-service` (+`demo.cskh-2`..`demo.cskh-4`),
-  `demo.driver` (+`driver.hoa/phuc/dung/thanh`), `demo.manager`, `demo.customer`; mật khẩu demo đặt
+  `demo.driver` (+`driver.hoa/phuc/dung/thanh`), `demo.manager`; mật khẩu demo đặt
   qua biến môi trường, không ghi trong repo.
 
 ## 7. Bốn nguyên lý - trạng thái hiện tại
@@ -300,7 +297,7 @@ gian H/P/D/I chỉ còn trong deck, kịch bản và tài liệu đối chiếu.
 | (i) Hot/cold | Archive Parquet/S3 + manifest + cold analytics + scheduler; chưa purge OLTP |
 | (ii) IT/OT | Telemetry HTTP + twin + NGSI-LD tối giản; mô phỏng |
 | (iii) Governance | Lineage DX-Score + feedback; chưa catalog/quality toàn hệ |
-| (iv) Zero-Trust | WAF, ClamAV, OpenBao dev/prod TLS + AppRole, RLS, SSO, mTLS nội bộ profile, NetworkPolicy, ArgoCD, backup/restore; chưa DR tự động |
+| (iv) Zero-Trust | WAF, ClamAV, RLS, SSO, mTLS nội bộ profile, NetworkPolicy, ArgoCD, backup/restore; chưa DR tự động |
 
 ## 8. Kiểm thử và build
 
@@ -308,8 +305,8 @@ gian H/P/D/I chỉ còn trong deck, kịch bản và tài liệu đối chiếu.
   assistant, workflow, archive, telemetry, compensation, auth/PII/TLS,
   contract snapshot, APP_MODE, forms/OCR, ticket queue, dispatch waves).
 - `npm run lint:deps`: 302 module, 0 vi phạm core -> OMS.
-- `compose.tls.yaml`: `make tls-smoke` 8/8 pass (APISIX TLS, core/oms mTLS,
-  OpenBao TLS + AppRole, từ chối client không cert).
+- `compose.tls.yaml`: `make tls-smoke` 6/6 pass (APISIX TLS, core/oms mTLS,
+  từ chối client không cert).
 - `apps/web`: typecheck, lint (1 warning hook deps), build pass.
 - `apps/workspace`/`apps/oms` (tùy chọn): typecheck, lint, build pass.
 - `reuse lint`: 938/938 file compliant.

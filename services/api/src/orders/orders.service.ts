@@ -881,8 +881,7 @@ export class OrdersService implements OnModuleInit {
   }
 
   // Đọc đơn theo người gọi. Vai nội bộ xem bình thường; tài xế thuần chỉ
-  // được xem đơn có shipment do chính mình phụ trách. Khách hàng mô phỏng
-  // không dùng endpoint này (đi qua public tracking).
+  // được xem đơn có shipment do chính mình phụ trách.
   async findOneForCaller(id: string, caller: Caller): Promise<Order> {
     const order = await this.findOne(id);
     if (!isDriverOnly(caller.roles)) {

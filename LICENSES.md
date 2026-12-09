@@ -9,7 +9,6 @@
 | PostGIS | 3.x (postgresql-16-postgis-3, Debian bookworm, apt, không ghim) | GPL-2.0 | Extension Postgres cho telemetry/WebGIS (migration 050), cài trong image postgres tự build |
 | SeaweedFS | 4.51 | Apache 2.0 | Kho đối tượng, chế độ mini |
 | ClamAV | 1.5.5 | GPL-2.0-only | Kiểm dịch file upload, chạy container độc lập qua giao thức TCP INSTREAM |
-| OpenBao | 2.7.3 | MPL-2.0 | Quản lý secret dev (KV v2), thay Vault BUSL |
 | Mosquitto | 2.0.20 | EPL-2.0 | MQTT broker, cảm biến và vị trí xe |
 | PostgREST | v12.2.12 | MIT | API tự sinh từ PostgreSQL (core và OMS) |
 | DuckDB CLI | v1.1.3 | MIT | Truy vấn dữ liệu lạnh cho lakehouse-lite, cài trong image API |
@@ -36,15 +35,12 @@
 | ---------- | --------- | --------- | ------- |
 | Caddy | 2.11.4 | Apache-2.0 | Reverse proxy WAF, chạy service riêng |
 | Coraza / OWASP CRS | theo image WAF | Apache-2.0 | WAF engine + rule set, chạy trong Caddy |
-| Prometheus | v3.1.0 | Apache-2.0 | Thu thập metrics |
-| Grafana | 11.4.0 | AGPL-3.0 | Dashboard, chạy service riêng; không link vào code |
 | Node.js | 22 | MIT | Runtime API/web |
 | PostgreSQL | 16 | PostgreSQL License | Database |
 | Keycloak | 26.8.1 | Apache-2.0 | Identity/SSO |
 | Apache APISIX | 3.19.0-debian | Apache-2.0 | API Gateway |
 | SeaweedFS | 4.51 | Apache-2.0 | Object storage |
 | ClamAV | 1.5.5 | GPL-2.0-only | Antivirus, chạy service riêng |
-| OpenBao | 2.7.3 | MPL-2.0 | Secret management |
 | Mosquitto | 2.0.20 | EPL-2.0 | MQTT broker |
 | PostgREST | v12.2.12 | MIT | API tự sinh từ PostgreSQL |
 | pgBackRest | 2.54.2 | MIT | Backup Postgres hằng ngày; chỉ dùng cho gitops/k8s (`infra/gitops/backup/`), không nằm trong stack compose mặc định |
