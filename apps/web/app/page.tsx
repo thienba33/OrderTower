@@ -5,6 +5,7 @@ import { getSession } from "@/lib/auth";
 import { canAccessScreen, firstAllowedScreen } from "@/lib/roles";
 import { redirect } from "next/navigation";
 import OverviewClient from "./overview-client";
+import { formatCompactVnd } from "@/components/ui/charts";
 import { approvalTypeLabel } from "./workspace/approvals/approval-queue-types";
 import type { ApiApproval } from "./workspace/approvals/approval-queue-types";
 import type {
@@ -17,7 +18,7 @@ import type {
   ApiReturn,
   ApiTicket,
 } from "./customer-care/customer-care-types";
-import type { ApiOrder } from "./orders/orders-types";
+import type { ApiChannel, ApiOrder } from "./orders/orders-types";
 import type {
   ApiDriver,
   ApiVehicle,
@@ -26,21 +27,40 @@ import type { ApiAuditRecord, ApiWorkflowDefinition } from "./orders/[id]/order-
 import type {
   ApiDeliveryEvent,
   BiWarningRow,
+  ChannelRow,
   DxSummary,
   FleetDriverRow,
   FleetVehicleRow,
+  LowStockRow,
+  LowStockSection,
   LowTrustRow,
   MyCallsSection,
   MyWorkSection,
   OverviewKpi,
+  OverviewRange,
   OverviewView,
+  RecentOrderRow,
+  RevenuePoint,
   SlaRiskRow,
   TicketSection,
 } from "./overview-types";
+import type { ApiInventoryItem } from "./warehouse/warehouse-types";
 
 const VN_TIMEZONE = "Asia/Ho_Chi_Minh";
 const TERMINAL_STATES = ["Hoàn", "Hủy"];
+// Đơn tính doanh số: đã giao hoặc đã hoàn. Đơn hủy không tính.
+const DELIVERED_STATES = ["Đã giao", "Hoàn"];
 const SLA_DAY_MS = 24 * 60 * 60 * 1000;
+const RANGE_DAYS: Record<OverviewRange, number> = {
+  today: 0,
+  "7d": 7,
+  "30d": 30,
+};
+const RANGE_LABELS: Record<OverviewRange, string> = {
+  today: "Hôm nay",
+  "7d": "7 ngày",
+  "30d": "30 ngày",
+};
 
 // 5 loại duyệt hiện trong hàng đợi, theo đúng thứ tự của bản mẫu.
 const APPROVAL_ROW_TYPES = [
@@ -91,6 +111,35 @@ function formatShortDateTime(iso: string): string {
   }).formatToParts(date);
   const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
   return `${get("day")}/${get("month")} ${get("hour")}:${get("minute")}`;
+}
+
+// Mốc đầu ngày VN (ms epoch) cho ngày YYYY-MM-DD.
+function dayStartMs(day: string): number {
+  return Date.parse(`${day}T00:00:00+07:00`);
+}
+
+// Nhãn ngày DD/MM theo giờ VN.
+function formatDayLabel(ms: number): string {
+  const parts = new Intl.DateTimeFormat("vi-VN", {
+    timeZone: VN_TIMEZONE,
+    day: "2-digit",
+    month: "2-digit",
+  }).formatToParts(new Date(ms));
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  return `${get("day")}/${get("month")}`;
+}
+
+// Thay đổi % so với kỳ trước, vd "+12,4%". Kỳ trước bằng 0 thì không có
+// số so sánh (tránh bịa "+100%" từ số 0).
+function deltaLabel(current: number, previous: number): string | null {
+  if (previous <= 0) {
+    return null;
+  }
+  const pct = ((current - previous) / previous) * 100;
+  const text = new Intl.NumberFormat("vi-VN", {
+    maximumFractionDigits: 1,
+  }).format(pct);
+  return `${pct >= 0 ? "+" : ""}${text}%`;
 }
 
 // Phân loại 1 lần chặn (audit denial) bằng chuỗi con trong detail.
@@ -166,12 +215,20 @@ function buildView(
   opts: {
     kpiSet: KpiSet;
     // null khi nhóm dữ liệu đó tải lỗi: bỏ KPI đó, không hiện số sai.
-    biWarningCount: number | null;
-    dxTotal: number | null;
     failedDeliveryCount: number | null;
     // Điều phối viên xem địa chỉ tin cậy thấp ở mục riêng nên bảng SLA
     // của vai này bỏ các dòng chỉ có nguy cơ tin cậy thấp.
     dispatcherSla: boolean;
+    range: OverviewRange;
+    // Doanh số và đơn mới trong khoảng đang xem, kèm kỳ trước để tính delta.
+    revenueInRange: number;
+    revenuePrev: number;
+    revenueSeries: number[];
+    ordersInRange: number;
+    ordersPrev: number;
+    ordersSeries: number[];
+    // Tỉ lệ giao thành công (%), null khi chưa có đơn nào có kết quả giao.
+    successRate: number | null;
   },
 ): OverviewView {
   const today = dayKeyFormat.format(new Date());
@@ -188,51 +245,93 @@ function buildView(
   const maxCount = counts.length > 0 ? Math.max(...counts) : 0;
   const firstMax = counts.indexOf(maxCount);
 
-  const ordersToday = orders.filter((order) =>
-    isToday(order.createdAt, today),
-  ).length;
-  const overdueSla = slaRows.filter(
-    (row) => row.risk === "Quá SLA giao hẹn",
-  ).length;
   const stateCount = (state: string) =>
     orders.filter((order) => order.state === state).length;
 
+  const rangeLabel = RANGE_LABELS[opts.range].toLowerCase();
+  const ordersDelta = deltaLabel(opts.ordersInRange, opts.ordersPrev);
+  // Số đơn có nguy cơ (SLA) và số đơn địa chỉ tin cậy thấp, tính từ đơn
+  // đã tải (cùng cách tính với bảng SLA và bảng địa chỉ tin cậy thấp).
+  const urgentCount = slaRows.length;
+  const lowTrustCount = orders.filter(
+    (order) =>
+      !TERMINAL_STATES.includes(order.state) &&
+      order.addressTrust !== null &&
+      order.addressTrust < 70,
+  ).length;
+
   let kpis: OverviewKpi[] | null;
-  if (opts.kpiSet === "current") {
+  if (opts.kpiSet === "current" || opts.kpiSet === "manager") {
+    const revenueDelta = deltaLabel(opts.revenueInRange, opts.revenuePrev);
     kpis = [
-      { label: "Đơn hôm nay", value: ordersToday },
       {
-        label: "Đơn đang chạy",
-        value: orders.filter((order) => !TERMINAL_STATES.includes(order.state)).length,
+        label: `Doanh thu ${rangeLabel}`,
+        value: opts.revenueInRange,
+        display: formatCompactVnd(opts.revenueInRange),
+        ...(revenueDelta === null
+          ? {}
+          : {
+              deltaLabel: revenueDelta,
+              deltaGood: opts.revenueInRange >= opts.revenuePrev,
+            }),
+        series: opts.revenueSeries,
+        icon: "revenue",
       },
-      { label: "Chờ duyệt", value: approvals.length },
-      { label: "Quá SLA / sắp quá", value: slaRows.length },
-      { label: "Rào chắn hôm nay", value: denialsToday.length },
-    ];
-  } else if (opts.kpiSet === "manager") {
-    kpis = [
-      { label: "Đơn mới hôm nay", value: ordersToday },
-      { label: "Duyệt đang chờ", value: approvals.length },
-      ...(opts.biWarningCount === null
+      {
+        label: `Đơn hàng mới ${rangeLabel}`,
+        value: opts.ordersInRange,
+        ...(ordersDelta === null
+          ? {}
+          : {
+              deltaLabel: ordersDelta,
+              deltaGood: opts.ordersInRange >= opts.ordersPrev,
+            }),
+        series: opts.ordersSeries,
+        icon: "orders",
+      },
+      ...(opts.successRate === null
         ? []
-        : [{ label: "Cảnh báo BI chưa xử lý", value: opts.biWarningCount }]),
-      { label: "Đơn quá hạn SLA", value: overdueSla },
-      ...(opts.dxTotal === null
-        ? []
-        : [{ label: "DX-Score hiện tại", value: opts.dxTotal }]),
+        : [
+            {
+              label: "Tỉ lệ giao thành công",
+              value: opts.successRate,
+              display: `${new Intl.NumberFormat("vi-VN", {
+                maximumFractionDigits: 1,
+              }).format(opts.successRate)}%`,
+              icon: "success" as const,
+            },
+          ]),
+      {
+        label: "Đơn cần xử lý gấp",
+        value: urgentCount,
+        subLabel: `${lowTrustCount} đơn địa chỉ tin cậy thấp`,
+        icon: "urgent",
+      },
     ];
   } else if (opts.kpiSet === "dispatcher") {
     kpis = [
-      { label: "Đơn mới", value: ordersToday },
-      { label: "Đơn chờ kho", value: stateCount("Chờ kho") },
-      { label: "Đơn chờ điều xe", value: stateCount("Chờ điều xe") },
-      { label: "Đơn đang giao", value: stateCount("Đang giao") },
+      {
+        label: `Đơn mới ${rangeLabel}`,
+        value: opts.ordersInRange,
+        ...(ordersDelta === null
+          ? {}
+          : {
+              deltaLabel: ordersDelta,
+              deltaGood: opts.ordersInRange >= opts.ordersPrev,
+            }),
+        series: opts.ordersSeries,
+        icon: "orders",
+      },
+      { label: "Đơn chờ kho", value: stateCount("Chờ kho"), icon: "package" },
+      { label: "Đơn chờ điều xe", value: stateCount("Chờ điều xe"), icon: "clock" },
+      { label: "Đơn đang giao", value: stateCount("Đang giao"), icon: "truck" },
       ...(opts.failedDeliveryCount === null
         ? []
         : [
             {
               label: "Giao thất bại cần xử lý lại",
               value: opts.failedDeliveryCount,
+              icon: "alert" as const,
             },
           ]),
     ];
@@ -273,6 +372,12 @@ function buildView(
     myTickets: null,
     pendingReturns: null,
     loadWarnings: [],
+    // Các mục chart điền ở trang, sau khi tải xong nhóm dữ liệu của
+    // role đó. null là ẩn hẳn mục đó với role hiện tại.
+    range: opts.range,
+    revenueChart: null,
+    channelRows: null,
+    recentOrders: null,
   };
 }
 
@@ -340,8 +445,13 @@ interface BiAnomaliesResponse {
 export default async function OverviewPage({
   searchParams,
 }: {
-  searchParams?: { auth?: string | string[] };
+  searchParams?: { auth?: string | string[]; range?: string | string[] };
 }) {
+  const rangeParam = Array.isArray(searchParams?.range)
+    ? searchParams?.range[0]
+    : searchParams?.range;
+  const range: OverviewRange =
+    rangeParam === "today" || rangeParam === "30d" ? rangeParam : "7d";
   const session = await getSession();
   if (!session) {
     // Chưa đăng nhập thì chuyển thẳng tới trang đăng nhập của Keycloak,
@@ -432,6 +542,115 @@ export default async function OverviewPage({
   // chính vẫn hiện như thường.
   const loadWarnings: string[] = [];
 
+  // Khoảng thời gian đang xem (mặc định 7 ngày) và chuỗi số liệu theo
+  // ngày/giờ trong khoảng, tính từ đơn đã tải. Kỳ trước dài bằng kỳ
+  // này, lùi ngay trước khoảng đang xem, để tính delta.
+  const nowMs = Date.now();
+  const todayKey = dayKeyFormat.format(new Date(nowMs));
+  const rangeDays = RANGE_DAYS[range];
+  const bucketMs = range === "today" ? 60 * 60 * 1000 : SLA_DAY_MS;
+  const bucketCount = range === "today" ? 24 : rangeDays;
+  const windowStartMs =
+    range === "today"
+      ? dayStartMs(todayKey)
+      : dayStartMs(todayKey) - (rangeDays - 1) * SLA_DAY_MS;
+  const windowLenMs = nowMs - windowStartMs;
+  const bucketIndex = (ms: number): number =>
+    Math.floor((ms - windowStartMs) / bucketMs);
+  const inWindow = (ms: number): boolean =>
+    ms >= windowStartMs && ms <= nowMs;
+  const inPrevWindow = (ms: number): boolean =>
+    ms >= windowStartMs - windowLenMs && ms < windowStartMs;
+
+  const revenueSeries: number[] = new Array<number>(bucketCount).fill(0);
+  const ordersSeries: number[] = new Array<number>(bucketCount).fill(0);
+  let revenueInRange = 0;
+  let revenuePrev = 0;
+  let ordersInRange = 0;
+  let ordersPrev = 0;
+  for (const order of orders) {
+    const createdMs = Date.parse(order.createdAt);
+    if (Number.isNaN(createdMs)) {
+      continue;
+    }
+    const delivered = DELIVERED_STATES.includes(order.state);
+    if (inWindow(createdMs)) {
+      ordersInRange += 1;
+      const index = bucketIndex(createdMs);
+      if (index >= 0 && index < bucketCount) {
+        ordersSeries[index] += 1;
+        if (delivered) {
+          revenueSeries[index] += order.total;
+        }
+      }
+      if (delivered) {
+        revenueInRange += order.total;
+      }
+    } else if (inPrevWindow(createdMs)) {
+      ordersPrev += 1;
+      if (delivered) {
+        revenuePrev += order.total;
+      }
+    }
+  }
+  const revenueChart: RevenuePoint[] = revenueSeries.map((revenue, index) => ({
+    label:
+      range === "today"
+        ? `${String(index).padStart(2, "0")}:00`
+        : formatDayLabel(windowStartMs + index * SLA_DAY_MS),
+    revenue,
+    orders: ordersSeries[index],
+  }));
+
+  // Đơn theo kênh trong khoảng đang xem + 5 đơn mới nhất (Quản trị viên,
+  // Quản lý, Điều phối viên). Kênh tải lỗi thì chỉ ẩn mục kênh.
+  let channelRows: ChannelRow[] | null = null;
+  let recentOrders: RecentOrderRow[] | null = null;
+  if (isAdmin || isManager || isDispatcher) {
+    recentOrders = [...orders]
+      .sort((a, b) =>
+        a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0,
+      )
+      .slice(0, 5)
+      .map((order) => ({
+        id: order.id,
+        customer: order.customer,
+        product:
+          order.items.length === 0
+            ? "-"
+            : `${order.items[0].sku} x${order.items[0].quantity}${
+                order.items.length > 1 ? ` +${order.items.length - 1}` : ""
+              }`,
+        trust: order.addressTrust,
+        level: order.addressLevel,
+        status: order.state,
+        total: order.total,
+      }));
+    try {
+      const channels = await fetchList<ApiChannel>("/channels");
+      const channelNameById = new Map(
+        channels.map((channel) => [channel.id, channel.name]),
+      );
+      const byChannel = new Map<string, number>();
+      for (const order of orders) {
+        const createdMs = Date.parse(order.createdAt);
+        if (Number.isNaN(createdMs) || !inWindow(createdMs)) {
+          continue;
+        }
+        const label =
+          order.channelId === null
+            ? "Chưa có kênh"
+            : (channelNameById.get(order.channelId) ?? "Kênh khác");
+        byChannel.set(label, (byChannel.get(label) ?? 0) + 1);
+      }
+      channelRows = Array.from(byChannel.entries())
+        .map(([label, count]) => ({ label, count }))
+        .sort((a, b) => b.count - a.count);
+    } catch {
+      loadWarnings.push("Đơn theo kênh");
+    }
+  }
+
   // DX-Score + cảnh báo BI (Quản trị viên, Quản lý). Gọi GET anomalies
   // trước vì nó có tác dụng phụ tạo đề xuất cho bất thường mới (như màn
   // BI), rồi mới đọc đề xuất để đối chiếu trạng thái xử lý.
@@ -456,6 +675,7 @@ export default async function OverviewPage({
           d: score.d.score,
           i: score.i.score,
           h: score.h.score,
+          d1Note: score.d.attributedIndicators.note,
         };
       }
       // Bất thường chưa xử lý = chưa có đề xuất đã quyết (duyệt hoặc từ
@@ -478,16 +698,44 @@ export default async function OverviewPage({
     }
   }
 
-  // Xe + tài xế sẵn sàng + đơn giao thất bại (Điều phối viên).
+  // Sự kiện giao hàng (Quản trị viên, Quản lý, Điều phối viên): đếm đơn
+  // giao thất bại và tỉ lệ giao thành công. Tỉ lệ = đơn đã giao / (đơn
+  // đã giao + đơn đang có sự kiện giao thất bại chưa xong).
+  let failedDeliveryCount: number | null = null;
+  let successRate: number | null = null;
+  if (isAdmin || isManager || isDispatcher) {
+    try {
+      const events = await fetchList<ApiDeliveryEvent>("/delivery-events");
+      const failedOrderIds = new Set(
+        events
+          .filter((event) => event.type === "Giao thất bại")
+          .map((event) => event.orderId),
+      );
+      const failed = orders.filter(
+        (order) =>
+          !TERMINAL_STATES.includes(order.state) &&
+          failedOrderIds.has(order.id),
+      );
+      const delivered = orders.filter((order) =>
+        DELIVERED_STATES.includes(order.state),
+      );
+      failedDeliveryCount = failed.length;
+      const outcomes = delivered.length + failed.length;
+      successRate =
+        outcomes === 0 ? null : (delivered.length / outcomes) * 100;
+    } catch {
+      loadWarnings.push("Đơn giao thất bại");
+    }
+  }
+
+  // Xe + tài xế sẵn sàng (Điều phối viên).
   let fleetVehicles: FleetVehicleRow[] | null = null;
   let fleetDrivers: FleetDriverRow[] | null = null;
-  let failedDeliveryCount: number | null = null;
   if (isDispatcher) {
     try {
-      const [vehicles, drivers, events] = await Promise.all([
+      const [vehicles, drivers] = await Promise.all([
         fetchList<ApiVehicle>("/vehicles"),
         fetchList<ApiDriver>("/drivers"),
-        fetchList<ApiDeliveryEvent>("/delivery-events"),
       ]);
       fleetVehicles = vehicles
         .filter((vehicle) => vehicle.status === "Sẵn sàng")
@@ -503,21 +751,33 @@ export default async function OverviewPage({
           name: driver.name,
           phone: driver.phone,
         }));
-      // Đơn giao thất bại cần xử lý lại = đơn chưa kết thúc mà có sự
-      // kiện giao hàng loại "Giao thất bại". Không có trạng thái đơn
-      // riêng cho giao thất bại nên đếm theo sự kiện.
-      const failedOrderIds = new Set(
-        events
-          .filter((event) => event.type === "Giao thất bại")
-          .map((event) => event.orderId),
-      );
-      failedDeliveryCount = orders.filter(
-        (order) =>
-          !TERMINAL_STATES.includes(order.state) &&
-          failedOrderIds.has(order.id),
-      ).length;
     } catch {
-      loadWarnings.push("Xe, tài xế và đơn giao thất bại");
+      loadWarnings.push("Xe và tài xế sẵn sàng");
+    }
+  }
+
+  // Tồn kho cần chú ý (vai xem được màn Kho): mặt hàng tồn <= 100, lấy
+  // 5 mặt hàng tồn thấp nhất. Ngưỡng 100 theo đúng quy ước hiển thị của
+  // màn Kho (LOW_STOCK_THRESHOLD).
+  let lowStock: LowStockSection | null = null;
+  if (isAdmin || isManager || isDispatcher) {
+    try {
+      const items = await fetchList<ApiInventoryItem>("/inventory");
+      const low = items
+        .filter((item) => item.stock <= 100)
+        .sort((a, b) => a.stock - b.stock);
+      lowStock = {
+        total: low.length,
+        rows: low.slice(0, 5).map((item) => ({
+          sku: item.sku,
+          name: item.name,
+          stock: item.stock,
+          unit: item.unit,
+          status: item.stock === 0 ? "Hết hàng" : "Sắp hết",
+        })),
+      };
+    } catch {
+      loadWarnings.push("Tồn kho cần chú ý");
     }
   }
 
@@ -647,10 +907,16 @@ export default async function OverviewPage({
         : "none";
   const view = buildView(orders, approvals, audit, definition, {
     kpiSet,
-    biWarningCount: biWarnings === null ? null : biWarnings.length,
-    dxTotal: dxSummary === null ? null : dxSummary.total,
     failedDeliveryCount,
     dispatcherSla: isDispatcher && !isAdmin && !isManager,
+    range,
+    revenueInRange,
+    revenuePrev,
+    revenueSeries,
+    ordersInRange,
+    ordersPrev,
+    ordersSeries,
+    successRate,
   });
   view.dxSummary = dxSummary;
   view.biWarnings = biWarnings;
@@ -658,10 +924,14 @@ export default async function OverviewPage({
   view.fleetVehicles = fleetVehicles;
   view.fleetDrivers = fleetDrivers;
   view.myWork = myWork;
+  view.lowStock = lowStock;
   view.myCalls = myCalls;
   view.myTickets = myTickets;
   view.pendingReturns = pendingReturns;
   view.loadWarnings = loadWarnings;
+  view.revenueChart = isAdmin || isManager ? revenueChart : null;
+  view.channelRows = channelRows;
+  view.recentOrders = recentOrders;
 
   // Ẩn hẳn mục role không làm. Tài khoản nhiều vai thì hợp nhất các
   // mục của các vai đó (cùng quy ước hợp nhất trong lib/roles.ts).

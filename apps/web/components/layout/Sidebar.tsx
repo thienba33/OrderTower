@@ -1,12 +1,13 @@
 "use client";
 
 // SPDX-License-Identifier: Apache-2.0
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, X } from "lucide-react";
+import { X } from "lucide-react";
 import {
+  MY_WORK_ICONS,
   visibleNavSections,
   visibleNavTop,
   type NavLeaf,
@@ -14,6 +15,14 @@ import {
 } from "./navigation";
 import { allowedScreens } from "@/lib/roles";
 import type { Session } from "@/lib/auth";
+
+// Số việc đang chờ của tài khoản đang đăng nhập, lấy từ GET /my-work
+// ở layout. null khi chưa tải được: khối vẫn hiện, chỉ không hiện số.
+export type MyWorkCounts = {
+  total: number;
+  assignment: number;
+  approval: number;
+};
 
 function isActivePath(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -33,12 +42,6 @@ function navItemStartsWith(
       ) {
         return true;
       }
-    }
-    if (
-      section.children &&
-      navItemStartsWith(section.children, prefix, pathname)
-    ) {
-      return true;
     }
   }
   return false;
@@ -63,66 +66,14 @@ function filterSection(
   isVisible: (href: string) => boolean,
 ): NavSection | null {
   const items = section.items.filter((item) => isVisible(item.href));
-  const children = (section.children ?? [])
-    .map((child) => filterSection(child, isVisible))
-    .filter((child): child is NavSection => child !== null);
-  if (items.length === 0 && children.length === 0) {
+  if (items.length === 0) {
     return null;
   }
-  return { ...section, items, children };
+  return { ...section, items };
 }
 
-function sectionContainsPath(
-  section: NavSection,
-  pathname: string,
-): boolean {
-  return (
-    section.items.some((item) => isActivePath(pathname, item.href)) ||
-    (section.children ?? []).some((child) =>
-      sectionContainsPath(child, pathname),
-    )
-  );
-}
-
-function findActivePath(
-  sections: NavSection[],
-  pathname: string,
-): string[] {
-  for (const section of sections) {
-    if (!sectionContainsPath(section, pathname)) {
-      continue;
-    }
-    const childPath = section.children
-      ? findActivePath(section.children, pathname)
-      : [];
-    return [section.id, ...childPath];
-  }
-  return [];
-}
-
-function defaultOpenState(
-  sections: NavSection[],
-  activePath: string[],
-  depth = 0,
-): Record<string, boolean> {
-  const state: Record<string, boolean> = {};
-  for (const section of sections) {
-    const isActive = activePath.includes(section.id);
-    // Mục không gian số mở sẵn để thấy các nhóm chức năng; mục nghiệp vụ
-    // và các nhóm khác đóng sẵn.
-    const openByDefault =
-      depth === 0 && section.id === "workspace";
-    state[section.id] = openByDefault || isActive;
-    if (section.children) {
-      Object.assign(
-        state,
-        defaultOpenState(section.children, activePath, depth + 1),
-      );
-    }
-  }
-  return state;
-}
-
+// Một kiểu dòng duy nhất cho mọi mục nav: cao 40px, icon outline 19px,
+// chữ 14px. Mục đang mở nền đỏ nhạt, chữ đỏ đậm, vạch đỏ 3px ở mép trái.
 function NavRow({
   item,
   collapsed,
@@ -141,18 +92,18 @@ function NavRow({
       href={item.href}
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
-      title={item.label}
+      title={collapsed ? item.label : undefined}
       className={
         collapsed
           ? active
-            ? "flex h-10 items-center justify-center rounded-md bg-primary text-sm font-medium text-white"
-            : "flex h-10 items-center justify-center rounded-md text-sm font-medium text-slate-700 hover:bg-slate-100"
+            ? "flex h-10 items-center justify-center rounded-[10px] bg-[#FEF2F2] text-sm font-semibold text-[#B91C1C] shadow-[inset_3px_0_0_#EF4444]"
+            : "flex h-10 items-center justify-center rounded-[10px] text-sm font-medium text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A]"
           : active
-            ? "flex h-10 items-center gap-3 rounded-md bg-primary px-3 text-sm font-medium text-white"
-            : "flex h-10 items-center gap-3 rounded-md px-3 text-sm font-medium text-slate-700 hover:bg-slate-100"
+            ? "flex h-10 items-center gap-2.5 rounded-[10px] bg-[#FEF2F2] px-2.5 text-sm font-semibold text-[#B91C1C] shadow-[inset_3px_0_0_#EF4444]"
+            : "flex h-10 items-center gap-2.5 rounded-[10px] px-2.5 text-sm font-medium text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A]"
       }
     >
-      <Icon size={18} className="shrink-0" />
+      <Icon size={19} strokeWidth={1.8} className="shrink-0" />
       {collapsed ? null : (
         <>
           <span className="min-w-0 flex-1 truncate">{item.label}</span>
@@ -160,8 +111,8 @@ function NavRow({
             <span
               className={
                 active
-                  ? "flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-white px-1 text-[11px] font-medium text-slate-900"
-                  : "flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-destructive px-1 text-[11px] font-medium text-white"
+                  ? "flex h-5 min-w-[22px] items-center justify-center rounded-full bg-[#EF4444] px-1 text-[11.5px] font-bold text-white"
+                  : "flex h-5 min-w-[22px] items-center justify-center rounded-full bg-[#E2E8F0] px-1 text-[11.5px] font-bold text-[#64748B]"
               }
             >
               {item.badge}
@@ -173,14 +124,139 @@ function NavRow({
   );
 }
 
+// Khối "Việc của tôi" ở đầu sidebar: tiêu đề + số việc đang chờ (thật,
+// từ /my-work) và 2 dòng con dẫn tới đúng loại việc. Dòng "Ca làm hôm nay"
+// của mockup không có trang thật nên không đưa vào.
+function MyWorkBlock({
+  counts,
+  collapsed,
+  initial,
+  onNavigate,
+  topItem,
+}: {
+  counts: MyWorkCounts | null;
+  collapsed?: boolean;
+  initial: string | null;
+  onNavigate?: () => void;
+  topItem: NavLeaf;
+}) {
+  const pathname = usePathname();
+  const OverviewIcon = MY_WORK_ICONS.overview;
+  const AssignmentIcon = MY_WORK_ICONS.assignment;
+  const ApprovalIcon = MY_WORK_ICONS.approval;
+  const myWorkActive = pathname === "/workspace/my-work";
+  const overviewActive = isNavActive(pathname, topItem.href);
+
+  if (collapsed) {
+    return (
+      <Link
+        href="/workspace/my-work"
+        onClick={onNavigate}
+        aria-current={myWorkActive ? "page" : undefined}
+        title="Việc của tôi"
+        className={
+          myWorkActive
+            ? "flex h-10 items-center justify-center rounded-[10px] bg-[#FEF2F2] text-sm font-semibold text-[#B91C1C] shadow-[inset_3px_0_0_#EF4444]"
+            : "flex h-10 items-center justify-center rounded-[10px] text-sm font-medium text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A]"
+        }
+      >
+        <AssignmentIcon size={19} strokeWidth={1.8} className="shrink-0" />
+      </Link>
+    );
+  }
+
+  const subRowClass = (active: boolean) =>
+    active
+      ? "flex h-10 items-center gap-2.5 rounded-[10px] bg-[#FEF2F2] px-2.5 text-sm font-semibold text-[#B91C1C] shadow-[inset_3px_0_0_#EF4444]"
+      : "flex h-10 items-center gap-2.5 rounded-[10px] px-2.5 text-sm font-medium text-[#64748B] hover:bg-white hover:text-[#0F172A]";
+  const countPill = (count: number, hot: boolean) => (
+    <span
+      className={
+        hot
+          ? "flex h-5 min-w-[22px] items-center justify-center rounded-full bg-[#EF4444] px-1 text-[11.5px] font-bold text-white"
+          : "flex h-5 min-w-[22px] items-center justify-center rounded-full bg-[#E2E8F0] px-1 text-[11.5px] font-bold text-[#64748B]"
+      }
+    >
+      {count}
+    </span>
+  );
+
+  return (
+    <div className="rounded-2xl border border-[#E2E8F0] bg-[#F1F5F9] p-2">
+      <Link
+        href="/workspace/my-work"
+        onClick={onNavigate}
+        aria-current={myWorkActive ? "page" : undefined}
+        className={`flex items-center gap-2.5 rounded-[10px] px-1.5 py-1 ${
+          myWorkActive ? "bg-[#FEF2F2]" : ""
+        }`}
+      >
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-[13px] font-bold text-white">
+          {initial ?? "—"}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[13.5px] font-bold text-slate-900">
+            Việc của tôi
+          </span>
+          {counts !== null && (
+            <span className="block truncate text-xs text-slate-500">
+              {counts.total > 0
+                ? `${counts.total} việc đang chờ xử lý`
+                : "Không có việc đang chờ"}
+            </span>
+          )}
+        </span>
+        {counts !== null && counts.total > 0
+          ? countPill(counts.total, true)
+          : null}
+      </Link>
+      <div className="mt-1 flex flex-col gap-0.5">
+        <Link
+          href={topItem.href}
+          onClick={onNavigate}
+          aria-current={overviewActive ? "page" : undefined}
+          className={subRowClass(overviewActive)}
+        >
+          <OverviewIcon size={19} strokeWidth={1.8} className="shrink-0" />
+          <span className="min-w-0 flex-1 truncate">{topItem.label}</span>
+        </Link>
+        {counts !== null && counts.assignment > 0 && (
+          <Link
+            href="/workspace/my-work?type=assignment"
+            onClick={onNavigate}
+            className={subRowClass(false)}
+          >
+            <AssignmentIcon size={19} strokeWidth={1.8} className="shrink-0" />
+            <span className="min-w-0 flex-1 truncate">Đơn cần xử lý</span>
+            {countPill(counts.assignment, false)}
+          </Link>
+        )}
+        {counts !== null && counts.approval > 0 && (
+          <Link
+            href="/workspace/my-work?type=approval"
+            onClick={onNavigate}
+            className={subRowClass(false)}
+          >
+            <ApprovalIcon size={19} strokeWidth={1.8} className="shrink-0" />
+            <span className="min-w-0 flex-1 truncate">Chờ tôi duyệt</span>
+            {countPill(counts.approval, false)}
+          </Link>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function SidebarBody({
   collapsed,
   headerAction,
+  myWorkCounts,
   onNavigate,
   session,
 }: {
   collapsed?: boolean;
   headerAction?: ReactNode;
+  myWorkCounts?: MyWorkCounts | null;
   onNavigate?: () => void;
   session?: Session | null;
 }) {
@@ -192,106 +268,18 @@ function SidebarBody({
   const visibleSections = visibleNavSections()
     .map((section) => filterSection(section, isVisible))
     .filter((section): section is NavSection => section !== null);
-  const pathname = usePathname();
   const topItem = visibleNavTop();
   const showTop = isVisible(topItem.href);
-  const activePath = findActivePath(visibleSections, pathname);
-  const activePathKey = activePath.join("|");
-  const [openSections, setOpenSections] = useState<Record<string, boolean>>(
-    () => defaultOpenState(visibleSections, activePath),
-  );
-
-  // Điều hướng sang màn khác thì mở nhóm chứa màn đó; không đóng các nhóm
-  // người dùng đang mở.
-  useEffect(() => {
-    if (activePathKey === "") {
-      return;
-    }
-    const ids = activePathKey.split("|");
-    setOpenSections((prev) => {
-      let changed = false;
-      const next = { ...prev };
-      for (const id of ids) {
-        if (!next[id]) {
-          next[id] = true;
-          changed = true;
-        }
-      }
-      return changed ? next : prev;
-    });
-  }, [activePathKey]);
-
-  const toggleSection = (id: string): void => {
-    setOpenSections((prev) => ({
-      ...prev,
-      [id]: !(prev[id] ?? false),
-    }));
-  };
-
-  const renderSection = (section: NavSection, depth: number): ReactNode => {
-    const open = collapsed || (openSections[section.id] ?? false);
-    const Icon = section.icon;
-    const headerPadding = depth === 0 ? "px-3" : "pl-6 pr-3";
-    const itemsPadding =
-      depth === 0
-        ? section.children
-          ? "pl-6"
-          : "pl-3"
-        : "pl-9";
-
-    return (
-      <li key={section.id} className="space-y-1">
-        {collapsed ? null : (
-          <button
-            type="button"
-            aria-expanded={open}
-            onClick={() => toggleSection(section.id)}
-            className={`flex h-9 w-full items-center justify-between gap-2 rounded-md ${headerPadding} text-left text-[13px] font-medium transition-colors hover:bg-slate-100 ${
-              open ? "text-slate-900" : "text-slate-600"
-            }`}
-          >
-            <span className="flex min-w-0 items-center gap-2">
-              {Icon ? (
-                <Icon
-                  size={15}
-                  className={`shrink-0 ${section.iconClass ?? "text-slate-500"}`}
-                />
-              ) : null}
-              <span className="truncate">{section.label}</span>
-            </span>
-            <ChevronDown
-              size={14}
-              className={`shrink-0 transition-transform ${open ? "" : "-rotate-90"}`}
-            />
-          </button>
-        )}
-        {open ? (
-          <>
-            {section.items.length > 0 ? (
-              <ul className={`space-y-1 ${collapsed ? "" : itemsPadding}`}>
-                {section.items.map((item) => (
-                  <li key={item.href}>
-                    <NavRow
-                      item={item}
-                      collapsed={collapsed}
-                      onNavigate={onNavigate}
-                    />
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            {section.children && section.children.length > 0 ? (
-              <ul className="space-y-1">
-                {section.children.map((child) =>
-                  renderSection(child, depth + 1),
-                )}
-              </ul>
-            ) : null}
-          </>
-        ) : null}
-      </li>
-    );
-  };
+  // Khối "Việc của tôi" chỉ hiện khi vai được xem màn đó; bản build
+  // oms-only không có màn workspace nên không hiện khối, giữ lại dòng
+  // "Tổng quan" rời như trước.
+  const showMyWorkBlock =
+    process.env.NEXT_PUBLIC_OMS_ONLY !== "1" &&
+    isVisible("/workspace/my-work");
+  const initial =
+    session && session.username.length > 0
+      ? session.username.charAt(0).toUpperCase()
+      : null;
 
   return (
     <>
@@ -325,25 +313,56 @@ function SidebarBody({
       </div>
 
       <nav className={`flex-1 overflow-y-auto px-3 py-4 ${collapsed ? "px-2" : ""}`}>
-        <ul className="space-y-1">
-          {showTop ? (
-            <li>
-              <NavRow
-                item={topItem}
-                collapsed={collapsed}
-                onNavigate={onNavigate}
-              />
-            </li>
+        <div className="flex flex-col gap-4">
+          {showMyWorkBlock ? (
+            <MyWorkBlock
+              counts={myWorkCounts ?? null}
+              collapsed={collapsed}
+              initial={initial}
+              onNavigate={onNavigate}
+              topItem={topItem}
+            />
+          ) : showTop ? (
+            <NavRow item={topItem} collapsed={collapsed} onNavigate={onNavigate} />
           ) : null}
-          {visibleSections.map((section) => renderSection(section, 0))}
-        </ul>
+          {visibleSections.map((section) => (
+            <div key={section.id}>
+              {collapsed ? null : (
+                <p className="px-2.5 pb-1.5 pt-2 text-xs font-semibold text-[#94A3B8]">
+                  {section.label}
+                </p>
+              )}
+              <ul className="space-y-1">
+                {section.items.map((item) => (
+                  <li key={item.href}>
+                    <NavRow
+                      item={item}
+                      collapsed={collapsed}
+                      onNavigate={onNavigate}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
       </nav>
 
-      {collapsed ? null : (
-        <div className="shrink-0 border-t px-3 py-3">
-          <p className="text-[11px] leading-relaxed text-slate-500">
-            OrderTower · v0.2.0
-          </p>
+      {collapsed || !session ? null : (
+        <div className="shrink-0 border-t border-[#E2E8F0] px-3 py-3">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-[13px] font-bold text-white">
+              {initial ?? "—"}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[13px] font-semibold text-slate-900">
+                {session.username}
+              </span>
+              <span className="block truncate text-xs text-slate-500">
+                {session.roles[0] ?? ""}
+              </span>
+            </span>
+          </div>
         </div>
       )}
     </>
@@ -352,11 +371,13 @@ function SidebarBody({
 
 export function Sidebar({
   collapsed = false,
+  myWorkCounts,
   open,
   onClose,
   session,
 }: {
   collapsed?: boolean;
+  myWorkCounts?: MyWorkCounts | null;
   open: boolean;
   onClose: () => void;
   session?: Session | null;
@@ -382,10 +403,14 @@ export function Sidebar({
     <>
       <aside
         className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r bg-white md:flex ${
-          collapsed ? "w-16" : "w-80"
+          collapsed ? "w-16" : "w-[258px]"
         }`}
       >
-        <SidebarBody collapsed={collapsed} session={session} />
+        <SidebarBody
+          collapsed={collapsed}
+          myWorkCounts={myWorkCounts}
+          session={session}
+        />
       </aside>
       {open && (
         <div className="fixed inset-0 z-50 md:hidden">
@@ -395,8 +420,9 @@ export function Sidebar({
             onClick={onClose}
             className="absolute inset-0 h-full w-full bg-black/50"
           />
-          <aside className="absolute inset-y-0 left-0 flex h-full w-80 flex-col bg-white">
+          <aside className="absolute inset-y-0 left-0 flex h-full w-[276px] max-w-[86vw] flex-col bg-white">
             <SidebarBody
+              myWorkCounts={myWorkCounts}
               session={session}
               onNavigate={onClose}
               headerAction={

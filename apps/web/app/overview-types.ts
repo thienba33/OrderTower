@@ -9,10 +9,56 @@
 // không hiện số 0 hay mục trống. Mục nào là mảng rỗng (hoặc 0) thì vẫn
 // hiện với trạng thái trống, vì đó là dữ liệu thật của role đó.
 
+export type KpiIcon =
+  | "revenue"
+  | "orders"
+  | "success"
+  | "urgent"
+  | "clock"
+  | "truck"
+  | "alert"
+  | "package";
+
 export interface OverviewKpi {
   label: string;
   value: number;
+  // Chuỗi hiển thị thay cho value khi cần định dạng (vd "312,4 tr đ",
+  // "96,2%"). Không có thì hiện value dạng số thường.
+  display?: string;
+  // Thay đổi so với kỳ trước, vd "+12,4%". Không có thì không hiện.
+  deltaLabel?: string;
+  deltaGood?: boolean;
+  // Chuỗi số cho sparkline. Không có thì thẻ KPI không vẽ sparkline.
+  series?: number[];
+  icon?: KpiIcon;
+  // Dòng phụ ngắn dưới số liệu, vd số đơn địa chỉ tin cậy thấp.
+  subLabel?: string;
 }
+
+// Điểm dữ liệu 1 ngày (hoặc 1 giờ với khoảng "Hôm nay") cho biểu đồ doanh thu.
+export interface RevenuePoint {
+  label: string;
+  revenue: number;
+  orders: number;
+}
+
+export interface ChannelRow {
+  label: string;
+  count: number;
+}
+
+// Đơn gần đây: 5 đơn mới nhất, kèm điểm tin cậy địa chỉ.
+export interface RecentOrderRow {
+  id: string;
+  customer: string;
+  product: string;
+  trust: number | null;
+  level: "Tin cậy cao" | "Cần lưu ý" | "Rủi ro cao" | null;
+  status: string;
+  total: number;
+}
+
+export type OverviewRange = "today" | "7d" | "30d";
 
 export interface OrderFlowState {
   count: number;
@@ -34,13 +80,16 @@ export interface SlaRiskRow {
   status: string;
 }
 
-// Tóm tắt DX-Score: chỉ Quản trị viên và Quản lý thấy.
+// Tóm tắt DX-Score: chỉ Quản trị viên và Quản lý thấy. d1Note là dòng
+// bằng chứng D1 từ API (số chỉ số BI kèm nguồn và ngày tham chiếu), giữ
+// nguyên theo quyết định ngày 02/12.
 export interface DxSummary {
   total: number;
   p: number;
   d: number;
   i: number;
   h: number;
+  d1Note?: string;
 }
 
 // Cảnh báo BI chưa xử lý: bất thường chưa có đề xuất đã quyết (duyệt
@@ -163,4 +212,13 @@ export interface OverviewView {
   pendingReturns: number | null;
   // Nhóm dữ liệu bổ sung nào tải lỗi: client hiện cảnh báo, mục đó ẩn.
   loadWarnings: string[];
+  // Khoảng thời gian đang xem (mặc định 7 ngày). KPI doanh thu/đơn mới,
+  // biểu đồ doanh thu và thanh kênh tính theo khoảng này.
+  range: OverviewRange;
+  // Chuỗi doanh thu và số đơn theo ngày/giờ. null khi vai không xem BI.
+  revenueChart: RevenuePoint[] | null;
+  // Đơn theo kênh trong khoảng đang xem. null khi vai không xem đơn.
+  channelRows: ChannelRow[] | null;
+  // 5 đơn mới nhất. null khi vai không xem đơn.
+  recentOrders: RecentOrderRow[] | null;
 }
