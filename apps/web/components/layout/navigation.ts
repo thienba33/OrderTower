@@ -18,7 +18,6 @@ import {
   Package,
   PackageCheck,
   Settings,
-  Sparkles,
   Truck,
   User,
   Zap,
@@ -45,7 +44,7 @@ export const NAV_TOP: NavLeaf = {
   label: "Tổng quan",
 };
 
-// Đủ 20 mục thật, gom phẳng theo mockup: Vận hành / Phân tích / Hệ thống.
+// Đủ 19 mục thật, gom phẳng theo mockup: Vận hành / Phân tích / Hệ thống.
 // "Việc của tôi" (workspace) nằm trong khối riêng ở đầu Sidebar, không
 // nằm trong 3 nhóm này; "Tổng quan" nằm trong khối đó (dòng đầu).
 // Thứ tự trong nhóm theo đúng thứ tự menu chuẩn trong lib/roles.ts.
@@ -68,7 +67,6 @@ const OPS_ITEMS: NavLeaf[] = [
 const ANALYTICS_ITEMS: NavLeaf[] = [
   { href: "/workspace", icon: Layers, label: "Không gian làm việc" },
   { href: "/workspace/analytics", icon: BarChart3, label: "Phân tích" },
-  { href: "/workspace/assistant", icon: Sparkles, label: "Trợ lý AI" },
 ];
 
 const SYSTEM_ITEMS: NavLeaf[] = [
