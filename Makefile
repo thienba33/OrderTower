@@ -13,7 +13,7 @@ up-build:
 down:
 	docker compose down
 
-# Xóa toàn bộ volume (Postgres, SeaweedFS, ClamAV, Prometheus, Grafana).
+# Xóa toàn bộ volume (Postgres, SeaweedFS, ClamAV).
 # Chỉ dùng khi muốn seed lại từ đầu; không dùng trong vận hành thường.
 reset:
 	docker compose down -v
@@ -70,14 +70,14 @@ tls-up: tls-certs
 tls-down:
 	docker compose -f compose.yaml -f compose.tls.yaml down
 
-# Xóa cả volume Raft/AppRole của profile TLS.
+# Xóa cả volume của profile TLS.
 tls-reset:
 	docker compose -f compose.yaml -f compose.tls.yaml down -v
 
 tls-smoke:
 	bash ./scripts/smoke-tls.sh
 
-# Nhóm test bảo mật/PII (auth, token nội bộ, roles, PII, tracking, RLS, TLS).
+# Nhóm test bảo mật/PII (auth, token nội bộ, roles, PII, RLS, TLS).
 test-security:
 	cd services/api && npm test -- --runInBand src/auth src/common/pii.spec.ts src/common/tls.spec.ts src/public-tracking src/assistant/assistant-redaction.spec.ts src/assistant/assistant-guard.spec.ts src/db/tenancy-rls.spec.ts
 

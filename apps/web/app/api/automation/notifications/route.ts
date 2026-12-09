@@ -15,7 +15,7 @@ export async function GET(request: Request): Promise<NextResponse> {
   }
   if (!response.ok) {
     return NextResponse.json(
-      { message: `API trả về ${response.status}.` },
+      { message: "Không thực hiện được, vui lòng thử lại sau." },
       { status: response.status },
     );
   }

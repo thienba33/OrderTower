@@ -422,12 +422,12 @@ const AssistantChat = forwardRef<
             : null;
         const friendly =
           response.status === 403
-            ? "Yêu cầu bị WAF chặn (403). Vui lòng thử diễn đạt khác hoặc tải lại trang."
+            ? "Yêu cầu này bị hệ thống chặn. Vui lòng thử diễn đạt khác hoặc tải lại trang."
             : response.status === 429
-              ? "Bạn hỏi quá nhanh (429). Vui lòng thử lại sau ít phút."
+              ? "Bạn hỏi quá nhanh. Vui lòng thử lại sau ít phút."
               : response.status === 401
                 ? "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
-                : `API trả về ${response.status}.`;
+                : "Không thực hiện được, vui lòng thử lại sau.";
         throw new Error(apiMessage ?? friendly);
       }
       const answer = data as ApiAssistantAnswer;
@@ -437,7 +437,7 @@ const AssistantChat = forwardRef<
         !Array.isArray(answer.citations) ||
         typeof answer.conversationId !== "string"
       ) {
-        throw new Error("API trả về dữ liệu không đúng dạng.");
+        throw new Error("Không tải được dữ liệu, vui lòng thử lại sau.");
       }
       setConversationId(answer.conversationId);
       window.localStorage.setItem(CONVERSATION_KEY, answer.conversationId);
@@ -693,7 +693,7 @@ const AssistantChat = forwardRef<
           placeholder={
             restoring
               ? "Đang khôi phục hội thoại..."
-              : "Ví dụ: Đơn nào quá hạn? Có gì chờ duyệt? SKU nào sắp hết?"
+              : "Ví dụ: Đơn nào quá hạn? Có gì chờ duyệt? Mặt hàng nào sắp hết?"
           }
           className="min-h-[44px] flex-1 resize-none rounded-md border-0 px-3 py-2 text-sm text-gray-900 outline-none disabled:bg-gray-50"
         />

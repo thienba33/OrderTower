@@ -26,11 +26,11 @@ import type { ApiChannel } from "../../orders/orders-types";
 async function fetchList<T>(path: string): Promise<T[]> {
   const response = await apiFetch(path);
   if (!response.ok) {
-    throw new ApiError(response.status, `API trả về ${response.status}.`);
+    throw new ApiError(response.status, "Không thực hiện được, vui lòng thử lại sau.");
   }
   const data: unknown = await response.json();
   if (!Array.isArray(data)) {
-    throw new ApiError(response.status, "API trả về dữ liệu không đúng dạng.");
+    throw new ApiError(response.status, "Không tải được dữ liệu, vui lòng thử lại sau.");
   }
   return data as T[];
 }
@@ -40,7 +40,7 @@ async function fetchList<T>(path: string): Promise<T[]> {
 async function fetchObject<T>(path: string): Promise<T | null> {
   const response = await apiFetch(path);
   if (!response.ok) {
-    throw new ApiError(response.status, `API trả về ${response.status}.`);
+    throw new ApiError(response.status, "Không thực hiện được, vui lòng thử lại sau.");
   }
   let data: unknown;
   try {
@@ -52,7 +52,7 @@ async function fetchObject<T>(path: string): Promise<T | null> {
     return null;
   }
   if (typeof data !== "object" || Array.isArray(data)) {
-    throw new ApiError(response.status, "API trả về dữ liệu không đúng dạng.");
+    throw new ApiError(response.status, "Không tải được dữ liệu, vui lòng thử lại sau.");
   }
   return data as T;
 }
@@ -63,7 +63,7 @@ async function fetchObject<T>(path: string): Promise<T | null> {
 async function fetchWrappedList<T>(path: string, key: string): Promise<T[]> {
   const data = await fetchObject<Record<string, unknown>>(path);
   if (data === null || !Array.isArray(data[key])) {
-    throw new ApiError(502, "API trả về dữ liệu không đúng dạng.");
+    throw new ApiError(502, "Không tải được dữ liệu, vui lòng thử lại sau.");
   }
   return data[key] as T[];
 }
@@ -141,7 +141,7 @@ export default async function BiDxScorePage() {
       fetchObject<ApiDxScoreSnapshot>("/bi/dx-score/latest"),
     ]);
     if (score === null) {
-      throw new ApiError(502, "API trả về dữ liệu không đúng dạng.");
+      throw new ApiError(502, "Không tải được dữ liệu, vui lòng thử lại sau.");
     }
     dxScore = score;
     latestSnapshot = latest;
@@ -171,7 +171,7 @@ export default async function BiDxScorePage() {
       fetchObject<ApiColdAnalytics>("/archive/orders/analytics?limit=10"),
     ]);
     if (summary === null || analytics === null) {
-      throw new ApiError(502, "API trả về dữ liệu không đúng dạng.");
+      throw new ApiError(502, "Không tải được dữ liệu, vui lòng thử lại sau.");
     }
     archiveSummary = summary;
     coldAnalytics = analytics;

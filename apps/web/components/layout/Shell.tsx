@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { Sidebar } from "./Sidebar";
+import { Sidebar, type MyWorkCounts } from "./Sidebar";
 import { Header } from "./Header";
 import { AssistantWidget } from "@/components/assistant/AssistantWidget";
 import { canAccessScreen } from "@/lib/roles";
@@ -13,10 +13,12 @@ const COLLAPSED_KEY = "ot-sidebar-collapsed";
 
 export function Shell({
   children,
+  myWorkCounts,
   session,
   unreadCount = 0,
 }: {
   children: ReactNode;
+  myWorkCounts?: MyWorkCounts | null;
   session?: Session | null;
   unreadCount?: number;
 }) {
@@ -61,6 +63,7 @@ export function Shell({
     <div className="flex min-h-screen">
       <Sidebar
         collapsed={collapsed}
+        myWorkCounts={myWorkCounts}
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         session={session}

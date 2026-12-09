@@ -65,7 +65,6 @@ Các tài khoản được tạo và gán role khi import lần đầu:
 | `demo.customer-service` | `customer-service` |
 | `demo.driver` | `driver` |
 | `demo.manager` | `manager` |
-| `demo.customer` | `customer` |
 
 `demo.admin` là Admin ứng dụng, không có quyền quản trị Keycloak.
 Mỗi tài khoản có thêm quyền `account/view-profile` và `account/manage-account`
@@ -293,19 +292,11 @@ nên chưa có luồng lưu file end-to-end của ứng dụng.
 | Keycloak | 26.8.1 | 8081, chỉ loopback để quản trị; người dùng qua APISIX |
 | Apache APISIX | 3.19.0-debian | 9080 |
 | SeaweedFS (mini, object storage/S3) | 4.51 | 8333, 8888, 9333 |
-| OpenBao (dev) | 2.7.3 | 8200, chỉ loopback |
 
 Lệnh ở bước 2 khởi động PostgreSQL, Keycloak và APISIX. Các dịch vụ còn lại
 được khai báo trong Compose; bảng này không xác nhận tích hợp đã hoàn tất.
 
 ## Observability và backup
-
-Compose có thêm Prometheus và Grafana:
-
-| Dịch vụ | Cổng local | Ghi chú |
-| --- | --- | --- |
-| Prometheus | <http://localhost:9090> | scrape `core-api:3001` và `oms-api:3002` (`/api/metrics`) mỗi 15s |
-| Grafana | <http://localhost:3002> | admin theo `GRAFANA_ADMIN_USER`/`GRAFANA_ADMIN_PASSWORD`; dashboard `OrderTower API` |
 
 API trả `GET /api/metrics` (Prometheus text) và ghi JSON access log kèm
 `requestId`, `tenantId`, user, status, duration. APISIX đã bật `request-id`
@@ -331,11 +322,3 @@ nằm ở [`gitops/`](gitops/README.md). App dùng Ingress TLS + NetworkPolicy
 default-deny; API chỉ có ClusterIP, chi tiết ở
 [`gitops/app/README.md`](gitops/app/README.md).
 
-## OpenBao dev + profile TLS
-
-`openbao` + `openbao-init` seed KV v2 `secret/ordertower` (DB URL, S3 key,
-Keycloak admin, demo password). API entrypoint đọc secret khi
-`OPENBAO_ENABLED=1`; fallback env nếu tắt. Profile `compose.tls.yaml` chạy
-Raft + TLS + AppRole + audit file; chi tiết rotate/token/HSM ở
-[`openbao/README.md`](openbao/README.md). Dev server/root token không dùng cho
-production. OpenBao (MPL 2.0) thay Vault (BUSL) để giữ lõi nguồn mở.

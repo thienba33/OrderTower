@@ -53,7 +53,7 @@ chỉ gắn nhãn OMS thành Tier 2.
 4. **Bất đồng bộ mặc định.** Giao tiếp cross-tier qua outbox + event bus;
    chỉ gọi đồng bộ khi cần phản hồi tức thời (approval, upload, đọc dữ liệu).
 5. **Zero-Trust.** Không tin client, không tin mạng nội bộ; mọi request qua
-   APISIX/WAF, mọi service có NetworkPolicy, secret lấy từ OpenBao.
+   APISIX/WAF, mọi service có NetworkPolicy, secret qua biến môi trường/secret mount.
 6. **Open-source-first và OSI-approved.** Không dùng BSL/SSPL/RSAL cho thành
    phần phát hành; ngoại lệ copyleft (GPL/AGPL/MPL) phải chạy như service
    riêng và được khai báo trong `LICENSES.md` / `THIRD_PARTY_NOTICES.md`.
@@ -86,8 +86,8 @@ chỉ gắn nhãn OMS thành Tier 2.
 |   Identity adapter (Keycloak) - Tenant - Workflow (BPMN)         |
 |   Approvals - Audit hash chain/WORM - Storage - Notification     |
 |   Search - Outbox - Event bus - Metrics - Secret                 |
-|  Postgres core schema - SeaweedFS S3 - ClamAV - OpenBao          |
-|  NATS JetStream - Meilisearch/Qdrant - Prometheus/Grafana        |
+|  Postgres core schema - SeaweedFS S3 - ClamAV                    |
+|  NATS JetStream - Meilisearch/Qdrant - Metrics/OTel              |
 |  ArgoCD - Velero/pgBackRest                                       |
 +------------------------------------------------------------------+
 ```
@@ -179,8 +179,8 @@ chỉ gắn nhãn OMS thành Tier 2.
 | Event bus | NATS JetStream; subject `order.*`, `file.*`, `workflow.*`, `audit.*` |
 | Search | Meilisearch full-text; Qdrant vector; sync qua outbox |
 | Storage | SeaweedFS S3 + ClamAV + metadata/version |
-| Metrics | Prometheus; request-id; JSON log; OpenTelemetry trace |
-| Secret | OpenBao KV/AppRole/TLS; rotate; audit device |
+| Metrics | /api/metrics; request-id; JSON log; OpenTelemetry trace |
+| Secret | Biến môi trường + secret mount; rotate; audit device |
 | Backup | pgBackRest + Velero + S3 versioning; restore drill |
 
 ### 4.7. Bằng chứng headless
@@ -290,7 +290,6 @@ Báo cáo cross-domain dùng event/ETL vào `analytics`, không query OLTP chéo
 /api/core/*                      -> core-api, OIDC
 /api/oms/openapi.json            -> OIDC
 /api/oms/*                       -> oms-api, OIDC
-/api/public/tracking             -> public, rate limit
 /api/telemetry/readings          -> device key + rate limit
 /ws                              -> realtime gateway (Centrifugo/Socket.IO)
 ```
@@ -310,8 +309,7 @@ Báo cáo cross-domain dùng event/ETL vào `analytics`, không query OLTP chéo
 
 - Docker Compose: 14 service mặc định (postgres, keycloak, apisix, waf,
   seaweedfs, clamav, mosquitto, core-api, oms-api, insight-api, db-migrate,
-  postgrest-core, postgrest-oms, web); OpenBao + openbao-init ở profile
-  `secrets`, Prometheus + Grafana ở profile `observability`. Các app
+  postgrest-core, postgrest-oms, web). Các app
   `apps/workspace`/`apps/oms` là tùy chọn, không chạy mặc định.
 - `make up` = `docker compose up -d`; `make up-build` rebuild.
 - `make smoke` kiểm tra health/public/protected.
@@ -323,9 +321,8 @@ Báo cáo cross-domain dùng event/ETL vào `analytics`, không query OLTP chéo
 - NetworkPolicy default-deny; chỉ mở luồng cần thiết.
 - TLS ingress; mTLS nội bộ; non-root, read-only root FS, drop ALL caps,
   seccomp RuntimeDefault.
-- OpenBao production: TLS, AppRole, audit device, seal/unseal runbook.
 - Velero + pgBackRest + S3 versioning; restore drill định kỳ.
-- Prometheus/Grafana/OpenTelemetry; alert SLO; log tập trung.
+- OpenTelemetry; alert SLO; log tập trung.
 
 ## 10. Bốn nguyên lý - cách hiện thực
 
@@ -334,7 +331,7 @@ Báo cáo cross-domain dùng event/ETL vào `analytics`, không query OLTP chéo
 | (i) Hot/cold + lakehouse | Archive đơn đóng ra Parquet/S3, manifest, DuckDB query, retention/purge, scheduler | Run archive, cold query, OLTP giảm, audit |
 | (ii) IT/OT + twin | MQTT/HTTP telemetry, device registry, twin state, NGSI-LD, PostGIS/WebGIS | 5 xe, twin online/stale/offline, bản đồ |
 | (iii) Governance + lineage | Catalog, quality rules, lineage report->source, data contract | Click lineage, quality dashboard |
-| (iv) Zero-Trust + GitOps + recovery | TLS/mTLS, WAF, ClamAV, OpenBao, NetworkPolicy, PII, MFA, ArgoCD, Velero/pgBackRest | WAF block, EICAR, RLS, restore drill |
+| (iv) Zero-Trust + GitOps + recovery | TLS/mTLS, WAF, ClamAV, NetworkPolicy, PII, MFA, ArgoCD, Velero/pgBackRest | WAF block, EICAR, RLS, restore drill |
 
 ## 11. Bảo mật và PII
 
@@ -345,7 +342,7 @@ Báo cáo cross-domain dùng event/ETL vào `analytics`, không query OLTP chéo
 - RLS theo tenant; test 2 tenant; không tin `tenant_id` từ body.
 - Upload: size/type allowlist, ClamAV fail-closed, quarantine, signed URL.
 - WAF chặn injection; rate limit; security headers; CORS allowlist.
-- Secret: OpenBao, không hardcode; rotate; scan secret trong CI.
+- Secret: biến môi trường + secret mount, không hardcode; rotate; scan secret trong CI.
 - SAST/DAST/dependency scan; SBOM; vá lỗ hổng theo SLA.
 - Audit bất biến; tách log ứng dụng và audit; retention theo chính sách.
 
@@ -377,7 +374,7 @@ Chi tiết công việc và thứ tự xem `docs/olp-2026-workplan.md`.
 | Cold query | DuckDB (MIT) + Parquet | Không cần Trino/Iceberg cho demo |
 | BI | Giữ BI hiện tại; Superset (Apache-2.0) nếu cần dashboard ngoài | Không phá code đang tốt |
 | Mobile | Màn Tài xế trong web app `:3000`; app native (React Native + Expo) làm sau nộp | Đủ "mobile" cho demo; không tách PWA/app riêng |
-| Secrets | OpenBao (MPL-2.0) | Thay Vault BUSL |
+| Secrets | Biến môi trường + secret mount (CSI/External Secrets) | Không hardcode secret |
 | Cache | Valkey (BSD-3) nếu cần | Tránh Redis RSAL/SSPL |
 
 ## 14. Definition of Done

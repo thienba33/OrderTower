@@ -13,7 +13,6 @@ import { DriversModule } from '../drivers/driver.module';
 import { InventoryModule } from '../inventory/inventory.module';
 import { MyWorkModule } from '../my-work/my-work.module';
 import { OrdersModule } from '../orders/orders.module';
-import { PublicTrackingModule } from '../public-tracking/public-tracking.module';
 import { RestrictedFlagModule } from '../restricted-flags/restricted-flag.module';
 import { ReturnsModule } from '../returns/return.module';
 import { SeedModule } from '../seed/seed.module';
@@ -38,7 +37,6 @@ import { VehiclesModule } from '../vehicles/vehicle.module';
     InventoryModule,
     MyWorkModule,
     OrdersModule,
-    PublicTrackingModule,
     RestrictedFlagModule,
     ReturnsModule,
     SeedModule,

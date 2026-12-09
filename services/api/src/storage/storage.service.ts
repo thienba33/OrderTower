@@ -105,9 +105,6 @@ export class StorageService implements OnModuleInit {
   }
 
   async upload(input: UploadFileInput, caller: Caller): Promise<StoredFile> {
-    if (caller.roles.includes(BUSINESS_ROLE.CUSTOMER)) {
-      throw new ForbiddenException('Khách hàng không được upload file.');
-    }
     if (!FILE_KINDS.includes(input.kind)) {
       throw new BadRequestException(
         `kind phải là một trong: ${FILE_KINDS.join(', ')}.`,

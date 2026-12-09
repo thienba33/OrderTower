@@ -22,11 +22,6 @@ x-api-environment: &api-environment
   S3_BUCKET: ${S3_BUCKET:?S3_BUCKET is required}
   FILE_RETENTION_DAYS: ${FILE_RETENTION_DAYS:-0}
   FILE_RETENTION_INTERVAL_MS: ${FILE_RETENTION_INTERVAL_MS:-86400000}
-  OPENBAO_ENABLED: ${OPENBAO_ENABLED:-1}
-  OPENBAO_ADDR: http://openbao:8200
-  OPENBAO_TOKEN: ${OPENBAO_ROOT_TOKEN:-dev-root-token}
-  OPENBAO_SECRET_PATH: secret/data/ordertower
-  OPENBAO_REQUIRED: ${OPENBAO_REQUIRED:-0}
   AUTOMATION_ENABLED: ${AUTOMATION_ENABLED:-1}
   OCR_ENABLED: ${OCR_ENABLED:-true}
   OCR_LANGUAGES: ${OCR_LANGUAGES:-vie+eng}
@@ -247,43 +242,6 @@ services:
       retries: 10
       start_period: 120s
 
-  openbao:
-    profiles: ["secrets"]
-    image: openbao/openbao:2.7.3
-    command: server -dev -dev-root-token-id=${OPENBAO_ROOT_TOKEN:-dev-root-token} -dev-listen-address=0.0.0.0:8200
-    environment:
-      BAO_DEV_ROOT_TOKEN_ID: ${OPENBAO_ROOT_TOKEN:-dev-root-token}
-      BAO_ADDR: http://127.0.0.1:8200
-    cap_add:
-      - IPC_LOCK
-    ports:
-      - "127.0.0.1:8200:8200"
-    healthcheck:
-      test: ["CMD", "bao", "status", "-address=http://127.0.0.1:8200"]
-      interval: 5s
-      timeout: 3s
-      retries: 12
-
-  openbao-init:
-    profiles: ["secrets"]
-    image: openbao/openbao:2.7.3
-    depends_on:
-      openbao:
-        condition: service_healthy
-    environment:
-      BAO_ADDR: http://openbao:8200
-      BAO_TOKEN: ${OPENBAO_ROOT_TOKEN:-dev-root-token}
-      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
-      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?S3_ACCESS_KEY is required}
-      S3_SECRET_KEY: ${S3_SECRET_KEY:?S3_SECRET_KEY is required}
-      KEYCLOAK_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
-      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD is required}
-      ORDERTOWER_DEMO_PASSWORD: ${ORDERTOWER_DEMO_PASSWORD:?ORDERTOWER_DEMO_PASSWORD is required}
-    volumes:
-      - ./infra/openbao/init.sh:/openbao/init.sh:ro
-    entrypoint: ["/bin/sh", "/openbao/init.sh"]
-    restart: "no"
-
   core-api:
     build: ./services/api
     command: ["node", "dist/main.core.js"]
@@ -322,8 +280,7 @@ services:
     build: ./services/api
     command: ["node", "dist/main.oms.js"]
     ports:
-      # Loopback để debug; traffic thật đi qua APISIX/WAF. Grafana đã dùng
-      # host 3002 nên OMS map ra 3003.
+      # Loopback để debug; traffic thật đi qua APISIX/WAF.
       - "127.0.0.1:3003:3002"
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3002/api/health"]
@@ -373,39 +330,6 @@ services:
       oms-api:
         condition: service_healthy
 
-  prometheus:
-    profiles: ["observability"]
-    image: prom/prometheus:v3.1.0
-    command:
-      - --config.file=/etc/prometheus/prometheus.yml
-      - --storage.tsdb.path=/prometheus
-      - --web.enable-lifecycle
-    volumes:
-      - ./infra/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - ./infra/observability/assistant-alerts.yml:/etc/prometheus/assistant-alerts.yml:ro
-      - promdata:/prometheus
-    ports:
-      - "127.0.0.1:9090:9090"
-    depends_on:
-      - core-api
-      - oms-api
-
-  grafana:
-    profiles: ["observability"]
-    image: grafana/grafana:11.4.0
-    environment:
-      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
-      GF_USERS_ALLOW_SIGN_UP: "false"
-    volumes:
-      - ./infra/observability/grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./infra/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
-      - grafanadata:/var/lib/grafana
-    ports:
-      - "127.0.0.1:3002:3000"
-    depends_on:
-      - prometheus
-
   web:
     build: ./apps/web
     ports:
@@ -423,7 +347,7 @@ services:
       APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/tracking"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/ordertower_favicon.png"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -476,5 +400,3 @@ volumes:
   pgdata:
   swdata:
   clamdb:
-  promdata:
-  grafanadata:

@@ -8,6 +8,7 @@ import { Modal } from "@/components/ui/Modal";
 import { Pagination } from "@/components/ui/Pagination";
 import { Table, type TableColumn } from "@/components/ui/Table";
 import { APPROVAL_TICKET_TYPES, TICKET_STATUS_PILL } from "@/data/cskh";
+import { displayActor } from "@/lib/display-actor";
 import {
   ticketApplyLabel,
   ticketApplyTarget,
@@ -176,7 +177,7 @@ export default function TicketQueueClient({
       return;
     }
     if (!response.ok) {
-      let message = `API trả về ${response.status}.`;
+      let message = "Không thực hiện được, vui lòng thử lại sau.";
       try {
         const data: unknown = await response.json();
         const text = (data as Record<string, unknown> | null)?.message;
@@ -220,7 +221,7 @@ export default function TicketQueueClient({
       return;
     }
     if (!response.ok) {
-      let message = `API trả về ${response.status}.`;
+      let message = "Không thực hiện được, vui lòng thử lại sau.";
       try {
         const data: unknown = await response.json();
         const text = (data as Record<string, unknown> | null)?.message;
@@ -289,7 +290,7 @@ export default function TicketQueueClient({
     {
       key: "creator",
       header: "Người tạo",
-      render: (row) => row.createdBy,
+      render: (row) => displayActor(row.createdBy),
       cellClassName: "text-xs text-gray-700",
       headerClassName: "w-[150px]",
     },
@@ -371,6 +372,12 @@ export default function TicketQueueClient({
         if (row.status === "Chờ duyệt" && row.createdBy === username) {
           return <span className="text-xs text-gray-400">Ticket của bạn</span>;
         }
+        if (row.status === "Đã đóng") {
+          return <span className="text-xs text-gray-500">Đã áp xong</span>;
+        }
+        if (row.status === "Từ chối") {
+          return <span className="text-xs text-gray-500">Đã từ chối</span>;
+        }
         return <span className="text-xs text-gray-400">-</span>;
       },
       headerClassName: "w-[130px]",
@@ -401,8 +408,7 @@ export default function TicketQueueClient({
     <div className="flex flex-col gap-4">
       <h1 className="text-xl font-bold text-slate-900">Hàng chờ duyệt ticket</h1>
       <p className="text-sm text-gray-600">
-        Ticket hủy/hoàn đơn do CSKH tạo: Quản lý hoặc Quản trị viên duyệt rồi tự áp
-        trạng thái lên đơn và đóng ticket. Người tạo ticket không tự duyệt ticket của mình.
+        Chỉ Quản lý hoặc Quản trị viên duyệt và áp ticket.
       </p>
 
       {notice !== "" && (
@@ -589,8 +595,8 @@ export default function TicketQueueClient({
           </p>
           <p className="text-sm text-gray-500">
             {applyTarget !== null && applyTarget.type === "Hủy đơn"
-              ? "Hủy được từ mọi trạng thái chưa đóng; shipment đang chạy của đơn (nếu có) sẽ bị hủy theo. Đơn đã hủy không khôi phục được."
-              : "Hoàn chỉ áp được khi đơn đã giao; đơn chưa giao thì áp lỗi và ticket vẫn mở để xử lý tay."}
+              ? "Hủy được từ mọi trạng thái chưa đóng; đơn giao đang chạy sẽ bị hủy theo. Đơn đã hủy không khôi phục được."
+              : "Hoàn hàng chỉ áp được cho đơn đã giao."}
           </p>
           {applyError !== "" && (
             <p className="text-sm text-red-700">{applyError}</p>

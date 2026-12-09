@@ -27,7 +27,7 @@ function toRow(item: ApiInventoryItem): WarehouseRow {
 }
 
 const warehouseColumns: TableColumn<WarehouseRow>[] = [
-  { key: "sku", header: "SKU", render: (row) => <span className="font-medium text-gray-900">{row.sku}</span>, cellClassName: "w-[109px]" },
+  { key: "sku", header: "Mã hàng", render: (row) => <span className="font-medium text-gray-900">{row.sku}</span>, cellClassName: "w-[109px]" },
   { key: "name", header: "Sản phẩm", render: (row) => row.name, cellClassName: "w-[218px]" },
   { key: "unit", header: "Đơn vị", render: (row) => row.unit, cellClassName: "w-[89px]" },
   { key: "unitPrice", header: "Đơn giá", render: (row) => (row.unitPrice === null ? "-" : formatMoney(row.unitPrice)), align: "right", cellClassName: "w-[109px] tabular-nums" },
@@ -215,7 +215,7 @@ export default function WarehouseClient({
       setPriceValue("");
       setPriceDone(
         unitPrice === null
-          ? "Đã xóa đơn giá, SKU này về trạng thái chưa biết giá."
+          ? "Đã xóa đơn giá, mặt hàng này về trạng thái chưa biết giá."
           : `Đã sửa đơn giá thành ${formatMoney(unitPrice)}.`,
       );
       router.refresh();

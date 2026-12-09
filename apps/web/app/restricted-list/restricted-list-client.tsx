@@ -918,7 +918,7 @@ export default function RestrictedListPage({
                 </span>
                 <p className="text-gray-500">
                   {dialogFlag.priority === "Cao"
-                    ? "Khách đạt ngưỡng chặn tạo đơn, cần giải quyết trước."
+                    ? "Khách đã đạt ngưỡng chặn tạo đơn."
                     : "Khách chưa đạt ngưỡng chặn tạo đơn."}
                 </p>
               </div>

@@ -40,5 +40,5 @@ async function apiErrorMessage(response: Response): Promise<string> {
   } catch {
     // Rơi xuống thông báo mặc định.
   }
-  return `API trả về ${response.status}.`;
+  return "Không thực hiện được, vui lòng thử lại sau.";
 }

@@ -722,7 +722,7 @@ export default function AddressSplitClient({
       } catch {
         // Rơi xuống thông báo mặc định ở dưới.
       }
-      return { ok: false, message: parseApiMessage(data, `API trả về ${response.status}.`) };
+      return { ok: false, message: parseApiMessage(data, "Không thực hiện được, vui lòng thử lại sau.") };
     }
     return { ok: true };
   };
@@ -828,7 +828,7 @@ export default function AddressSplitClient({
       // Rơi xuống thông báo mặc định ở dưới.
     }
     if (!response.ok) {
-      return { ok: false, message: parseApiMessage(data, `API trả về ${response.status}.`) };
+      return { ok: false, message: parseApiMessage(data, "Không thực hiện được, vui lòng thử lại sau.") };
     }
     const trust = (data as Record<string, unknown> | null)?.addressTrust;
     return { ok: true, trust: typeof trust === "number" ? trust : null };
@@ -922,7 +922,7 @@ export default function AddressSplitClient({
       // Rơi xuống thông báo mặc định ở dưới.
     }
     if (!response.ok) {
-      return { ok: false, message: parseApiMessage(data, `API trả về ${response.status}.`) };
+      return { ok: false, message: parseApiMessage(data, "Không thực hiện được, vui lòng thử lại sau.") };
     }
     return { ok: true };
   };
@@ -951,7 +951,7 @@ export default function AddressSplitClient({
       // Rơi xuống thông báo mặc định ở dưới.
     }
     if (!response.ok) {
-      return { ok: false, message: parseApiMessage(data, `API trả về ${response.status}.`) };
+      return { ok: false, message: parseApiMessage(data, "Không thực hiện được, vui lòng thử lại sau.") };
     }
     return { ok: true };
   };
@@ -978,7 +978,7 @@ export default function AddressSplitClient({
       // Rơi xuống thông báo mặc định ở dưới.
     }
     if (!response.ok) {
-      return { ok: false, message: parseApiMessage(data, `API trả về ${response.status}.`) };
+      return { ok: false, message: parseApiMessage(data, "Không thực hiện được, vui lòng thử lại sau.") };
     }
     return { ok: true, data: data as SuggestResponse };
   };
@@ -1167,7 +1167,7 @@ export default function AddressSplitClient({
     }
     setAiModalBusy(false);
     if (!res.ok) {
-      setAiModalError(parseApiMessage(data, `API trả về ${res.status}.`));
+      setAiModalError(parseApiMessage(data, "Không thực hiện được, vui lòng thử lại sau."));
       return;
     }
     const decided = data as AddressProposal;
@@ -1405,7 +1405,7 @@ export default function AddressSplitClient({
                 type="button"
                 disabled={busy || aiAllBusy || pendingBusy}
                 onClick={() => suggestOne(order)}
-                title="AI phân tách chuỗi địa chỉ khách ghi cho đơn này"
+                title="Tách địa chỉ khách ghi bằng AI"
                 className="flex h-8 items-center rounded-md bg-primary px-2.5 text-[13px] font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Tách bằng AI
@@ -1993,7 +1993,7 @@ export default function AddressSplitClient({
               type="button"
               onClick={confirmSelectedOrders}
               disabled={confirmSelected.size === 0 || confirmBusy}
-              title="Chỉ đơn Mới tạo hoặc Đã kiểm tra, đúng vai Điều phối viên, Quản trị viên hoặc Quản lý."
+              title="Chỉ đơn Mới tạo hoặc Đã kiểm tra."
               className="flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Xác nhận
@@ -2236,7 +2236,7 @@ export default function AddressSplitClient({
               </p>
               <p className="text-xs text-gray-500">
                 {aiModal.response.source === "llm"
-                  ? "Gợi ý từ LLM (đã kiểm lại phường với danh mục)."
+                  ? "Gợi ý từ AI (đã kiểm lại phường với danh mục)."
                   : "Gợi ý từ luật."}
               </p>
               <ul className="list-disc pl-5 text-sm text-gray-700">

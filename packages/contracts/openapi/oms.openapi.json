@@ -145,58 +145,6 @@
         "security": []
       }
     },
-    "/public/tracking": {
-      "get": {
-        "tags": [
-          "Public"
-        ],
-        "operationId": "getPublicTracking",
-        "summary": "Tra cứu đơn công khai bằng mã đơn + số điện thoại",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PublicTracking"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Dữ liệu không hợp lệ."
-          },
-          "401": {
-            "description": "Thiếu hoặc sai access token."
-          },
-          "403": {
-            "description": "Không đủ quyền."
-          },
-          "404": {
-            "description": "Không tìm thấy tài nguyên."
-          }
-        },
-        "security": [],
-        "parameters": [
-          {
-            "name": "orderId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "phone",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ]
-      }
-    },
     "/orders": {
       "get": {
         "tags": [
@@ -4790,30 +4738,6 @@
         },
         "required": [
           "version"
-        ],
-        "additionalProperties": true
-      },
-      "PublicTracking": {
-        "type": "object",
-        "properties": {
-          "orderId": {
-            "type": "string"
-          },
-          "state": {
-            "type": "string"
-          },
-          "timeline": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {},
-              "additionalProperties": true
-            }
-          }
-        },
-        "required": [
-          "orderId",
-          "state"
         ],
         "additionalProperties": true
       }

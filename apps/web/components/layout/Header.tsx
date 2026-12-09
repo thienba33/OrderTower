@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bell, ChevronDown, LogOut, Menu, PanelLeft } from "lucide-react";
+import { Bell, ChevronDown, LogOut, Menu, PanelLeft, Plus } from "lucide-react";
 import { SearchInput } from "@/components/ui/SearchInput";
 import type { Session } from "@/lib/auth";
 
@@ -23,6 +23,20 @@ export function Header({
   const [query, setQuery] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  // Nút Tạo đơn ở topbar: cùng quyền được tạo đơn như nút trong màn
+  // Đơn hàng, bấm thì sang màn Đơn hàng và tự mở hộp thoại tạo đơn.
+  const canCreate =
+    session !== undefined &&
+    session !== null &&
+    session.roles.some((role) =>
+      [
+        "Quản trị viên",
+        "Quản lý",
+        "Điều phối viên",
+        "Nhân viên chăm sóc khách hàng",
+      ].includes(role),
+    );
 
   // Tìm trên header: bấm Enter thì sang màn Đơn hàng với từ khóa đã lọc.
   // Từ khóa rỗng thì sang màn Đơn hàng không lọc.
@@ -85,6 +99,15 @@ export function Header({
           ariaLabel="Tìm mã đơn, khách hàng"
         />
       </div>
+      {canCreate ? (
+        <Link
+          href="/orders?create=1"
+          className="flex h-9 shrink-0 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800"
+        >
+          <Plus size={16} aria-hidden="true" />
+          <span className="hidden sm:inline">Tạo đơn</span>
+        </Link>
+      ) : null}
       {session ? (
         <div className="flex shrink-0 items-center gap-2">
           <Link

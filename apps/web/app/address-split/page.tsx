@@ -14,11 +14,11 @@ import type { ApiWorkflowTransition } from "../orders/[id]/order-detail-types";
 async function fetchOrders(): Promise<ApiOrderDetail[]> {
   const response = await apiFetch("/orders");
   if (!response.ok) {
-    throw new ApiError(response.status, `API trả về ${response.status}.`);
+    throw new ApiError(response.status, "Không thực hiện được, vui lòng thử lại sau.");
   }
   const data: unknown = await response.json();
   if (!Array.isArray(data)) {
-    throw new ApiError(response.status, "API trả về dữ liệu không đúng dạng.");
+    throw new ApiError(response.status, "Không tải được dữ liệu, vui lòng thử lại sau.");
   }
   return data as ApiOrderDetail[];
 }

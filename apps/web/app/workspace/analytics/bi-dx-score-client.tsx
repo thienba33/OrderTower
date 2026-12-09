@@ -99,7 +99,7 @@ function formatVnd(amount: number): string {
 }
 
 const EVALUATION_COLUMNS: TableColumn<ApiForecastEvaluationRow>[] = [
-  { key: "sku", header: "SKU", render: (row) => row.sku, cellClassName: "w-[120px] text-xs font-medium text-gray-900" },
+  { key: "sku", header: "Mã hàng", render: (row) => row.sku, cellClassName: "w-[120px] text-xs font-medium text-gray-900" },
   { key: "actual", header: "Thực tế 7 ngày", render: (row) => String(row.actual7d), align: "right", cellClassName: "w-[130px] tabular-nums" },
   { key: "predicted", header: "Dự báo 7 ngày", render: (row) => String(row.predicted7d), align: "right", cellClassName: "w-[130px] tabular-nums" },
   { key: "error", header: "Lệch", render: (row) => `${row.error > 0 ? "+" : ""}${row.error}`, align: "right", cellClassName: "w-[90px] tabular-nums" },
@@ -376,7 +376,7 @@ export default function BiDxScorePage({
   };
 
   const forecastColumns: TableColumn<ApiForecastRow>[] = [
-    { key: "sku", header: "SKU", render: (row) => <span className="font-medium text-gray-900">{row.sku}</span>, cellClassName: "w-[129px]" },
+    { key: "sku", header: "Mã hàng", render: (row) => <span className="font-medium text-gray-900">{row.sku}</span>, cellClassName: "w-[129px]" },
     { key: "name", header: "Sản phẩm", render: (row) => row.name ?? row.sku, cellClassName: "w-[218px]" },
     { key: "channel", header: "Kênh", render: (row) => row.channelId === null ? "Tất cả" : (channelNameById[row.channelId] ?? row.channelId), cellClassName: "w-[119px]" },
     { key: "lastWeek", header: "Tuần trước", render: (row) => String(row.salesLast7d), align: "right", cellClassName: "w-[129px] tabular-nums" },
@@ -430,7 +430,7 @@ export default function BiDxScorePage({
 
   // Tab Tồn kho chỉ hiện các SKU sắp hết hàng, kèm số ngày còn lại.
   const lowStockColumns: TableColumn<ApiForecastRow>[] = [
-    { key: "sku", header: "SKU", render: (row) => <span className="font-medium text-gray-900">{row.sku}</span>, cellClassName: "w-[129px]" },
+    { key: "sku", header: "Mã hàng", render: (row) => <span className="font-medium text-gray-900">{row.sku}</span>, cellClassName: "w-[129px]" },
     { key: "name", header: "Sản phẩm", render: (row) => row.name ?? row.sku, cellClassName: "w-[218px]" },
     { key: "stock", header: "Tồn kho", render: (row) => String(row.stock), align: "right", cellClassName: "w-[129px] tabular-nums" },
     { key: "velocity", header: "Tốc độ bán/ngày", render: (row) => String(row.velocityPerDay), align: "right", cellClassName: "w-[129px] tabular-nums" },
@@ -596,7 +596,7 @@ export default function BiDxScorePage({
       dxNotes.push(dxScore.i.correctApproved.note);
     }
     if (dxScore.i.smallSample) {
-      dxNotes.push("Mẫu nhỏ: điểm trục I chỉ có giá trị minh họa.");
+      dxNotes.push("Mẫu nhỏ: điểm tự động hóa chỉ có giá trị minh họa.");
     }
   }
 
@@ -683,13 +683,13 @@ export default function BiDxScorePage({
   // Tiêu đề, cột và dòng trống của bảng ở 4 tab dùng bảng dự báo.
   const tabTable =
     activeTab === "Thực tế"
-      ? { title: "Doanh số thật - 7 ngày qua so với 7 ngày trước", columns: actualColumns, emptyText: "Không có dữ liệu dự báo." }
+      ? { title: "Doanh số 7 ngày qua", columns: actualColumns, emptyText: "Không có dữ liệu dự báo." }
       : activeTab === "Dự báo"
-        ? { title: "Dự báo nhu cầu theo SKU và kênh (7 ngày tới)", columns: forecastColumns, emptyText: undefined }
+        ? { title: "Dự báo nhu cầu theo mặt hàng và kênh (7 ngày tới)", columns: forecastColumns, emptyText: undefined }
         : activeTab === "Kênh bán"
           ? { title: "Dự báo nhu cầu theo kênh (7 ngày tới)", columns: forecastColumns, emptyText: "Không có dữ liệu theo kênh." }
           : activeTab === "Tồn kho"
-            ? { title: "SKU sắp hết hàng - dưới 7 ngày tồn kho", columns: lowStockColumns, emptyText: "Không có SKU sắp hết hàng." }
+            ? { title: "Mặt hàng sắp hết - dưới 7 ngày tồn kho", columns: lowStockColumns, emptyText: "Không có SKU sắp hết hàng." }
             : null;
 
   const hWaitEmpty =
@@ -899,7 +899,7 @@ export default function BiDxScorePage({
       {activeTab === "Cảnh báo" && (
         <section className="overflow-x-auto rounded-lg border bg-white">
           <div className="flex h-11 items-center px-4">
-            <h2 className="text-sm font-semibold text-gray-900">Phát hiện bất thường và đề xuất (kèm giải thích, cần duyệt)</h2>
+            <h2 className="text-sm font-semibold text-gray-900">Bất thường và đề xuất</h2>
           </div>
           {biError !== null ? (
             <SectionError error={biError} />
