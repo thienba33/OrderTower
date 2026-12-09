@@ -1,6 +1,20 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Changelog
 
+## [1.1.0] - 2026-12-09
+
+### Added
+
+- Nút "Tạo đơn" trên thanh topbar mở thẳng hộp thoại tạo đơn thật (PR #231); thẻ Ticket và Hệ thống trên trang Tổng quan.
+
+### Changed
+
+- Thiết kế lại sidebar và trang Tổng quan (PR #231): sidebar 19 mục (bỏ tab Trợ lý AI, PR #232), "Việc của tôi" lên đầu, KPI có sparkline, biểu đồ doanh thu/trạng thái/kênh/tồn kho và radar DX-Score đều tính từ dữ liệu thật, không dùng số mẫu bịa.
+- Viết lại text mô tả/kỹ thuật trên giao diện thành tiếng Việt nghiệp vụ, ẩn nhãn "seed" (PR #231).
+- Chatbot trợ lý AI chỉ còn Quản trị viên, Quản lý, Điều phối viên (06e6993).
+- Xóa theo dõi đơn hàng công khai và vai Khách hàng mô phỏng (78c467c): còn 6 vai, demo còn 17 tài khoản; bỏ endpoint `GET /api/public/tracking` và trang `/tracking`.
+- Xóa 4 dịch vụ chỉ chạy khi bật profile (78c467c): `openbao`, `openbao-init`, `prometheus`, `grafana`; stack mặc định còn 14 service, không còn profile `secrets`/`observability`.
+
 ## [1.0.0] - 2026-12-06
 
 ### Added

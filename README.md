@@ -72,7 +72,7 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (1 kho, 1 đ�
 
 **OrderTower** được thiết kế cho cuộc thi **Olympic Tin học Sinh viên Việt Nam 2026, Khối Phần mềm nguồn mở** (chủ đề **DX-OS Open-Core**), định vị theo **3 tầng** của đề:
 
-- **Tầng 1 - DX-OS Open-Core (Platform Layer):** Lõi chạy ngầm, không UI: định danh/SSO/RBAC (Keycloak), API Gateway (APISIX + WAF), PostgreSQL 16, Workflow engine đọc JSON có phiên bản, Audit log nối chuỗi SHA-256, Phê duyệt dùng chung, dữ liệu phi cấu trúc (SeaweedFS S3 + ClamAV). Tầng 1 không tách rời nghiệp vụ logistics: RBAC lõi chỉ nhận 7 vai logistics; lõi gọi ngược OMS qua `/internal/orders`; lõi đẩy BPMN và version active sang OMS qua `/internal/workflow`.
+- **Tầng 1 - DX-OS Open-Core (Platform Layer):** Lõi chạy ngầm, không UI: định danh/SSO/RBAC (Keycloak), API Gateway (APISIX + WAF), PostgreSQL 16, Workflow engine đọc JSON có phiên bản, Audit log nối chuỗi SHA-256, Phê duyệt dùng chung, dữ liệu phi cấu trúc (SeaweedFS S3 + ClamAV). Tầng 1 không tách rời nghiệp vụ logistics: RBAC lõi chỉ nhận 6 vai logistics; lõi gọi ngược OMS qua `/internal/orders`; lõi đẩy BPMN và version active sang OMS qua `/internal/workflow`.
 - **Tầng 2 - DX-OS Workspace:** Không gian làm việc trong cùng web app `:3000`, điểm vào `/workspace`. Sidebar gom theo chức năng, không chia nhóm H/P/D/I: 5 mục gồm Tổng quan và 4 trang Việc của tôi, Phê duyệt, Phân tích, Trợ lý AI, dùng API thật của Tầng 1.
 - **Tầng 3 - OrderTower OMS:** Ứng dụng nghiệp vụ đơn hàng/logistics: đơn 9 trạng thái, tồn kho, giao nhận, hoàn hàng, CSKH. Đây là ứng dụng Tier 3 tiêu thụ dịch vụ lõi, không phải nền tảng.
 
@@ -82,7 +82,7 @@ Các doanh nghiệp nhỏ và hộ kinh doanh bán hàng đa kênh (1 kho, 1 đ�
 
 | Đặc điểm | Mô tả |
 |----------|-------|
-| **Workspace (Tier 2)** | Web app `:3000`, sidebar 20 mục, 2 mục lớn Nghiệp vụ (Tier 3) và Không gian làm việc (Tier 2, 5 mục: Tổng quan + Việc của tôi, Phê duyệt, Phân tích, Trợ lý AI) |
+| **Workspace (Tier 2)** | Web app `:3000`, sidebar 19 mục, 2 mục lớn Nghiệp vụ (Tier 3) và Không gian làm việc (Tier 2, 5 mục: Tổng quan + Việc của tôi, Phê duyệt, Phân tích, Trợ lý AI) |
 | **Tách Tier 1 / Tier 3** | `core-api` chỉ nạp CoreModule, `oms-api` chỉ nghiệp vụ, `insight-api` cho BI/catalog/archive/assistant/telemetry; cùng image chạy `APP_MODE=all\|core\|oms\|insight`; WAF route theo path; schema `core`/`oms` + role DB DML-only cho OMS |
 | **Workflow theo tệp + BPMN** | Engine riêng đọc `order-flow.v3.json` (9 trạng thái, 10 chuyển); BPMN 2.0 export/import, runtime `bpmn-engine`, đồng bộ definition/active sang OMS |
 | **Bảo mật + audit** | PKCE S256 qua Keycloak, MFA TOTP cho admin/manager, service account `client_credentials`, `@Roles` ở API, tenant/RLS; audit SHA-256 + trigger WORM, `/api/audit/verify` |
@@ -269,7 +269,7 @@ Bắt buộc phải điền (đang để trống trong `.env.example`, stack kh�
 
 - `POSTGRES_ADMIN_PASSWORD`, `ORDERTOWER_DB_PASSWORD`, `KEYCLOAK_DB_PASSWORD`
 - `KEYCLOAK_ADMIN_USERNAME`, `KEYCLOAK_ADMIN_PASSWORD`
-- `ORDERTOWER_DEMO_PASSWORD` (mật khẩu chung cho 18 tài khoản demo)
+- `ORDERTOWER_DEMO_PASSWORD` (mật khẩu chung cho 17 tài khoản demo)
 
 Có sẵn giá trị mẫu nhưng phải thay trước khi chạy:
 
@@ -331,7 +331,7 @@ Lệnh này chạy `bash ./scripts/smoke-test.sh`, kiểm tra không cần token
 
 ### 7. Đăng nhập demo
 
-Mở http://localhost:3000, trình duyệt chuyển sang trang đăng nhập Keycloak. Đăng nhập bằng một trong 18 tài khoản demo; mật khẩu chung nằm trong `.env` ở biến `ORDERTOWER_DEMO_PASSWORD`.
+Mở http://localhost:3000, trình duyệt chuyển sang trang đăng nhập Keycloak. Đăng nhập bằng một trong 17 tài khoản demo; mật khẩu chung nằm trong `.env` ở biến `ORDERTOWER_DEMO_PASSWORD`.
 
 | Tài khoản | Vai | Ghi chú |
 |---|---|---|
@@ -348,7 +348,7 @@ Mở http://localhost:3000, trình duyệt chuyển sang trang đăng nhập Key
 
 | Địa chỉ | Thấy gì |
 |---------|---------|
-| http://localhost:3000 | Trang Tổng quan sau khi đăng nhập; sidebar có 20 mục, gom thành 2 mục lớn là Nghiệp vụ và Không gian làm việc |
+| http://localhost:3000 | Trang Tổng quan sau khi đăng nhập; sidebar có 19 mục, gom thành 2 mục lớn là Nghiệp vụ và Không gian làm việc |
 | http://localhost:3000/workspace | Không gian làm việc: trang Tổng quan + 4 trang Việc của tôi, Phê duyệt, Phân tích, Trợ lý AI |
 | http://localhost:3000/orders | Danh sách đơn hàng (OMS), 120 đơn mẫu |
 | http://localhost:9080/api/health | Health qua gateway APISIX |

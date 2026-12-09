@@ -39,7 +39,7 @@ tách rời tùy chọn, không chạy mặc định:
   `libs/insight` là boundary công khai, `dependency-cruiser` chặn core -> OMS.
   `packages/contracts` giữ snapshot OpenAPI Tier 1/3 + JSON Schema.
 - `apps/web` (Next.js, `:3000`): UI chính, chứa `/workspace` (Tier 2 H-P-D-I)
-  và các route OMS/admin (Tier 3). Sidebar 20 mục, 2 nhóm lớn (Nghiệp vụ,
+  và các route OMS/admin (Tier 3). Sidebar 19 mục, 2 nhóm lớn (Nghiệp vụ,
   Không gian làm việc), mỗi nhóm gom theo chức năng; không ghi nhãn
   Tier/H-P-D-I trên sidebar.
 - `apps/workspace` (Next.js) và `apps/oms` (Next.js): app tách rời tùy chọn,
@@ -121,7 +121,7 @@ Browser
 
 | Module | Trách nhiệm |
 |---|---|
-| `auth` | Xác thực JWT Keycloak qua JWKS, RBAC 7 vai, `AuthGuard`/`RolesGuard` |
+| `auth` | Xác thực JWT Keycloak qua JWKS, RBAC 6 vai, `AuthGuard`/`RolesGuard` |
 | `tenant` | Claim `tenant_id`, context request, RLS |
 | `workflow` | Registry JSON từ file + DB, instance, task, deployment, SLA, uỷ quyền task; BPMN 2.0 export/import/preview, BPMN runtime `bpmn-engine`, đồng bộ OMS |
 | `approvals` | Phê duyệt dùng chung, người xin không tự duyệt; OMS dùng CoreClient |
@@ -229,7 +229,7 @@ Browser
   public), `ordertower-portal` (chưa dùng UI) và `ordertower-service`
   (confidential, service account).
 - Access token chứa audience `ordertower-web`, role, `tenant_id`.
-- API xác thực JWT bằng `jose` + JWKS nội bộ; role map sang 7 vai nghiệp vụ.
+- API xác thực JWT bằng `jose` + JWKS nội bộ; role map sang 6 vai nghiệp vụ.
 - Service account `ordertower-service` lấy token bằng client_credentials;
   `make keycloak-service-role` gán role `dispatcher` + `realm-management`
   (`view-users`/`query-users`/`manage-users`) và bật
@@ -265,7 +265,7 @@ Browser
 | Tier 3 OMS | `/orders`, `/orders/[id]`, `/ticket-queue`, `/warehouse`, `/warehouse/my-work`, `/distribution`, `/dispatch-waves`, `/customer-care`, `/restricted-list`, `/address-split`, `/fleet-twin` |
 | Quản trị | `/admin` (audit, workflow), `/admin/automation` |
 
-Sidebar của web app `:3000` có 20 mục, 2 nhóm lớn: `Nghiệp vụ` (Tier 3,
+Sidebar của web app `:3000` có 19 mục, 2 nhóm lớn: `Nghiệp vụ` (Tier 3,
 gom theo chức năng: Đơn hàng, Kho và vận chuyển, Khách hàng, Hệ thống) và
 `Không gian làm việc` (Tier 2, trang Tổng quan + 2 nhóm con: Công việc,
 Dữ liệu và trí tuệ). Không ghi nhãn Tier/H-P-D-I trên sidebar; 4 không
