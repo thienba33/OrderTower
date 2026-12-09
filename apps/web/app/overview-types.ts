@@ -92,6 +92,34 @@ export interface DxSummary {
   d1Note?: string;
 }
 
+// Ticket chờ duyệt trên Tổng quan (Quản trị viên, Quản lý): đếm từ
+// /tickets thật, rows chỉ lấy ticket chờ duyệt mới nhất.
+export interface TicketCardRow {
+  id: string;
+  type: string;
+  orderId: string;
+  status: string;
+}
+
+export interface TicketCard {
+  total: number;
+  pendingApproval: number;
+  rows: TicketCardRow[];
+}
+
+// Hệ thống trên Tổng quan (Quản trị viên, Quản lý). Vai trò là số vai
+// cố định của nền tảng (7 vai trong Keycloak realm, xem
+// services/api/src/auth/roles.ts); các số còn lại đếm từ API thật
+// (tài khoản chỉ Quản trị viên đọc được qua /admin/users, null là ẩn
+// dòng đó thay vì hiện số sai).
+export interface SystemCard {
+  roles: number;
+  users: number | null;
+  items: number | null;
+  indicators: number | null;
+  tickets: number | null;
+}
+
 // Cảnh báo BI chưa xử lý: bất thường chưa có đề xuất đã quyết (duyệt
 // hoặc từ chối). API bất thường không có trạng thái xử lý nên tính bằng
 // cách đối chiếu với đề xuất qua anomalyKey.
@@ -202,6 +230,8 @@ export interface OverviewView {
   slaRows: SlaRiskRow[] | null;
   dxSummary: DxSummary | null;
   biWarnings: BiWarningRow[] | null;
+  ticketCard: TicketCard | null;
+  systemCard: SystemCard | null;
   lowTrustRows: LowTrustRow[] | null;
   fleetVehicles: FleetVehicleRow[] | null;
   fleetDrivers: FleetDriverRow[] | null;

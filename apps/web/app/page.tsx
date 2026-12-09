@@ -42,6 +42,8 @@ import type {
   RecentOrderRow,
   RevenuePoint,
   SlaRiskRow,
+  SystemCard,
+  TicketCard,
   TicketSection,
 } from "./overview-types";
 import type { ApiInventoryItem } from "./warehouse/warehouse-types";
@@ -363,6 +365,8 @@ function buildView(
     // của role đó. null là ẩn hẳn mục đó với role hiện tại.
     dxSummary: null,
     biWarnings: null,
+    ticketCard: null,
+    systemCard: null,
     lowTrustRows: null,
     fleetVehicles: null,
     fleetDrivers: null,
@@ -656,6 +660,9 @@ export default async function OverviewPage({
   // BI), rồi mới đọc đề xuất để đối chiếu trạng thái xử lý.
   let dxSummary: DxSummary | null = null;
   let biWarnings: BiWarningRow[] | null = null;
+  // Số chỉ số BI có nguồn dữ liệu (n trong ApiDxRatio): dùng cho thẻ
+  // Hệ thống; null khi nhóm DX tải lỗi thì ẩn dòng đó.
+  let biIndicatorCount: number | null = null;
   if (isAdmin || isManager) {
     try {
       const anomaliesRes = await fetchObject<BiAnomaliesResponse>(
@@ -677,6 +684,7 @@ export default async function OverviewPage({
           h: score.h.score,
           d1Note: score.d.attributedIndicators.note,
         };
+        biIndicatorCount = score.d.attributedIndicators.n;
       }
       // Bất thường chưa xử lý = chưa có đề xuất đã quyết (duyệt hoặc từ
       // chối). API bất thường không có trạng thái xử lý nên phải đối
@@ -760,9 +768,13 @@ export default async function OverviewPage({
   // 5 mặt hàng tồn thấp nhất. Ngưỡng 100 theo đúng quy ước hiển thị của
   // màn Kho (LOW_STOCK_THRESHOLD).
   let lowStock: LowStockSection | null = null;
+  // Tổng số mặt hàng tồn kho: dùng cho thẻ Hệ thống; null khi nhóm
+  // tồn kho tải lỗi thì ẩn dòng đó.
+  let inventoryTotal: number | null = null;
   if (isAdmin || isManager || isDispatcher) {
     try {
       const items = await fetchList<ApiInventoryItem>("/inventory");
+      inventoryTotal = items.length;
       const low = items
         .filter((item) => item.stock <= 100)
         .sort((a, b) => a.stock - b.stock);
@@ -778,6 +790,44 @@ export default async function OverviewPage({
       };
     } catch {
       loadWarnings.push("Tồn kho cần chú ý");
+    }
+  }
+
+  // Ticket chờ duyệt (Quản trị viên, Quản lý): đếm từ /tickets thật,
+  // rows chỉ lấy ticket chờ duyệt mới nhất.
+  let ticketCard: TicketCard | null = null;
+  if (isAdmin || isManager) {
+    try {
+      const tickets = await fetchList<ApiTicket>("/tickets");
+      const pending = tickets
+        .filter((ticket) => ticket.status === "Chờ duyệt")
+        .sort((a, b) =>
+          a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0,
+        );
+      ticketCard = {
+        total: tickets.length,
+        pendingApproval: pending.length,
+        rows: pending.slice(0, 5).map((ticket) => ({
+          id: ticket.id,
+          type: ticket.type,
+          orderId: ticket.orderId,
+          status: ticket.status,
+        })),
+      };
+    } catch {
+      loadWarnings.push("Ticket chờ duyệt");
+    }
+  }
+
+  // Tài khoản demo: chỉ Quản trị viên đọc được qua /admin/users
+  // (endpoint này chặn vai Quản lý); tải lỗi thì ẩn dòng đó.
+  let userCount: number | null = null;
+  if (isAdmin) {
+    try {
+      const users = await fetchList<{ id: string }>("/admin/users?max=100");
+      userCount = users.length;
+    } catch {
+      loadWarnings.push("Tài khoản demo");
     }
   }
 
@@ -920,6 +970,23 @@ export default async function OverviewPage({
   });
   view.dxSummary = dxSummary;
   view.biWarnings = biWarnings;
+  view.ticketCard = ticketCard;
+  // Thẻ Hệ thống: chỉ hiện khi có ít nhất 1 số đếm được từ API thật;
+  // số vai là 7 vai cố định của nền tảng.
+  if (
+    inventoryTotal !== null ||
+    biIndicatorCount !== null ||
+    ticketCard !== null ||
+    userCount !== null
+  ) {
+    view.systemCard = {
+      roles: 7,
+      users: userCount,
+      items: inventoryTotal,
+      indicators: biIndicatorCount,
+      tickets: ticketCard === null ? null : ticketCard.total,
+    };
+  }
   view.lowTrustRows = isDispatcher ? lowTrustRows : null;
   view.fleetVehicles = fleetVehicles;
   view.fleetDrivers = fleetDrivers;

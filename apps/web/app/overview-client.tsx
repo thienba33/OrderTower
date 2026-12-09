@@ -684,6 +684,109 @@ export default function OverviewClient({ view }: { view: OverviewView }) {
         </div>
       )}
 
+      {(view.ticketCard !== null || view.systemCard !== null) && (
+        <div className="flex flex-col gap-4 xl:flex-row">
+          {view.ticketCard !== null && (
+            <div className="min-w-0 flex-1">
+              <SectionCard
+                title={`Ticket (${view.ticketCard.total})`}
+                right={
+                  <Link
+                    href="/ticket-queue"
+                    className="text-xs font-medium text-slate-600 underline-offset-2 hover:text-slate-900 hover:underline"
+                  >
+                    Mở hàng chờ duyệt
+                  </Link>
+                }
+              >
+                {view.ticketCard.rows.length > 0 ? (
+                  <ul className="flex flex-col gap-2">
+                    {view.ticketCard.rows.map((ticket) => (
+                      <li
+                        key={ticket.id}
+                        className="flex items-center justify-between gap-3 text-sm"
+                      >
+                        <span className="text-slate-700">
+                          {ticket.id} - {ticket.type} {ticket.orderId}
+                        </span>
+                        <span className="rounded-full bg-[#FEF2F2] px-2.5 py-1 text-xs font-semibold text-[#B91C1C]">
+                          {ticket.status}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="py-6 text-center text-sm text-slate-500">
+                    Không có ticket chờ duyệt.
+                  </p>
+                )}
+              </SectionCard>
+            </div>
+          )}
+          {view.systemCard !== null && (
+            <div className="min-w-0 flex-1">
+              <SectionCard title="Hệ thống">
+                <ul className="flex flex-col gap-2">
+                  <li className="flex items-center justify-between gap-3 text-sm">
+                    <span className="text-slate-700">Vai trò</span>
+                    <span className="font-semibold tabular-nums text-slate-900">
+                      {view.systemCard.roles}
+                    </span>
+                  </li>
+                  {view.systemCard.users !== null && (
+                    <li className="flex items-center justify-between gap-3 text-sm">
+                      <span className="text-slate-700">Tài khoản demo</span>
+                      <span className="font-semibold tabular-nums text-slate-900">
+                        {view.systemCard.users}
+                      </span>
+                    </li>
+                  )}
+                  {view.systemCard.items !== null && (
+                    <li className="flex items-center justify-between gap-3 text-sm">
+                      <Link
+                        href="/warehouse"
+                        className="text-slate-700 hover:text-slate-900 hover:underline"
+                      >
+                        Mặt hàng tồn kho
+                      </Link>
+                      <span className="font-semibold tabular-nums text-slate-900">
+                        {view.systemCard.items}
+                      </span>
+                    </li>
+                  )}
+                  {view.systemCard.indicators !== null && (
+                    <li className="flex items-center justify-between gap-3 text-sm">
+                      <Link
+                        href="/workspace/analytics"
+                        className="text-slate-700 hover:text-slate-900 hover:underline"
+                      >
+                        Chỉ số BI
+                      </Link>
+                      <span className="font-semibold tabular-nums text-slate-900">
+                        {view.systemCard.indicators}
+                      </span>
+                    </li>
+                  )}
+                  {view.systemCard.tickets !== null && (
+                    <li className="flex items-center justify-between gap-3 text-sm">
+                      <Link
+                        href="/ticket-queue"
+                        className="text-slate-700 hover:text-slate-900 hover:underline"
+                      >
+                        Ticket
+                      </Link>
+                      <span className="font-semibold tabular-nums text-slate-900">
+                        {view.systemCard.tickets}
+                      </span>
+                    </li>
+                  )}
+                </ul>
+              </SectionCard>
+            </div>
+          )}
+        </div>
+      )}
+
       {view.recentOrders !== null && (
         <SectionCard
           title="Đơn hàng gần đây"

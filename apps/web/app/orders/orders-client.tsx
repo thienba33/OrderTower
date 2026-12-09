@@ -111,12 +111,14 @@ export default function OrdersClient({
   products,
   roles,
   initialSearch,
+  initialCreateOpen,
 }: {
   orders: ApiOrder[];
   channels: ApiChannel[];
   products: ApiInventoryItem[];
   roles: string[];
   initialSearch: string;
+  initialCreateOpen?: boolean;
 }) {
   // Chỉ vai được API cho tạo đơn mới thấy nút; nhân viên kho chỉ xem đơn.
   const canOpenCreate = roles.some((role) =>
@@ -150,7 +152,15 @@ export default function OrdersClient({
     setSearch(initialSearch);
     setPage(1);
   }, [initialSearch]);
-  const [createOpen, setCreateOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(initialCreateOpen ?? false);
+  // Nút Tạo đơn ở topbar (?create=1): tự mở hộp thoại tạo đơn khi tham
+  // số đổi trong lúc đang ở màn Đơn hàng; chỉ vai được tạo đơn mới mở,
+  // đóng hộp thoại rồi thì không tự mở lại khi tham số không đổi.
+  useEffect(() => {
+    if (initialCreateOpen === true && canOpenCreate) {
+      setCreateOpen(true);
+    }
+  }, [initialCreateOpen, canOpenCreate]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [form, setForm] = useState({
