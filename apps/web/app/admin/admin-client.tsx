@@ -141,7 +141,7 @@ export default function AdminClient({ view }: { view: AdminView }) {
 
       <section className="overflow-x-auto rounded-lg border bg-white">
         <div className="flex h-11 items-center px-4">
-          <h2 className="text-sm font-semibold text-gray-900">Định nghĩa luồng xử lý (phiên bản tệp cấu hình)</h2>
+          <h2 className="text-sm font-semibold text-gray-900">Định nghĩa luồng xử lý</h2>
         </div>
         <Table
           columns={workflowColumns}
@@ -154,7 +154,7 @@ export default function AdminClient({ view }: { view: AdminView }) {
 
       <section className="overflow-x-auto rounded-lg border bg-white">
         <div className="flex h-11 items-center px-4">
-          <h2 className="text-sm font-semibold text-gray-900">Nhật ký kiểm toán (chỉ ghi thêm, nối chuỗi kiểm chứng)</h2>
+          <h2 className="text-sm font-semibold text-gray-900">Nhật ký kiểm toán</h2>
         </div>
         <p
           className={`border-b border-gray-200 px-4 py-3 text-sm ${

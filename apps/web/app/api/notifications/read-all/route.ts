@@ -14,7 +14,7 @@ export async function POST(): Promise<NextResponse> {
   }
   if (!response.ok) {
     return NextResponse.json(
-      { message: `API trả về ${response.status}.` },
+      { message: "Không thực hiện được, vui lòng thử lại sau." },
       { status: response.status },
     );
   }

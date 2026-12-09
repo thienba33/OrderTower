@@ -717,7 +717,7 @@ export default function DistributionClient({
     },
     {
       key: "sku",
-      header: "SKU",
+      header: "Mã hàng",
       render: (row) => itemsSummary(row.order),
       cellClassName: "text-xs text-gray-700",
       headerClassName: "w-[149px]",
@@ -1001,8 +1001,8 @@ export default function DistributionClient({
                         setSearch(event.target.value);
                         setPage(1);
                       }}
-                      placeholder="Tìm kiếm mã đơn, SKU, nhân viên..."
-                      aria-label="Tìm kiếm mã đơn, SKU, nhân viên"
+                      placeholder="Tìm kiếm mã đơn, mã hàng, nhân viên..."
+                      aria-label="Tìm kiếm mã đơn, mã hàng, nhân viên"
                       className="h-10 w-full rounded-md border border-gray-300 bg-white pl-9 pr-3 text-sm text-gray-700 outline-none placeholder:text-gray-500 focus:border-gray-500"
                     />
                   </div>
@@ -1378,7 +1378,7 @@ export default function DistributionClient({
                 <div className="relative">
                   <select
                     id="distribution-dialog-assignee"
-                    title={dialogRow.assignment !== null ? "Phân công lại hủy phân đơn cũ (lý do “Phân công lại”) rồi tạo phân đơn mới." : undefined}
+                    title={dialogRow.assignment !== null ? "Phân công lại sẽ thay phân đơn cũ bằng phân đơn mới." : undefined}
                     value={dialogAssignee === "" ? suggestedStaff : dialogAssignee}
                     onChange={(event) => setDialogAssignee(event.target.value)}
                     className="h-10 w-full appearance-none rounded-md border border-gray-300 bg-white pl-3 pr-8 text-sm text-gray-700 outline-none focus:border-gray-500"
@@ -1443,7 +1443,7 @@ export default function DistributionClient({
                   <button
                     type="button"
                     disabled={proposalBusy !== null}
-                    title={proposal.overloaded ? "Đề xuất này vượt tải. Bấm Áp dụng sẽ gửi yêu cầu phê duyệt tới Quản lý/Quản trị viên, chưa tạo phân đơn ngay." : undefined}
+                    title={proposal.overloaded ? "Đề xuất vượt tải, cần Quản lý hoặc Quản trị viên phê duyệt trước." : undefined}
                     onClick={() => void submitDecide("approved")}
                     className="flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                   >
@@ -1513,8 +1513,6 @@ export default function DistributionClient({
               Đề xuất {proposal.items.length} đơn cho{" "}
               {new Set(proposal.items.map((item) => item.assignedTo)).size}{" "}
               nhân viên kho.
-              {proposal.status === "Chờ duyệt" &&
-                " Người duyệt xem xét, sửa (đổi người nhận, bỏ đơn) rồi mới áp dụng."}
             </p>
             {proposal.status === "Đã từ chối" && (
               <p className="text-sm font-medium text-red-700">

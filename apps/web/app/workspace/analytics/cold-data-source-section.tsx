@@ -113,14 +113,14 @@ export default function ColdDataSourceSection({
         <Database size={16} className="text-gray-500" />
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-semibold text-gray-900">
-            Nguồn dữ liệu lịch sử
+            Dữ liệu lịch sử
           </h2>
         </div>
       </div>
 
       {error !== null ? (
         <p className="px-4 py-4 text-sm text-gray-700">
-          Không tải được cold data.
+          Không tải được dữ liệu lưu trữ.
         </p>
       ) : summary === null || analytics === null || summary.runCount === 0 ? (
         <p className="px-4 py-4 text-sm text-gray-700">

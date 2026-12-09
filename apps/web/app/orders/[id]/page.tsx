@@ -108,7 +108,7 @@ export default async function OrderDetailPage({ params }: { params: { id: string
       return loginView("Phiên đăng nhập đã hết hạn.");
     }
     return errorView(
-      orderRes ? `API trả về ${orderRes.status}.` : "Không gọi được API.",
+      orderRes ? "Không thực hiện được, vui lòng thử lại sau." : "Không gọi được API.",
     );
   }
   if (
@@ -121,7 +121,7 @@ export default async function OrderDetailPage({ params }: { params: { id: string
     inventoryRes === null ||
     !inventoryRes.ok
   ) {
-    return errorView("API trả về lỗi khi tải dữ liệu phụ cho trang chi tiết.");
+    return errorView("Không tải được dữ liệu, vui lòng thử lại sau.");
   }
 
   const order: unknown = await orderRes.json().catch(() => null);
@@ -139,7 +139,7 @@ export default async function OrderDetailPage({ params }: { params: { id: string
     !Array.isArray(channels) ||
     !Array.isArray(products)
   ) {
-    return errorView("API trả về dữ liệu không đúng dạng.");
+    return errorView("Không tải được dữ liệu, vui lòng thử lại sau.");
   }
 
   const typedOrder = order as ApiOrderDetail;

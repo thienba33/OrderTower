@@ -2255,7 +2255,7 @@ export default function CskhPage({
               columns={historyColumns}
               rows={historyPaged}
               rowKey={(row, index) => `${row.time}-${row.customer}-${index}`}
-              emptyText="Chưa có lịch sử liên hệ. Ghi nhật ký cuộc gọi ở tab Cuộc gọi để hiển thị ở đây."
+              emptyText="Chưa có lịch sử liên hệ."
               bare
             />
             <div className="border-t">

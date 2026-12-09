@@ -13,11 +13,11 @@ import type { ApiChannel, ApiInventoryItem, ApiOrder } from "./orders-types";
 async function fetchList<T>(path: string): Promise<T[]> {
   const response = await apiFetch(path);
   if (!response.ok) {
-    throw new ApiError(response.status, `API trả về ${response.status}.`);
+    throw new ApiError(response.status, "Không thực hiện được, vui lòng thử lại sau.");
   }
   const data: unknown = await response.json();
   if (!Array.isArray(data)) {
-    throw new ApiError(response.status, "API trả về dữ liệu không đúng dạng.");
+    throw new ApiError(response.status, "Không tải được dữ liệu, vui lòng thử lại sau.");
   }
   return data as T[];
 }
@@ -25,7 +25,7 @@ async function fetchList<T>(path: string): Promise<T[]> {
 export default async function OrdersPage({
   searchParams,
 }: {
-  searchParams?: { q?: string | string[] };
+  searchParams?: { q?: string | string[]; create?: string | string[] };
 }) {
   const session = await getSession();
   if (!session) {
@@ -76,6 +76,11 @@ export default async function OrdersPage({
   // làm từ khóa ban đầu cho ô tìm của màn Đơn hàng.
   const rawQ = searchParams?.q;
   const initialSearch = Array.isArray(rawQ) ? (rawQ[0] ?? "") : (rawQ ?? "");
+  // Nút Tạo đơn ở topbar (?create=1): truyền xuống client để tự mở hộp
+  // thoại tạo đơn khi vào màn.
+  const rawCreate = searchParams?.create;
+  const initialCreateOpen =
+    (Array.isArray(rawCreate) ? (rawCreate[0] ?? "") : (rawCreate ?? "")) === "1";
 
   return (
     <OrdersClient
@@ -84,6 +89,7 @@ export default async function OrdersPage({
       products={products}
       roles={session.roles}
       initialSearch={initialSearch}
+      initialCreateOpen={initialCreateOpen}
     />
   );
 }

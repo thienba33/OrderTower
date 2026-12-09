@@ -38,7 +38,7 @@ export async function POST(
     );
   }
   if (!response.ok) {
-    let message = `API trả về ${response.status}.`;
+    let message = "Không thực hiện được, vui lòng thử lại sau.";
     try {
       const data = (await response.json()) as { message?: unknown };
       if (typeof data.message === "string") {
