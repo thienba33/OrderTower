@@ -5,7 +5,6 @@ import {
   Clock,
   Database,
   ListChecks,
-  Sparkles,
   Users,
 } from "lucide-react";
 
@@ -59,11 +58,6 @@ export const WORKSPACE_GROUPS: readonly WorkspaceGroup[] = [
         href: "/workspace/analytics",
         icon: BarChart3,
         label: "Phân tích",
-      },
-      {
-        href: "/workspace/assistant",
-        icon: Sparkles,
-        label: "Trợ lý AI",
       },
     ],
   },
